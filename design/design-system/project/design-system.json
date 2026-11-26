@@ -1,0 +1,25 @@
+{
+  "v": 3,
+  "assetGroups": {},
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-11-26T20:58:28Z",
+    "v": 1
+  },
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "groups": [],
+  "lastChange": {
+    "by": "Claude",
+    "at": "2026-11-26T21:10:19Z",
+    "via": "Claude Code",
+    "note": "Версия 2: современный стиль, токены в семантике shadcn/ui, новые компоненты"
+  },
+  "layout": "files",
+  "libraries": [],
+  "namespace": "Shelby",
+  "sections": {},
+  "title": "Shelby"
+}

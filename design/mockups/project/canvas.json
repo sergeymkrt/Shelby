@@ -1,0 +1,15 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-26T21:16:00Z" },
+  "title": "Shelby — главная",
+  "launch": { "view": "focused", "file": "Main.dc.html" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 4200, "title": "Главная · десктоп", "expand": "fill" }
+  },
+  "order": ["Main.dc.html"],
+  "notes": {},
+  "designSystems": [
+    { "title": "Shelby", "namespace": "shelby", "artifact": "https://claude.ai/artifact/378bq5VFAiaBo9PqEueqcp", "version": "1795727437-b44d", "copiedAt": "2026-11-26T21:16:00Z" }
+  ]
+}

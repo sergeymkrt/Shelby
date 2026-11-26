@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Shelby — главная</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/shelby/tokens.css">
+<link rel="stylesheet" href="ds/shelby/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@500..800&amp;family=Golos+Text:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0c0b0a}
+a{color:#f0c27f}a:hover{color:#e3a857}
+.h-xl{font-family:var(--font-display);font-variation-settings:"SHRP" 100;font-weight:800;letter-spacing:-0.045em;line-height:0.95;margin:0;text-wrap:balance}
+.h-l{font-family:var(--font-display);font-variation-settings:"SHRP" 100;font-weight:700;letter-spacing:-0.035em;line-height:1;margin:0;text-wrap:balance}
+.foot-link{color:var(--muted-foreground);text-decoration:none;font-size:14px}
+.foot-link:hover{color:var(--foreground)}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 100vh; background: var(--background); color: var(--foreground); font-family: var(--font-text); -webkit-font-smoothing: antialiased; overflow: hidden;">
+
+  <!-- HERO -->
+  <section style="position: relative; padding: 24px 32px 128px; background: radial-gradient(60% 70% at 72% 18%, var(--glow), transparent 70%), var(--background);">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 96px;">
+
+      <header class="sh-nav">
+        <a class="sh-nav__mark" href="#">Shelby<span>.</span></a>
+        <nav class="sh-nav__links" aria-label="Основное">
+          <a class="sh-nav__link" href="#" aria-current="page">Семья</a>
+          <a class="sh-nav__link" href="#">Дела</a>
+          <a class="sh-nav__link" href="#">Состав</a>
+          <a class="sh-nav__link" href="#">EMS</a>
+          <a class="sh-nav__link" href="#">Правила</a>
+        </nav>
+        <div class="sh-nav__side">
+          <span class="sh-duty sh-duty--on"><span class="sh-duty__dot"></span>EMS <b>4</b> на смене</span>
+          <a class="sh-btn sh-btn--sm" href="#">Вступить</a>
+        </div>
+      </header>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 64px;">
+        <div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 28px;">
+          <span class="sh-overline">Семья · EMS · Majestic RP</span>
+          <h1 class="h-xl" style="font-size: clamp(52px, 7vw, 96px);">Семья, которая держит слово.</h1>
+          <p style="margin: 0; max-width: 520px; font-size: 20px; line-height: 1.55; color: var(--muted-foreground);">Шелби — семья и медицинская служба на сервере [Название сервера]. Работаем тихо, платим вовремя и приезжаем первыми.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 8px;">
+            <a class="sh-btn sh-btn--lg" href="#">Подать заявку
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+            </a>
+            <a class="sh-btn sh-btn--outline sh-btn--lg" href="#">Как мы работаем</a>
+          </div>
+        </div>
+
+        <div style="flex: 1 1 460px; min-width: 0; position: relative; padding-bottom: 40px;">
+          <div class="sh-twill cut-tr" style="--cut: var(--cut-lg); aspect-ratio: 4 / 5; max-width: 100%; border-radius: var(--radius-xl); display: flex; flex-direction: column; justify-content: space-between; padding: 28px; box-sizing: border-box; background-color: var(--card);">
+            <span class="sh-overline" style="color: var(--muted-foreground);">[Скриншот семьи · 4:5]</span>
+            <span style="font-family: var(--font-display); font-variation-settings: 'SHRP' 100; font-weight: 800; font-size: 280px; line-height: 0.8; letter-spacing: -0.06em; color: var(--amber-600); align-self: flex-end;">S</span>
+          </div>
+          <div class="sh-toast" style="position: absolute; left: -32px; bottom: 0; width: 340px; max-width: calc(100% + 32px); box-sizing: border-box;">
+            <span class="sh-toast__icon" style="background: var(--ems); color: var(--destructive-foreground);">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+            </span>
+            <div>
+              <p class="sh-toast__title">EMS на связи</p>
+              <p class="sh-toast__text">Средний приезд — [4] мин. Вызов принимаем круглосуточно.</p>
+            </div>
+            <span class="sh-toast__time">LIVE</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- НАПРАВЛЕНИЯ -->
+  <section style="padding: 128px 32px; background: var(--muted); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px;">
+        <div style="display: flex; flex-direction: column; gap: 12px; max-width: 640px;">
+          <span class="sh-overline">Чем мы заняты</span>
+          <h2 class="h-l" style="font-size: clamp(36px, 4.5vw, 56px);">Два ремесла под одной фамилией.</h2>
+        </div>
+        <a class="sh-btn sh-btn--ghost" href="#">Все дела семьи</a>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px;">
+        <article class="sh-card sh-card--featured" style="grid-column: span 2; min-width: 0;">
+          <div class="sh-card__media sh-twill" style="aspect-ratio: 21 / 9;"><span class="sh-badge sh-badge--ems">Пятница · 21:40</span></div>
+          <span class="sh-overline">Ближайшее дело</span>
+          <h3 class="sh-card__title" style="font-size: 28px;">Ночной заезд в Вайнвуде</h3>
+          <p class="sh-card__text" style="max-width: 560px;">Восемь машин, одна трасса, общая касса. Сбор у гаража на Альта-стрит за полчаса до старта.</p>
+          <div class="sh-card__foot"><span>Мест: 6 из 8</span><a class="sh-btn sh-btn--sm" href="#">Записаться</a></div>
+        </article>
+
+        <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0;">
+          <article class="sh-card" style="flex: 1;">
+            <span class="sh-overline" style="color: var(--muted-foreground);">Семья</span>
+            <h3 class="sh-card__title">Бизнес и порядок</h3>
+            <p class="sh-card__text">Свои точки в городе, общая касса и правила, которые не обсуждаются.</p>
+            <div class="sh-card__foot"><span>[17] человек</span><a class="sh-btn sh-btn--ghost sh-btn--sm" href="#">Подробнее</a></div>
+          </article>
+          <article class="sh-card" style="flex: 1;">
+            <span class="sh-overline" style="color: var(--ems-foreground);">EMS</span>
+            <h3 class="sh-card__title">Медицина без очереди</h3>
+            <p class="sh-card__text">Смены каждый вечер, своя бригада на каждом районе и обучение для новичков.</p>
+            <div class="sh-card__foot"><span>[7] фельдшеров</span><a class="sh-btn sh-btn--ghost sh-btn--sm" href="#">Подробнее</a></div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EMS -->
+  <section style="padding: 128px 32px; background: radial-gradient(50% 80% at 0% 0%, var(--ems-glow), transparent 70%), var(--ems-surface);">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 64px; align-items: flex-start;">
+      <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+        <div class="sh-rule-ems" style="display: flex; align-items: center; gap: 12px;">
+          <span style="display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--ems); color: var(--destructive-foreground);">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+          </span>
+          <span class="sh-overline" style="color: var(--ems-foreground);">Emergency Medical Services</span>
+        </div>
+        <h2 class="h-l" style="font-size: clamp(36px, 4.5vw, 56px);">Ранены? Мы уже едем.</h2>
+        <p style="margin: 0; max-width: 460px; font-size: 18px; line-height: 1.55; color: var(--muted-foreground);">Нажмите вызов в телефоне или здесь. Ближайшая бригада увидит ваш район и примет заявку.</p>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-top: 8px;">
+          <a class="sh-btn sh-btn--ems sh-btn--lg" href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"></path></svg>
+            Вызвать EMS
+          </a>
+          <span class="sh-duty sh-duty--call"><span class="sh-duty__dot"></span>Активных вызовов: <b>2</b></span>
+        </div>
+      </div>
+
+      <div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+          <span class="sh-overline" style="color: var(--muted-foreground);">Сейчас на смене</span>
+          <span class="sh-mono" style="font-size: 13px; color: var(--muted-foreground);">обновлено 21:40</span>
+        </div>
+        <div class="sh-table-wrap">
+          <table class="sh-table">
+            <thead><tr><th>Фельдшер</th><th>Район</th><th>Статус</th><th class="num">Вызовов</th></tr></thead>
+            <tbody>
+              <tr><td><div class="sh-person"><span class="sh-avatar">ДГ</span>Джон Грей</div></td><td class="muted">Strawberry</td><td><span class="sh-badge sh-badge--ems">На вызове</span></td><td class="num">214</td></tr>
+              <tr><td><div class="sh-person"><span class="sh-avatar">ЭК</span>Эсме Ли</div></td><td class="muted">Vinewood</td><td><span class="sh-badge sh-badge--ems">На вызове</span></td><td class="num">158</td></tr>
+              <tr><td><div class="sh-person"><span class="sh-avatar">ПГ</span>Полли Грей</div></td><td class="muted">Del Perro</td><td><span class="sh-badge sh-badge--success">Свободна</span></td><td class="num">302</td></tr>
+              <tr><td><div class="sh-person"><span class="sh-avatar">АС</span>Артур Шелби</div></td><td class="muted">Sandy Shores</td><td><span class="sh-badge sh-badge--success">Свободен</span></td><td class="num">97</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- СОСТАВ -->
+  <section style="padding: 128px 32px;">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px;">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <span class="sh-overline">Состав</span>
+          <h2 class="h-l" style="font-size: clamp(36px, 4.5vw, 56px);">Люди, а не ники.</h2>
+        </div>
+        <div class="sh-tabs" role="tablist" aria-label="Состав">
+          <button class="sh-tab" role="tab" aria-selected="true" type="button">Все<span class="sh-mono">24</span></button>
+          <button class="sh-tab" role="tab" aria-selected="false" type="button">Семья<span class="sh-mono">17</span></button>
+          <button class="sh-tab" role="tab" aria-selected="false" type="button">EMS<span class="sh-mono">7</span></button>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px;">
+        <article class="sh-member">
+          <div class="sh-member__photo sh-twill cut-tr">ТШ</div>
+          <div class="sh-member__body">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><h3 class="sh-member__name">Томас Шелби</h3><span class="sh-badge">Глава</span></div>
+            <span class="sh-member__role">Глава семьи · с 12.10.2025</span>
+            <div class="sh-member__stats">
+              <div class="sh-stat"><span class="sh-stat__value sh-stat__value--brand">412</span><span class="sh-stat__label">дней в семье</span></div>
+              <div class="sh-stat"><span class="sh-stat__value">38</span><span class="sh-stat__label">закрытых дел</span></div>
+            </div>
+          </div>
+        </article>
+        <article class="sh-member">
+          <div class="sh-member__photo sh-twill cut-tr">АТ</div>
+          <div class="sh-member__body">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><h3 class="sh-member__name">Ада Торн</h3><span class="sh-badge sh-badge--outline">Казначей</span></div>
+            <span class="sh-member__role">Финансы семьи · с 03.01.2026</span>
+            <div class="sh-member__stats">
+              <div class="sh-stat"><span class="sh-stat__value sh-stat__value--brand">287</span><span class="sh-stat__label">дней в семье</span></div>
+              <div class="sh-stat"><span class="sh-stat__value">21</span><span class="sh-stat__label">закрытое дело</span></div>
+            </div>
+          </div>
+        </article>
+        <article class="sh-member">
+          <div class="sh-member__photo sh-twill cut-tr">ДГ</div>
+          <div class="sh-member__body">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;"><h3 class="sh-member__name">Джон Грей</h3><span class="sh-badge sh-badge--ems">На вызове</span></div>
+            <span class="sh-member__role">Фельдшер EMS · 2 ранг</span>
+            <div class="sh-member__stats">
+              <div class="sh-stat"><span class="sh-stat__value sh-stat__value--brand">96</span><span class="sh-stat__label">дней в EMS</span></div>
+              <div class="sh-stat"><span class="sh-stat__value">214</span><span class="sh-stat__label">вызовов</span></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ВСТУПЛЕНИЕ -->
+  <section style="padding: 0 32px 128px;">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 64px; padding: 64px; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius-xl); background: radial-gradient(70% 90% at 100% 100%, var(--glow), transparent 70%), var(--card);">
+      <div style="flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 32px;">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <span class="sh-overline">Вступление</span>
+          <h2 class="h-l" style="font-size: clamp(36px, 4.5vw, 52px);">Мы предлагаем один раз.</h2>
+        </div>
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px;">
+          <li style="display: flex; gap: 16px;">
+            <span class="sh-mono" style="flex: none; width: 32px; font-size: 14px; color: var(--primary); padding-top: 2px;">01</span>
+            <div><div style="font-weight: 600;">Заявка</div><div style="font-size: 14px; color: var(--muted-foreground);">Имя в городе, Static ID и Discord. Ответ в течение суток.</div></div>
+          </li>
+          <li style="display: flex; gap: 16px;">
+            <span class="sh-mono" style="flex: none; width: 32px; font-size: 14px; color: var(--primary); padding-top: 2px;">02</span>
+            <div><div style="font-weight: 600;">Разговор</div><div style="font-size: 14px; color: var(--muted-foreground);">Пятнадцать минут в Discord с кем-то из старших.</div></div>
+          </li>
+          <li style="display: flex; gap: 16px;">
+            <span class="sh-mono" style="flex: none; width: 32px; font-size: 14px; color: var(--primary); padding-top: 2px;">03</span>
+            <div><div style="font-weight: 600;">Испытание</div><div style="font-size: 14px; color: var(--muted-foreground);">Две недели в деле. Потом решаем вместе.</div></div>
+          </li>
+        </ol>
+      </div>
+
+      <form style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 20px;">
+        <div class="sh-field"><label class="sh-label" for="j-name">Имя в городе</label><input class="sh-input" id="j-name" placeholder="Имя Фамилия"></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px;">
+          <div class="sh-field" style="flex: 1 1 160px;"><label class="sh-label" for="j-id">Static ID</label><input class="sh-input sh-mono" id="j-id" placeholder="104233"></div>
+          <div class="sh-field" style="flex: 1 1 160px;"><label class="sh-label" for="j-ds">Discord</label><input class="sh-input" id="j-ds" placeholder="nickname"></div>
+        </div>
+        <div class="sh-field"><span class="sh-label">Куда хотите</span>
+          <div class="sh-tabs" role="tablist" aria-label="Направление" style="align-self: flex-start;">
+            <button class="sh-tab" role="tab" aria-selected="true" type="button">Семья</button>
+            <button class="sh-tab" role="tab" aria-selected="false" type="button">EMS</button>
+            <button class="sh-tab" role="tab" aria-selected="false" type="button">Пока не знаю</button>
+          </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-top: 8px;">
+          <button class="sh-btn sh-btn--lg" type="submit">Подать заявку</button>
+          <span style="font-size: 13px; color: var(--muted-foreground);">Отправляя, вы соглашаетесь с <a class="sh-btn sh-btn--link" href="#" style="font-size: 13px;">правилами семьи</a>.</span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ПОДВАЛ -->
+  <footer style="padding: 48px 32px; border-top: 1px solid var(--border); background: var(--muted);">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;">
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <a class="sh-nav__mark" href="#" style="font-size: 28px;">Shelby<span>.</span></a>
+        <span style="font-size: 13px; color: var(--muted-foreground);">Семья и EMS на Majestic RP. Проект игроков, не связан с Rockstar Games.</span>
+      </div>
+      <nav aria-label="Подвал" style="display: flex; flex-wrap: wrap; gap: 24px;">
+        <a class="foot-link" href="#">Правила</a>
+        <a class="foot-link" href="#">Состав</a>
+        <a class="foot-link" href="#">EMS</a>
+        <a class="foot-link" href="#">Discord</a>
+      </nav>
+    </div>
+  </footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

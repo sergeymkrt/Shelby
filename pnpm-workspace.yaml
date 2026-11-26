@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Каким зависимостям разрешено запускать install-скрипты (pnpm 11).
+allowBuilds:
+  esbuild: true

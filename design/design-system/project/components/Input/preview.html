@@ -1,0 +1,9 @@
+<!-- @dsCard group="Формы" height=250 subtitle="Поле, подсказка, ошибка" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.col{display:grid;gap:16px}.grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px}</style><title>Input</title></head>
+<body>
+<form class="col" style="max-width:440px" onsubmit="event.preventDefault()">
+  <div class="sh-field"><label class="sh-label" for="f-name">Имя в городе</label><input class="sh-input" id="f-name" placeholder="Имя Фамилия" value="Томас Шелби"><span class="sh-hint">Как в паспорте штата.</span></div>
+  <div class="sh-field sh-field--invalid"><label class="sh-label" for="f-id">Static ID</label><input class="sh-input sh-mono" id="f-id" placeholder="104233" value="12a" aria-invalid="true" aria-describedby="f-id-hint"><span class="sh-hint" id="f-id-hint">Только цифры, например 104233.</span></div>
+</form>
+</body></html>
