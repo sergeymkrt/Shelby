@@ -1,0 +1,25 @@
+# Локальный MySQL для разработки и тестов (PLAN.md, шаг 2). Версия как на Railway: 8.4.
+#   docker compose up -d mysql
+#   DATABASE_URL=mysql://root:shelby@localhost:3306/shelby
+# Данные лежат в томе mysql-data; удалить: docker compose down -v
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: shelby
+      MYSQL_DATABASE: shelby
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pshelby"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mysql-data:

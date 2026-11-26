@@ -9,13 +9,21 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "db:pull": "drizzle-kit pull",
+    "check-schema": "tsx --env-file-if-exists=.env scripts/check-schema.ts"
   },
   "devDependencies": {
     "@shelby/config": "workspace:*",
     "@types/node": "^22.20.7",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10.15.0",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "mysql2": "^3.24.6"
   }
 }

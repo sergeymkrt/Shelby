@@ -26,6 +26,8 @@ pnpm lint
 pnpm test         # Vitest
 pnpm format
 pnpm --filter bot-shelby dev     # бот с перезапуском, читает apps/bot-shelby/.env
+docker compose up -d mysql       # локальный MySQL 8.4: mysql://root:shelby@localhost:3306/shelby
+pnpm --filter @shelby/db check-schema   # сверить схему Drizzle с базой из DATABASE_URL (только чтение)
 ```
 
 ## Правила

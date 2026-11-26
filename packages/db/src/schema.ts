@@ -1,0 +1,586 @@
+/**
+ * Схема базы бота семьи. Повторяет один в один `D:\medicine-bot\database\schema.py`
+ * и её состояние после миграций Alembic до `0011_game_notices` (MySQL).
+ *
+ * Правила (PLAN.md, контракт совместимости):
+ * - До переключения на нового бота схему не меняем: `drizzle-kit push` и `migrate` не запускать.
+ * - Типы как у SQLAlchemy на MySQL: Integer → INT, Text → TEXT, String(n) → VARCHAR(n),
+ *   Float → FLOAT, Discord ID → BIGINT (в TypeScript строка, см. columns.ts).
+ * - Время — строки ISO по Москве (nowIso), флаги — INT 0/1, списки ID — JSON в TEXT.
+ * - Имена индексов, уникальных ключей и внешних ключей — как в базе. Безымянные ограничения
+ *   SQLAlchemy MySQL называет сам: UNIQUE по колонке — именем колонки, внешний ключ — `<таблица>_ibfk_N`,
+ *   а для колонки внешнего ключа без своего индекса создаёт индекс с именем колонки.
+ *   Такие имена помечены «имя от MySQL»; их нужно сверить с дампом (`drizzle-kit pull`).
+ *
+ * Таблицы создавались с ENGINE=InnoDB, utf8mb4, utf8mb4_unicode_ci. Drizzle эти опции
+ * не описывает: учесть при переходе на миграции Drizzle (шаг 8 плана).
+ */
+import {
+  float,
+  foreignKey,
+  index,
+  int,
+  mysqlTable,
+  primaryKey,
+  text,
+  unique,
+  varchar,
+} from "drizzle-orm/mysql-core";
+import { discordId } from "./columns";
+
+/** Автоинкрементный id (INT AUTO_INCREMENT PRIMARY KEY). */
+const id = () => int("id").autoincrement().primaryKey();
+
+// ---------------- Общие таблицы ----------------
+
+/** Настройки сервера: ключи из utils/keys.py (класс Setting), значение — JSON. */
+export const settings = mysqlTable("settings", {
+  key: varchar("key", { length: 191 }).primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: text("updated_at"),
+  updatedBy: discordId("updated_by"),
+});
+
+export const users = mysqlTable("users", {
+  discordId: discordId("discord_id").primaryKey(),
+  username: text("username"),
+  globalName: text("global_name"),
+  faction: text("faction"),
+  realName: text("real_name"),
+  age: int("age"),
+  static: text("static"),
+  inGameNick: text("in_game_nick"),
+  source: text("source"),
+  status: varchar("status", { length: 32 }).default("none"),
+  points: int("points").default(100),
+  acceptedBy: discordId("accepted_by"),
+  verifiedBy: discordId("verified_by"),
+  joinedAt: text("joined_at"),
+  leftAt: text("left_at"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  /** Дата рождения ISO YYYY-MM-DD или --MM-DD без года. Миграция 0006, поэтому в конце таблицы. */
+  birthday: text("birthday"),
+});
+
+export const applications = mysqlTable(
+  "applications",
+  {
+    id: id(),
+    discordId: discordId("discord_id").notNull(),
+    username: text("username"),
+    globalName: text("global_name"),
+    threadId: discordId("thread_id"),
+    messageId: discordId("message_id"),
+    status: varchar("status", { length: 32 }).notNull().default("draft"),
+    claimedBy: discordId("claimed_by"),
+    acceptedBy: discordId("accepted_by"),
+    rejectedBy: discordId("rejected_by"),
+    rejectReason: text("reject_reason"),
+    age: int("age"),
+    faction: text("faction"),
+    realName: text("real_name"),
+    static: text("static"),
+    inGameNick: text("in_game_nick"),
+    source: text("source"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+    /** Миграция 0006. */
+    birthday: text("birthday"),
+  },
+  (t) => [
+    index("idx_applications_user").on(t.discordId, t.status),
+    index("idx_applications_thread").on(t.threadId),
+  ],
+);
+
+export const warnings = mysqlTable(
+  "warnings",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    authorId: discordId("author_id").notNull(),
+    reason: text("reason").notNull(),
+    active: int("active").default(1),
+    createdAt: text("created_at").notNull(),
+    removedAt: text("removed_at"),
+    removedBy: discordId("removed_by"),
+    removeReason: text("remove_reason"),
+    /** ISO МСК; NULL — бессрочный. Истёкшие снимает планировщик модерации. */
+    expiresAt: varchar("expires_at", { length: 40 }),
+    evidence: text("evidence"),
+  },
+  (t) => [index("idx_warnings_user").on(t.userId, t.active)],
+);
+
+export const pointsHistory = mysqlTable(
+  "points_history",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    authorId: discordId("author_id").notNull(),
+    amount: int("amount").notNull(),
+    balanceAfter: int("balance_after").notNull(),
+    reason: text("reason"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("idx_points_history_user").on(t.userId)],
+);
+
+export const nicknameHistory = mysqlTable("nickname_history", {
+  id: id(),
+  userId: discordId("user_id").notNull(),
+  oldNick: text("old_nick"),
+  newNick: text("new_nick"),
+  autoRestored: int("auto_restored").default(0),
+  reason: text("reason"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const nickExceptions = mysqlTable(
+  "nick_exceptions",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    allowedNick: text("allowed_nick").notNull(),
+    reason: text("reason"),
+    createdBy: discordId("created_by"),
+    createdAt: text("created_at").notNull(),
+  },
+  // Имя от MySQL: Column(unique=True).
+  (t) => [unique("user_id").on(t.userId)],
+);
+
+export const caseNotes = mysqlTable(
+  "case_notes",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    authorId: discordId("author_id").notNull(),
+    note: text("note").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("idx_case_notes_user").on(t.userId)],
+);
+
+export const caseHistory = mysqlTable(
+  "case_history",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    action: text("action").notNull(),
+    oldValue: text("old_value"),
+    newValue: text("new_value"),
+    authorId: discordId("author_id"),
+    reason: text("reason"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("idx_case_history_user").on(t.userId)],
+);
+
+export const logs = mysqlTable("logs", {
+  id: id(),
+  category: text("category").notNull(),
+  action: text("action").notNull(),
+  userId: discordId("user_id"),
+  actorId: discordId("actor_id"),
+  targetId: discordId("target_id"),
+  message: text("message"),
+  metadata: text("metadata"),
+  jumpLink: text("jump_link"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const tempVoiceChannels = mysqlTable(
+  "temp_voice_channels",
+  {
+    channelId: discordId("channel_id").primaryKey(),
+    ownerId: discordId("owner_id").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("idx_temp_voice_owner").on(t.ownerId)],
+);
+
+// ---------------- Контракты (cogs/contracts) ----------------
+// Настройки контрактов лежат в settings под ключом Setting.CONTRACTS (JSON), здесь только данные.
+
+export const contractCategories = mysqlTable(
+  "contract_categories",
+  {
+    id: id(),
+    name: varchar("name", { length: 100 }).notNull(),
+    emoji: text("emoji"),
+    position: int("position").notNull().default(0),
+    isActive: int("is_active").notNull().default(1),
+    /** Переопределение канала отчётов. */
+    reportChannelId: discordId("report_channel_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  // Имя от MySQL: UniqueConstraint("name") без имени.
+  (t) => [unique("name").on(t.name)],
+);
+
+export const contractOptions = mysqlTable(
+  "contract_options",
+  {
+    id: id(),
+    categoryId: int("category_id").notNull(),
+    name: varchar("name", { length: 100 }).notNull(),
+    price: int("price").notNull(),
+    emoji: text("emoji"),
+    position: int("position").notNull().default(0),
+    isActive: int("is_active").notNull().default(1),
+    /** FIXED | PER_UNIT */
+    pricing: varchar("pricing", { length: 16 }).notNull().default("FIXED"),
+    unit: text("unit"),
+    allowFractional: int("allow_fractional").notNull().default(0),
+    altUnitLabel: text("alt_unit_label"),
+    altUnitFactor: float("alt_unit_factor"),
+    minQuantity: float("min_quantity"),
+    maxQuantity: float("max_quantity"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    index("ix_contract_options_category_id").on(t.categoryId),
+    unique("uq_contract_options_category_name").on(t.categoryId, t.name),
+    // Имя от MySQL.
+    foreignKey({
+      name: "contract_options_ibfk_1",
+      columns: [t.categoryId],
+      foreignColumns: [contractCategories.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const contractPayouts = mysqlTable("contract_payouts", {
+  id: id(),
+  actorId: discordId("actor_id").notNull(),
+  approvedCount: int("approved_count").notNull(),
+  rejectedCount: int("rejected_count").notNull(),
+  recipientCount: int("recipient_count").notNull(),
+  totalAmount: int("total_amount").notNull(),
+  fileName: text("file_name"),
+  fileContent: text("file_content"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const contractReports = mysqlTable(
+  "contract_reports",
+  {
+    id: id(),
+    // Без каскада: категорию и опцию с отчётами удалить нельзя, иначе пропадёт история.
+    categoryId: int("category_id").notNull(),
+    optionId: int("option_id").notNull(),
+    memberId: discordId("member_id").notNull(),
+    staticId: text("static_id").notNull(),
+    quantity: float("quantity").notNull(),
+    /** Снимок цены на момент подачи. */
+    unitPrice: int("unit_price").notNull(),
+    totalAmount: int("total_amount").notNull(),
+    /** Снимки названий на момент подачи. */
+    categoryName: text("category_name").notNull(),
+    optionName: text("option_name").notNull(),
+    unit: text("unit"),
+    /** Ссылка, вставленная автором, или вложение Discord (если бакета нет). */
+    imageUrl: text("image_url"),
+    channelId: discordId("channel_id"),
+    messageId: discordId("message_id"),
+    /** PENDING | APPROVED | REJECTED */
+    status: varchar("status", { length: 16 }).notNull().default("PENDING"),
+    rejectReason: text("reject_reason"),
+    paid: int("paid").notNull().default(0),
+    payoutId: int("payout_id"),
+    reviewedBy: discordId("reviewed_by"),
+    reviewedAt: text("reviewed_at"),
+    createdAt: varchar("created_at", { length: 40 }).notNull(),
+    /** Ключ скриншота в S3-бакете. Добавлен миграцией 0003, поэтому в конце таблицы. */
+    imageKey: text("image_key"),
+  },
+  (t) => [
+    index("idx_contract_reports_status").on(t.status, t.paid),
+    index("idx_contract_reports_member").on(t.memberId),
+    index("idx_contract_reports_created").on(t.createdAt),
+    // Имена от MySQL: внешние ключи без имени и индексы под них.
+    index("category_id").on(t.categoryId),
+    index("option_id").on(t.optionId),
+    index("payout_id").on(t.payoutId),
+    foreignKey({
+      name: "contract_reports_ibfk_1",
+      columns: [t.categoryId],
+      foreignColumns: [contractCategories.id],
+    }),
+    foreignKey({
+      name: "contract_reports_ibfk_2",
+      columns: [t.optionId],
+      foreignColumns: [contractOptions.id],
+    }),
+    foreignKey({
+      name: "contract_reports_ibfk_3",
+      columns: [t.payoutId],
+      foreignColumns: [contractPayouts.id],
+    }),
+  ],
+);
+
+/**
+ * Ответственные роли. category_id = 0 — общая привязка, иначе переопределение для категории
+ * (0 вместо NULL, чтобы работал уникальный ключ).
+ */
+export const contractRoleBindings = mysqlTable(
+  "contract_role_bindings",
+  {
+    id: id(),
+    categoryId: int("category_id").notNull().default(0),
+    roleId: discordId("role_id").notNull(),
+    mention: int("mention").notNull().default(1),
+    canReview: int("can_review").notNull().default(1),
+    canPayout: int("can_payout").notNull().default(1),
+    canCatalog: int("can_catalog").notNull().default(0),
+    canSettings: int("can_settings").notNull().default(0),
+    updatedBy: discordId("updated_by"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [unique("uq_contract_role_bindings_category_role").on(t.categoryId, t.roleId)],
+);
+
+export const contractPanels = mysqlTable("contract_panels", {
+  messageId: discordId("message_id").primaryKey(),
+  channelId: discordId("channel_id").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+/** Личные настройки уведомлений участника. Нет строки — действуют настройки сервера. */
+export const contractNotifyPrefs = mysqlTable("contract_notify_prefs", {
+  memberId: discordId("member_id").primaryKey(),
+  /** DM | CHANNEL | OFF */
+  delivery: varchar("delivery", { length: 16 }).notNull(),
+  /** Через запятую: submitted,approved,rejected */
+  events: varchar("events", { length: 64 }).notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// ---------------- Чёрный список (cogs/blacklist.py) ----------------
+// Запись ищется по статику и/или Discord ID. Вынесенные записи не удаляются: active = 0.
+
+export const blacklist = mysqlTable(
+  "blacklist",
+  {
+    id: id(),
+    static: varchar("static", { length: 64 }),
+    discordId: discordId("discord_id"),
+    reason: text("reason").notNull(),
+    evidence: text("evidence"),
+    active: int("active").notNull().default(1),
+    addedBy: discordId("added_by").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedBy: discordId("updated_by"),
+    updatedAt: text("updated_at"),
+    removedBy: discordId("removed_by"),
+    removedAt: text("removed_at"),
+    removeReason: text("remove_reason"),
+  },
+  (t) => [
+    index("idx_blacklist_discord").on(t.discordId, t.active),
+    index("idx_blacklist_static").on(t.static, t.active),
+  ],
+);
+
+// ---------------- Предложения (cogs/suggestions.py) ----------------
+
+export const suggestions = mysqlTable("suggestions", {
+  id: id(),
+  authorId: discordId("author_id").notNull(),
+  title: text("title").notNull(),
+  text: text("text").notNull(),
+  channelId: discordId("channel_id"),
+  messageId: discordId("message_id"),
+  /** OPEN | ACCEPTED | REJECTED */
+  status: varchar("status", { length: 16 }).notNull().default("OPEN"),
+  decidedBy: discordId("decided_by"),
+  decidedAt: text("decided_at"),
+  decisionComment: text("decision_comment"),
+  createdAt: text("created_at").notNull(),
+});
+
+/** Голоса анонимные: в сообщении видно только количество, кто как голосовал — только в базе. */
+export const suggestionVotes = mysqlTable(
+  "suggestion_votes",
+  {
+    suggestionId: int("suggestion_id").notNull(),
+    userId: discordId("user_id").notNull(),
+    /** 1 — за, -1 — против */
+    vote: int("vote").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.suggestionId, t.userId] }),
+    // Имя от MySQL.
+    foreignKey({
+      name: "suggestion_votes_ibfk_1",
+      columns: [t.suggestionId],
+      foreignColumns: [suggestions.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+// ---------------- Роли за реакцию (cogs/reactionroles.py) ----------------
+
+export const reactionRolePanels = mysqlTable(
+  "reaction_role_panels",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    description: text("description"),
+    /** BUTTONS | REACTIONS */
+    mode: varchar("mode", { length: 16 }).notNull().default("BUTTONS"),
+    /** Канал или публикация форума, где опубликована панель. */
+    channelId: discordId("channel_id"),
+    messageId: discordId("message_id"),
+    createdBy: discordId("created_by"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("idx_reaction_role_panels_message").on(t.messageId)],
+);
+
+export const reactionRoleItems = mysqlTable(
+  "reaction_role_items",
+  {
+    id: id(),
+    panelId: int("panel_id").notNull(),
+    roleId: discordId("role_id").notNull(),
+    emoji: text("emoji"),
+    label: text("label"),
+    position: int("position").notNull().default(0),
+  },
+  (t) => [
+    index("ix_reaction_role_items_panel_id").on(t.panelId),
+    unique("uq_reaction_role_items_panel_role").on(t.panelId, t.roleId),
+    // Имя от MySQL.
+    foreignKey({
+      name: "reaction_role_items_ibfk_1",
+      columns: [t.panelId],
+      foreignColumns: [reactionRolePanels.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+// ---------------- Игры (cogs/games.py) ----------------
+
+export const games = mysqlTable(
+  "games",
+  {
+    id: id(),
+    name: varchar("name", { length: 100 }).notNull(),
+    imageUrl: text("image_url"),
+    roleId: discordId("role_id"),
+    /** Куда публиковать по умолчанию: канал, форум или публикация форума. */
+    channelId: discordId("channel_id"),
+    createdAt: text("created_at").notNull(),
+  },
+  // Имя от MySQL: UniqueConstraint("name") без имени.
+  (t) => [unique("name").on(t.name)],
+);
+
+export const gameEvents = mysqlTable(
+  "game_events",
+  {
+    id: id(),
+    gameId: int("game_id"),
+    /** Снимок названия и картинки на момент анонса. */
+    gameName: text("game_name").notNull(),
+    imageUrl: text("image_url"),
+    roleId: discordId("role_id"),
+    authorId: discordId("author_id").notNull(),
+    channelId: discordId("channel_id").notNull(),
+    messageId: discordId("message_id"),
+    startsAt: varchar("starts_at", { length: 40 }).notNull(),
+    extra: text("extra"),
+    /** SCHEDULED | STARTED | CANCELLED | FINISHED (пост ждёт удаления) | DELETED (пост удалён) */
+    status: varchar("status", { length: 16 }).notNull().default("SCHEDULED"),
+    createdAt: text("created_at").notNull(),
+    /** Когда нажали «Завершить игру»: пост удаляется через 3 минуты. Миграция 0009. */
+    finishedAt: varchar("finished_at", { length: 40 }),
+    /** JSON-массив ID сообщений «начинается!»: удаляются вместе с постом. Миграция 0011. */
+    noticeIds: text("notice_ids"),
+  },
+  (t) => [
+    index("idx_game_events_status").on(t.status, t.startsAt),
+    // Имена от MySQL.
+    index("game_id").on(t.gameId),
+    foreignKey({ name: "game_events_ibfk_1", columns: [t.gameId], foreignColumns: [games.id] }).onDelete(
+      "set null",
+    ),
+  ],
+);
+
+export const gameParticipants = mysqlTable(
+  "game_participants",
+  {
+    eventId: int("event_id").notNull(),
+    userId: discordId("user_id").notNull(),
+    joinedAt: varchar("joined_at", { length: 40 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.userId] }),
+    // Имя от MySQL.
+    foreignKey({
+      name: "game_participants_ibfk_1",
+      columns: [t.eventId],
+      foreignColumns: [gameEvents.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+// ---------------- Задачи (cogs/tasks.py) ----------------
+
+export const tasks = mysqlTable(
+  "tasks",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    description: text("description"),
+    /** 1 — срочно, 2 — обычный, 3 — низкий */
+    priority: int("priority").notNull(),
+    authorId: discordId("author_id").notNull(),
+    /** Кому задача: роль (первая из выбранных) или конкретный человек. */
+    assigneeRoleId: discordId("assignee_role_id"),
+    assigneeUserId: discordId("assignee_user_id"),
+    /** Публикация форума задач. */
+    channelId: discordId("channel_id"),
+    messageId: discordId("message_id"),
+    /** OPEN | IN_PROGRESS | DONE */
+    status: varchar("status", { length: 16 }).notNull().default("OPEN"),
+    takenBy: discordId("taken_by"),
+    takenAt: varchar("taken_at", { length: 40 }),
+    completedAt: varchar("completed_at", { length: 40 }),
+    createdAt: varchar("created_at", { length: 40 }).notNull(),
+    /** JSON-массив ID всех выбранных ролей; у старых задач пусто. Миграция 0009. */
+    assigneeRoleIds: text("assignee_role_ids"),
+  },
+  (t) => [index("idx_tasks_taken_by").on(t.takenBy, t.takenAt), index("idx_tasks_status").on(t.status)],
+);
+
+// ---------------- Заявки на смену ника или фракции (cogs/changerequests.py) ----------------
+
+export const changeRequests = mysqlTable(
+  "change_requests",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    /** nick | faction */
+    kind: varchar("kind", { length: 16 }).notNull(),
+    oldValue: text("old_value"),
+    newValue: text("new_value").notNull(),
+    reason: text("reason"),
+    /** PENDING | APPROVED | REJECTED */
+    status: varchar("status", { length: 16 }).notNull().default("PENDING"),
+    /** Сообщение заявки в канале руководства. */
+    channelId: discordId("channel_id"),
+    messageId: discordId("message_id"),
+    reviewedBy: discordId("reviewed_by"),
+    reviewComment: text("review_comment"),
+    reviewedAt: varchar("reviewed_at", { length: 40 }),
+    createdAt: varchar("created_at", { length: 40 }).notNull(),
+  },
+  (t) => [index("idx_change_requests_user").on(t.userId, t.kind, t.status)],
+);
