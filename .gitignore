@@ -1,17 +1,43 @@
+# Зависимости и сборка
 node_modules/
 dist/
+out/
+.next/
+next-env.d.ts
 .turbo/
 coverage/
 *.tsbuildinfo
+.eslintcache
+*.tgz
 
+# Секреты: токены, пароли, ключи
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
+# Данные: локальные базы, дампы MySQL (шаг 0) и бэкапы (в них данные участников)
 *.db
 *.db-journal
-*.log
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sql
+*.sql.gz
+*.gz
+backups/
+dumps/
 
+# Логи
+*.log
+logs/
+
+# Локальные настройки Claude Code (общий .claude/settings.json коммитится)
+.claude/settings.local.json
+
+# ОС и редакторы
 .DS_Store
 Thumbs.db
 .idea/
