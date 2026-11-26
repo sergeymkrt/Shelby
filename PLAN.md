@@ -79,7 +79,7 @@ shelby/
 - [x] `packages/config`: базовый `tsconfig`, eslint, prettier.
 - [x] Пустые пакеты `packages/db`, `packages/core`, `packages/discord` и приложение `apps/bot-shelby` (запускается и пишет в лог «ready»).
 - [x] Тесты: **Vitest**.
-- [x] Деплой на Railway без Dockerfile (Railpack сам собирает pnpm-монорепозиторий). У сервиса бота: Build command `pnpm turbo build --filter=bot-shelby`, Start command `pnpm --filter bot-shelby start`, Watch paths `apps/bot-shelby/**` и `packages/**`. Настройки можно хранить в `railway.json` в папке приложения. Dockerfile нужен, только если не соберётся нативный модуль `better-sqlite3` (шаг 5, бэкап); тогда без инструкции `VOLUME`: Railway её отклоняет.
+- [x] Деплой на Railway без Dockerfile (Railpack сам собирает pnpm-монорепозиторий). У сервиса бота: Build command `pnpm turbo build --filter=bot-shelby`, Start command `pnpm --filter bot-shelby start`, Watch paths `apps/bot-shelby/**`, `packages/**` и `pnpm-lock.yaml`. Настройки задаются в интерфейсе Railway (`railway.json` не используем). Dockerfile нужен, только если не соберётся нативный модуль `better-sqlite3` (шаг 5, бэкап); тогда без инструкции `VOLUME`: Railway её отклоняет.
 - [x] `.env.example` с теми же переменными, что у старого бота.
 - [x] `CLAUDE.md` в корне: структура, команды, ссылка на этот план и на `design/`.
 

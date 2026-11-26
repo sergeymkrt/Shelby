@@ -37,4 +37,8 @@ pnpm --filter bot-shelby dev     # бот с перезапуском, чита�
 
 ## Деплой
 
-Railway, без Dockerfile (Railpack). Настройки сервиса бота — `apps/bot-shelby/railway.json`: сборка `pnpm turbo build --filter=bot-shelby`, запуск `pnpm --filter bot-shelby start`, один экземпляр. В настройках сервиса путь к конфигу: `/apps/bot-shelby/railway.json`, корень — корень репозитория.
+Railway, без Dockerfile (Railpack). Настройки сервиса бота задаются в интерфейсе Railway, корень — корень репозитория:
+
+- Build command: `pnpm turbo build --filter=bot-shelby`
+- Start command: `pnpm --filter bot-shelby start`
+- Watch paths: `apps/bot-shelby/**`, `packages/**`, `pnpm-lock.yaml` — иначе бот пересобирается при любом изменении в репозитории.
