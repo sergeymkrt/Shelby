@@ -21,6 +21,7 @@ from utils.message_json import export_messages, parse_messages  # noqa: E402
 from utils.wordfilter import find_match, parse_words  # noqa: E402
 from utils.wordfilter import normalize as wf_normalize  # noqa: E402
 from cogs.messagelog import _quote  # noqa: E402
+from utils.nickname import generate_nickname  # noqa: E402
 from utils.validators import (  # noqa: E402
     normalize_log_category,
     parse_age,
@@ -196,7 +197,23 @@ WORD_TEXTS = [
     "под_спам кот_ кот2 2кот кот²",
     "плохое слово и плохое　слово",
 ]
-QUOTES = [None, "", "текст", "a```b```c", "я" * 1000, "я" * 1001, "🙂" * 1001]
+NICKS = [
+    ("Atario Shelby", "Трофим Иванович"),
+    ("  Atario   Shelby  ", "  Трофим  "),
+    (None, "Трофим"),
+    ("Atario", None),
+    ("", "   "),
+    (None, None),
+    ("Очень Длинный Игровой Ник Персонажа", "Александр"),
+    ("Длинный ник ровно на двадцать", "Константин"),
+    ("A" * 40, "Б"),
+    ("Ник с пробелом в конце обрезки ", "Ян"),
+    ("🙂" * 30, "Ёж"),
+    ("x" * 29, "Иван"),
+    ("Mr Long Name With Spaces Here X", "Анна"),
+]
+
+QUOTES = [None,"", "текст", "a```b```c", "я" * 1000, "я" * 1001, "🙂" * 1001]
 
 STRIPS = ["\x1c 18 \x85", "\ufeff x \ufeff", "\u3000Ж\u2003", "\t\n a \r\x0b\x0c"]
 
@@ -271,6 +288,7 @@ def main():
         ],
         "wf_normalize": [{"text": t, "result": wf_normalize(t)} for t in [*WORD_TEXTS, "ΌΣΟΣ ΣΑ", "İstanbul ǅ ﬃ ẞ"]],
         "quote": [{"text": t, "result": _quote(t)} for t in QUOTES],
+        "generate_nickname": [{"game": g, "name": n, "result": generate_nickname(g, n)} for g, n in NICKS],
         "format_duration": [{"seconds": s, "result": format_duration(s)} for s in SECONDS],
     }
     # ensure_ascii: в образцах есть одиночные суррогаты, их нельзя записать в UTF-8.

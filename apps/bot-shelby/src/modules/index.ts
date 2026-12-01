@@ -12,6 +12,7 @@ import { autorolesModule } from "./autoroles";
 import { coreModule } from "./core";
 import { messagelogModule } from "./messagelog";
 import { newsModule } from "./news";
+import { nicknamesModule } from "./nicknames";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
 import { wordfilterModule } from "./wordfilter";
@@ -19,6 +20,7 @@ import { wordfilterModule } from "./wordfilter";
 export const MODULES: Module[] = [
   coreModule,
   rulesModule,
+  nicknamesModule,
   auditModule,
   autorolesModule,
   newsModule,

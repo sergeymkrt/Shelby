@@ -16,7 +16,8 @@ export function commandPayload(command: SlashCommand) {
         type: ApplicationCommandOptionType.Subcommand,
         name: sub.name,
         description: sub.description,
-        options: sub.options ?? [],
+        // disnake не пишет пустой options у подкоманды (а у команды верхнего уровня пишет).
+        ...(sub.options?.length ? { options: sub.options } : {}),
       }))
     : (command.options ?? []);
   return {

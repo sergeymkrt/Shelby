@@ -8,6 +8,8 @@ import { CATEGORY_ALIASES, LOG_CATEGORIES, LOG_DEFAULT_KEY } from "./config";
 // Пробельные символы для Python str.strip()/split(): не совпадают с trim() в JS (\x1c–\x1f и \x85 — да, \uFEFF — нет).
 const PY_SPACE =
   "\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000";
+/** Python str.split() без аргументов: разделитель — подряд идущие пробельные символы. */
+export const PY_SPLIT = new RegExp(`[${PY_SPACE}]+`);
 const PY_STRIP = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "g");
 
 /** Python str.strip() без аргументов. */

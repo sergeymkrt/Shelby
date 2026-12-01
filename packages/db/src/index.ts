@@ -14,3 +14,4 @@ export * from "./repos/maintenance";
  * и предупреждает, если старый бот успел поменять схему.
  */
 export const EXPECTED_ALEMBIC_REVISION = "0012_bp_help";
+export * from "./repos/nicknames";

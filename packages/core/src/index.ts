@@ -8,3 +8,4 @@ export * from "./console";
 export * from "./pyloads";
 export * from "./message-json";
 export * from "./casefold";
+export * from "./nickname";

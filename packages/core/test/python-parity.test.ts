@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type fixtureData from "./fixtures/python-parity.json";
 import { formatDuration, formatSize } from "../src/format";
+import { generateNickname } from "../src/nickname";
 import { exportMessages, MessageJsonError, parseMessages } from "../src/message-json";
 import { dumpsPy, parseJson, pyStr } from "../src/pyjson";
 import { PyJsonError, pyLoads } from "../src/pyloads";
@@ -115,5 +116,9 @@ describe(`совпадение с Python (${fixtures.source})`, () => {
 
   it.each(fixtures.format_duration)("format_duration(%j)", ({ seconds, result }) => {
     expect(formatDuration(seconds)).toBe(result);
+  });
+
+  it.each(fixtures.generate_nickname)("generate_nickname(%j)", ({ game, name, result }) => {
+    expect(generateNickname(game, name)).toBe(result);
   });
 });
