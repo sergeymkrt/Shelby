@@ -1,6 +1,6 @@
 /**
- * Схема базы бота семьи. Повторяет один в один `D:\medicine-bot\database\schema.py`
- * и её состояние после миграций Alembic до `0011_game_notices` (MySQL).
+ * Схема базы бота семьи. Повторяет один в один `database/schema.py` старого бота (`D:\Development\Personal\medicine-bot`)
+ * и её состояние после миграций Alembic до `0012_bp_help` (MySQL).
  *
  * Правила (PLAN.md, контракт совместимости):
  * - До переключения на нового бота схему не меняем: `drizzle-kit push` и `migrate` не запускать.
@@ -558,6 +558,29 @@ export const tasks = mysqlTable(
     assigneeRoleIds: text("assignee_role_ids"),
   },
   (t) => [index("idx_tasks_taken_by").on(t.takenBy, t.takenAt), index("idx_tasks_status").on(t.status)],
+);
+
+// ---------------- Помощь с заданиями БП (cogs/bphelp.py) ----------------
+
+export const bpHelpTickets = mysqlTable(
+  "bp_help_tickets",
+  {
+    id: id(),
+    authorId: discordId("author_id").notNull(),
+    /** Какое задание. */
+    title: text("title").notNull(),
+    /** Что не получается. */
+    description: text("description"),
+    /** Публикация в форуме помощи. */
+    channelId: discordId("channel_id"),
+    messageId: discordId("message_id"),
+    /** OPEN | CLOSED */
+    status: varchar("status", { length: 16 }).notNull().default("OPEN"),
+    closedBy: discordId("closed_by"),
+    closedAt: varchar("closed_at", { length: 40 }),
+    createdAt: varchar("created_at", { length: 40 }).notNull(),
+  },
+  (t) => [index("idx_bp_help_channel").on(t.channelId), index("idx_bp_help_created").on(t.createdAt)],
 );
 
 // ---------------- Заявки на смену ника или фракции (cogs/changerequests.py) ----------------
