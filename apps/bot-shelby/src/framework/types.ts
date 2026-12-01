@@ -12,6 +12,7 @@ import type {
   ChatInputCommandInteraction,
   Client,
   ClientEvents,
+  GatewayDispatchPayload,
   MessageComponentInteraction,
   ModalSubmitInteraction,
 } from "discord.js";
@@ -73,20 +74,23 @@ export interface SlashCommand {
   onError?: (ctx: BotContext, interaction: ChatInputCommandInteraction, error: unknown) => Promise<boolean>;
 }
 
+/** События клиента и сырое событие шлюза (raw: в типах ClientEvents его нет). */
+export type BotEvents = ClientEvents & { raw: [packet: GatewayDispatchPayload, shardId: number] };
+
 /**
  * Слушатель события. `name` — имя события в disnake (on_member_join): оно попадает в текст ошибки
  * «Событие on_member_join», как у старого бота.
  */
-export interface EventListener<K extends keyof ClientEvents = keyof ClientEvents> {
+export interface EventListener<K extends keyof BotEvents = keyof BotEvents> {
   event: K;
   name: string;
-  run: (ctx: BotContext, ...args: ClientEvents[K]) => Promise<void>;
+  run: (ctx: BotContext, ...args: BotEvents[K]) => Promise<void>;
 }
 
-export function on<K extends keyof ClientEvents>(
+export function on<K extends keyof BotEvents>(
   event: K,
   name: string,
-  run: (ctx: BotContext, ...args: ClientEvents[K]) => Promise<void>,
+  run: (ctx: BotContext, ...args: BotEvents[K]) => Promise<void>,
 ): EventListener {
   return { event, name, run } as unknown as EventListener;
 }

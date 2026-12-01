@@ -20,6 +20,7 @@ import {
   IntentsBitField,
   Options,
   Partials,
+  type ClientEvents,
   type Interaction,
 } from "discord.js";
 import { MAX_CACHED_MESSAGES, type Config } from "../config";
@@ -85,6 +86,9 @@ export function createBot(config: Config, modules: Module[]): Bot {
     commands: () => router.allCommands(),
   };
 
+  // Слушатели on_ready модулей: вызываются после загрузки участников сервера, как в disnake.
+  const readyListeners: { name: string; run: () => Promise<void> }[] = [];
+
   async function loadModules(): Promise<void> {
     for (const module of modules) {
       try {
@@ -95,7 +99,14 @@ export function createBot(config: Config, modules: Module[]): Bot {
         for (const listener of module.commandListeners ?? [])
           router.onSlashCommand("on_slash_command", listener);
         for (const listener of module.events ?? []) {
-          client.on(listener.event, (...args: unknown[]) => {
+          if (listener.event === Events.ClientReady) {
+            readyListeners.push({
+              name: listener.name,
+              run: () => (listener.run as (c: BotContext) => Promise<void>)(ctx),
+            });
+            continue;
+          }
+          client.on(listener.event as keyof ClientEvents, (...args: unknown[]) => {
             (listener.run as (c: BotContext, ...a: unknown[]) => Promise<void>)(ctx, ...args).catch((error) =>
               reportEventError(ctx, listener.name, error),
             );
@@ -118,7 +129,22 @@ export function createBot(config: Config, modules: Module[]): Bot {
     log.info(
       `Вошёл как ${ready.user.tag} (ID ${ready.user.id}), сервер ${config.serverId}, владелец ${config.ownerId}`,
     );
+    // disnake с интентом участников загружает всех участников до on_ready (chunk_guilds_at_startup):
+    // без этого нет «до» в on_member_update и пустые списки ролей.
+    const guild = ready.guilds.cache.get(config.serverId);
+    if (guild) {
+      try {
+        await guild.members.fetch();
+      } catch (error) {
+        log.error("Не удалось загрузить участников сервера", error);
+      }
+    } else {
+      log.warn(`Сервер ${config.serverId} не найден среди серверов бота`);
+    }
     await syncCommands(ctx);
+    for (const listener of readyListeners) {
+      listener.run().catch((error) => reportEventError(ctx, listener.name, error));
+    }
     for (const loop of ctx.loops) loop.start(ctx);
   });
 

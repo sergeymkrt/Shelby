@@ -7,9 +7,22 @@
  * games, tasks, birthdays, bphelp, departures, backup, messagelog, wordfilter, say, roster, casefiles.
  */
 import type { Module } from "../framework/types";
+import { auditModule } from "./audit";
+import { autorolesModule } from "./autoroles";
 import { coreModule } from "./core";
+import { messagelogModule } from "./messagelog";
 import { newsModule } from "./news";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
+import { wordfilterModule } from "./wordfilter";
 
-export const MODULES: Module[] = [coreModule, rulesModule, newsModule, sayModule];
+export const MODULES: Module[] = [
+  coreModule,
+  rulesModule,
+  auditModule,
+  autorolesModule,
+  newsModule,
+  messagelogModule,
+  wordfilterModule,
+  sayModule,
+];

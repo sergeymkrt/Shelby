@@ -18,6 +18,9 @@ sys.path.insert(0, ".")
 from cogs.core import format_duration  # noqa: E402
 from utils.backup import format_size  # noqa: E402
 from utils.message_json import export_messages, parse_messages  # noqa: E402
+from utils.wordfilter import find_match, parse_words  # noqa: E402
+from utils.wordfilter import normalize as wf_normalize  # noqa: E402
+from cogs.messagelog import _quote  # noqa: E402
 from utils.validators import (  # noqa: E402
     normalize_log_category,
     parse_age,
@@ -170,6 +173,31 @@ BAD_MESSAGES = [
     '{"content": "x"',
 ]
 
+WORD_LISTS = [
+    "Спам*\nплохое   слово, ЁЛКА;спам*\n\n*",
+    "кот\nспам*",
+    "плохое слово\nёлка",
+    "STRASSE\nσοφος*\nﬁle",
+    "a.b\n(x)*\nc+d\n[re]\n\\w",
+    "  ,;,  \n" + "слово" * 20,
+    ",".join(f"w{i}" for i in range(310)),
+]
+WORD_TEXTS = [
+    "Это КОТ!",
+    "котлета",
+    "спамеры тут",
+    "антиспам",
+    "очень плохое  слово",
+    "ёлка.",
+    "",
+    "Große Straße und ΣΟΦΟΣ",
+    "file и ﬁle",
+    "x a.b y (x)yz c+d [re] \\w",
+    "под_спам кот_ кот2 2кот кот²",
+    "плохое слово и плохое　слово",
+]
+QUOTES = [None, "", "текст", "a```b```c", "я" * 1000, "я" * 1001, "🙂" * 1001]
+
 STRIPS = ["\x1c 18 \x85", "\ufeff x \ufeff", "\u3000Ж\u2003", "\t\n a \r\x0b\x0c"]
 
 
@@ -235,6 +263,14 @@ def main():
         "parse_messages": [parse_case(t) for t in GOOD_MESSAGES + BAD_MESSAGES],
         "strip": [{"text": t, "result": t.strip()} for t in STRIPS],
         "parse_age_extra": [{"text": t, "result": list(parse_age(t))} for t in STRIPS + ["\x1c18"]],
+        "parse_words": [{"text": t, "result": parse_words(t)} for t in WORD_LISTS],
+        "find_match": [
+            {"words": parse_words(w), "text": t, "result": find_match(t, parse_words(w))}
+            for w in WORD_LISTS[:5]
+            for t in WORD_TEXTS
+        ],
+        "wf_normalize": [{"text": t, "result": wf_normalize(t)} for t in [*WORD_TEXTS, "ΌΣΟΣ ΣΑ", "İstanbul ǅ ﬃ ẞ"]],
+        "quote": [{"text": t, "result": _quote(t)} for t in QUOTES],
         "format_duration": [{"seconds": s, "result": format_duration(s)} for s in SECONDS],
     }
     # ensure_ascii: в образцах есть одиночные суррогаты, их нельзя записать в UTF-8.
