@@ -1,44 +1,42 @@
-import { Client, Events, GatewayIntentBits, IntentsBitField, Options, Partials } from "discord.js";
-import { loadConfig, MAX_CACHED_MESSAGES } from "./config";
+/** Точка входа бота семьи Shelby: node dist/index.js (переменные — как у старого бота, см. .env.example). */
+import { createConsoleLog } from "@shelby/core";
+import { loadConfig } from "./config";
+import { createBot } from "./framework/bot";
+import { MODULES } from "./modules";
+
+const log = createConsoleLog("shelby");
 
 const config = loadConfig();
 if (!config.botToken) {
-  console.error("BOT_TOKEN не задан: укажи его в переменных окружения или в apps/bot-shelby/.env");
+  log.error("BOT_TOKEN не найден. Заполни apps/bot-shelby/.env или задай переменную окружения BOT_TOKEN");
   process.exit(1);
 }
 
-// Как у старого бота: все непривилегированные интенты (disnake Intents.default())
-// плюс участники и текст сообщений. Presence старый бот не включал.
-const allIntents = Object.values(GatewayIntentBits).filter(
-  (bit): bit is GatewayIntentBits => typeof bit === "number",
-);
-const intents = new IntentsBitField(allIntents).remove(GatewayIntentBits.GuildPresences);
-
-const client = new Client({
-  intents,
-  partials: [Partials.Message, Partials.Channel, Partials.Reaction, Partials.GuildMember, Partials.User],
-  makeCache: Options.cacheWithLimits({
-    ...Options.DefaultMakeCacheSettings,
-    MessageManager: MAX_CACHED_MESSAGES,
-  }),
-});
-
-client.once(Events.ClientReady, (ready) => {
-  const guild = ready.guilds.cache.get(config.serverId);
-  console.log(
-    `ready: ${ready.user.tag}, сервер ${guild ? `«${guild.name}»` : `${config.serverId} не найден среди серверов бота`}`,
-  );
-});
+let bot: ReturnType<typeof createBot>;
+try {
+  bot = createBot(config, MODULES);
+} catch (error) {
+  log.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
 
 let stopping = false;
 async function shutdown(signal: string) {
   if (stopping) return;
   stopping = true;
-  console.log(`${signal}: останавливаюсь`);
-  await client.destroy();
-  process.exit(0);
+  log.info(`${signal}: бот останавливается`);
+  try {
+    await bot.stop();
+  } finally {
+    process.exit(0);
+  }
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
-await client.login(config.botToken);
+try {
+  await bot.start();
+} catch (error) {
+  log.error("Бот не запустился", error);
+  process.exit(1);
+}

@@ -5,3 +5,12 @@ export { discordId } from "./columns";
 export { createDatabase, type Database, type Db, type WaitReadyOptions } from "./client";
 export { nowIso, upsertSet } from "./helpers";
 export { parseDatabaseUrl, redactDatabaseUrl } from "./url";
+export * from "./repos/settings";
+export * from "./repos/logs";
+export * from "./repos/maintenance";
+
+/**
+ * Миграция Alembic старого бота, под которую написана schema.ts. Бот при старте сверяет её с alembic_version
+ * и предупреждает, если старый бот успел поменять схему.
+ */
+export const EXPECTED_ALEMBIC_REVISION = "0012_bp_help";

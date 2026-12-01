@@ -14,7 +14,15 @@
 - `packages/config` — общие tsconfig, ESLint (flat config), Prettier.
 - `design/` — дизайн-система Shelby (`design/design-system/project/`: README, tokens.json) и макеты.
 
-Внутренние пакеты `@shelby/*` экспортируют исходники `.ts` без сборки. Приложения собирают их в свой бандл (бот — tsup с `noExternal: [/^@shelby\//]`).
+Бот устроен так (`apps/bot-shelby/src`):
+
+- `framework/` — каркас вместо disnake: модуль = ког старого бота (`Module`: команды, слушатели событий, обработчики кнопок и форм, планировщики), маршрутизатор interaction'ов, ошибки как `BaseView` и `on_slash_command_error`, регистрация guild-команд.
+- `modules/` — модули по одному на ког; список и порядок — `modules/index.ts`.
+- Общее: `@shelby/core` (конфиг и ключи настроек, сгенерированные из старого бота, валидаторы, JSON в формате Python, S3 — `@shelby/core/storage`), `@shelby/db` (схема, настройки, логи), `@shelby/discord` (эмбеды, права, логгер).
+
+Совместимость проверяется тестами против старого бота: `apps/bot-shelby/test/fixtures/old-commands.json` (JSON регистрации команд из disnake) и `packages/core/test/fixtures/python-parity.json` (ответы функций старого бота, генератор — `tools/parity/python_fixtures.py`). Когда старый бот меняется, образцы пересобираются из его свежего коммита.
+
+Внутренние пакеты `@shelby/*` экспортируют исходники `.ts` без сборки. Приложения собирают их в свой бандл (бот — tsup с `noExternal: [/^@shelby\//]`), а сторонние библиотеки остаются внешними: всё, что нужно во время работы, должно быть в `dependencies` самого приложения.
 
 ## Команды
 
@@ -34,6 +42,8 @@ pnpm --filter @shelby/db check-schema   # сверить схему Drizzle с �
 
 - TypeScript закреплён на 6.0: typescript-eslint пока не поддерживает 7.
 - Discord ID хранить строками (BIGINT в базе), не number.
+- Значения `settings` и `logs.metadata` — JSON в формате Python: читать `parseJson`, писать `dumpsPy` (`@shelby/core`), не `JSON.parse`/`JSON.stringify` — иначе испортятся 19-значные ID.
+- Тексты, подписи, `custom_id` и имена команд переносить из старого бота дословно; что именно — `docs/bot-parity.md`.
 - До переключения (шаг 7 плана) не менять схему базы и не запускать `drizzle-kit push`/`migrate`.
 - `.env` не читать, не выводить и не коммитить. В старом боте тоже.
 

@@ -8,5 +8,8 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   // Внутренние пакеты экспортируют исходники TypeScript: собираем их в бандл бота.
+  // Сторонние библиотеки остаются внешними (CommonJS-пакеты вроде mysql2 не работают внутри ESM-бандла),
+  // поэтому всё, что они используют во время работы, должно быть в dependencies бота.
   noExternal: [/^@shelby\//],
+  skipNodeModulesBundle: true,
 });

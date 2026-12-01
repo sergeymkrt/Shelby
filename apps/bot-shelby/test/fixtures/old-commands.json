@@ -1,0 +1,1092 @@
+{
+  "source": "medicine-bot 0290381, disnake 2.12.2: bot.slash_commands[*].body.to_dict()",
+  "commands": [
+    {
+      "type": 1,
+      "name": "rct_stats",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Статистика рекрутёров: принятые, отказы и причины отказов",
+      "options": [
+        {
+          "name": "рекрутёр",
+          "description": "Чья статистика (по умолчанию: руководству — все, рекрутёру — своя)",
+          "type": 6
+        },
+        {
+          "name": "период",
+          "description": "За какой срок",
+          "type": 3,
+          "choices": [
+            {
+              "name": "Всё время",
+              "value": "all"
+            },
+            {
+              "name": "7 дней",
+              "value": "7"
+            },
+            {
+              "name": "30 дней",
+              "value": "30"
+            },
+            {
+              "name": "90 дней",
+              "value": "90"
+            }
+          ]
+        },
+        {
+          "name": "с",
+          "description": "С даты ДД.ММ.ГГГГ (важнее периода)",
+          "type": 3,
+          "max_length": 10
+        },
+        {
+          "name": "по",
+          "description": "По дату ДД.ММ.ГГГГ включительно (важнее периода)",
+          "type": 3,
+          "max_length": 10
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "say",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Отправить сообщение от лица бота сюда (JSON Discohook)",
+      "options": [
+        {
+          "name": "json",
+          "description": "JSON сообщения (пусто — откроется форма)",
+          "type": 3,
+          "max_length": 6000
+        },
+        {
+          "name": "файл",
+          "description": "Или .json-файл с сообщением",
+          "type": 11
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "stats",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Статистика задач за 30 дней по исполнителям",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "аптайм",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Сколько времени работает бот",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "баллы",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Внутренние баллы участников",
+      "options": [
+        {
+          "name": "смотреть",
+          "description": "Посмотреть баллы",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Чьи баллы (по умолчанию твои)",
+              "type": 6
+            }
+          ]
+        },
+        {
+          "name": "выдать",
+          "description": "Выдать баллы",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            },
+            {
+              "name": "количество",
+              "description": "Количество баллов",
+              "type": 4,
+              "required": true,
+              "min_value": 1
+            },
+            {
+              "name": "причина",
+              "description": "Причина",
+              "type": 3,
+              "required": true,
+              "max_length": 500
+            }
+          ]
+        },
+        {
+          "name": "снять",
+          "description": "Снять баллы",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            },
+            {
+              "name": "количество",
+              "description": "Количество баллов",
+              "type": 4,
+              "required": true,
+              "min_value": 1
+            },
+            {
+              "name": "причина",
+              "description": "Причина",
+              "type": 3,
+              "required": true,
+              "max_length": 500
+            }
+          ]
+        },
+        {
+          "name": "установить",
+          "description": "Установить баланс баллов",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            },
+            {
+              "name": "количество",
+              "description": "Новый баланс",
+              "type": 4,
+              "required": true,
+              "min_value": 0
+            },
+            {
+              "name": "причина",
+              "description": "Причина",
+              "type": 3,
+              "required": true,
+              "max_length": 500
+            }
+          ]
+        },
+        {
+          "name": "история",
+          "description": "История баллов",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "бан",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Забанить участника",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        },
+        {
+          "name": "причина",
+          "description": "Причина",
+          "type": 3,
+          "required": true,
+          "max_length": 500
+        },
+        {
+          "name": "удалить-дней",
+          "description": "Удалить сообщения за N дней (0–7)",
+          "type": 4,
+          "min_value": 0,
+          "max_value": 7
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "бот",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Состояние бота: связь, база, модули, версии",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "бэкап",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Бэкапы базы в бакете: список, скачать, сделать сейчас",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "выговор",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Выдать выговор",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        },
+        {
+          "name": "причина",
+          "description": "Причина",
+          "type": 3,
+          "required": true,
+          "max_length": 500
+        },
+        {
+          "name": "срок",
+          "description": "Через сколько снимется: 1 сек, 2 мин, 3 ч, 4 д, 5 н (пусто — бессрочно)",
+          "type": 3
+        },
+        {
+          "name": "доказательства",
+          "description": "Ссылки на скриншоты или видео",
+          "type": 3,
+          "max_length": 500
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "выговоры",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Активные выговоры: участника или всех",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Чьи выговоры (пусто — все активные)",
+          "type": 6
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "дело",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Показать личное дело участника",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "дело-изменить",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Изменить данные личного дела",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "задача-удалить",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Удалить задачу вместе с публикацией в форуме",
+      "options": [
+        {
+          "name": "номер",
+          "description": "Номер задачи: в подвале публикации «Задача #…»",
+          "type": 4,
+          "required": true,
+          "min_value": 1
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "заметка-добавить",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Добавить заметку в личное дело",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        },
+        {
+          "name": "текст",
+          "description": "Текст заметки",
+          "type": 3,
+          "required": true,
+          "max_length": 1000
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "заметки",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Показать заметки личного дела",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "заявка-перехватить",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Перехватить заявку на верификацию, даже если тебя нет в её ветке",
+      "options": [
+        {
+          "name": "заявка",
+          "description": "Открытая заявка",
+          "type": 3,
+          "required": true,
+          "autocomplete": true
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "игра",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Анонс игры: панель с записью и тег участников в назначенное время",
+      "options": [
+        {
+          "name": "игра",
+          "description": "Какая игра",
+          "type": 3,
+          "required": true,
+          "autocomplete": true
+        },
+        {
+          "name": "время",
+          "description": "Время начала по Москве: 17:00 или 18.11 17:00",
+          "type": 3,
+          "required": true
+        },
+        {
+          "name": "дополнительно",
+          "description": "Ссылки на паки, моды и т. п.",
+          "type": 3,
+          "max_length": 1000
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "игры",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Настройки игр для /игра: название, картинка, роль, канал",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "история-дела",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Показать историю изменений личного дела",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "кик",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Кикнуть участника",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        },
+        {
+          "name": "причина",
+          "description": "Причина",
+          "type": 3,
+          "required": true,
+          "max_length": 500
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "контракты",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Контракты: отчёты, выплаты, настройки",
+      "options": [
+        {
+          "name": "управление",
+          "description": "Панель: каталог, выплаты, панели подачи, очистка и настройки",
+          "type": 1
+        },
+        {
+          "name": "статистика",
+          "description": "Статистика по одобренным отчётам",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "По умолчанию — ты",
+              "type": 6
+            },
+            {
+              "name": "период",
+              "description": "Период",
+              "type": 3,
+              "choices": [
+                {
+                  "name": "За сутки",
+                  "value": "day"
+                },
+                {
+                  "name": "За неделю",
+                  "value": "week"
+                },
+                {
+                  "name": "За 30 дней",
+                  "value": "month"
+                },
+                {
+                  "name": "За всё время",
+                  "value": "all"
+                }
+              ]
+            },
+            {
+              "name": "с",
+              "description": "С даты (ДД.ММ.ГГГГ)",
+              "type": 3,
+              "max_length": 10
+            },
+            {
+              "name": "по",
+              "description": "По дату включительно (ДД.ММ.ГГГГ)",
+              "type": 3,
+              "max_length": 10
+            },
+            {
+              "name": "категория",
+              "description": "Категория",
+              "type": 4,
+              "autocomplete": true
+            }
+          ]
+        },
+        {
+          "name": "топ",
+          "description": "Топ участников по одобренным отчётам",
+          "type": 1,
+          "options": [
+            {
+              "name": "период",
+              "description": "Период",
+              "type": 3,
+              "choices": [
+                {
+                  "name": "За сутки",
+                  "value": "day"
+                },
+                {
+                  "name": "За неделю",
+                  "value": "week"
+                },
+                {
+                  "name": "За 30 дней",
+                  "value": "month"
+                },
+                {
+                  "name": "За всё время",
+                  "value": "all"
+                }
+              ]
+            },
+            {
+              "name": "с",
+              "description": "С даты (ДД.ММ.ГГГГ)",
+              "type": 3,
+              "max_length": 10
+            },
+            {
+              "name": "по",
+              "description": "По дату включительно (ДД.ММ.ГГГГ)",
+              "type": 3,
+              "max_length": 10
+            },
+            {
+              "name": "категория",
+              "description": "Категория",
+              "type": 4,
+              "autocomplete": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "мут",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Выдать мут (таймаут)",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        },
+        {
+          "name": "длительность",
+          "description": "Например: 10m, 1h, 1d, 10мин, 1час (до 28 дней)",
+          "type": 3,
+          "required": true
+        },
+        {
+          "name": "причина",
+          "description": "Причина",
+          "type": 3,
+          "max_length": 500
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "настройки",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Панель управления ботом Shelby",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "ник",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Управление никами",
+      "options": [
+        {
+          "name": "обновить",
+          "description": "Обновить ник по данным личного дела",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "установить",
+          "description": "Вручную установить ник и добавить исключение",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            },
+            {
+              "name": "ник",
+              "description": "Новый ник",
+              "type": 3,
+              "required": true,
+              "max_length": 32
+            },
+            {
+              "name": "причина",
+              "description": "Причина",
+              "type": 3,
+              "max_length": 500
+            }
+          ]
+        },
+        {
+          "name": "исключить",
+          "description": "Добавить исключение для ника",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            },
+            {
+              "name": "ник",
+              "description": "Разрешённый ник (по умолчанию текущий)",
+              "type": 3,
+              "max_length": 32
+            },
+            {
+              "name": "причина",
+              "description": "Причина",
+              "type": 3,
+              "max_length": 500
+            }
+          ]
+        },
+        {
+          "name": "снять-исключение",
+          "description": "Снять исключение ника",
+          "type": 1,
+          "options": [
+            {
+              "name": "участник",
+              "description": "Участник",
+              "type": 6,
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "исключения",
+          "description": "Список исключений ника",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "новость",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Опубликовать новость от лица бота с упоминанием семьи",
+      "options": [
+        {
+          "name": "канал",
+          "description": "Куда отправить (по умолчанию канал новостей из настроек)",
+          "type": 7,
+          "channel_types": [5, 0]
+        },
+        {
+          "name": "пинг",
+          "description": "Упомянуть семейную роль",
+          "type": 5
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "панель-заявок",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Выложить панель подачи заявки",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "панель-правил",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Выложить панель правил в текущий канал",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "пинг",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Проверить задержку бота",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "помощь",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Список основных команд",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "правила",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Показать правила семьи Shelby",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "правила-загрузить",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Загрузить правила из JSON-файла (формат Discohook)",
+      "options": [
+        {
+          "name": "файл",
+          "description": "Файл .json с сообщением или списком сообщений",
+          "type": 11,
+          "required": true
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "разбан",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Разбанить по ID",
+      "options": [
+        {
+          "name": "id",
+          "description": "ID пользователя или упоминание",
+          "type": 3,
+          "required": true
+        },
+        {
+          "name": "причина",
+          "description": "Причина",
+          "type": 3,
+          "max_length": 500
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "размут",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Снять таймаут",
+      "options": [
+        {
+          "name": "участник",
+          "description": "Участник",
+          "type": 6,
+          "required": true
+        },
+        {
+          "name": "причина",
+          "description": "Причина",
+          "type": 3,
+          "max_length": 500
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "роли-за-реакцию",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Панели, где участники сами берут роли",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "сервер",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": [0],
+      "description": "Информация о сервере",
+      "options": []
+    },
+    {
+      "type": 1,
+      "name": "снять-выговор",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Снять выговор по ID",
+      "options": [
+        {
+          "name": "id",
+          "description": "Номер выговора из /выговоры",
+          "type": 4,
+          "required": true,
+          "min_value": 1
+        },
+        {
+          "name": "причина",
+          "description": "Причина",
+          "type": 3,
+          "max_length": 500
+        }
+      ]
+    },
+    {
+      "type": 1,
+      "name": "чс",
+      "default_member_permissions": null,
+      "default_permission": true,
+      "nsfw": false,
+      "integration_types": [0],
+      "contexts": null,
+      "dm_permission": true,
+      "description": "Чёрный список семьи",
+      "options": [
+        {
+          "name": "занести",
+          "description": "Внести человека в чёрный список",
+          "type": 1,
+          "options": [
+            {
+              "name": "причина",
+              "description": "За что (обязательно)",
+              "type": 3,
+              "required": true,
+              "max_length": 1000
+            },
+            {
+              "name": "статик",
+              "description": "Статик в игре",
+              "type": 3,
+              "max_length": 64
+            },
+            {
+              "name": "discord-id",
+              "description": "Discord ID или упоминание (можно и без сервера)",
+              "type": 3,
+              "max_length": 32
+            },
+            {
+              "name": "доказательства",
+              "description": "Ссылки на скриншоты, видео",
+              "type": 3,
+              "max_length": 1000
+            }
+          ]
+        },
+        {
+          "name": "изменить",
+          "description": "Изменить запись чёрного списка",
+          "type": 1,
+          "options": [
+            {
+              "name": "запись",
+              "description": "Номер записи ЧС",
+              "type": 4,
+              "required": true,
+              "autocomplete": true
+            }
+          ]
+        },
+        {
+          "name": "вынести",
+          "description": "Вынести человека из чёрного списка",
+          "type": 1,
+          "options": [
+            {
+              "name": "запись",
+              "description": "Номер записи ЧС",
+              "type": 4,
+              "required": true,
+              "autocomplete": true
+            },
+            {
+              "name": "причина",
+              "description": "Почему выносим",
+              "type": 3,
+              "max_length": 500
+            }
+          ]
+        },
+        {
+          "name": "проверить",
+          "description": "Найти человека в ЧС (без параметров — весь список)",
+          "type": 1,
+          "options": [
+            {
+              "name": "статик",
+              "description": "-",
+              "type": 3,
+              "max_length": 64
+            },
+            {
+              "name": "discord-id",
+              "description": "Discord ID или упоминание",
+              "type": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
