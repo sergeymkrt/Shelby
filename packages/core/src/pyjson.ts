@@ -10,6 +10,8 @@
  *   строки из 17–20 цифр (Discord ID) пишутся числами, как их писал старый бот.
  */
 
+import { PyFloat } from "./pyloads";
+
 type JsonReviverContext = { source?: string };
 
 const BIG_INT_SOURCE = /^-?\d+$/;
@@ -36,9 +38,17 @@ export function parseJson(text: string): unknown {
   } as (this: unknown, key: string, value: unknown) => unknown);
 }
 
-/** Как Python `json.dumps(value, ensure_ascii=False, default=str)`. */
-export function dumpsPy(value: unknown): string {
+/**
+ * Как Python `json.dumps(value, ensure_ascii=False, default=str)`; с `indent` — как `json.dumps(..., indent=N)`
+ * (элементы на отдельных строках, разделитель «,» без пробела).
+ */
+export function dumpsPy(value: unknown, options: { indent?: number } = {}): string {
+  return dump(value, options.indent, 0);
+}
+
+function dump(value: unknown, indent: number | undefined, level: number): string {
   if (value === null || value === undefined) return "null";
+  if (value instanceof PyFloat) return pyFloat(value.value);
   switch (typeof value) {
     case "boolean":
       return value ? "true" : "false";
@@ -53,11 +63,23 @@ export function dumpsPy(value: unknown): string {
     default:
       return pyString(String(value));
   }
-  if (Array.isArray(value)) return `[${value.map(dumpsPy).join(", ")}]`;
-  if (value instanceof Set) return dumpsPy([...value]);
   if (value instanceof Date) return pyString(value.toISOString());
-  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined);
-  return `{${entries.map(([k, v]) => `${pyString(k)}: ${dumpsPy(v)}`).join(", ")}}`;
+  const items: string[] = [];
+  let open: string;
+  let close: string;
+  if (Array.isArray(value) || value instanceof Set) {
+    [open, close] = ["[", "]"];
+    for (const item of value) items.push(dump(item, indent, level + 1));
+  } else {
+    [open, close] = ["{", "}"];
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) items.push(`${pyString(k)}: ${dump(v, indent, level + 1)}`);
+    }
+  }
+  if (items.length === 0) return open + close;
+  if (indent === undefined) return `${open}${items.join(", ")}${close}`;
+  const inner = "\n" + " ".repeat(indent * (level + 1));
+  return `${open}${inner}${items.join("," + inner)}\n${" ".repeat(indent * level)}${close}`;
 }
 
 function pyString(text: string): string {
@@ -89,11 +111,28 @@ function pyNumber(value: number): string {
   // Целое пишется цифрами (Python int). Целые больше 2^53 из базы приходят строками (parseJson),
   // поэтому оставшиеся числа от 1e16 — это float, и Python пишет их экспонентой (1e+16).
   if (Number.isInteger(value) && Math.abs(value) < 1e16) return String(value);
+  return pyFloat(value);
+}
+
+/** repr(float) в Python: 1.0, 0.0001, 1e-05, 1e+16, inf/nan в JSON — NaN/Infinity. */
+function pyFloat(value: number): string {
+  if (Number.isNaN(value)) return "NaN";
+  if (!Number.isFinite(value)) return value > 0 ? "Infinity" : "-Infinity";
   const [mantissa, expText] = value.toExponential().split("e") as [string, string];
   const exp = Number(expText);
   if (exp >= -4 && exp < 16) {
-    const text = String(value);
-    return text.includes(".") || text.includes("e") ? text : `${text}.0`;
+    // Фиксированная запись из кратчайших цифр (как repr): собираем из мантиссы, чтобы не получить экспоненту JS.
+    const digits = mantissa.replace("-", "").replace(".", "");
+    const sign = value < 0 || Object.is(value, -0) ? "-" : "";
+    let text: string;
+    if (exp >= 0) {
+      const intPart = digits.slice(0, exp + 1).padEnd(exp + 1, "0");
+      const frac = digits.slice(exp + 1);
+      text = `${intPart}.${frac || "0"}`;
+    } else {
+      text = `0.${"0".repeat(-exp - 1)}${digits}`;
+    }
+    return sign + text;
   }
   const sign = exp < 0 ? "-" : "+";
   return `${mantissa}e${sign}${String(Math.abs(exp)).padStart(2, "0")}`;
@@ -107,6 +146,8 @@ export function pyStr(value: unknown): string {
 /** Как repr(value) в Python для JSON-подобных значений. */
 export function pyRepr(value: unknown): string {
   if (value === null || value === undefined) return "None";
+  if (value instanceof PyFloat)
+    return pyFloat(value.value).replace("-Infinity", "-inf").replace("Infinity", "inf").replace("NaN", "nan");
   if (typeof value === "boolean") return value ? "True" : "False";
   if (typeof value === "number") return pyNumber(value).replace("Infinity", "inf").replace("NaN", "nan");
   if (typeof value === "bigint") return value.toString();

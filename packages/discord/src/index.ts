@@ -2,3 +2,5 @@
 export * from "./embeds";
 export * from "./logger";
 export * from "./permissions";
+export * from "./channels";
+export * from "./messages";

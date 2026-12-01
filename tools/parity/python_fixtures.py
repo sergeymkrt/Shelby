@@ -17,6 +17,7 @@ sys.path.insert(0, ".")
 
 from cogs.core import format_duration  # noqa: E402
 from utils.backup import format_size  # noqa: E402
+from utils.message_json import export_messages, parse_messages  # noqa: E402
 from utils.validators import (  # noqa: E402
     normalize_log_category,
     parse_age,
@@ -73,6 +74,105 @@ SIZES = [None, 0, 1, 1023, 1024, 1280, 1536, 1048576, 1572864, 1073741824, 5 * 1
 SECONDS = [0, 5, 59, 60, 61, 3599, 3600, 3661, 86399, 86400, 90061, 1000000]
 
 
+BAD_JSON = [
+    "",
+    "   ",
+    "{",
+    "[",
+    '{"a"',
+    '{"a" 1}',
+    '{"a": }',
+    '{"a": 1 "b": 2}',
+    '{"a": 1,}',
+    "[1, 2,]",
+    "[1 2]",
+    "{a: 1}",
+    "{'a': 1}",
+    '"abc',
+    '"a\\qb"',
+    '"\\u12"',
+    '"\\u12G4"',
+    '"tab\there"',
+    '"line\nbreak"',
+    "tru",
+    "nul",
+    "-",
+    "01",
+    "1.",
+    "1.e5",
+    "1e",
+    "1e+",
+    '{"a": 1}}',
+    '{"a": 1} x',
+    "[1, 2]\n\n  ]",
+    '\ufeff{"a": 1}',
+    '{\n  "title": "Привет",\n  "description": "текст"\n  "color": 1\n}',
+    '{"emoji": "🙂", oops}',
+    "NaN",
+    "[Infinity, -Infinity, NaN]",
+    '"\\ud83d\\ude00 и \\ud83d одиночный"',
+    '{"__proto__": 1, "a": {"__proto__": [2]}}',
+    "[1.0, 2.50, 1e5, 1E-7, -0.0, 123456789012345678901234567890, 0.1]",
+]
+
+GOOD_MESSAGES = [
+    '{"content": "Привет", "embeds": [{"title": "Заголовок", "description": "Текст", "color": "#3498DB"}]}',
+    '{"title": "Только эмбед", "color": 3447003, "fields": [{"name": "a", "value": "b", "inline": true}]}',
+    '{"messages": [{"data": {"content": "раз"}}, {"data": {"embeds": [{"description": "два"}]}}]}',
+    '[{"content": "один"}, {"content": "два", "embeds": []}]',
+    '```json\n{"content": "в блоке кода"}\n```',
+    '{"content": "x", "embeds": [{"title": "t", "footer": {"text": "f"}, "author": {"name": "a", "url": "https://a"}, "image": {"url": "https://i"}, "thumbnail": {"url": "https://t"}, "timestamp": "2026-12-02T12:00:00+03:00", "url": "https://u", "unknown": 1, "description": ""}]}',
+    '{"embeds": [{"title": "t", "color": " 3498db "}]}',
+    '{"embeds": [{"title": "  пробелы  ", "description": "' + "я" * 4096 + '"}]}',
+    '{"content": "", "embeds": [{"title": "дробь", "author": {"name": "a", "x": 1.0}}]}',
+]
+
+BAD_MESSAGES = [
+    "",
+    "```",
+    "[]",
+    "[" + ",".join(['{"content": "x"}'] * 11) + "]",
+    '"строка"',
+    "5",
+    '{"content": 5}',
+    '{"content": ""}',
+    '{"embeds": {}}',
+    '{"embeds": [1]}',
+    '{"embeds": [{}]}',
+    '{"embeds": [{"color": 5}]}',
+    '{"embeds": [{"title": "t", "color": true}]}',
+    '{"embeds": [{"title": "t", "color": 16777216}]}',
+    '{"embeds": [{"title": "t", "color": -1}]}',
+    '{"embeds": [{"title": "t", "color": 1.0}]}',
+    '{"embeds": [{"title": "t", "color": "red"}]}',
+    '{"embeds": [{"title": "t", "color": 99999999999999999999}]}',
+    '{"embeds": [{"title": 5}]}',
+    '{"embeds": [{"title": "' + "a" * 257 + '"}]}',
+    '{"embeds": [{"author": "строка"}]}',
+    '{"embeds": [{"author": {"name": 5}}]}',
+    '{"embeds": [{"title": "t", "image": "https://x"}]}',
+    '{"embeds": [{"title": "t", "image": {"url": 5}}]}',
+    '{"embeds": [{"title": "t", "fields": {}}]}',
+    '{"embeds": [{"title": "t", "fields": [{"name": "a"}]}]}',
+    '{"embeds": [{"fields": [{"name": "a", "value": 5}]}]}',
+    '{"embeds": [{"fields": [' + ",".join(['{"name": "a", "value": "b"}'] * 26) + "]}]}",
+    '{"embeds": [{"title": "t", "timestamp": "вчера"}]}',
+    '{"embeds": [{"title": "t", "timestamp": 5}]}',
+    '{"embeds": [{"title": "t", "timestamp": "2026-02-30"}]}',
+    '{"embeds": [{"title": "t", "timestamp": "2026-12-02 12:00"}]}',
+    '{"embeds": [{"title": "t", "timestamp": "20261202T120000Z"}]}',
+    '{"embeds": [{"description": "' + "a" * 4000 + '", "fields": [' + ",".join(['{"name": "n", "value": "' + "b" * 1000 + '"}'] * 3) + "]}]}",
+    '{"embeds": [' + ",".join(['{"description": "' + "c" * 4000 + '"}'] * 2) + "]}",
+    '{"embeds": [' + ",".join(['{"title": "t"}'] * 11) + "]}",
+    '{"content": "' + "d" * 2001 + '"}',
+    '{"content": "x", "embeds": "нет"}',
+    '{"a": 1}',
+    '{"content": "x"',
+]
+
+STRIPS = ["\x1c 18 \x85", "\ufeff x \ufeff", "\u3000Ж\u2003", "\t\n a \r\x0b\x0c"]
+
+
 def big_to_str(value):
     if isinstance(value, bool) or value is None:
         return value
@@ -83,6 +183,22 @@ def big_to_str(value):
     if isinstance(value, dict):
         return {k: big_to_str(v) for k, v in value.items()}
     return value
+
+
+def json_error(text):
+    try:
+        json.loads(text)
+        return {"text": text, "ok": True}
+    except json.JSONDecodeError as exc:
+        return {"text": text, "ok": False, "msg": exc.msg, "pos": exc.pos, "lineno": exc.lineno, "colno": exc.colno}
+
+
+def parse_case(text):
+    try:
+        messages = parse_messages(text)
+    except ValueError as exc:
+        return {"text": text, "error": str(exc)}
+    return {"text": text, "stored": json.dumps(messages, ensure_ascii=False), "exported": export_messages(messages)}
 
 
 def main():
@@ -112,9 +228,17 @@ def main():
             for t in JSON_TEXTS
         ],
         "format_size": [{"size": s, "result": format_size(s)} for s in SIZES],
+        "json_errors": [json_error(t) for t in BAD_JSON],
+        "json_dumps": [
+            {"text": t, "dumped": json.dumps(json.loads(t), ensure_ascii=False)} for t in BAD_JSON if json_error(t)["ok"]
+        ],
+        "parse_messages": [parse_case(t) for t in GOOD_MESSAGES + BAD_MESSAGES],
+        "strip": [{"text": t, "result": t.strip()} for t in STRIPS],
+        "parse_age_extra": [{"text": t, "result": list(parse_age(t))} for t in STRIPS + ["\x1c18"]],
         "format_duration": [{"seconds": s, "result": format_duration(s)} for s in SECONDS],
     }
-    json.dump(out, sys.stdout, ensure_ascii=False, indent=1)
+    # ensure_ascii: в образцах есть одиночные суррогаты, их нельзя записать в UTF-8.
+    json.dump(out, sys.stdout, ensure_ascii=True, indent=1)
 
 
 if __name__ == "__main__":

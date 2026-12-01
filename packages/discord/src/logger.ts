@@ -379,3 +379,9 @@ export class Logger {
     return lines;
   }
 }
+
+/** Текст ошибки Discord для пользователя (exc.text в disnake): сообщение API или текст исключения. */
+export function discordErrorText(error: unknown): string {
+  if (error instanceof DiscordAPIError) return error.message;
+  return error instanceof Error ? error.message : String(error);
+}

@@ -2,19 +2,28 @@
  * Сравнение с настоящими функциями старого бота: fixtures/python-parity.json собран
  * tools/parity/python_fixtures.py из кода medicine-bot. Если тест упал, TS-версия ведёт себя иначе, чем Python.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import fixtures from "./fixtures/python-parity.json";
+import type fixtureData from "./fixtures/python-parity.json";
 import { formatDuration, formatSize } from "../src/format";
+import { exportMessages, MessageJsonError, parseMessages } from "../src/message-json";
 import { dumpsPy, parseJson, pyStr } from "../src/pyjson";
+import { PyJsonError, pyLoads } from "../src/pyloads";
 import {
   normalizeLogCategory,
   parseAge,
   parseBool,
   parseDuration,
   parseUserId,
+  pyStrip,
   sanitizeSingleLine,
   sanitizeThreadName,
 } from "../src/validators";
+
+// Читаем через JSON.parse: в образцах есть одиночные суррогаты, их не принимает импорт JSON в Vite.
+const fixtures: typeof fixtureData = JSON.parse(
+  readFileSync(new URL("./fixtures/python-parity.json", import.meta.url), "utf8"),
+);
 
 describe(`совпадение с Python (${fixtures.source})`, () => {
   it.each(fixtures.sanitize_single_line)("sanitize_single_line(%j)", ({ text, max, result }) => {
@@ -33,6 +42,10 @@ describe(`совпадение с Python (${fixtures.source})`, () => {
     expect(parseAge(text)).toEqual(result);
   });
 
+  it.each(fixtures.parse_age_extra)("parse_age(%j)", ({ text, result }) => {
+    expect(parseAge(text)).toEqual(result);
+  });
+
   it.each(fixtures.parse_user_id)("parse_user_id(%j)", ({ text, result }) => {
     expect(parseUserId(text)).toBe(result);
   });
@@ -45,14 +58,55 @@ describe(`совпадение с Python (${fixtures.source})`, () => {
     expect(normalizeLogCategory(text)).toBe(result);
   });
 
+  it.each(fixtures.strip)("strip(%j)", ({ text, result }) => {
+    expect(pyStrip(text)).toBe(result);
+  });
+
   it.each(fixtures.json)("json %j", ({ text, parsed, dumped, str }) => {
     const value = parseJson(text);
     expect(value).toEqual(parsed);
-    // 1.0 после разбора в JS становится 1: отличить float от int нельзя (см. pyjson.ts).
+    // 1.0 после JSON.parse становится 1: отличить float от int здесь нельзя (это умеет pyLoads).
     if (!text.includes("1.0]")) {
       expect(dumpsPy(value)).toBe(dumped);
       expect(pyStr(value)).toBe(str);
     }
+  });
+
+  it.each(fixtures.json_errors)("json.loads(%j)", (c) => {
+    if (c.ok) {
+      expect(() => pyLoads(c.text)).not.toThrow();
+      return;
+    }
+    let error: unknown;
+    try {
+      pyLoads(c.text);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(PyJsonError);
+    const e = error as PyJsonError;
+    expect([e.msg, e.pos, e.lineno, e.colno]).toEqual([c.msg, c.pos, c.lineno, c.colno]);
+  });
+
+  it.each(fixtures.json_dumps)("json.dumps(json.loads(%j))", ({ text, dumped }) => {
+    expect(dumpsPy(pyLoads(text, { markFloats: true, bigInts: "bigint" }))).toBe(dumped);
+  });
+
+  it.each(fixtures.parse_messages)("parse_messages(%j)", (c) => {
+    if ("error" in c && c.error !== undefined) {
+      let error: unknown;
+      try {
+        parseMessages(c.text);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(MessageJsonError);
+      expect((error as Error).message).toBe(c.error);
+      return;
+    }
+    const messages = parseMessages(c.text);
+    expect(dumpsPy(messages)).toBe(c.stored);
+    expect(exportMessages(messages)).toBe(c.exported);
   });
 
   it.each(fixtures.format_size)("format_size(%j)", ({ size, result }) => {

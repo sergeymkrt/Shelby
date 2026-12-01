@@ -5,17 +5,25 @@
  */
 import { CATEGORY_ALIASES, LOG_CATEGORIES, LOG_DEFAULT_KEY } from "./config";
 
+// Пробельные символы для Python str.strip()/split(): не совпадают с trim() в JS (\x1c–\x1f и \x85 — да, \uFEFF — нет).
+const PY_SPACE =
+  "\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000";
+const PY_STRIP = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "g");
+
+/** Python str.strip() без аргументов. */
+export function pyStrip(text: string): string {
+  return text.replace(PY_STRIP, "");
+}
+
 const TRUE_WORDS = new Set(["1", "true", "yes", "y", "да", "истина", "вкл", "on"]);
 
 export function parseBool(value: unknown): boolean {
   if (typeof value === "boolean") return value;
-  return TRUE_WORDS.has(String(value).trim().toLowerCase());
+  return TRUE_WORDS.has(pyStrip(String(value)).toLowerCase());
 }
 
 export function normalizeLogCategory(value: string | null | undefined): string | null {
-  const text = String(value ?? "")
-    .trim()
-    .toLowerCase();
+  const text = pyStrip(String(value ?? "")).toLowerCase();
   const mapped = CATEGORY_ALIASES[text] ?? text;
   if ((LOG_CATEGORIES as readonly string[]).includes(mapped) || mapped === LOG_DEFAULT_KEY) return mapped;
   return null;
@@ -72,7 +80,7 @@ export function parseDigits(raw: string): number | null {
 
 /** Возраст из анкеты: [возраст, null] или [null, текст ошибки]. */
 export function parseAge(text: unknown): [number, null] | [null, string] {
-  const raw = String(text ?? "").trim();
+  const raw = pyStrip(String(text ?? ""));
   const age = parseDigits(raw);
   if (age === null) return [null, "Возраст должен быть числом."];
   if (!(age > 0 && age <= 120)) return [null, "Некорректный возраст."];
@@ -81,7 +89,7 @@ export function parseAge(text: unknown): [number, null] | [null, string] {
 
 /** ID пользователя из числа или упоминания <@123>, <@!123>. ID — строка. */
 export function parseUserId(text: unknown): string | null {
-  const raw = String(text ?? "").trim();
+  const raw = pyStrip(String(text ?? ""));
   const match = /^(?:<@!?(\d+)>|(\d+))$/.exec(raw);
   if (!match) return null;
   // int() в Python убирает ведущие нули.
@@ -101,9 +109,7 @@ const MAX_DURATION_MS = 28 * DAY;
 
 /** Длительность мута: «10m», «1h», «10мин», «1 час». Миллисекунды или null; не больше 28 дней. */
 export function parseDuration(text: unknown): number | null {
-  const value = String(text ?? "")
-    .trim()
-    .toLowerCase();
+  const value = pyStrip(String(text ?? "")).toLowerCase();
   const match = /^(\d+)\s*([a-zа-я]+)$/.exec(value);
   if (!match) return null;
   const amount = Number(match[1]);
