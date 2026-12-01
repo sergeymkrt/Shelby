@@ -1,16 +1,10 @@
-/** Личные дела (чтение) и ники: история и исключения (database/users.py, database/nicknames.py). */
+/** Ники: история и исключения (database/nicknames.py старого бота). */
 import { desc, eq } from "drizzle-orm";
 import type { Db } from "../client";
 import { nowIso, upsertSet } from "../helpers";
-import { nickExceptions, nicknameHistory, users } from "../schema";
+import { nickExceptions, nicknameHistory } from "../schema";
 
-export type UserRow = typeof users.$inferSelect;
 export type NickExceptionRow = typeof nickExceptions.$inferSelect;
-
-export async function getUser(db: Db, discordId: string): Promise<UserRow | null> {
-  const [row] = await db.select().from(users).where(eq(users.discordId, discordId)).limit(1);
-  return row ?? null;
-}
 
 export async function addNicknameHistory(
   db: Db,

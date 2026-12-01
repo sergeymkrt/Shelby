@@ -9,9 +9,11 @@
 import type { Module } from "../framework/types";
 import { auditModule } from "./audit";
 import { autorolesModule } from "./autoroles";
+import { casefilesModule } from "./casefiles";
 import { coreModule } from "./core";
 import { messagelogModule } from "./messagelog";
 import { newsModule } from "./news";
+import { profilesModule } from "./profiles";
 import { nicknamesModule } from "./nicknames";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
@@ -20,6 +22,7 @@ import { wordfilterModule } from "./wordfilter";
 export const MODULES: Module[] = [
   coreModule,
   rulesModule,
+  profilesModule,
   nicknamesModule,
   auditModule,
   autorolesModule,
@@ -27,4 +30,5 @@ export const MODULES: Module[] = [
   messagelogModule,
   wordfilterModule,
   sayModule,
+  casefilesModule,
 ];

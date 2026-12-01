@@ -30,6 +30,8 @@ export interface TextField {
 export interface ModalOptions {
   /** Имя класса модалки старого бота: попадает в текст ошибки. */
   owner: string;
+  /** Фиксированный custom_id формы, если он был у старого бота (иначе — свой для каждого показа). */
+  customId?: string;
   title: string;
   fields: TextField[];
   errorReply?: string;
@@ -58,7 +60,7 @@ export async function showModal(
   interaction: ChatInputCommandInteraction | MessageComponentInteraction,
   options: ModalOptions,
 ): Promise<void> {
-  const customId = `${options.owner}:${interaction.id}`;
+  const customId = options.customId ?? `${options.owner}:${interaction.id}`;
   const modal = new ModalBuilder()
     .setCustomId(customId)
     .setTitle(options.title)

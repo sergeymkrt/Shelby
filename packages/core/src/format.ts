@@ -84,3 +84,14 @@ export function pyFixed(value: number, digits: number): string {
   }
   return value.toFixed(digits);
 }
+
+/**
+ * datetime.astimezone(MSK).isoformat() из Python: «2024-01-01T15:00:00.123000+03:00»,
+ * а при нулевых миллисекундах — без дробной части, как у Python.
+ */
+export function mskIsoformat(date: Date): string {
+  const msk = new Date(date.getTime() + 3 * 3600 * 1000);
+  const base = msk.toISOString().slice(0, 19);
+  const ms = msk.getUTCMilliseconds();
+  return `${base}${ms ? `.${String(ms).padStart(3, "0")}000` : ""}+03:00`;
+}

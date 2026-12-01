@@ -22,6 +22,46 @@ from utils.wordfilter import find_match, parse_words  # noqa: E402
 from utils.wordfilter import normalize as wf_normalize  # noqa: E402
 from cogs.messagelog import _quote  # noqa: E402
 from utils.nickname import generate_nickname  # noqa: E402
+from datetime import date  # noqa: E402
+from utils.birthdays import age_on, format_birthday, from_iso, parse_birthday, parse_time, to_iso, years  # noqa: E402
+from utils.casefiles import display_name, option_description, search_rows, sort_rows  # noqa: E402
+from utils.factions import normalize_faction  # noqa: E402
+from utils.profile import case_history_line  # noqa: E402
+
+TODAY = date(2026, 12, 2)
+BIRTHDAYS = [
+    "05.03", "05.03.2004", "5/3/2004", "05-03 2004", "29.02", "29.02.2023", "29.02.2024", "31.04.2000",
+    "01.01.2027", "02.12.2026", "03.12.2006", "02.12.2006", "01.01.1900", "01.01.1907", "1.1", "001.01",
+    "05.03.04", "", "  05.03.2004  ", "05 03", "٠٥.٠٣.٢٠٠٤", "00.03", "05.13", "abc",
+]
+ISO_VALUES = ["2004-03-05", "--03-05", "--02-29", "20040305", "2004-0305", "2004-02-30", "", None, "мусор", "--13-01"]
+YEARS = [0, 1, 2, 5, 11, 12, 14, 21, 22, 25, 101, 111, 112]
+TIMES = ["10:00", "9:05", "9.05", "24:00", "23:59", "7:5", " 07:30 ", "ab", ""]
+FACTION_INPUTS = ["ems", " LSPD ", "Не состою", "НЕ СОСТОЮ", "gov ", "unknown", "", None, "Fib"]
+CASE_ROWS = [
+    {"action": "accepted_to_family", "author_id": 798548965258952765, "created_at": "2026-11-20T12:00:00.000000+03:00",
+     "old_value": None, "new_value": "active", "reason": "Принят"},
+    {"action": "profile_updated", "author_id": None, "created_at": None, "old_value": "Old Nick", "new_value": "",
+     "reason": "r" * 250},
+    {"action": "custom_action", "author_id": 5, "created_at": "мусор", "old_value": "left", "new_value": "banned",
+     "reason": None},
+]
+CASE_FILES = [
+    {"discord_id": 1488650733023789227, "username": "atario", "global_name": "Atario", "real_name": "Трофим",
+     "static": "12345", "in_game_nick": "Atario Shelby", "status": "active"},
+    {"discord_id": 798548965258952765, "username": "ёжик_99", "global_name": None, "real_name": None,
+     "static": None, "in_game_nick": None, "status": "left"},
+    {"discord_id": 111111111111111111, "username": "zed", "global_name": "Zed", "real_name": "Алёна",
+     "static": "777", "in_game_nick": "Zed Ford", "status": "banned"},
+    {"discord_id": 222222222222222222, "username": None, "global_name": None, "real_name": "Иван",
+     "static": "12", "in_game_nick": "ivan.petrov", "status": "rejected"},
+    {"discord_id": 333333333333333333, "username": "bob", "global_name": "Bob", "real_name": None,
+     "static": "123456", "in_game_nick": "Bob-Smith", "status": "weird"},
+]
+CASE_NAMES = {798548965258952765: "Ёжик На Сервере", 333333333333333333: "Бобби"}
+CASE_QUERIES = ["atario", "ATARIO SHELBY", "трофим", "12345", "@atario", "<@1488650733023789227>",
+                "1488650733023789227", "650733", "ежик", "петров", "smith", "zed", "Ё", "", "  ", "123",
+                "ivan", "Бобби", "nothing"]
 from utils.validators import (  # noqa: E402
     normalize_log_category,
     parse_age,
@@ -238,6 +278,16 @@ def json_error(text):
         return {"text": text, "ok": False, "msg": exc.msg, "pos": exc.pos, "lineno": exc.lineno, "colno": exc.colno}
 
 
+def birthday_case(text):
+    birthday, error = parse_birthday(text, TODAY)
+    return {
+        "text": text,
+        "iso": to_iso(birthday) if birthday else None,
+        "error": error,
+        "age": age_on(birthday, TODAY) if birthday else None,
+    }
+
+
 def parse_case(text):
     try:
         messages = parse_messages(text)
@@ -289,6 +339,27 @@ def main():
         "wf_normalize": [{"text": t, "result": wf_normalize(t)} for t in [*WORD_TEXTS, "ΌΣΟΣ ΣΑ", "İstanbul ǅ ﬃ ẞ"]],
         "quote": [{"text": t, "result": _quote(t)} for t in QUOTES],
         "generate_nickname": [{"game": g, "name": n, "result": generate_nickname(g, n)} for g, n in NICKS],
+        "today": TODAY.isoformat(),
+        "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
+        "from_iso": [
+            {"value": v, "iso": to_iso(d) if (d := from_iso(v)) else None, "formatted": format_birthday(v)}
+            for v in ISO_VALUES
+        ],
+        "years": [{"n": n, "result": years(n)} for n in YEARS],
+        "parse_time": [{"text": t, "result": parse_time(t)} for t in TIMES],
+        "normalize_faction": [{"text": t, "result": normalize_faction(t)} for t in FACTION_INPUTS],
+        "case_history_line": [{"row": big_to_str(r), "result": case_history_line(r)} for r in CASE_ROWS],
+        "case_files": {
+            "rows": [big_to_str(r) for r in CASE_FILES],
+            "names": {str(k): v for k, v in CASE_NAMES.items()},
+            "sorted": [str(r["discord_id"]) for r in sort_rows(CASE_FILES, CASE_NAMES)],
+            "display": [display_name(r, CASE_NAMES.get(r["discord_id"])) for r in CASE_FILES],
+            "description": [option_description(r) for r in CASE_FILES],
+            "search": [
+                {"query": q, "result": [str(r["discord_id"]) for r in search_rows(CASE_FILES, q, CASE_NAMES)]}
+                for q in CASE_QUERIES
+            ],
+        },
         "format_duration": [{"seconds": s, "result": format_duration(s)} for s in SECONDS],
     }
     # ensure_ascii: в образцах есть одиночные суррогаты, их нельзя записать в UTF-8.

@@ -9,3 +9,5 @@ export * from "./pyloads";
 export * from "./message-json";
 export * from "./casefold";
 export * from "./nickname";
+export * from "./birthdays";
+export * from "./factions";

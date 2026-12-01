@@ -5,6 +5,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type fixtureData from "./fixtures/python-parity.json";
+import { formatBirthday, fromIso, parseBirthday, parseTime, toIso, ageOn, years } from "../src/birthdays";
+import { normalizeFaction } from "../src/factions";
 import { formatDuration, formatSize } from "../src/format";
 import { generateNickname } from "../src/nickname";
 import { exportMessages, MessageJsonError, parseMessages } from "../src/message-json";
@@ -120,5 +122,33 @@ describe(`совпадение с Python (${fixtures.source})`, () => {
 
   it.each(fixtures.generate_nickname)("generate_nickname(%j)", ({ game, name, result }) => {
     expect(generateNickname(game, name)).toBe(result);
+  });
+
+  const [ty, tm, td] = fixtures.today.split("-").map(Number) as [number, number, number];
+  const today = { year: ty, month: tm, day: td };
+
+  it.each(fixtures.parse_birthday)("parse_birthday(%j)", (c) => {
+    const [date, error] = parseBirthday(c.text, today);
+    expect(error).toBe(c.error);
+    expect(date ? toIso(date) : null).toBe(c.iso);
+    expect(date ? ageOn(date, today) : null).toBe(c.age);
+  });
+
+  it.each(fixtures.from_iso)("from_iso(%j)", (c) => {
+    const date = fromIso(c.value);
+    expect(date ? toIso(date) : null).toBe(c.iso);
+    expect(formatBirthday(c.value)).toBe(c.formatted);
+  });
+
+  it.each(fixtures.years)("years(%j)", ({ n, result }) => {
+    expect(years(n)).toBe(result);
+  });
+
+  it.each(fixtures.parse_time)("parse_time(%j)", ({ text, result }) => {
+    expect(parseTime(text)).toBe(result);
+  });
+
+  it.each(fixtures.normalize_faction)("normalize_faction(%j)", ({ text, result }) => {
+    expect(normalizeFaction(text)).toBe(result);
   });
 });
