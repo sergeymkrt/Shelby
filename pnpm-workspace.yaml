@@ -5,3 +5,5 @@ packages:
 # Каким зависимостям разрешено запускать install-скрипты (pnpm 11).
 allowBuilds:
   esbuild: true
+  # Бэкап базы: снимок в формате SQLite (нативный модуль, обычно ставится готовой сборкой).
+  better-sqlite3: true

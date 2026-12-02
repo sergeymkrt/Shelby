@@ -51,6 +51,7 @@ from cogs.verification import overview_embed, recruiter_embed  # noqa: E402
 from cogs.verification.workflow import build_application_embed  # noqa: E402
 from utils.recruit_stats import parse_period, reason_counts, summarize  # noqa: E402
 from utils.verify_cooldown import cooldown_end, format_minutes, get_cooldown_minutes  # noqa: E402
+from utils.backup import backup_key  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 from config import MSK_TZ  # noqa: E402
 from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
@@ -837,6 +838,10 @@ def main():
         "tasks": tasks_fixture(),
         "item13": item13_fixture(),
         "item14": item14_fixture(),
+        "backup_keys": [
+            {"at": d.isoformat(), "key": backup_key(d)}
+            for d in (datetime(2026, 11, 18, 5, 0, tzinfo=MSK_TZ), datetime(2026, 12, 31, 21, 30, 5, 999999, tzinfo=timezone.utc))
+        ],
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

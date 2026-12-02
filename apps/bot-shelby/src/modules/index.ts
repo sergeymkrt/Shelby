@@ -9,6 +9,7 @@
 import type { Module } from "../framework/types";
 import { auditModule } from "./audit";
 import { autorolesModule } from "./autoroles";
+import { backupModule } from "./backup";
 import { birthdaysModule } from "./birthdays";
 import { blacklistModule } from "./blacklist";
 import { bphelpModule } from "./bphelp";
@@ -54,6 +55,7 @@ export const MODULES: Module[] = [
   bphelpModule,
   birthdaysModule,
   departuresModule,
+  backupModule,
   messagelogModule,
   wordfilterModule,
   sayModule,

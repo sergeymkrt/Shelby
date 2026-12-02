@@ -20,7 +20,7 @@
 - `modules/` — модули по одному на ког; список и порядок — `modules/index.ts`.
 - Общее: `@shelby/core` (конфиг и ключи настроек, сгенерированные из старого бота, валидаторы, JSON в формате Python, S3 — `@shelby/core/storage`), `@shelby/db` (схема, настройки, логи), `@shelby/discord` (эмбеды, права, логгер).
 
-Совместимость проверяется тестами против старого бота: `apps/bot-shelby/test/fixtures/old-commands.json` (JSON регистрации команд из disnake) и `packages/core/test/fixtures/python-parity.json` (ответы функций старого бота, генератор — `tools/parity/python_fixtures.py`). Когда старый бот меняется, образцы пересобираются из его свежего коммита.
+Совместимость проверяется тестами против старого бота: `apps/bot-shelby/test/fixtures/old-commands.json` (JSON регистрации команд из disnake) и `packages/core/test/fixtures/python-parity.json` (ответы функций старого бота, генератор — `tools/parity/python_fixtures.py`). Схема SQLite для снимка бэкапа — `packages/db/src/sqlite-schema.ts` (генератор `tools/parity/sqlite_schema.py`, прогоняет миграции Alembic старого бота). Когда старый бот меняется, образцы и схема снимка пересобираются из его свежего коммита.
 
 Внутренние пакеты `@shelby/*` экспортируют исходники `.ts` без сборки. Приложения собирают их в свой бандл (бот — tsup с `noExternal: [/^@shelby\//]`), а сторонние библиотеки остаются внешними: всё, что нужно во время работы, должно быть в `dependencies` самого приложения.
 

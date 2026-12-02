@@ -27,3 +27,4 @@ export * from "./repos/tasks";
 export * from "./repos/bphelp";
 export * from "./repos/changerequests";
 export * from "./repos/applications";
+export * from "./sqlite-schema";
