@@ -52,6 +52,10 @@ from cogs.verification.workflow import build_application_embed  # noqa: E402
 from utils.recruit_stats import parse_period, reason_counts, summarize  # noqa: E402
 from utils.verify_cooldown import cooldown_end, format_minutes, get_cooldown_minutes  # noqa: E402
 from utils.backup import backup_key  # noqa: E402
+from cogs.contracts import domain as cdomain  # noqa: E402
+from cogs.contracts.notifier import panel_message, report_buttons, report_embed  # noqa: E402
+from cogs.contracts.hub import _bounds as hub_bounds, _float as hub_float, _int as hub_int  # noqa: E402
+from utils.payout_file import build_payout_file, file_name as payout_file_name  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 from config import MSK_TZ  # noqa: E402
 from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
@@ -694,6 +698,171 @@ def item14_fixture():
     }
 
 
+FIELD_CASES = [
+    ("dm_on_submit", True), ("dm_on_submit", 0), ("dm_on_submit", 2.5), ("dm_on_submit", " Да "), ("dm_on_submit", "off"),
+    ("dm_on_submit", "может"), ("dm_on_submit", None),
+    ("report_channel_id", None), ("report_channel_id", ""), ("report_channel_id", 0), ("report_channel_id", False),
+    ("report_channel_id", 1488650733023789227), ("report_channel_id", " 123 "), ("report_channel_id", "abc"),
+    ("report_channel_id", True), ("report_channel_id", "٣"),
+    ("submit_cooldown_sec", "5"), ("submit_cooldown_sec", " 3600 "), ("submit_cooldown_sec", "3601"), ("submit_cooldown_sec", -1),
+    ("submit_cooldown_sec", "1_0"), ("submit_cooldown_sec", "+7"), ("submit_cooldown_sec", "5.0"), ("submit_cooldown_sec", True),
+    ("submit_cooldown_sec", "٥"), ("submit_cooldown_sec", ""),
+    ("color_pending", 0xE67E22), ("color_pending", "#57F287"), ("color_pending", "0xed4245"), ("color_pending", "##abcdef"),
+    ("color_pending", "12345"), ("color_pending", 16777216), ("color_pending", True), ("color_pending", "0XABCDEF"),
+    ("timezone", "Europe/Moscow"), ("timezone", " UTC "), ("timezone", "Mars/Olympus"), ("timezone", ""),
+    ("group_by", "memberId"), ("group_by", " staticId "), ("group_by", "x"),
+    ("number_locale", "ru-RU"), ("number_locale", "none"),
+    ("static_id_label", "  Статик  "), ("static_id_label", ""), ("static_id_label", "с" * 46),
+    ("static_id_pattern", ""), ("static_id_pattern", "\\d{4,6}"), ("static_id_pattern", "("),
+    ("payout_line_template", "{staticId};{amount}"), ("payout_line_template", "{staticId};{bad};{oops}"),
+    ("payout_file_name_pattern", "{dd}-{MM}.txt"), ("payout_file_name_pattern", "{x}.txt"),
+    ("panel_description", "  строка 1\n строка 2  "), ("panel_description", "x" * 2001), ("panel_description", None),
+    ("payout_file_header", None), ("payout_file_header", 123),
+]
+NUMBERS = [0, 1, 1000, 1234567, -1234567, 1.5, 1234.5678, 0.0004, 0.0005, 2.675, 1e21, -0.5, 12345.1, 1.25]
+LOCALES = ["en-US", "ru-RU", "de-DE", "none", "zz"]
+QTY_TEXTS = ["1", " 2,5 ", "1 000", "1_000", "abc", "", "-1", "0", "inf", "nan", "1e3", ".5", "5.", "1,2,3", "0x10", "١"]
+QTY_OPTIONS = [
+    {"pricing": "FIXED", "unit": None, "allow_fractional": 0, "alt_unit_label": None, "alt_unit_factor": None,
+     "min_quantity": None, "max_quantity": None},
+    {"pricing": "PER_UNIT", "unit": "кг", "allow_fractional": 1, "alt_unit_label": "г", "alt_unit_factor": 0.001,
+     "min_quantity": 0.5, "max_quantity": 1000000.0},
+    {"pricing": "PER_UNIT", "unit": None, "allow_fractional": 0, "alt_unit_label": None, "alt_unit_factor": None,
+     "min_quantity": 2.0, "max_quantity": 10.0},
+]
+QTY_INPUTS = [("3", None), ("1.5", None), (None, "1500"), ("", "  "), ("2", "300"), ("11", None), ("1", None),
+              (None, None), ("0.3333333333", None), ("1e7", None)]
+TOTALS = [(100, 1.0), (3, 0.5), (5, 0.5), (1, 2.5), (100, 0.015), (7, 1.0000005), (199, 0.335), (1000000, 1.234567),
+          (0, 5.0), (3, 1e-07), (12, 0.125)]
+STATICS = ["132056", "  132 056  ", "", "abc", "12345678"]
+LINKS = [None, "", "  https://i.imgur.com/a.png  ", "http://x", "http://xyz", "ftp://x.png", "https://a b.png",
+         "https://" + "x" * 501, "HTTPS://abc"]
+PERIOD_ARGS = [("day", None, None, "Europe/Moscow"), ("week", None, None, "Europe/Moscow"), ("month", None, None, "UTC"),
+               ("all", None, None, "UTC"), (None, "01.11.2026", "30.11.2026", "Europe/Moscow"),
+               (None, "01.11.2026", "01.11.2026", "Asia/Yekaterinburg"), (None, " 1.3.2026", None, "Europe/Berlin"),
+               (None, "29.03.2026", "29.03.2026", "Europe/Berlin"), (None, "25.10.2026", None, "America/New_York")]
+PAYOUT_ROWS = [
+    {"static_id": "111", "member_id": 1488650733023789227, "total_amount": 100, "category_name": "Рыбалка"},
+    {"static_id": "222", "member_id": 2, "total_amount": 50, "category_name": "Охота"},
+    {"static_id": "111", "member_id": 1488650733023789227, "total_amount": 25, "category_name": "Охота"},
+    {"static_id": "333", "member_id": 2, "total_amount": 5, "category_name": "Охота"},
+]
+REPORT = {"id": 17, "category_name": "Рыбалка", "option_name": "Карп", "member_id": 798548965258952765,
+          "static_id": "132056", "unit": "кг", "quantity": 2.5, "total_amount": 12500, "image_url": None,
+          "reject_reason": None, "status": "PENDING"}
+PANEL_CATEGORIES = [{"id": i, "name": f"Категория {i}", "emoji": "🎣" if i % 2 else None, "options_count": i % 4}
+                    for i in range(1, 27)]
+HUB_INTS = [("", 0), ("5", None), (" 12 ", None), ("-1", None), ("abc", None), ("", None), ("1_0", None)]
+HUB_FLOATS = ["", " 0,5 ", "abc", "1e3", "inf"]
+HUB_BOUNDS = ["", "1-100", "5-", "-100", "1 - 100", "100", "1--5", "a-b", "0,5-2,5"]
+
+
+def item16_fixture():
+    def parse(name, raw):
+        try:
+            return {"ok": True, "value": big_to_str(cdomain.parse_field(name, raw))}
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def finite(value):
+        import math
+
+        if isinstance(value, float) and not math.isfinite(value):
+            return repr(value)
+        if isinstance(value, tuple | list):
+            return [finite(v) for v in value]
+        return value
+
+    def attempt(fn, *args, **kwargs):
+        try:
+            return {"ok": True, "value": big_to_str(finite(fn(*args, **kwargs)))}
+        except cdomain.ContractError as exc:
+            return {"ok": False, "error": exc.message}
+        except ValueError as exc:
+            return {"ok": False, "error": "ValueError " + str(exc)}
+
+    s_default = cdomain.DEFAULTS
+    settings_variants = [
+        s_default,
+        cdomain.replace(s_default, currency_position="suffix", currency_symbol="₽", number_locale="ru-RU"),
+        cdomain.replace(s_default, screenshot_required=False, allow_screenshot_link=False, static_id_label="Ваш ID"),
+        cdomain.replace(s_default, screenshot_required=False),
+        cdomain.replace(s_default, allow_screenshot_link=False),
+    ]
+    when = datetime(2026, 12, 2, 21, 5, 9, tzinfo=timezone.utc)
+    return {
+        "fields": [{"name": n, "raw": big_to_str(r), "result": parse(n, r)} for n, r in FIELD_CASES],
+        "settings_raw": [
+            {"raw": raw, "result": big_to_str(cdomain.settings_from_raw(raw).to_dict())}
+            for raw in (None, [], {"top_size": "7", "dm_on_submit": "нет", "color_pending": "#000001", "unknown": 1,
+                                   "report_channel_id": "1488650733023789227", "top_size_bad": 1}, {"top_size": 99})
+        ],
+        "describe": [
+            {"name": n, "value": big_to_str(v), "result": cdomain.describe_value(n, v)}
+            for n, v in [("dm_on_submit", True), ("dm_on_submit", False), ("report_channel_id", 5),
+                         ("report_channel_id", None), ("color_pending", 255), ("static_id_pattern", ""), ("top_size", 10)]
+        ],
+        "numbers": [
+            {"value": v, "locale": loc, "number": cdomain.format_number(v, cdomain.replace(s_default, number_locale=loc)),
+             "money_prefix": cdomain.format_money(v, cdomain.replace(s_default, number_locale=loc)),
+             "money_suffix": cdomain.format_money(v, cdomain.replace(s_default, number_locale=loc, currency_position="suffix", currency_symbol=""))}
+            for v in NUMBERS for loc in LOCALES
+        ],
+        "quantity_text": [{"q": q, "unit": u, "result": cdomain.format_quantity(q, u, s_default)}
+                          for q, u in [(2.5, "кг"), (3, None), (1000, " ")]],
+        "price_text": [{"option": {"price": 1500, "pricing": p, "unit": u}, "result": cdomain.option_price_text({"price": 1500, "pricing": p, "unit": u}, s_default)}
+                       for p, u in [("FIXED", None), ("PER_UNIT", "кг"), ("PER_UNIT", None)]],
+        "parse_quantity": [{"text": t, "result": attempt(cdomain.parse_quantity, t)} for t in QTY_TEXTS],
+        "resolve_quantity": [
+            {"option": o, "qty": q, "alt": a, "result": attempt(cdomain.resolve_quantity, o, q, a)}
+            for o in QTY_OPTIONS for q, a in QTY_INPUTS
+        ],
+        "totals": [{"price": p, "quantity": q, "result": cdomain.total_amount(p, q)} for p, q in TOTALS],
+        "statics": [
+            {"raw": r, "pattern": pat, "result": attempt(cdomain.validate_static, r, cdomain.replace(s_default, static_id_pattern=pat))}
+            for r in STATICS for pat in (None, "\\d{4,6}")
+        ],
+        "links": [{"raw": r, "result": attempt(cdomain.validate_link, r)} for r in LINKS],
+        "period_now": DAYS_NOW.isoformat(),
+        "periods": [
+            {"args": list(a), "result": attempt(cdomain.period_bounds, a[0], a[1], a[2], cdomain.zone(a[3]), now=DAYS_NOW)}
+            for a in PERIOD_ARGS
+        ] + [{"args": [None, "31.02.2026", None, "UTC"], "result": attempt(cdomain.period_bounds, None, "31.02.2026", None, cdomain.zone("UTC"), now=DAYS_NOW)}],
+        "payout_when": when.isoformat(),
+        "payout_files": [
+            {"group_by": g, "header": h, "template": t, "pattern": p, "tz": tz,
+             "result": (lambda f: {"name": f.name, "content": f.content, "total": f.total, "lines": len(f.lines)})(
+                 build_payout_file(PAYOUT_ROWS, when=when.astimezone(cdomain.zone(tz)), group_by=g, header=h,
+                                   line_template=t, name_pattern=p, multi_category_comment="Массовая"))}
+            for g, h, t, p, tz in [
+                ("staticId", "staticId;amount;comment", "{staticId};{amount};{comment}", "{dd}.{MM}.{yy}-{HH}.{mm}.txt", "Europe/Moscow"),
+                ("memberId", "", "{memberId} {count} {amount} {unknown}", "pay/{yyyy}:{ss}?.txt", "Asia/Yekaterinburg"),
+                ("staticId", "h", "{staticId}", "   ", "UTC"),
+            ]
+        ] + [{"group_by": "staticId", "header": "h", "template": "x", "pattern": "x", "tz": "UTC", "empty": True,
+              "result": (lambda f: {"name": f.name, "content": f.content, "total": f.total, "lines": len(f.lines)})(
+                  build_payout_file([], when=when, group_by="staticId", header="h", line_template="x", name_pattern="x",
+                                    multi_category_comment="m"))}],
+        "report_embeds": [
+            {"report": big_to_str(r), "image": img, "embed": embed_view(report_embed(r, s_default, img))}
+            for r, img in [(REPORT, None), ({**REPORT, "unit": None, "image_url": "https://x/y.png"}, None),
+                           ({**REPORT, "category_name": "к" * 300}, "attachment://a.png")]
+        ],
+        "report_buttons": [
+            {"pending": p, "stored": st, "buttons": big_to_str([b.to_component_dict() for b in report_buttons(17, pending=p, has_stored_image=st)])}
+            for p in (True, False) for st in (True, False)
+        ],
+        "panels": [
+            {"variant": i, "count": n, "embed": embed_view(panel_message(sv, PANEL_CATEGORIES[:n])[0]),
+             "rows": components_view(panel_message(sv, PANEL_CATEGORIES[:n])[1])}
+            for i, sv in enumerate(settings_variants) for n in (1, 4, 5, 24, 26)
+        ],
+        "hub_ints": [{"raw": r, "default": d, "result": attempt(hub_int, r, "Позиция", default=d)} for r, d in HUB_INTS],
+        "hub_floats": [{"raw": r, "result": attempt(hub_float, r, "Множитель")} for r in HUB_FLOATS],
+        "hub_bounds": [{"raw": r, "result": attempt(hub_bounds, r)} for r in HUB_BOUNDS],
+    }
+
+
 def tempvoice_fixture():
     async def build():
         return TempVoicePanel().to_components()
@@ -838,6 +1007,7 @@ def main():
         "tasks": tasks_fixture(),
         "item13": item13_fixture(),
         "item14": item14_fixture(),
+        "item16": item16_fixture(),
         "backup_keys": [
             {"at": d.isoformat(), "key": backup_key(d)}
             for d in (datetime(2026, 11, 18, 5, 0, tzinfo=MSK_TZ), datetime(2026, 12, 31, 21, 30, 5, 999999, tzinfo=timezone.utc))

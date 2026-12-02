@@ -15,3 +15,4 @@ export * from "./punishments";
 export * from "./blacklist";
 export * from "./gametime";
 export * from "./recruits";
+export * from "./contracts";

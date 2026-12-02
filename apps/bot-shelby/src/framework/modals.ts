@@ -5,6 +5,7 @@
  */
 import {
   ActionRowBuilder,
+  LabelBuilder,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -34,6 +35,8 @@ export interface ModalOptions {
   customId?: string;
   title: string;
   fields: TextField[];
+  /** Готовые компоненты формы (Label с выбором канала, чекбоксами и т. п.) вместо fields. */
+  components?: (ActionRowBuilder<TextInputBuilder> | LabelBuilder)[];
   errorReply?: string;
   timeoutMs?: number;
   onSubmit: (interaction: ModalSubmitInteraction) => Promise<void>;
@@ -61,14 +64,19 @@ export async function showModal(
   options: ModalOptions,
 ): Promise<void> {
   const customId = options.customId ?? `${options.owner}:${interaction.id}`;
-  const modal = new ModalBuilder()
-    .setCustomId(customId)
-    .setTitle(options.title)
-    .addComponents(
+  const modal = new ModalBuilder().setCustomId(customId).setTitle(options.title);
+  if (options.components) {
+    for (const component of options.components) {
+      if (component instanceof LabelBuilder) modal.addLabelComponents(component);
+      else modal.addComponents(component);
+    }
+  } else {
+    modal.addComponents(
       options.fields.map((field) =>
         new ActionRowBuilder<TextInputBuilder>().addComponents(buildTextInput(field)),
       ),
     );
+  }
   await interaction.showModal(modal);
 
   let submitted: ModalSubmitInteraction;

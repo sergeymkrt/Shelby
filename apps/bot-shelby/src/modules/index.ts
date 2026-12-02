@@ -16,6 +16,7 @@ import { bphelpModule } from "./bphelp";
 import { casefilesModule } from "./casefiles";
 import { changerequestsModule } from "./changerequests";
 import { coreModule } from "./core";
+import { contractsModule } from "./contracts";
 import { departuresModule } from "./departures";
 import { gamesModule } from "./games";
 import { messagelogModule } from "./messagelog";
@@ -46,6 +47,7 @@ export const MODULES: Module[] = [
   autorolesModule,
   newsModule,
   tempvoiceModule,
+  contractsModule,
   blacklistModule,
   suggestionsModule,
   changerequestsModule,

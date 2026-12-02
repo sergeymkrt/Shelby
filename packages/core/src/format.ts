@@ -75,14 +75,35 @@ export function formatSize(size: number | null | undefined): string {
  * Python `f"{value:.Nf}"`: точная половина округляется к чётному (1.25 → «1.2»), а `toFixed` — вверх.
  */
 export function pyFixed(value: number, digits: number): string {
-  const scale = 10 ** digits;
-  const scaled = value * scale;
-  if (!Number.isInteger(scaled) && Number.isInteger(scaled * 2)) {
-    const floor = Math.floor(scaled);
-    const even = floor % 2 === 0 ? floor : floor + 1;
-    return (even / scale).toFixed(digits);
+  if (!Number.isFinite(value)) return value.toFixed(digits);
+  // Точное значение double: mantissa × 2^exp, затем round-half-even на digits знаков.
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value);
+  const bits = view.getBigUint64(0);
+  const negative = bits >> 63n === 1n;
+  const exponentBits = Number((bits >> 52n) & 0x7ffn);
+  let mantissa = bits & ((1n << 52n) - 1n);
+  let exponent: number;
+  if (exponentBits === 0) {
+    exponent = -1074;
+  } else {
+    mantissa |= 1n << 52n;
+    exponent = exponentBits - 1075;
   }
-  return value.toFixed(digits);
+  let numerator = mantissa * 10n ** BigInt(digits);
+  let quotient: bigint;
+  if (exponent >= 0) {
+    quotient = numerator << BigInt(exponent);
+  } else {
+    const denominator = 1n << BigInt(-exponent);
+    quotient = numerator / denominator;
+    const twice = (numerator % denominator) * 2n;
+    if (twice > denominator || (twice === denominator && quotient % 2n === 1n)) quotient += 1n;
+  }
+  numerator = quotient;
+  let text = numerator.toString().padStart(digits + 1, "0");
+  if (digits > 0) text = `${text.slice(0, -digits)}.${text.slice(-digits)}`;
+  return negative ? `-${text}` : text;
 }
 
 /**
