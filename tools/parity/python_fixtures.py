@@ -47,6 +47,10 @@ from cogs.changerequests import ChangeRequests  # noqa: E402
 from utils.changerequests import panel_payload as change_panel, request_components, request_embed  # noqa: E402
 from cogs.departures import _who, days_between, plural_days, tasks_text  # noqa: E402
 from utils.roster import get_roster_roles, roster_pages, roster_sections  # noqa: E402
+from cogs.verification import overview_embed, recruiter_embed  # noqa: E402
+from cogs.verification.workflow import build_application_embed  # noqa: E402
+from utils.recruit_stats import parse_period, reason_counts, summarize  # noqa: E402
+from utils.verify_cooldown import cooldown_end, format_minutes, get_cooldown_minutes  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 from config import MSK_TZ  # noqa: E402
 from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
@@ -605,6 +609,90 @@ def item13_fixture():
     }
 
 
+APP_BASE = {"id": 9, "discord_id": 798548965258952765, "username": "atario", "status": "pending", "age": 21,
+            "birthday": "2004-03-05", "faction": "EMS", "real_name": "Трофим", "static": "132056",
+            "in_game_nick": "Atario Shelby", "source": "друг", "claimed_by": None, "accepted_by": None,
+            "rejected_by": None, "reject_reason": None}
+APP_ROWS = [
+    APP_BASE,
+    {**APP_BASE, "status": "draft", "age": None, "birthday": "--03-05", "username": None, "faction": None,
+     "real_name": "", "static": None, "in_game_nick": None, "source": None},
+    {**APP_BASE, "status": "claimed", "claimed_by": 7},
+    {**APP_BASE, "status": "accepted", "claimed_by": 7, "accepted_by": 8},
+    {**APP_BASE, "status": "accepted", "claimed_by": None, "accepted_by": None, "age": 0},
+    {**APP_BASE, "status": "rejected", "claimed_by": 7, "rejected_by": 8, "reject_reason": "п" * 1100},
+    {**APP_BASE, "status": "rejected", "rejected_by": None, "reject_reason": ""},
+    {**APP_BASE, "status": "cancelled", "claimed_by": 7, "birthday": "мусор"},
+    {**APP_BASE, "status": "weird"},
+]
+PERIOD_NOW = datetime(2026, 12, 2, 15, 30, 45, 123456, tzinfo=MSK_TZ)
+PERIOD_CASES = [
+    ("all", None, None), ("7", None, None), ("30", None, None), ("90", None, None),
+    ("all", "01.11.2026", None), ("all", None, "30.11.2026"), ("7", "01.11.2026", "30.11.2026"),
+    ("all", "1.1.2026", "1.1.2026"), ("all", "02.11.2026", "01.11.2026"), ("all", "31.02.2026", None),
+    ("all", None, "2026-11-01"), ("all", " 01.11.2026 ", None), ("all", "01.11.26", None), ("all", "٠١.١١.٢٠٢٦", None),
+    ("all", "00.11.2026", None), ("all", "01.13.2026", None), ("all", " 1.11.2026", None), ("all", "01.11.0000", None),
+    ("all", "29.02.2028", "29.02.2028"), ("all", "", ""),
+]
+DECISIONS = [
+    {"id": 1, "discord_id": 100, "status": "accepted", "accepted_by": 7, "rejected_by": None, "reject_reason": None,
+     "updated_at": "2026-11-30T10:00:00+03:00"},
+    {"id": 2, "discord_id": 101, "status": "rejected", "accepted_by": None, "rejected_by": 7, "reject_reason": "Мало лет",
+     "updated_at": "2026-11-29T10:00:00.5+03:00"},
+    {"id": 3, "discord_id": 102, "status": "rejected", "accepted_by": None, "rejected_by": 8, "reject_reason": " мало ЛЕТ ",
+     "updated_at": "2026-11-28T23:59:00+03:00"},
+    {"id": 4, "discord_id": 103, "status": "rejected", "accepted_by": None, "rejected_by": 8, "reject_reason": None,
+     "updated_at": "мусор"},
+    {"id": 5, "discord_id": 104, "status": "accepted", "accepted_by": 8, "rejected_by": None, "reject_reason": None,
+     "updated_at": "2026-01-01T00:00:00+03:00"},
+    {"id": 6, "discord_id": 105, "status": "accepted", "accepted_by": None, "rejected_by": None, "reject_reason": None,
+     "updated_at": "2026-01-01T00:00:00+03:00"},
+    {"id": 7, "discord_id": 106, "status": "rejected", "accepted_by": None, "rejected_by": 1488650733023789227,
+     "reject_reason": "Нет причины " + "x" * 200, "updated_at": "2026-02-01T00:00:00+03:00"},
+] + [
+    {"id": 10 + i, "discord_id": 200 + i, "status": "rejected", "accepted_by": None, "rejected_by": 9,
+     "reject_reason": f"Причина {i % 7}", "updated_at": "2026-10-01T00:00:00+03:00"}
+    for i in range(40)
+]
+COOLDOWN_VALUES = [None, 0, 5, -1, True, 5.0, "5", 525600, 1441]
+COOLDOWN_ENDS = [(None, 5), ("", 5), ("2026-12-02T10:00:00+03:00", 0), ("2026-12-02T10:00:00+03:00", 90),
+                 ("2026-12-02T10:00:00", 90), ("мусор", 5)]
+
+
+class FakeRecruiter:
+    mention = "<@7>"
+    display_name = "Рекрутёр $&"
+
+
+def item14_fixture():
+    import asyncio
+
+    def period(p, a, b):
+        since, until, label, error = parse_period(p, a, b, now=PERIOD_NOW)
+        return [since.isoformat() if since else None, until.isoformat() if until else None, label, error]
+
+    rows = big_to_str(DECISIONS)
+    return {
+        "apps": [{"row": big_to_str(a), "embed": embed_view(build_application_embed(a))} for a in APP_ROWS],
+        "period_now": PERIOD_NOW.isoformat(),
+        "periods": [{"args": list(c), "result": period(*c)} for c in PERIOD_CASES],
+        "decisions": rows,
+        "summary": [{"user_id": str(x["user_id"]), "accepted": x["accepted"], "rejected": x["rejected"]}
+                    for x in summarize(DECISIONS)],
+        "reasons": [list(x) for x in reason_counts(DECISIONS)],
+        "recruiter_embed": embed_view(recruiter_embed([d for d in DECISIONS if 7 in (d["accepted_by"], d["rejected_by"])],
+                                                      FakeRecruiter(), "за всё время")),
+        "recruiter_many": embed_view(recruiter_embed(DECISIONS, FakeRecruiter(), "с 01.11.2026")),
+        "recruiter_empty": embed_view(recruiter_embed([], FakeRecruiter(), "за 7 дней")),
+        "overview": embed_view(overview_embed(DECISIONS, "за 30 дней")),
+        "overview_empty": embed_view(overview_embed([], "за всё время")),
+        "cooldown_minutes": [{"value": v, "result": asyncio.run(get_cooldown_minutes(FakeDb(v)))} for v in COOLDOWN_VALUES],
+        "cooldown_end": [{"at": a, "minutes": m, "result": (lambda e: e.isoformat() if e else None)(cooldown_end(a, m))}
+                         for a, m in COOLDOWN_ENDS],
+        "format_minutes": [{"n": n, "result": format_minutes(n)} for n in (0, -5, 1, 59, 60, 61, 1440, 1441, 1500, 525600)],
+    }
+
+
 def tempvoice_fixture():
     async def build():
         return TempVoicePanel().to_components()
@@ -748,6 +836,7 @@ def main():
         "games": games_fixture(),
         "tasks": tasks_fixture(),
         "item13": item13_fixture(),
+        "item14": item14_fixture(),
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

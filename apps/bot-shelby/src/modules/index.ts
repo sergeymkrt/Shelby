@@ -30,11 +30,13 @@ import { sayModule } from "./say";
 import { suggestionsModule } from "./suggestions";
 import { tasksModule } from "./tasks";
 import { tempvoiceModule } from "./tempvoice";
+import { verificationModule } from "./verification";
 import { wordfilterModule } from "./wordfilter";
 
 export const MODULES: Module[] = [
   coreModule,
   rulesModule,
+  verificationModule,
   profilesModule,
   nicknamesModule,
   pointsModule,
