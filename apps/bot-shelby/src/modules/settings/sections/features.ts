@@ -339,15 +339,13 @@ export async function buildRoster(panel: SettingsPanel): Promise<EmbedBuilder> {
   );
   embed.addFields({ name: "Канал состава", value: channelText(channel), inline: false });
   panel.items.select(
-    new StringSelectMenuBuilder()
-      .setPlaceholder("Ранг")
-      .addOptions(
-        Object.entries(ROLE_LABELS).map(([key, label]) => ({
-          label,
-          value: key,
-          default: key === rosterKey,
-        })),
-      ),
+    new StringSelectMenuBuilder().setPlaceholder("Ранг").addOptions(
+      Object.entries(ROLE_LABELS).map(([key, label]) => ({
+        label,
+        value: key,
+        default: key === rosterKey,
+      })),
+    ),
     async (i) => {
       panel.state.rosterKey = selectValues(i)[0]!;
       await panel.rerender(i);

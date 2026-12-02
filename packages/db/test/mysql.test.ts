@@ -1,0 +1,338 @@
+/**
+ * Репозитории на настоящем MySQL со схемой старого бота (миграции Alembic). Запускаются, только если задан
+ * TEST_DATABASE_URL (например, mysql://root:shelby@localhost:3306/shelby из docker-compose.yml).
+ * Перед каждым тестом все таблицы, кроме alembic_version, очищаются: не запускать на боевой базе.
+ */
+import {
+  ContractsCtx,
+  invalidateCache,
+  payout,
+  submitReport,
+  approve,
+  type ContractsNotifier,
+} from "@shelby/core";
+import { sql } from "drizzle-orm";
+import type { RowDataPacket } from "mysql2";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  activeWarningCount,
+  addBpTicket,
+  addChangeRequest,
+  addGame,
+  addGameEvent,
+  addGameEventNotices,
+  addNickException,
+  addRrItem,
+  addRrPanel,
+  addSuggestion,
+  addTask,
+  addTempVoice,
+  addWarning,
+  cancelOpenApplications,
+  changePoints,
+  closeBpTicket,
+  createContractsStore,
+  createDatabase,
+  createOrUpdateDraft,
+  deleteBpTicketsBefore,
+  expireWarnings,
+  findBlacklist,
+  addBlacklist,
+  finishGameEvent,
+  gameNoticeIds,
+  getGameByName,
+  getGameEvent,
+  getNickException,
+  getOpenApplication,
+  getSetting,
+  getTempVoice,
+  getUser,
+  lastRejectedAt,
+  listGameParticipants,
+  listRrItems,
+  pendingChangeRequest,
+  recruiterDecisions,
+  reviewChangeRequest,
+  saveUserProfile,
+  setApplicationRejected,
+  setGameEventStatus,
+  setSetting,
+  suggestionVoteCounts,
+  takeTask,
+  taskStats,
+  toggleGameParticipant,
+  voteSuggestion,
+  type Database,
+} from "../src";
+
+const url = process.env.TEST_DATABASE_URL;
+const BIG = "1488650733023789227";
+const BIG2 = "798548965258952765";
+
+describe.skipIf(!url)("репозитории на MySQL", () => {
+  let database: Database;
+  const db = () => database.db;
+  const raw = async (query: string) => (await database.pool.query<RowDataPacket[]>(query))[0];
+
+  beforeAll(async () => {
+    database = createDatabase(url!);
+    await database.waitReady({ attempts: 3 });
+  });
+  afterAll(async () => {
+    await database?.close();
+  });
+  beforeEach(async () => {
+    invalidateCache();
+    const tables = await raw(
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'alembic_version'",
+    );
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
+    for (const t of tables) await database.pool.query(`TRUNCATE TABLE \`${t.name as string}\``);
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 1");
+  });
+
+  it("настройки: JSON как у Python (ensure_ascii=False), 19-значные ID без потери точности", async () => {
+    await setSetting(db(), "family_role_id", BigInt(BIG), BIG2);
+    await setSetting(db(), "management_role_ids", [BigInt(BIG), 5n]);
+    await setSetting(db(), "contracts", { report_channel_id: BIG, top_size: 7, panel_title: "Ёж «x»" });
+    const rows = await raw("SELECT `key`, value FROM settings ORDER BY `key`");
+    expect(rows.map((r) => [r.key, r.value])).toEqual([
+      ["contracts", '{"report_channel_id": 1488650733023789227, "top_size": 7, "panel_title": "Ёж «x»"}'],
+      ["family_role_id", "1488650733023789227"],
+      ["management_role_ids", "[1488650733023789227, 5]"],
+    ]);
+    expect(await getSetting(db(), "family_role_id")).toBe(BIG);
+    expect(await getSetting(db(), "management_role_ids")).toEqual([BIG, 5]);
+  });
+
+  it("дело, баллы с блокировкой строки, выговоры и их срок", async () => {
+    await saveUserProfile(db(), BIG, {
+      username: "atario",
+      status: "active",
+      inGameNick: "Atario Shelby",
+      points: 100,
+    });
+    await saveUserProfile(db(), BIG, { realName: "Трофим" }); // null-поля при обновлении не трогаются
+    const user = (await getUser(db(), BIG))!;
+    expect(user).toMatchObject({ discordId: BIG, username: "atario", realName: "Трофим", points: 100 });
+    // Параллельные изменения баллов не теряются (SELECT ... FOR UPDATE).
+    await Promise.all(
+      Array.from({ length: 10 }, () => changePoints(db(), BIG, BIG2, { delta: 5, reason: "x" })),
+    );
+    expect((await getUser(db(), BIG))!.points).toBe(150);
+    const id = await addWarning(db(), {
+      userId: BIG,
+      authorId: BIG2,
+      reason: "r",
+      expiresAt: "2026-01-01T00:00:00+03:00",
+    });
+    expect(await activeWarningCount(db(), BIG)).toBe(1);
+    expect((await expireWarnings(db(), "2026-12-02T00:00:00+03:00")).map((w) => w.id)).toEqual([id]);
+    expect(await activeWarningCount(db(), BIG)).toBe(0);
+  });
+
+  it("upsert: исключение ника, роль в панели ролей, временный канал", async () => {
+    await addNickException(db(), BIG, "Nick 1");
+    await addNickException(db(), BIG, "Nick 2", "r");
+    expect(await getNickException(db(), BIG)).toMatchObject({ allowedNick: "Nick 2", reason: "r" });
+    const panel = await addRrPanel(db(), "Игры", null, "BUTTONS", BIG2);
+    await addRrItem(db(), panel, BIG, "🎮", "Игрок");
+    await addRrItem(db(), panel, BIG, "❤️", "Сердце");
+    expect((await listRrItems(db(), panel)).map((i) => [i.roleId, i.emoji, i.label, i.position])).toEqual([
+      [BIG, "❤️", "Сердце", 0],
+    ]);
+    await addTempVoice(db(), BIG, BIG2);
+    await addTempVoice(db(), BIG, "5");
+    expect((await getTempVoice(db(), BIG))!.ownerId).toBe("5");
+  });
+
+  it("ЧС, предложения с анонимным голосованием", async () => {
+    await addBlacklist(db(), {
+      static: "132056",
+      discordId: null,
+      reason: "r",
+      evidence: null,
+      addedBy: BIG2,
+    });
+    expect(await findBlacklist(db(), { discordId: BIG, static: "132056" })).toHaveLength(1);
+    const sid = await addSuggestion(db(), BIG, "Идея", "Текст");
+    expect(await voteSuggestion(db(), sid, "1", 1)).toBe(1);
+    expect(await voteSuggestion(db(), sid, "2", -1)).toBe(-1);
+    expect(await voteSuggestion(db(), sid, "1", 1)).toBe(0); // повторный голос снимает
+    expect(await suggestionVoteCounts(db(), sid)).toEqual([0, 1]);
+  });
+
+  it("игры: регистр названия, запись, notice_ids, двойной старт", async () => {
+    const gameId = await addGame(db(), "Mafia", null);
+    const game = (await getGameByName(db(), "mafia"))!;
+    expect(game.id).toBe(gameId);
+    const eid = await addGameEvent(db(), {
+      game,
+      authorId: BIG,
+      channelId: "2",
+      startsAt: "2026-11-16T17:00:00+03:00",
+      extra: null,
+    });
+    expect(await toggleGameParticipant(db(), eid, BIG)).toBe(true);
+    expect(await toggleGameParticipant(db(), eid, "11")).toBe(true);
+    expect(await toggleGameParticipant(db(), eid, BIG)).toBe(false);
+    expect(await listGameParticipants(db(), eid)).toEqual(["11"]);
+    expect(await setGameEventStatus(db(), eid, "STARTED")).toBe(true);
+    expect(await setGameEventStatus(db(), eid, "STARTED")).toBe(false);
+    await addGameEventNotices(db(), eid, [BIG]);
+    await addGameEventNotices(db(), eid, ["222", "333"]);
+    const event = (await getGameEvent(db(), eid))!;
+    expect(event.noticeIds).toBe("[1488650733023789227, 222, 333]");
+    expect(gameNoticeIds(event.noticeIds)).toEqual([BIG, "222", "333"]);
+    expect(await finishGameEvent(db(), eid)).toBe(true);
+  });
+
+  it("задачи: взять может только один, статистика", async () => {
+    const id = await addTask(db(), {
+      title: "t",
+      description: null,
+      priority: 1,
+      authorId: BIG2,
+      assigneeRoleIds: [BIG, "5"],
+      assigneeUserId: null,
+    });
+    const results = await Promise.all([
+      takeTask(db(), id, "100"),
+      takeTask(db(), id, "200"),
+      takeTask(db(), id, "300"),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const [row] = await raw(`SELECT assignee_role_id, assignee_role_ids FROM tasks WHERE id = ${id}`);
+    expect([String(row!.assignee_role_id), row!.assignee_role_ids]).toEqual([
+      BIG,
+      "[1488650733023789227, 5]",
+    ]);
+    const stats = await taskStats(db(), "2000-01-01");
+    expect(stats).toHaveLength(1);
+    expect(stats[0]).toMatchObject({ taken: 1, completed: 0, inProgress: 1 });
+  });
+
+  it("заявки: черновик, отказ и КД, закрытие ушедшего, смена ника, помощь с БП", async () => {
+    await createOrUpdateDraft(db(), {
+      discordId: BIG,
+      username: "a",
+      globalName: "a",
+      age: 20,
+      faction: "EMS",
+      realName: "И",
+      birthday: null,
+    });
+    const draft = await createOrUpdateDraft(db(), {
+      discordId: BIG,
+      username: "a",
+      globalName: "a",
+      age: 21,
+      faction: "LSPD",
+      realName: "И",
+      birthday: "--03-05",
+    });
+    expect(draft).toMatchObject({ status: "draft", age: 21, faction: "LSPD", birthday: "--03-05" });
+    expect((await getOpenApplication(db(), BIG))!.id).toBe(draft.id);
+    await setApplicationRejected(db(), draft.id, BIG2, "мало лет");
+    expect(await lastRejectedAt(db(), BIG)).toMatch(/^\d{4}-\d{2}-\d{2}T.*\+03:00$/);
+    expect((await recruiterDecisions(db(), { staffId: BIG2 })).map((r) => r.rejectReason)).toEqual([
+      "мало лет",
+    ]);
+    const other = await createOrUpdateDraft(db(), {
+      discordId: "7",
+      username: "b",
+      globalName: "b",
+      age: null,
+      faction: "EMS",
+      realName: "Б",
+      birthday: null,
+    });
+    expect((await cancelOpenApplications(db(), "7")).map((a) => a.id)).toEqual([other.id]);
+
+    const rid = await addChangeRequest(db(), {
+      userId: BIG,
+      kind: "nick",
+      oldValue: null,
+      newValue: "N",
+      reason: null,
+    });
+    expect((await pendingChangeRequest(db(), BIG, "nick"))!.id).toBe(rid);
+    expect(await reviewChangeRequest(db(), rid, "APPROVED", BIG2, null)).toBe(true);
+    expect(await reviewChangeRequest(db(), rid, "REJECTED", BIG2, null)).toBe(false);
+
+    const tid = await addBpTicket(db(), { authorId: BIG, title: "t", description: null });
+    expect(await closeBpTicket(db(), tid, BIG)).toBe(true);
+    expect(await closeBpTicket(db(), tid, BIG)).toBe(false);
+    expect(await deleteBpTicketsBefore(db(), "2999-01-01")).toBe(1);
+  });
+
+  it("контракты: подача, одобрение с баллами, выплата в транзакции, уникальность", async () => {
+    const store = createContractsStore(db());
+    const logs: string[] = [];
+    const notifier: ContractsNotifier = {
+      postReport: async (r) => [r.channelId!, "555", null, null],
+      markReviewed: async () => undefined,
+      closeReports: async () => undefined,
+      dm: async () => undefined,
+      postPanel: async () => "1",
+      editPanel: async () => true,
+    };
+    const ctx = new ContractsCtx(store, { log: async (_c, action) => void logs.push(action) }, notifier);
+    await setSetting(db(), "contracts", { report_channel_id: BIG });
+    await setSetting(db(), "punishments", { contract_points: 5 });
+    await saveUserProfile(db(), "100", { status: "active", points: 10 });
+    const categoryId = await store.addCategory({
+      name: "Рыбалка",
+      position: 0,
+      isActive: 1,
+      emoji: null,
+      reportChannelId: null,
+    });
+    await expect(
+      store.addCategory({ name: "Рыбалка", position: 0, isActive: 1, emoji: null, reportChannelId: null }),
+    ).rejects.toThrow();
+    const optionId = await store.addOption({
+      categoryId,
+      name: "Карп",
+      price: 1000,
+      pricing: "PER_UNIT",
+      unit: "кг",
+      allowFractional: 1,
+      position: 0,
+      isActive: 1,
+    });
+    const [added] = await store.syncRoles(0, ["10"], BIG2);
+    expect(added).toEqual(["10"]);
+    const member = { id: "100", roleIds: new Set<string>() };
+    const reviewer = { id: "200", roleIds: new Set(["10"]) };
+    const report = await submitReport(ctx, member, optionId, {
+      staticRaw: "111",
+      quantityRaw: "2,5",
+      linkRaw: "https://x/y.png",
+    });
+    expect(report).toMatchObject({ quantity: 2.5, totalAmount: 2500, channelId: BIG, messageId: "555" });
+    await approve(ctx, reviewer, report.id);
+    expect((await getUser(db(), "100"))!.points).toBe(15);
+    const result = (await payout(ctx, reviewer, new Date("2026-12-02T10:05:00+03:00")))!;
+    expect(result.file.content).toBe("staticId;amount;comment\n111;2500;Рыбалка\n");
+    expect(await payout(ctx, reviewer)).toBeNull(); // всё уже выплачено
+    const [paid] = await raw(`SELECT paid, payout_id FROM contract_reports WHERE id = ${report.id}`);
+    expect([paid!.paid, paid!.payout_id]).toEqual([1, result.payout.id]);
+    const [count] = await raw("SELECT COUNT(*) AS n FROM contract_payouts");
+    expect(Number(count!.n)).toBe(1);
+    expect(await store.countData("all", null)).toEqual({
+      reports: 1,
+      categories: 1,
+      options: 1,
+      payouts: 1,
+      panels: 0,
+    });
+  });
+
+  it("служебное: простой запрос и версия сервера", async () => {
+    expect(await database.ping()).toBeGreaterThanOrEqual(0);
+    expect(await database.serverLabel()).toMatch(/^MySQL 8\.4/);
+    const [row] = await database.db.execute(sql`select 1 as x`);
+    expect(Number((row as unknown as { x: unknown }[])[0]!.x)).toBe(1);
+  });
+});
