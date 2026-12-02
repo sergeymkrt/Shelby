@@ -22,8 +22,15 @@ import {
 } from "@shelby/core";
 import { listBirthdays, toId } from "@shelby/db";
 import { baseEmbed, discordErrorText, resolveChannel } from "@shelby/discord";
-import { DiscordAPIError, type EmbedBuilder, type Guild, type GuildMember, type Message } from "discord.js";
-import type { BotContext, Module } from "../framework/types";
+import {
+  DiscordAPIError,
+  Events,
+  type EmbedBuilder,
+  type Guild,
+  type GuildMember,
+  type Message,
+} from "discord.js";
+import { on, type BotContext, type Module } from "../framework/types";
 
 async function birthdayText(ctx: BotContext): Promise<string> {
   return pyStr((await ctx.settings.getSetting(Setting.BIRTHDAY_TEXT)) || DEFAULT_BIRTHDAY_TEXT);
@@ -97,20 +104,50 @@ export async function runOnce(ctx: BotContext, now: Date): Promise<void> {
   }
 }
 
+/** Миллисекунды до ближайшего времени поздравления (HH:MM по Москве), строго в будущем. */
+export function msUntilNext(time: string, now: Date): number {
+  const [hour, minute] = time.split(":").map(Number) as [number, number];
+  const msk = mskParts(now);
+  // Полночь сегодняшних московских суток в UTC: МСК = UTC+3.
+  const target = Date.UTC(msk.year, msk.month - 1, msk.day, hour - 3, minute);
+  const day = 86_400_000;
+  return target > now.getTime() ? target - now.getTime() : target + day - now.getTime();
+}
+
+async function check(ctx: BotContext): Promise<void> {
+  try {
+    await runOnce(ctx, new Date());
+  } catch (error) {
+    await ctx.logger.logException("event_error", error, { message: "Поздравления с днём рождения" });
+  }
+}
+
+let timer: NodeJS.Timeout | null = null;
+
+/** Ставит таймер на ближайшее время поздравления; после проверки — снова, на следующий день. */
+async function schedule(ctx: BotContext): Promise<void> {
+  if (timer) clearTimeout(timer);
+  let delay = 60_000; // база недоступна — попробуем через минуту
+  try {
+    delay = msUntilNext(await birthdayTime(ctx), new Date());
+  } catch (error) {
+    await ctx.logger.logException("event_error", error, { message: "Поздравления с днём рождения" });
+  }
+  timer = setTimeout(() => {
+    void check(ctx).then(() => schedule(ctx));
+  }, delay);
+}
+
+/**
+ * Проверка раз в день в заданное время. При запуске — одна проверка сразу: если бот был выключен
+ * в момент поздравления, он поздравит в тот же день (повторов не будет: дата рассылки в настройках).
+ */
 export const birthdaysModule: Module = {
   name: "birthdays",
-  loops: [
-    {
-      cog: "Birthdays",
-      name: "scheduler",
-      intervalMs: 60_000,
-      run: async (ctx) => {
-        try {
-          await runOnce(ctx, new Date());
-        } catch (error) {
-          await ctx.logger.logException("event_error", error, { message: "Поздравления с днём рождения" });
-        }
-      },
-    },
+  events: [
+    on(Events.ClientReady, "on_ready", async (ctx) => {
+      await check(ctx);
+      await schedule(ctx);
+    }),
   ],
 };
