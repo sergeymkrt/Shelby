@@ -34,6 +34,8 @@ from cogs.blacklist import clean_text  # noqa: E402
 from utils.blacklist import entry_line, entry_who, list_pages  # noqa: E402
 from cogs.reactionroles import emoji_key, panel_components, panel_embed, parse_emoji  # noqa: E402
 from cogs.suggestions import suggestion_components, suggestion_embed  # noqa: E402
+from cogs.tempvoice import TempVoicePanel, owner_overwrite  # noqa: E402
+from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
 
 EMOJIS = ["🎮", " 🎮 ", "❤️", "❤", "<:shelby:123456789012345678>", "<a:dance:987654321098765432>",
           "<:имя:111>", "<:bad name:1>", "", None, "text"]
@@ -318,6 +320,21 @@ QUOTES = [None,"", "текст", "a```b```c", "я" * 1000, "я" * 1001, "🙂" *
 STRIPS = ["\x1c 18 \x85", "\ufeff x \ufeff", "\u3000Ж\u2003", "\t\n a \r\x0b\x0c"]
 
 
+def tempvoice_fixture():
+    async def build():
+        return TempVoicePanel().to_components()
+
+    import asyncio
+
+    allow, deny = owner_overwrite().pair()
+    return {
+        "embed": embed_view(tv_panel_embed(798548965258952765)),
+        "components": big_to_str([row["components"] for row in asyncio.run(build())]),
+        "owner_allow": str(allow.value),
+        "owner_deny": str(deny.value),
+    }
+
+
 def big_to_str(value):
     if isinstance(value, bool) or value is None:
         return value
@@ -442,6 +459,7 @@ def main():
             }
             for s in SUGGESTIONS
         ],
+        "tempvoice": tempvoice_fixture(),
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

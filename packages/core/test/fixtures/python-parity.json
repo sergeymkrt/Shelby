@@ -2853,6 +2853,98 @@
       "components": []
     }
   ],
+  "tempvoice": {
+    "embed": {
+      "title": "\u0423\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 \u043a\u0430\u043d\u0430\u043b\u043e\u043c",
+      "description": "\u0412\u043b\u0430\u0434\u0435\u043b\u0435\u0446: <@798548965258952765>\n\n**\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435** \u0438 **\u041b\u0438\u043c\u0438\u0442** \u2014 \u0438\u0437\u043c\u0435\u043d\u0438\u0442\u044c \u043a\u0430\u043d\u0430\u043b.\n**\u0417\u0430\u043a\u0440\u044b\u0442\u044c / \u043e\u0442\u043a\u0440\u044b\u0442\u044c** \u2014 \u0437\u0430\u043f\u0440\u0435\u0442\u0438\u0442\u044c \u0438\u043b\u0438 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044c \u0432\u0445\u043e\u0434 \u043e\u0441\u0442\u0430\u043b\u044c\u043d\u044b\u043c.\n**\u0421\u043a\u0440\u044b\u0442\u044c / \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u044c** \u2014 \u0443\u0431\u0440\u0430\u0442\u044c \u043a\u0430\u043d\u0430\u043b \u0438\u0437 \u0441\u043f\u0438\u0441\u043a\u0430.\n**\u0412\u044b\u0433\u043d\u0430\u0442\u044c**, **\u0414\u0430\u0442\u044c \u0434\u043e\u0441\u0442\u0443\u043f**, **\u041f\u0435\u0440\u0435\u0434\u0430\u0442\u044c \u0432\u043b\u0430\u0434\u0435\u043d\u0438\u0435** \u2014 \u0432\u044b\u0431\u0435\u0440\u0438 \u0443\u0447\u0430\u0441\u0442\u043d\u0438\u043a\u0430 \u0432 \u0441\u043f\u0438\u0441\u043a\u0435.\n**\u0417\u0430\u0431\u0440\u0430\u0442\u044c \u043a\u0430\u043d\u0430\u043b** \u2014 \u0435\u0441\u043b\u0438 \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446 \u0432\u044b\u0448\u0435\u043b, \u043a\u0430\u043d\u0430\u043b \u043c\u043e\u0436\u0435\u0442 \u0437\u0430\u0431\u0440\u0430\u0442\u044c \u043b\u044e\u0431\u043e\u0439, \u043a\u0442\u043e \u0432 \u043d\u0451\u043c.\n\n\u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c\u0441\u044f \u043f\u0430\u043d\u0435\u043b\u044c\u044e \u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u0432\u043b\u0430\u0434\u0435\u043b\u0435\u0446. \u041f\u0443\u0441\u0442\u043e\u0439 \u043a\u0430\u043d\u0430\u043b \u0443\u0434\u0430\u043b\u044f\u0435\u0442\u0441\u044f \u0441\u0430\u043c.",
+      "color": 3447003,
+      "footer": {
+        "text": "Shelby"
+      }
+    },
+    "components": [
+      [
+        {
+          "type": 2,
+          "id": 0,
+          "style": 2,
+          "disabled": false,
+          "label": "\u041d\u0430\u0437\u0432\u0430\u043d\u0438\u0435",
+          "custom_id": "tv_rename"
+        },
+        {
+          "type": 2,
+          "id": 0,
+          "style": 2,
+          "disabled": false,
+          "label": "\u041b\u0438\u043c\u0438\u0442",
+          "custom_id": "tv_limit"
+        },
+        {
+          "type": 2,
+          "id": 0,
+          "style": 2,
+          "disabled": false,
+          "label": "\u0417\u0430\u043a\u0440\u044b\u0442\u044c / \u043e\u0442\u043a\u0440\u044b\u0442\u044c",
+          "custom_id": "tv_lock"
+        },
+        {
+          "type": 2,
+          "id": 0,
+          "style": 2,
+          "disabled": false,
+          "label": "\u0421\u043a\u0440\u044b\u0442\u044c / \u043f\u043e\u043a\u0430\u0437\u0430\u0442\u044c",
+          "custom_id": "tv_hide"
+        },
+        {
+          "type": 2,
+          "id": 0,
+          "style": 2,
+          "disabled": false,
+          "label": "\u0417\u0430\u0431\u0440\u0430\u0442\u044c \u043a\u0430\u043d\u0430\u043b",
+          "custom_id": "tv_claim"
+        }
+      ],
+      [
+        {
+          "type": 5,
+          "id": 0,
+          "custom_id": "tv_kick",
+          "min_values": 1,
+          "max_values": 1,
+          "disabled": false,
+          "required": true,
+          "placeholder": "\u0412\u044b\u0433\u043d\u0430\u0442\u044c \u0438\u0437 \u043a\u0430\u043d\u0430\u043b\u0430"
+        }
+      ],
+      [
+        {
+          "type": 5,
+          "id": 0,
+          "custom_id": "tv_permit",
+          "min_values": 1,
+          "max_values": 1,
+          "disabled": false,
+          "required": true,
+          "placeholder": "\u0414\u0430\u0442\u044c \u0434\u043e\u0441\u0442\u0443\u043f (\u043a\u043e\u0433\u0434\u0430 \u0437\u0430\u043a\u0440\u044b\u0442 \u0438\u043b\u0438 \u0441\u043a\u0440\u044b\u0442)"
+        }
+      ],
+      [
+        {
+          "type": 5,
+          "id": 0,
+          "custom_id": "tv_transfer",
+          "min_values": 1,
+          "max_values": 1,
+          "disabled": false,
+          "required": true,
+          "placeholder": "\u041f\u0435\u0440\u0435\u0434\u0430\u0442\u044c \u0432\u043b\u0430\u0434\u0435\u043d\u0438\u0435"
+        }
+      ]
+    ],
+    "owner_allow": "3147264",
+    "owner_deny": "0"
+  },
   "today": "2026-12-02",
   "parse_birthday": [
     {

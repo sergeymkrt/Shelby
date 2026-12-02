@@ -4,7 +4,7 @@
  *
  * Порядок старого бота: core, settings, rules, verification, profiles, nicknames, points, moderation,
  * audit, autoroles, news, tempvoice, contracts, blacklist, suggestions, changerequests, reactionroles,
- * games, tasks, birthdays, bphelp, departures, backup, messagelog, wordfilter, say, roster, casefiles.
+ * games, tasks, bphelp, birthdays, departures, backup, messagelog, wordfilter, say, roster, casefiles.
  */
 import type { Module } from "../framework/types";
 import { auditModule } from "./audit";
@@ -22,6 +22,7 @@ import { reactionrolesModule } from "./reactionroles";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
 import { suggestionsModule } from "./suggestions";
+import { tempvoiceModule } from "./tempvoice";
 import { wordfilterModule } from "./wordfilter";
 
 export const MODULES: Module[] = [
@@ -34,6 +35,7 @@ export const MODULES: Module[] = [
   auditModule,
   autorolesModule,
   newsModule,
+  tempvoiceModule,
   blacklistModule,
   suggestionsModule,
   reactionrolesModule,
