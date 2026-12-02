@@ -30,6 +30,19 @@ from utils.profile import case_history_line  # noqa: E402
 from datetime import timedelta  # noqa: E402
 from utils.punishments import format_duration as warn_format_duration  # noqa: E402
 from utils.punishments import parse_warn_duration, warning_line, warning_pages  # noqa: E402
+from cogs.blacklist import clean_text  # noqa: E402
+from utils.blacklist import entry_line, entry_who, list_pages  # noqa: E402
+
+BL_ENTRIES = [
+    {"id": 3, "static": "132056", "discord_id": None, "reason": "Короткая"},
+    {"id": 7, "static": None, "discord_id": 1488650733023789227, "reason": "п" * 151},
+    {"id": 9, "static": "77", "discord_id": 555, "reason": "р" * 150},
+    {"id": 12, "static": None, "discord_id": None, "reason": "нет данных"},
+]
+CLEAN_TEXTS = [
+    None, "", "   ", "одна строка", "  строка 1  \n  строка 2  ", "a\r\nb\rc\x0bd\x0ce\x1cf\x85g h i",
+    "\n\nпустые\n\n\nстроки\n\n", "я" * 1100, "конец\n",
+]
 
 WARN_DURATIONS = [
     "1 сек", "2 мин", "3 ч", "4 д", "5 н", "1д 12ч", "1д, 12ч", "1 д. 2 ч.", "365 д", "366 д", "52 н", "53 н",
@@ -369,6 +382,16 @@ def main():
             "empty": warning_pages([]),
             "many": warning_pages([{**WARNINGS[1], "id": i} for i in range(1, 40)]),
         },
+        "blacklist": {
+            "entries": [big_to_str(e) for e in BL_ENTRIES],
+            "who": [entry_who(e) for e in BL_ENTRIES],
+            "line": [entry_line(e, True) for e in BL_ENTRIES],
+            "line_numbered": [entry_line(e, False, n) for n, e in enumerate(BL_ENTRIES, 1)],
+            "pages_empty": list_pages([], True),
+            "pages_many": list_pages([{**BL_ENTRIES[1], "id": i} for i in range(1, 30)], True),
+            "pages_no_reason": list_pages(BL_ENTRIES, False),
+        },
+        "clean_text": [{"text": t, "result": clean_text(t, 1000)} for t in CLEAN_TEXTS],
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

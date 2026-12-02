@@ -9,6 +9,7 @@
 import type { Module } from "../framework/types";
 import { auditModule } from "./audit";
 import { autorolesModule } from "./autoroles";
+import { blacklistModule } from "./blacklist";
 import { casefilesModule } from "./casefiles";
 import { coreModule } from "./core";
 import { messagelogModule } from "./messagelog";
@@ -31,6 +32,7 @@ export const MODULES: Module[] = [
   auditModule,
   autorolesModule,
   newsModule,
+  blacklistModule,
   messagelogModule,
   wordfilterModule,
   sayModule,

@@ -12,3 +12,4 @@ export * from "./nickname";
 export * from "./birthdays";
 export * from "./factions";
 export * from "./punishments";
+export * from "./blacklist";

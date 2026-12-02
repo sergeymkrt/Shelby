@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type fixtureData from "./fixtures/python-parity.json";
+import { cleanText, entryLine, entryWho, listPages, type BlacklistEntryLike } from "../src/blacklist";
 import { formatBirthday, fromIso, parseBirthday, parseTime, toIso, ageOn, years } from "../src/birthdays";
 import { normalizeFaction } from "../src/factions";
 import {
@@ -189,5 +190,32 @@ describe(`совпадение с Python (${fixtures.source})`, () => {
     expect(warningPages([])).toEqual(fixtures.warning_pages.empty);
     const many = Array.from({ length: 39 }, (_, i) => ({ ...warnings[1]!, id: i + 1 }));
     expect(warningPages(many)).toEqual(fixtures.warning_pages.many);
+  });
+
+  describe("чёрный список", () => {
+    const bl = fixtures.blacklist;
+    const entries: BlacklistEntryLike[] = bl.entries.map((e) => ({
+      id: e.id,
+      static: e.static,
+      discordId: e.discord_id === null ? null : String(e.discord_id),
+      reason: e.reason,
+    }));
+
+    it("entry_who и entry_line", () => {
+      expect(entries.map(entryWho)).toEqual(bl.who);
+      expect(entries.map((e) => entryLine(e, true))).toEqual(bl.line);
+      expect(entries.map((e, i) => entryLine(e, false, i + 1))).toEqual(bl.line_numbered);
+    });
+
+    it("list_pages", () => {
+      expect(listPages([], true)).toEqual(bl.pages_empty);
+      const many = Array.from({ length: 29 }, (_, i) => ({ ...entries[1]!, id: i + 1 }));
+      expect(listPages(many, true)).toEqual(bl.pages_many);
+      expect(listPages(entries, false)).toEqual(bl.pages_no_reason);
+    });
+  });
+
+  it.each(fixtures.clean_text)("clean_text(%j)", ({ text, result }) => {
+    expect(cleanText(text, 1000)).toBe(result);
   });
 });

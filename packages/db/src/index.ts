@@ -18,3 +18,4 @@ export * from "./repos/nicknames";
 export * from "./repos/users";
 export * from "./repos/points";
 export * from "./repos/warnings";
+export * from "./repos/blacklist";
