@@ -5,3 +5,4 @@ export * from "./permissions";
 export * from "./channels";
 export * from "./messages";
 export * from "./forum";
+export * from "./roles";

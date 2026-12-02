@@ -25,3 +25,4 @@ export * from "./repos/tempvoice";
 export * from "./repos/games";
 export * from "./repos/tasks";
 export * from "./repos/bphelp";
+export * from "./repos/changerequests";

@@ -2,7 +2,7 @@
  * Панель личных дел для руководства: публичная кнопка, список дел и поиск (utils/casefiles.py).
  * Кнопки панели обрабатывает модуль casefiles по префиксу custom_id `case:` (работают после перезапуска).
  */
-import { casefold, charLength, PY_SPACE, pyStrip, sliceChars } from "@shelby/core";
+import { casefold, charLength, comparePy, PY_SPACE, pyStrip, sliceChars } from "@shelby/core";
 import type { CaseFileRow } from "@shelby/db";
 import { infoEmbed } from "@shelby/discord";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type EmbedBuilder } from "discord.js";
@@ -52,17 +52,6 @@ export function optionDescription(row: CaseFileRow): string {
   if (row.username) parts.push(`@${row.username}`);
   parts.push(row.discordId);
   return sliceChars(parts.join(" · "), 100);
-}
-
-/** Сравнение строк по кодовым точкам, как в Python. */
-function comparePy(a: string, b: string): number {
-  const x = Array.from(a);
-  const y = Array.from(b);
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    const d = x[i]!.codePointAt(0)! - y[i]!.codePointAt(0)!;
-    if (d !== 0) return d;
-  }
-  return x.length - y.length;
 }
 
 /** Сначала активные, затем ушедшие, забаненные, отклонённые; внутри — по алфавиту. */

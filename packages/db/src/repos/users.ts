@@ -154,3 +154,13 @@ export async function listBirthdays(db: Db): Promise<{ discordId: string; birthd
     .from(users)
     .where(and(eq(users.status, "active"), isNotNull(users.birthday)));
 }
+
+/** Активный участник ушёл (или кикнут/забанен). true, если статус изменился. */
+export async function markUserLeft(db: Db, discordId: string, status = "left"): Promise<boolean> {
+  const ts = nowIso();
+  const [result] = await db
+    .update(users)
+    .set({ status, leftAt: ts, updatedAt: ts })
+    .where(and(eq(users.discordId, discordId), eq(users.status, "active")));
+  return result.affectedRows > 0;
+}

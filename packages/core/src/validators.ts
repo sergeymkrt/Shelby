@@ -121,3 +121,21 @@ export function parseDuration(text: unknown): number | null {
   if (!Number.isFinite(ms) || ms > MAX_DURATION_MS) return null;
   return ms;
 }
+
+/** Сравнение строк по кодовым точкам, как в Python (`<` у строк JS сравнивает единицы UTF-16). */
+export function comparePy(a: string, b: string): number {
+  const x = Array.from(a);
+  const y = Array.from(b);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const d = x[i]!.codePointAt(0)! - y[i]!.codePointAt(0)!;
+    if (d !== 0) return d;
+  }
+  return x.length - y.length;
+}
+
+/** Сравнение Discord ID как чисел (int в Python). */
+export function compareIds(a: string, b: string): number {
+  const x = BigInt(a);
+  const y = BigInt(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}

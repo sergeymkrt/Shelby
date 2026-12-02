@@ -43,6 +43,10 @@ from cogs.tasks import task_components, task_embed  # noqa: E402
 from utils.tasks import panel_payload as tasks_panel, task_role_ids  # noqa: E402
 from utils.bphelp import panel_payload as bp_panel, reset_cutoff, ticket_components, ticket_embed  # noqa: E402
 from cogs.bphelp import is_ticket_thread  # noqa: E402
+from cogs.changerequests import ChangeRequests  # noqa: E402
+from utils.changerequests import panel_payload as change_panel, request_components, request_embed  # noqa: E402
+from cogs.departures import _who, days_between, plural_days, tasks_text  # noqa: E402
+from utils.roster import get_roster_roles, roster_pages, roster_sections  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 from config import MSK_TZ  # noqa: E402
 from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
@@ -488,6 +492,119 @@ def tasks_fixture():
     }
 
 
+CR_BASE = {"id": 4, "kind": "nick", "status": "PENDING", "user_id": 798548965258952765, "old_value": "Old Nick",
+           "new_value": "Atario Shelby", "reason": None, "reviewed_by": None, "review_comment": None}
+CR_ROWS = [
+    (CR_BASE, "Трофим Иванов"),
+    ({**CR_BASE, "old_value": None, "reason": "р" * 1100}, None),
+    ({**CR_BASE, "kind": "faction", "old_value": "EMS", "new_value": "LSPD", "reason": "Перевёлся",
+      "status": "APPROVED", "reviewed_by": 7}, None),
+    ({**CR_BASE, "status": "REJECTED", "reviewed_by": 7, "review_comment": "к" * 1100}, "Имя"),
+    ({**CR_BASE, "status": "CANCELLED", "new_value": "Очень Длинный Игровой Ник Персонажа"}, "Константин"),
+    ({**CR_BASE, "status": "WEIRD"}, None),
+]
+DAYS_CASES = [None, "", "мусор", "2026-11-01T10:00:00+03:00", "2026-11-01T10:00:00", "2026-12-02", "2027-01-01T00:00:00+03:00",
+              "2026-12-01T12:00:00.123456+03:00"]
+DAYS_NOW = datetime(2026, 12, 2, 12, 0, tzinfo=MSK_TZ)
+TASKS_LIST = [{"id": i, "title": ("Задача " + "x" * (i * 7)), "priority": 1 + i % 3,
+               "status": ["OPEN", "IN_PROGRESS", "WEIRD"][i % 3], "channel_id": (1488650733023789227 + i) if i % 2 else None}
+              for i in range(1, 14)]
+WHO_ROWS = [{"in_game_nick": "Atario Shelby", "static": "132056"}, {"in_game_nick": None, "static": None},
+            {"in_game_nick": "", "static": "5"}, {"in_game_nick": "Nick", "static": ""}]
+ROSTER_SETTINGS = [
+    None, [], "x", {"leader": 1, "recruits": "2", "fresh": "abc", "unknown": 5, "mains": "1488650733023789227"},
+    {"leader": 1, "first_lady": 2, "dep_leaders": 3, "assistant_leaders": 4, "recruits": 5, "trusted": 6, "mains": 7,
+     "fresh": 8},
+]
+ROSTER_MAPPING = {"leader": 1, "first_lady": 2, "dep_leaders": 3, "recruits": 5, "trusted": 6, "mains": 7, "fresh": 8}
+ROSTER_MEMBERS = [
+    (100, "Bob", {1, 5}), (101, "alice", {5}), (102, "Ёжик", {7}), (103, "Zed", {6, 7}), (104, "ß straße", {8}),
+    (105, "Chief", {5, 7}), (106, "Нет ранга", {99}), (107, "Émile", {8}), (108, "emile", {8}), (109, "🎮 Gamer", {8}),
+    (110, "ｗide", {8}), (111, "Chief2", {7}),
+]
+ROSTER_BIG = [(1000 + i, f"Игрок {i:03d}", {8}) for i in range(220)]
+
+
+class FakeDb:
+    def __init__(self, value):
+        self.value = value
+
+    async def get_setting(self, key, default=None):
+        return self.value if self.value is not None else default
+
+
+def decision_dm(row, comment):
+    import asyncio
+
+    sent = []
+
+    class User:
+        async def send(self, embed):
+            sent.append(embed)
+
+    class Logger:
+        async def log(self, *args, **kwargs):
+            pass
+
+    class Bot:
+        logger = Logger()
+
+        def get_user(self, _):
+            return User()
+
+    cog = ChangeRequests.__new__(ChangeRequests)
+    cog.bot = Bot()
+    asyncio.run(cog.finish(row, None, comment))
+    return embed_view(sent[0])
+
+
+def item13_fixture():
+    import asyncio
+
+    def rows_view(components):
+        return big_to_str([[c.to_component_dict() for c in row.children] for row in components])
+
+    return {
+        "requests": [
+            {"row": big_to_str(r), "real_name": n, "embed": embed_view(request_embed(r, n)),
+             "components": rows_view(request_components(r))}
+            for r, n in CR_ROWS
+        ],
+        "change_panel": payload_view(change_panel()),
+        "decision_dm": [
+            {"row": big_to_str(r), "comment": c, "embed": decision_dm(r, c)}
+            for r, _ in CR_ROWS
+            if r["status"] in ("APPROVED", "REJECTED")
+            for c in (None, "Не подходит")
+        ],
+        "days_between": [{"start": d, "result": days_between(d, DAYS_NOW)} for d in DAYS_CASES],
+        "days_now": DAYS_NOW.isoformat(),
+        "plural_days": [{"n": n, "result": plural_days(n)} for n in (0, 1, 2, 5, 11, 12, 21, 22, 25, 101, 111, 112, 1004)],
+        "tasks_text": [{"rows": big_to_str(TASKS_LIST[:k]), "result": tasks_text(TASKS_LIST[:k])} for k in (0, 1, 10, 11, 13)],
+        "who": [{"row": r, "result": _who(r)} for r in WHO_ROWS],
+        "roster_roles": [
+            {"value": v, "result": {k: str(i) for k, i in asyncio.run(get_roster_roles(FakeDb(v))).items()}}
+            for v in ROSTER_SETTINGS
+        ],
+        "roster": [
+            {"members": [[str(i), n, sorted(str(r) for r in roles)] for i, n, roles in members],
+             "mapping": {k: str(v) for k, v in mapping.items()}, "chief": str(chief) if chief else None,
+             "limit": limit,
+             "pages": roster_pages(roster_sections(members, mapping, chief), limit)}
+            for members, mapping, chief, limit in [
+                (ROSTER_MEMBERS, ROSTER_MAPPING, 105, 3900),
+                (ROSTER_MEMBERS, ROSTER_MAPPING, 111, 3900),
+                (ROSTER_MEMBERS, ROSTER_MAPPING, None, 3900),
+                (ROSTER_MEMBERS, {"leader": 1}, 105, 3900),
+                (ROSTER_MEMBERS, {}, None, 3900),
+                (ROSTER_MEMBERS, ROSTER_MAPPING, 105, 120),
+                (ROSTER_BIG + ROSTER_MEMBERS, ROSTER_MAPPING, 105, 3900),
+                (ROSTER_BIG, {"fresh": 8}, None, 500),
+            ]
+        ],
+    }
+
+
 def tempvoice_fixture():
     async def build():
         return TempVoicePanel().to_components()
@@ -630,6 +747,7 @@ def main():
         "tempvoice": tempvoice_fixture(),
         "games": games_fixture(),
         "tasks": tasks_fixture(),
+        "item13": item13_fixture(),
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

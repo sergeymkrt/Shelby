@@ -1,6 +1,6 @@
 /** Задачи (database/tasks.py старого бота). */
 import { dumpsPy } from "@shelby/core";
-import { and, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { nowIso } from "../helpers";
 import { tasks } from "../schema";
@@ -119,4 +119,21 @@ export async function taskStats(db: Db, since: string): Promise<TaskStat[]> {
       b.taken - a.taken ||
       (BigInt(a.userId) < BigInt(b.userId) ? -1 : BigInt(a.userId) > BigInt(b.userId) ? 1 : 0),
   );
+}
+
+/** Незавершённые задачи человека: взятые им в работу и назначенные лично ему. */
+export async function unfinishedTasksOf(db: Db, userId: string): Promise<TaskRow[]> {
+  return db
+    .select()
+    .from(tasks)
+    .where(
+      and(
+        ne(tasks.status, "DONE"),
+        or(
+          and(eq(tasks.status, "IN_PROGRESS"), eq(tasks.takenBy, userId)),
+          and(eq(tasks.status, "OPEN"), eq(tasks.assigneeUserId, userId)),
+        ),
+      ),
+    )
+    .orderBy(asc(tasks.priority), asc(tasks.id));
 }

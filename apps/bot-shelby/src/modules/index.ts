@@ -13,7 +13,9 @@ import { birthdaysModule } from "./birthdays";
 import { blacklistModule } from "./blacklist";
 import { bphelpModule } from "./bphelp";
 import { casefilesModule } from "./casefiles";
+import { changerequestsModule } from "./changerequests";
 import { coreModule } from "./core";
+import { departuresModule } from "./departures";
 import { gamesModule } from "./games";
 import { messagelogModule } from "./messagelog";
 import { moderationModule } from "./moderation";
@@ -22,6 +24,7 @@ import { pointsModule } from "./points";
 import { profilesModule } from "./profiles";
 import { nicknamesModule } from "./nicknames";
 import { reactionrolesModule } from "./reactionroles";
+import { rosterModule } from "./roster";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
 import { suggestionsModule } from "./suggestions";
@@ -42,13 +45,16 @@ export const MODULES: Module[] = [
   tempvoiceModule,
   blacklistModule,
   suggestionsModule,
+  changerequestsModule,
   reactionrolesModule,
   gamesModule,
   tasksModule,
   bphelpModule,
   birthdaysModule,
+  departuresModule,
   messagelogModule,
   wordfilterModule,
   sayModule,
+  rosterModule,
   casefilesModule,
 ];

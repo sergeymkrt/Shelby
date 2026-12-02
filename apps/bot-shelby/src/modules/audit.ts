@@ -15,6 +15,7 @@ import {
   type PartialUser,
   type VoiceState,
 } from "discord.js";
+import { sortedRoles } from "@shelby/discord";
 import { qualifiedName } from "../framework/router";
 import { on, type BotContext, type Module } from "../framework/types";
 import { findActor, VoiceActorTracker, type Actor } from "../shared/auditLog";
@@ -23,11 +24,6 @@ const voiceActors = new VoiceActorTracker({
   move: AuditLogEvent.MemberMove,
   disconnect: AuditLogEvent.MemberDisconnect,
 });
-
-/** Роли в порядке disnake Member.roles: по позиции снизу вверх. */
-function sortedRoles(roles: Iterable<Role>): Role[] {
-  return [...roles].sort((a, b) => a.comparePositionTo(b));
-}
 
 function rolesText(roles: Role[]): string {
   return roles.map((role) => role.toString()).join(", ");
