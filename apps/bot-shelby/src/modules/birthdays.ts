@@ -32,11 +32,11 @@ import {
 } from "discord.js";
 import { on, type BotContext, type Module } from "../framework/types";
 
-async function birthdayText(ctx: BotContext): Promise<string> {
+export async function birthdayText(ctx: BotContext): Promise<string> {
   return pyStr((await ctx.settings.getSetting(Setting.BIRTHDAY_TEXT)) || DEFAULT_BIRTHDAY_TEXT);
 }
 
-async function birthdayTime(ctx: BotContext): Promise<string> {
+export async function birthdayTime(ctx: BotContext): Promise<string> {
   return parseTime((await ctx.settings.getSetting(Setting.BIRTHDAY_TIME)) || "") ?? DEFAULT_BIRTHDAY_TIME;
 }
 

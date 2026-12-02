@@ -5,7 +5,16 @@
 import { COLORS, sliceChars } from "@shelby/core";
 import type { BpTicketRow } from "@shelby/db";
 import { baseEmbed, infoEmbed } from "@shelby/discord";
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type EmbedBuilder } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelFlags,
+  DiscordAPIError,
+  type EmbedBuilder,
+  type ForumChannel,
+  type ThreadChannel,
+} from "discord.js";
 
 export const PREFIX = "bphelp:";
 export const NEW_ID = "bphelp:new";
@@ -88,4 +97,28 @@ export function isTicketThread(
 ): boolean {
   if (panelId && thread.id === panelId) return false;
   return thread.ownerId === botId && thread.name.startsWith("🆘") && thread.name !== PANEL_TITLE;
+}
+
+/**
+ * Публикует панель в форуме, закрепляет и закрывает её для сообщений, удаляет старую панель
+ * (publish_panel). Возвращает ветку панели.
+ */
+export async function publishPanel(forum: ForumChannel, oldPanelId: string | null): Promise<ThreadChannel> {
+  let thread = await forum.threads.create({ name: PANEL_TITLE, message: panelPayload() });
+  // Старую панель удаляем до закрепа новой: в форуме закреплена может быть только одна публикация.
+  if (oldPanelId && oldPanelId !== thread.id) {
+    try {
+      const old =
+        forum.guild.channels.cache.get(oldPanelId) ?? (await forum.guild.channels.fetch(oldPanelId));
+      await old?.delete("Панель помощи с БП опубликована заново");
+    } catch (error) {
+      if (!(error instanceof DiscordAPIError)) throw error;
+    }
+  }
+  try {
+    thread = await thread.edit({ flags: [ChannelFlags.Pinned], locked: true });
+  } catch (error) {
+    if (!(error instanceof DiscordAPIError)) throw error; // нет права «Управлять ветками»: панель работает и без закрепа
+  }
+  return thread;
 }

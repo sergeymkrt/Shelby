@@ -29,6 +29,7 @@ import { reactionrolesModule } from "./reactionroles";
 import { rosterModule } from "./roster";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
+import { settingsModule } from "./settings";
 import { suggestionsModule } from "./suggestions";
 import { tasksModule } from "./tasks";
 import { tempvoiceModule } from "./tempvoice";
@@ -37,6 +38,7 @@ import { wordfilterModule } from "./wordfilter";
 
 export const MODULES: Module[] = [
   coreModule,
+  settingsModule,
   rulesModule,
   verificationModule,
   profilesModule,

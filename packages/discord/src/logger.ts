@@ -68,7 +68,8 @@ const CATEGORY_LABELS: Record<string, Partial<Record<LabelKey, string>>> = {
   messages: { user: "Автор" },
 };
 
-const REQUIRED_PERMS: [bigint, string][] = [
+/** Права бота в лог-канале: флаг и подпись. */
+export const REQUIRED_PERMS: [bigint, string][] = [
   [PermissionFlagsBits.ViewChannel, "Просматривать канал"],
   [PermissionFlagsBits.SendMessages, "Отправлять сообщения"],
   [PermissionFlagsBits.EmbedLinks, "Встраивать ссылки"],

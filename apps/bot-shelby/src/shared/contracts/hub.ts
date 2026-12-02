@@ -56,7 +56,6 @@ import {
 import { baseEmbed, successEmbed, warningEmbed } from "@shelby/discord";
 import {
   ActionRowBuilder,
-  ButtonBuilder,
   ButtonStyle,
   ChannelSelectMenuBuilder,
   ChannelType,
@@ -77,6 +76,7 @@ import {
 } from "discord.js";
 import { showModal } from "../../framework/modals";
 import type { BotContext } from "../../framework/types";
+import { editPanel, PanelItems, selectValues as values, type PanelHandler } from "../../framework/panel";
 import { attachView } from "../../framework/views";
 import { labelWithEmoji, payoutFileAttachment } from "./notifier";
 
@@ -199,72 +199,6 @@ const shortInput = (id: string, label: string, maxLength: number, required = tru
     .setRequired(required);
 
 type Interaction = MessageComponentInteraction | ModalSubmitInteraction;
-type Handler = (i: MessageComponentInteraction) => Promise<void>;
-type Payload = { content: string; embeds: EmbedBuilder[]; components: ActionRowBuilder<never>[] };
-
-/** Редактирует эфемерное сообщение панели: правка отложенного ответа или update. */
-async function edit(interaction: Interaction, payload: Payload) {
-  const data = { ...payload, attachments: [] };
-  if (interaction.replied || interaction.deferred) await interaction.editReply(data);
-  else if (interaction.isModalSubmit())
-    await (interaction.isFromMessage() ? interaction.update(data) : interaction.reply(data));
-  else await interaction.update(data);
-}
-
-/** Строитель компонентов с обработчиками по custom_id (как add_item + callback в disnake). */
-class Items {
-  rows: ActionRowBuilder<never>[] = [];
-  handlers: Record<string, Handler> = {};
-  private buttons = new Map<number, ButtonBuilder[]>();
-  private selects = new Map<number, unknown>();
-  private counter = 0;
-
-  constructor(private readonly prefix: string) {}
-
-  id(name?: string): string {
-    return name ?? `${this.prefix}:${this.counter++}`;
-  }
-
-  button(
-    label: string,
-    run: Handler,
-    row: number,
-    style = ButtonStyle.Secondary,
-    options: { disabled?: boolean; customId?: string } = {},
-  ) {
-    const customId = this.id(options.customId);
-    this.handlers[customId] = run;
-    const list = this.buttons.get(row) ?? [];
-    list.push(
-      new ButtonBuilder()
-        .setCustomId(customId)
-        .setLabel(label)
-        .setStyle(style)
-        .setDisabled(options.disabled ?? false),
-    );
-    this.buttons.set(row, list);
-  }
-
-  select(component: { setCustomId(id: string): unknown }, run: Handler, row: number, customId?: string) {
-    const id = this.id(customId);
-    component.setCustomId(id);
-    this.handlers[id] = run;
-    this.selects.set(row, component);
-  }
-
-  build(): ActionRowBuilder<never>[] {
-    const rows: ActionRowBuilder<never>[] = [];
-    for (let row = 0; row < 5; row++) {
-      const select = this.selects.get(row);
-      if (select) rows.push(new ActionRowBuilder().addComponents(select as never) as never);
-      const buttons = this.buttons.get(row);
-      if (buttons) rows.push(new ActionRowBuilder().addComponents(buttons) as never);
-    }
-    return rows;
-  }
-}
-
-const values = (i: MessageComponentInteraction) => (i as unknown as { values: string[] }).values;
 
 // ======================= Панель управления =======================
 
@@ -275,7 +209,7 @@ class ContractHub {
   confirm: string | null = null;
   clearKind = "reports";
   clearMember: string | null = null;
-  items = new Items("contract-hub");
+  items = new PanelItems("contract-hub");
 
   constructor(
     readonly bot: BotContext,
@@ -295,7 +229,7 @@ class ContractHub {
       note = `⚠️ ${error.message}`;
       embed = await this.build();
     }
-    await edit(interaction, { content: note ?? "", embeds: [embed], components: this.items.build() });
+    await editPanel(interaction, { content: note ?? "", embeds: [embed], components: this.items.build() });
   }
 
   /** Доменное действие → перерисовка. ContractError — текстом над панелью. */
@@ -328,7 +262,7 @@ class ContractHub {
   }
 
   async build(): Promise<EmbedBuilder> {
-    this.items = new Items("contract-hub");
+    this.items = new PanelItems("contract-hub");
     if (this.page !== "menu") this.items.button("◀ Меню", (i) => this.onMenu(i), 0);
     const builders: Record<string, () => Promise<EmbedBuilder>> = {
       menu: () => this.buildMenu(),
@@ -1041,7 +975,7 @@ class ContractSettingsPanel {
   page = "roles";
   scope = GENERAL;
   pickedRole: string | null = null;
-  items = new Items("contract-cfg-item");
+  items = new PanelItems("contract-cfg-item");
 
   constructor(
     readonly bot: BotContext,
@@ -1066,7 +1000,7 @@ class ContractSettingsPanel {
       embed = null;
       note = error.message;
     }
-    await edit(interaction, {
+    await editPanel(interaction, {
       content: note ?? "",
       embeds: embed ? [embed] : [],
       components: embed ? this.items.build() : [],
@@ -1085,7 +1019,7 @@ class ContractSettingsPanel {
   }
 
   async build(): Promise<EmbedBuilder> {
-    this.items = new Items("contract-cfg-item");
+    this.items = new PanelItems("contract-cfg-item");
     const access = await getContractAccess(this.ctx, this.actor, this.scope);
     const embed = baseEmbed("⚙️ Настройки контрактов", "");
     if (this.page === "roles") await this.buildRoles(embed, access);
@@ -1327,7 +1261,7 @@ class ContractSettingsPanel {
 
 /** Одно эфемерное сообщение: обработчики меняются при каждой перерисовке, таймаут — по текущей панели. */
 class Controller {
-  private handlers: Record<string, Handler> = {};
+  private handlers: Record<string, PanelHandler> = {};
   private collector: { stop(): void } | null = null;
   private message: Parameters<typeof attachView>[1] | null = null;
 
@@ -1337,7 +1271,7 @@ class Controller {
     private readonly actorId: string,
   ) {}
 
-  setHandlers(handlers: Record<string, Handler>) {
+  setHandlers(handlers: Record<string, PanelHandler>) {
     this.handlers = handlers;
   }
 
@@ -1358,7 +1292,7 @@ class Controller {
           };
         },
       },
-    ) as Record<string, Handler>;
+    ) as Record<string, PanelHandler>;
     this.collector = attachView(this.bot, message, {
       owner,
       timeoutSeconds: timeout,
