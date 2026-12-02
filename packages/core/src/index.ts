@@ -11,3 +11,4 @@ export * from "./casefold";
 export * from "./nickname";
 export * from "./birthdays";
 export * from "./factions";
+export * from "./punishments";

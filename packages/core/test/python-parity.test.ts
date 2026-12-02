@@ -7,6 +7,14 @@ import { describe, expect, it } from "vitest";
 import type fixtureData from "./fixtures/python-parity.json";
 import { formatBirthday, fromIso, parseBirthday, parseTime, toIso, ageOn, years } from "../src/birthdays";
 import { normalizeFaction } from "../src/factions";
+import {
+  formatWarnDuration,
+  parseWarnDuration,
+  timedeltaStr,
+  warningLine,
+  warningPages,
+  type WarningLike,
+} from "../src/punishments";
 import { formatDuration, formatSize } from "../src/format";
 import { generateNickname } from "../src/nickname";
 import { exportMessages, MessageJsonError, parseMessages } from "../src/message-json";
@@ -150,5 +158,36 @@ describe(`совпадение с Python (${fixtures.source})`, () => {
 
   it.each(fixtures.normalize_faction)("normalize_faction(%j)", ({ text, result }) => {
     expect(normalizeFaction(text)).toBe(result);
+  });
+
+  it.each(fixtures.parse_warn_duration)("parse_warn_duration(%j)", ({ text, ms }) => {
+    expect(parseWarnDuration(text)).toBe(ms);
+  });
+
+  it.each(fixtures.warn_format_duration)("format_duration(%j)", ({ seconds, result }) => {
+    expect(formatWarnDuration(seconds * 1000)).toBe(result);
+  });
+
+  it.each(fixtures.timedelta_str)("str(timedelta(%j))", ({ seconds, result }) => {
+    expect(timedeltaStr(seconds * 1000)).toBe(result);
+  });
+
+  const warnings: WarningLike[] = fixtures.warnings.map((w) => ({
+    id: w.id,
+    userId: String(w.user_id),
+    authorId: String(w.author_id),
+    reason: w.reason,
+    expiresAt: w.expires_at,
+    evidence: w.evidence,
+  }));
+
+  it("warning_line", () => {
+    expect(warnings.map(warningLine)).toEqual(fixtures.warning_lines);
+  });
+
+  it("warning_pages", () => {
+    expect(warningPages([])).toEqual(fixtures.warning_pages.empty);
+    const many = Array.from({ length: 39 }, (_, i) => ({ ...warnings[1]!, id: i + 1 }));
+    expect(warningPages(many)).toEqual(fixtures.warning_pages.many);
   });
 });

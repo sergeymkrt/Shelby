@@ -27,6 +27,22 @@ from utils.birthdays import age_on, format_birthday, from_iso, parse_birthday, p
 from utils.casefiles import display_name, option_description, search_rows, sort_rows  # noqa: E402
 from utils.factions import normalize_faction  # noqa: E402
 from utils.profile import case_history_line  # noqa: E402
+from datetime import timedelta  # noqa: E402
+from utils.punishments import format_duration as warn_format_duration  # noqa: E402
+from utils.punishments import parse_warn_duration, warning_line, warning_pages  # noqa: E402
+
+WARN_DURATIONS = [
+    "1 сек", "2 мин", "3 ч", "4 д", "5 н", "1д 12ч", "1д, 12ч", "1 д. 2 ч.", "365 д", "366 д", "52 н", "53 н",
+    "0 д", "", "  ", "10", "д", "3 часа 15 минут", "1Д", "2 недели", "1ё", "1 д 1 x", "٣ ч", "1h30m", "90 min",
+]
+TIMEDELTAS = [0, 1, 59, 60, 600, 3600, 3661, 86399, 86400, 90061, 172800, 604800, 2419200]
+WARNINGS = [
+    {"id": 1, "user_id": 1488650733023789227, "author_id": 798548965258952765, "reason": "Короткая причина",
+     "expires_at": None, "evidence": None},
+    {"id": 2, "user_id": 5, "author_id": 6, "reason": "п" * 160, "expires_at": "2026-12-05T12:00:00+03:00",
+     "evidence": "https://example.com/" + "x" * 200},
+    {"id": 3, "user_id": 7, "author_id": 8, "reason": "р" * 150, "expires_at": "мусор", "evidence": ""},
+]
 
 TODAY = date(2026, 12, 2)
 BIRTHDAYS = [
@@ -339,6 +355,20 @@ def main():
         "wf_normalize": [{"text": t, "result": wf_normalize(t)} for t in [*WORD_TEXTS, "ΌΣΟΣ ΣΑ", "İstanbul ǅ ﬃ ẞ"]],
         "quote": [{"text": t, "result": _quote(t)} for t in QUOTES],
         "generate_nickname": [{"game": g, "name": n, "result": generate_nickname(g, n)} for g, n in NICKS],
+        "parse_warn_duration": [
+            {"text": t, "ms": None if (d := parse_warn_duration(t)) is None else int(d.total_seconds() * 1000)}
+            for t in WARN_DURATIONS
+        ],
+        "warn_format_duration": [
+            {"seconds": s, "result": warn_format_duration(timedelta(seconds=s))} for s in TIMEDELTAS
+        ],
+        "timedelta_str": [{"seconds": s, "result": str(timedelta(seconds=s))} for s in TIMEDELTAS],
+        "warnings": [big_to_str(w) for w in WARNINGS],
+        "warning_lines": [warning_line(w) for w in WARNINGS],
+        "warning_pages": {
+            "empty": warning_pages([]),
+            "many": warning_pages([{**WARNINGS[1], "id": i} for i in range(1, 40)]),
+        },
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

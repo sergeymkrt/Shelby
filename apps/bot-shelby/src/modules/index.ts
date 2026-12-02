@@ -12,6 +12,7 @@ import { autorolesModule } from "./autoroles";
 import { casefilesModule } from "./casefiles";
 import { coreModule } from "./core";
 import { messagelogModule } from "./messagelog";
+import { moderationModule } from "./moderation";
 import { newsModule } from "./news";
 import { pointsModule } from "./points";
 import { profilesModule } from "./profiles";
@@ -26,6 +27,7 @@ export const MODULES: Module[] = [
   profilesModule,
   nicknamesModule,
   pointsModule,
+  moderationModule,
   auditModule,
   autorolesModule,
   newsModule,

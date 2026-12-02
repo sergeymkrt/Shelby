@@ -17,3 +17,4 @@ export const EXPECTED_ALEMBIC_REVISION = "0012_bp_help";
 export * from "./repos/nicknames";
 export * from "./repos/users";
 export * from "./repos/points";
+export * from "./repos/warnings";
