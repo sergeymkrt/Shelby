@@ -11,6 +11,7 @@ import { auditModule } from "./audit";
 import { autorolesModule } from "./autoroles";
 import { birthdaysModule } from "./birthdays";
 import { blacklistModule } from "./blacklist";
+import { bphelpModule } from "./bphelp";
 import { casefilesModule } from "./casefiles";
 import { coreModule } from "./core";
 import { gamesModule } from "./games";
@@ -24,6 +25,7 @@ import { reactionrolesModule } from "./reactionroles";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
 import { suggestionsModule } from "./suggestions";
+import { tasksModule } from "./tasks";
 import { tempvoiceModule } from "./tempvoice";
 import { wordfilterModule } from "./wordfilter";
 
@@ -42,6 +44,8 @@ export const MODULES: Module[] = [
   suggestionsModule,
   reactionrolesModule,
   gamesModule,
+  tasksModule,
+  bphelpModule,
   birthdaysModule,
   messagelogModule,
   wordfilterModule,

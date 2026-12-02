@@ -39,7 +39,11 @@ from cogs.games import Games, event_components, event_embed, valid_url  # noqa: 
 from database.games import game_notice_ids  # noqa: E402
 from utils.gametime import parse_start  # noqa: E402
 from utils.birthdays import render_text  # noqa: E402
-from datetime import datetime  # noqa: E402
+from cogs.tasks import task_components, task_embed  # noqa: E402
+from utils.tasks import panel_payload as tasks_panel, task_role_ids  # noqa: E402
+from utils.bphelp import panel_payload as bp_panel, reset_cutoff, ticket_components, ticket_embed  # noqa: E402
+from cogs.bphelp import is_ticket_thread  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
 from config import MSK_TZ  # noqa: E402
 from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
 
@@ -417,6 +421,73 @@ def games_fixture():
     }
 
 
+TASK_BASE = {"id": 5, "title": "Купить аптечки", "description": "Описание", "priority": 1, "author_id": 798548965258952765,
+             "assignee_role_id": None, "assignee_role_ids": None, "assignee_user_id": None, "status": "OPEN",
+             "taken_by": None}
+TASK_ROWS = [
+    TASK_BASE,
+    {**TASK_BASE, "priority": 2, "assignee_user_id": 1488650733023789227, "description": None},
+    {**TASK_BASE, "priority": 3, "assignee_role_ids": "[1488650733023789227, 2]", "assignee_role_id": 1488650733023789227,
+     "status": "IN_PROGRESS", "taken_by": 7},
+    {**TASK_BASE, "assignee_role_id": 9, "status": "DONE", "taken_by": 7, "title": "т" * 300, "description": "о" * 5000},
+    {**TASK_BASE, "assignee_role_ids": "не json", "assignee_role_id": 9, "status": "DONE", "taken_by": None},
+    {**TASK_BASE, "assignee_role_ids": "[]", "description": ""},
+    {**TASK_BASE, "assignee_role_ids": '["11", 12]'},
+]
+TICKET_BASE = {"id": 3, "title": "Выиграть 3 гонки", "description": "Не выходит", "author_id": 798548965258952765,
+               "status": "OPEN", "closed_by": None}
+TICKET_ROWS = [
+    (TICKET_BASE, None),
+    ({**TICKET_BASE, "status": "CLOSED", "closed_by": 7, "description": None}, "attachment://screenshot.png"),
+    ({**TICKET_BASE, "status": "CLOSED", "title": "з" * 300, "description": ""}, None),
+]
+CUTOFF_NOWS = [
+    datetime(2026, 12, 2, 0, 0, tzinfo=MSK_TZ), datetime(2026, 12, 2, 23, 59, 59, 999999, tzinfo=MSK_TZ),
+    datetime(2026, 12, 1, 21, 30, tzinfo=timezone.utc),
+]
+THREADS = [
+    {"id": 10, "owner_id": 1, "name": "🆘 Гонки"}, {"id": 11, "owner_id": 2, "name": "🆘 Гонки"},
+    {"id": 12, "owner_id": 1, "name": "Гонки"}, {"id": 13, "owner_id": 1, "name": "🆘 Помощь с заданиями БП"},
+    {"id": 14, "owner_id": 1, "name": "🆘"},
+]
+
+
+class FakeThread:
+    def __init__(self, d):
+        self.id, self.owner_id, self.name = d["id"], d["owner_id"], d["name"]
+
+
+def payload_view(payload):
+    return {"embed": embed_view(payload["embed"]),
+            "components": big_to_str([c.to_component_dict() for c in payload["components"]])}
+
+
+def tasks_fixture():
+    def rows_view(components):
+        return big_to_str([[c.to_component_dict() for c in row.children] for row in components])
+
+    return {
+        "tasks": [
+            {"row": big_to_str(r), "embed": embed_view(task_embed(r)), "components": rows_view(task_components(r)),
+             "role_ids": [str(i) for i in task_role_ids(r)]}
+            for r in TASK_ROWS
+        ],
+        "tasks_panel": payload_view(tasks_panel()),
+        "bp_panel": payload_view(bp_panel()),
+        "tickets": [
+            {"row": big_to_str(r), "image": img, "embed": embed_view(ticket_embed(r, img)),
+             "image_out": (ticket_embed(r, img).image.url if img else None),
+             "components": big_to_str([c.to_component_dict() for c in ticket_components(r)])}
+            for r, img in TICKET_ROWS
+        ],
+        "cutoff": [{"now": n.isoformat(), "result": reset_cutoff(n).isoformat()} for n in CUTOFF_NOWS],
+        "threads": [
+            {"thread": t, "panel": panel, "result": is_ticket_thread(FakeThread(t), 1, panel)}
+            for t in THREADS for panel in (None, 10, "10", "")
+        ],
+    }
+
+
 def tempvoice_fixture():
     async def build():
         return TempVoicePanel().to_components()
@@ -558,6 +629,7 @@ def main():
         ],
         "tempvoice": tempvoice_fixture(),
         "games": games_fixture(),
+        "tasks": tasks_fixture(),
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

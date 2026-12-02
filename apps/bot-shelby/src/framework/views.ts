@@ -16,8 +16,11 @@ export interface ViewHandlers {
   onTimeout?: () => Promise<void>;
 }
 
-/** Слушает компоненты сообщения, пока не истечёт таймаут без нажатий (таймер сбрасывается при каждом). */
-export function attachView(ctx: BotContext, message: Message, view: ViewHandlers): void {
+/**
+ * Слушает компоненты сообщения, пока не истечёт таймаут без нажатий (таймер сбрасывается при каждом).
+ * Возвращает коллектор: stop() — как View.stop() в disnake.
+ */
+export function attachView(ctx: BotContext, message: Message, view: ViewHandlers): { stop(): void } {
   const collector = message.createMessageComponentCollector({ idle: view.timeoutSeconds * 1000 });
   collector.on("collect", (interaction) => {
     const handler = view.handlers[interaction.customId];
@@ -32,7 +35,8 @@ export function attachView(ctx: BotContext, message: Message, view: ViewHandlers
       ),
     );
   });
-  collector.on("end", () => {
-    view.onTimeout?.().catch(() => undefined);
+  collector.on("end", (_, reason) => {
+    if (reason === "idle") view.onTimeout?.().catch(() => undefined);
   });
+  return collector;
 }
