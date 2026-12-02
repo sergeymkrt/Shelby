@@ -1,6 +1,20 @@
 /** Эмбеды как utils/embeds.py старого бота: цвет из COLORS, футер «Shelby», время отправки. */
 import { COLORS, FOOTER_TEXT } from "@shelby/core";
-import { EmbedBuilder, type APIEmbed } from "discord.js";
+import { disableValidators, EmbedBuilder, type APIEmbed } from "discord.js";
+
+// Конструкторы discord.js сами проверяют длины (в UTF-16) и бросают исключение до отправки.
+// disnake такого не делает: решает Discord. Отключаем, чтобы поведение совпадало со старым ботом.
+disableValidators();
+// setTitle и setDescription проверяют длину и после disableValidators (правило «строка или null» в shapeshift
+// выключатель не учитывает): заменяем их на то же присваивание без проверки.
+EmbedBuilder.prototype.setTitle = function (this: EmbedBuilder, title: string | null) {
+  this.data.title = title ?? undefined;
+  return this;
+};
+EmbedBuilder.prototype.setDescription = function (this: EmbedBuilder, description: string | null) {
+  this.data.description = description ?? undefined;
+  return this;
+};
 
 export function baseEmbed(title: string, description = "", color: number = COLORS.info): EmbedBuilder {
   return new EmbedBuilder()

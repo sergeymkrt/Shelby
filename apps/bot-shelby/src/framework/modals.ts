@@ -92,3 +92,16 @@ export async function showModal(
     );
   }
 }
+
+/**
+ * Форма с фиксированным custom_id, ответ на которую обрабатывает слушатель модуля по префиксу
+ * (как send_modal без колбэка в старом боте): так форма работает и после перезапуска бота.
+ */
+export function buildModal(customId: string, title: string, fields: TextField[]): ModalBuilder {
+  return new ModalBuilder()
+    .setCustomId(customId)
+    .setTitle(title)
+    .addComponents(
+      fields.map((field) => new ActionRowBuilder<TextInputBuilder>().addComponents(buildTextInput(field))),
+    );
+}

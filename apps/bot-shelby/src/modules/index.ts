@@ -18,8 +18,10 @@ import { newsModule } from "./news";
 import { pointsModule } from "./points";
 import { profilesModule } from "./profiles";
 import { nicknamesModule } from "./nicknames";
+import { reactionrolesModule } from "./reactionroles";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
+import { suggestionsModule } from "./suggestions";
 import { wordfilterModule } from "./wordfilter";
 
 export const MODULES: Module[] = [
@@ -33,6 +35,8 @@ export const MODULES: Module[] = [
   autorolesModule,
   newsModule,
   blacklistModule,
+  suggestionsModule,
+  reactionrolesModule,
   messagelogModule,
   wordfilterModule,
   sayModule,

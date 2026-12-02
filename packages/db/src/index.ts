@@ -19,3 +19,5 @@ export * from "./repos/users";
 export * from "./repos/points";
 export * from "./repos/warnings";
 export * from "./repos/blacklist";
+export * from "./repos/suggestions";
+export * from "./repos/reactionroles";

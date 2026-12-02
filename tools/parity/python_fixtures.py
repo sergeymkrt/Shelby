@@ -32,6 +32,37 @@ from utils.punishments import format_duration as warn_format_duration  # noqa: E
 from utils.punishments import parse_warn_duration, warning_line, warning_pages  # noqa: E402
 from cogs.blacklist import clean_text  # noqa: E402
 from utils.blacklist import entry_line, entry_who, list_pages  # noqa: E402
+from cogs.reactionroles import emoji_key, panel_components, panel_embed, parse_emoji  # noqa: E402
+from cogs.suggestions import suggestion_components, suggestion_embed  # noqa: E402
+
+EMOJIS = ["🎮", " 🎮 ", "❤️", "❤", "<:shelby:123456789012345678>", "<a:dance:987654321098765432>",
+          "<:имя:111>", "<:bad name:1>", "", None, "text"]
+RR_PANEL = {"id": 4, "title": "Игры", "description": "Выбери игры", "mode": "BUTTONS"}
+RR_ITEMS = [
+    {"role_id": 1488650733023789227, "emoji": "🎮", "label": "Игрок"},
+    {"role_id": 2, "emoji": "<:shelby:123456789012345678>", "label": None},
+    {"role_id": 3, "emoji": None, "label": "Только подпись" + "x" * 80},
+    {"role_id": 4, "emoji": None, "label": None},
+    {"role_id": 5, "emoji": "❤️", "label": "Сердце"},
+    {"role_id": 6, "emoji": None, "label": "Шестая"},
+]
+SUGGESTIONS = [
+    {"id": 1, "title": "Идея", "text": "Текст", "author_id": 798548965258952765, "status": "OPEN",
+     "decided_by": None, "decision_comment": None},
+    {"id": 2, "title": "t" * 300, "text": "x", "author_id": 5, "status": "ACCEPTED", "decided_by": 7,
+     "decision_comment": "Отлично"},
+    {"id": 3, "title": "Нет", "text": "y", "author_id": 5, "status": "REJECTED", "decided_by": 8,
+     "decision_comment": None},
+]
+
+
+def embed_view(embed):
+    data = embed.to_dict()
+    return {k: data.get(k) for k in ("title", "description", "color", "fields", "footer") if data.get(k) is not None}
+
+
+def components_view(rows):
+    return big_to_str([[c.to_component_dict() for c in row.children] for row in rows])
 
 BL_ENTRIES = [
     {"id": 3, "static": "132056", "discord_id": None, "reason": "Короткая"},
@@ -392,6 +423,25 @@ def main():
             "pages_no_reason": list_pages(BL_ENTRIES, False),
         },
         "clean_text": [{"text": t, "result": clean_text(t, 1000)} for t in CLEAN_TEXTS],
+        "emojis": [
+            {"raw": e, "str": str(p) if (p := parse_emoji(e)) else None, "key": emoji_key(e)} for e in EMOJIS
+        ],
+        "rr": {
+            "panel": RR_PANEL,
+            "items": [big_to_str(i) for i in RR_ITEMS],
+            "embed_buttons": embed_view(panel_embed(RR_PANEL, RR_ITEMS)),
+            "embed_reactions": embed_view(panel_embed({**RR_PANEL, "mode": "REACTIONS", "description": None}, RR_ITEMS)),
+            "embed_empty": embed_view(panel_embed(RR_PANEL, [])),
+            "components": components_view(panel_components(RR_PANEL, RR_ITEMS)),
+        },
+        "suggestions": [
+            {
+                "row": big_to_str(s),
+                "embed": embed_view(suggestion_embed(s, 3, 1)),
+                "components": components_view(suggestion_components(s, 3, 1)),
+            }
+            for s in SUGGESTIONS
+        ],
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [
