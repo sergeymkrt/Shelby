@@ -391,7 +391,10 @@ async function createFor(ctx: BotContext, member: GuildMember, creator: VoiceCha
 
   const template = pyStr((await ctx.settings.getSetting(Setting.TEMP_VOICE_NAME)) || DEFAULT_TEMP_VOICE_NAME);
   const name =
-    sanitizeSingleLine(template.replaceAll("{user}", member.displayName), 100) || member.displayName;
+    sanitizeSingleLine(
+      template.replaceAll("{user}", () => member.displayName),
+      100,
+    ) || member.displayName;
   const limit = pyInt((await ctx.settings.getSetting(Setting.TEMP_VOICE_LIMIT, 0)) || 0);
 
   const overwrites: OverwriteResolvable[] = category

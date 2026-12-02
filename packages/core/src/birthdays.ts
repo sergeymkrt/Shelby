@@ -128,3 +128,17 @@ export function mskToday(now: Date = new Date()): SimpleDate {
   const msk = new Date(now.getTime() + 3 * 3600 * 1000);
   return { year: msk.getUTCFullYear(), month: msk.getUTCMonth() + 1, day: msk.getUTCDate() };
 }
+
+/** Текст поздравления по шаблону: {user}, {name}, {age}, {server} (render_text). Замены — функциями: «$&» в имени не спецсимвол. */
+export function renderBirthdayText(
+  template: string,
+  person: { mention: string; displayName: string },
+  age: number | null,
+  serverName: string,
+): string {
+  return template
+    .replaceAll("{user}", () => person.mention)
+    .replaceAll("{name}", () => person.displayName)
+    .replaceAll("{age}", () => (age ? years(age) : "ещё один год"))
+    .replaceAll("{server}", () => serverName);
+}

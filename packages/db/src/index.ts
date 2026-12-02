@@ -22,3 +22,4 @@ export * from "./repos/blacklist";
 export * from "./repos/suggestions";
 export * from "./repos/reactionroles";
 export * from "./repos/tempvoice";
+export * from "./repos/games";

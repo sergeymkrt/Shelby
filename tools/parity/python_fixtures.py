@@ -35,6 +35,12 @@ from utils.blacklist import entry_line, entry_who, list_pages  # noqa: E402
 from cogs.reactionroles import emoji_key, panel_components, panel_embed, parse_emoji  # noqa: E402
 from cogs.suggestions import suggestion_components, suggestion_embed  # noqa: E402
 from cogs.tempvoice import TempVoicePanel, owner_overwrite  # noqa: E402
+from cogs.games import Games, event_components, event_embed, valid_url  # noqa: E402
+from database.games import game_notice_ids  # noqa: E402
+from utils.gametime import parse_start  # noqa: E402
+from utils.birthdays import render_text  # noqa: E402
+from datetime import datetime  # noqa: E402
+from config import MSK_TZ  # noqa: E402
 from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
 
 EMOJIS = ["🎮", " 🎮 ", "❤️", "❤", "<:shelby:123456789012345678>", "<a:dance:987654321098765432>",
@@ -320,6 +326,97 @@ QUOTES = [None,"", "текст", "a```b```c", "я" * 1000, "я" * 1001, "🙂" *
 STRIPS = ["\x1c 18 \x85", "\ufeff x \ufeff", "\u3000Ж\u2003", "\t\n a \r\x0b\x0c"]
 
 
+GAME_NOWS = [
+    datetime(2026, 12, 2, 15, 20, 30, 123456, tzinfo=MSK_TZ),
+    datetime(2026, 12, 31, 23, 50, tzinfo=MSK_TZ),
+    datetime(2027, 2, 27, 1, 0, tzinfo=MSK_TZ),
+]
+GAME_TIMES = [
+    "17:00", "15:20", "15:21", "  17.30  ", "7:05", "24:00", "23:60", "17:0", "1700", "", None, "завтра",
+    "18.11 17:00", "02.12 15:00", "03.12 15:00", "02.01 10:00", "01.01 00:10", "31.12 23:55", "1.1 9:00",
+    "18.11.2026 17:00", "18.11.26 17:00", "02.12.2026 16:00", "31.02 10:00", "29.02 10:00", "29.02.2028 10:00",
+    "15.13 10:00", "00.12 10:00", "05.01.2027 10:00", "18.11.202 17:00", "18.11.0000 17:00", "18/11 17:00",
+    "18.11\t\n 17:00", "١٧:٠٠", "18.11  17.00", "01.03 12:00", "30.01 10:00", "17:00 ", "17:00\n", "T17:00",
+]
+GAME_EVENTS = [
+    {"id": 7, "status": "SCHEDULED", "starts_at": "2026-11-16T17:00:00+03:00", "game_name": "Mafia",
+     "author_id": 798548965258952765, "role_id": None, "extra": None, "finished_at": None, "image_url": None},
+    {"id": 8, "status": "STARTED", "starts_at": "2026-11-16T17:00:00+03:00", "game_name": "straße ǆ ﬁ " + "x" * 300,
+     "author_id": 1, "role_id": 1488650733023789227, "extra": "Паки: https://x" + "y" * 1100,
+     "finished_at": None, "image_url": "https://img.example/a.png"},
+    {"id": 9, "status": "FINISHED", "starts_at": "2026-11-16T17:00:00+03:00", "game_name": "Dota 2",
+     "author_id": 1, "role_id": 2, "extra": "", "finished_at": "2026-11-16T19:00:00.123456+03:00", "image_url": ""},
+    {"id": 10, "status": "CANCELLED", "starts_at": "2026-11-16T17:00:00+03:00", "game_name": "x",
+     "author_id": 1, "role_id": None, "extra": None, "finished_at": None, "image_url": None},
+    {"id": 11, "status": "WEIRD", "starts_at": "2026-11-16T17:00:00+03:00", "game_name": "x",
+     "author_id": 1, "role_id": None, "extra": None, "finished_at": None, "image_url": None},
+    {"id": 12, "status": "FINISHED", "starts_at": "2026-11-16T17:00:00+03:00", "game_name": "x",
+     "author_id": 1, "role_id": None, "extra": None, "finished_at": None, "image_url": None},
+]
+GAME_PARTICIPANTS = [[], [5, 1488650733023789227], [1488650733023789227 + i for i in range(40)]]
+NOTICE_RAWS = [None, "", "[]", "[111, 222]", "[1488650733023789227]", '["123", "abc", 1.5, true, -3, "٣"]',
+               "не json", "{}", "5", "[NaN]", '["1e3"]']
+CHUNK_TEXTS = [
+    "a b c", "", " ", "⛔ **Mafia** отменена. " + " ".join(f"<@{1488650733023789227 + i}>" for i in range(120)),
+    "x" * 1950, "a " + "x" * 1898 + " b", "a " + "x" * 1897 + " b", "🎮" * 1000 + " " + "🎮" * 1000,
+]
+URLS = [None, "", "  https://a.b/c.png  ", "http://x", "ftp://x", "https://a b", "https://", "HTTPS://x", "https:/x"]
+BIRTHDAY_TEMPLATES = [
+    "🎉 {user}, семья поздравляет тебя с днём рождения! Тебе исполняется {age}.",
+    "{name} {name} на {server}: {age}", "{user}{user} $& $1 {unknown}", "",
+]
+
+
+class FakeMember:
+    mention = "<@798548965258952765>"
+    display_name = "Имя $& $1"
+
+
+class FakeGuild:
+    name = "Shelby $'"
+
+
+def send_chunks(text):
+    import asyncio
+
+    sent = []
+
+    class Channel:
+        async def send(self, chunk, **kwargs):
+            sent.append(chunk)
+
+            class M:
+                id = len(sent)
+
+            return M()
+
+    asyncio.run(Games._send_chunks(None, Channel(), text))
+    return sent
+
+
+def games_fixture():
+    return {
+        "parse_start": [
+            {"now": now.isoformat(), "text": t,
+             "result": (lambda r: [r[0].isoformat() if r[0] else None, r[1]])(parse_start(t, now))}
+            for now in GAME_NOWS for t in GAME_TIMES
+        ],
+        "events": [
+            {"event": big_to_str(e), "participants": [str(p) for p in ps],
+             "embed": embed_view(event_embed(e, ps)),
+             "components": components_view(event_components(e, len(ps)))}
+            for e in GAME_EVENTS for ps in GAME_PARTICIPANTS
+        ],
+        "notice_ids": [{"raw": r, "result": [str(i) for i in game_notice_ids(r)]} for r in NOTICE_RAWS],
+        "chunks": [{"text": t, "result": send_chunks(t)} for t in CHUNK_TEXTS],
+        "valid_url": [{"raw": u, "result": valid_url(u)} for u in URLS],
+        "birthday_text": [
+            {"template": t, "age": a, "result": render_text(t, FakeMember(), a, FakeGuild())}
+            for t in BIRTHDAY_TEMPLATES for a in (None, 21, 0, 112)
+        ],
+    }
+
+
 def tempvoice_fixture():
     async def build():
         return TempVoicePanel().to_components()
@@ -460,6 +557,7 @@ def main():
             for s in SUGGESTIONS
         ],
         "tempvoice": tempvoice_fixture(),
+        "games": games_fixture(),
         "today": TODAY.isoformat(),
         "parse_birthday": [birthday_case(t) for t in BIRTHDAYS],
         "from_iso": [

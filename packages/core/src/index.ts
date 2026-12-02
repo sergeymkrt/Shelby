@@ -13,3 +13,4 @@ export * from "./birthdays";
 export * from "./factions";
 export * from "./punishments";
 export * from "./blacklist";
+export * from "./gametime";

@@ -1,6 +1,6 @@
 /** Личные дела, заметки и история дела (database/users.py, database/cases.py старого бота). */
 import { Setting } from "@shelby/core";
-import { and, count, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, ne } from "drizzle-orm";
 import type { Db } from "../client";
 import { nowIso, upsertSet } from "../helpers";
 import { caseHistory, caseNotes, users, warnings } from "../schema";
@@ -145,4 +145,12 @@ export async function getCaseHistory(db: Db, userId: string, limit = 10): Promis
     .where(eq(caseHistory.userId, userId))
     .orderBy(desc(caseHistory.id))
     .limit(limit);
+}
+
+/** Активные участники с указанной датой рождения (день сравнивается в коде: 29 февраля). */
+export async function listBirthdays(db: Db): Promise<{ discordId: string; birthday: string | null }[]> {
+  return db
+    .select({ discordId: users.discordId, birthday: users.birthday })
+    .from(users)
+    .where(and(eq(users.status, "active"), isNotNull(users.birthday)));
 }
