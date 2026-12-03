@@ -1,9 +1,10 @@
 /**
- * Миграции схемы Drizzle (drizzle/). Схемой владеет новый бот: старый бот и Alembic больше её не меняют.
+ * Миграции схемы Drizzle (drizzle/).
  *
- * Первая миграция, 0000_baseline, — схема базы старого бота после Alembic 0013_transport. На этой базе
- * её выполнять нельзя (таблицы уже есть), поэтому applyMigrations помечает её применённой, если в базе
- * есть таблицы, но нет ни одной записи Drizzle. Пустую базу (локальную, тестовую) создаёт целиком.
+ * Первая миграция, 0000_baseline, — схема базы старого бота после Alembic 0013_transport; на проде она
+ * помечена применённой без выполнения (2026-12-03), 0001 удалила таблицу alembic_version. Пустую базу
+ * (локальную, тестовую, для восстановления) applyMigrations создаёт целиком, а базу с таблицами, но без
+ * записей Drizzle, не трогает: её схема неизвестна.
  */
 import { sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
@@ -14,12 +15,10 @@ import { fileURLToPath } from "node:url";
 import journal from "../drizzle/meta/_journal.json";
 import type { Database, Db } from "./client";
 
-/** Таблица, где Drizzle помнит применённые миграции (как alembic_version у старого бота). */
+/** Таблица, где Drizzle помнит применённые миграции. */
 export const MIGRATIONS_TABLE = "__drizzle_migrations";
-/** Ревизия Alembic, на которой закончил старый бот: под неё написана 0000_baseline. */
-export const BASELINE_ALEMBIC_REVISION = "0013_transport";
 /** Таблицы не из schema.ts: служебные, их не сверяем и не очищаем в тестах. */
-export const SERVICE_TABLES = ["alembic_version", MIGRATIONS_TABLE] as const;
+export const SERVICE_TABLES = [MIGRATIONS_TABLE] as const;
 
 /** Папка с миграциями в исходниках пакета. Есть только при запуске из репозитория (pre-deploy, тесты). */
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url));
@@ -36,9 +35,8 @@ async function rows<T>(database: Database, text: string, values?: unknown[]): Pr
 }
 
 /**
- * Применяет новые миграции из `folder`. На базе старого бота сначала помечает 0000_baseline применённой
- * (только если в alembic_version стоит BASELINE_ALEMBIC_REVISION, иначе ошибка: схема могла разойтись).
- * Возвращает теги применённых в этот раз миграций.
+ * Применяет новые миграции из `folder`. Возвращает теги применённых в этот раз миграций. Ошибка, если
+ * в базе есть таблицы, но нет ни одной записи Drizzle.
  */
 export async function applyMigrations(
   database: Database,
@@ -63,23 +61,14 @@ export async function applyMigrations(
     const tables = await rows<{ name: string }>(
       database,
       `select TABLE_NAME name from information_schema.TABLES
-       where TABLE_SCHEMA = DATABASE() and TABLE_TYPE = 'BASE TABLE' and TABLE_NAME not in (?, ?)`,
-      [...SERVICE_TABLES],
+       where TABLE_SCHEMA = DATABASE() and TABLE_TYPE = 'BASE TABLE' and TABLE_NAME <> ?`,
+      [MIGRATIONS_TABLE],
     );
     if (tables.length > 0) {
-      const revision = await alembicRevision(database);
-      if (revision !== BASELINE_ALEMBIC_REVISION) {
-        throw new Error(
-          `В базе ${tables.length} таблиц без миграций Drizzle, ревизия Alembic ${revision ?? "не найдена"}, ` +
-            `а 0000_baseline написана под ${BASELINE_ALEMBIC_REVISION}. Сверь схему (check-schema) и разберись вручную.`,
-        );
-      }
-      const baseline = migrations[0]!;
-      await database.pool.query(`insert into \`${MIGRATIONS_TABLE}\` (hash, created_at) values (?, ?)`, [
-        baseline.hash,
-        baseline.folderMillis,
-      ]);
-      log.info(`База старого бота (Alembic ${revision}): ${tags[0]} помечена применённой без выполнения.`);
+      throw new Error(
+        `В базе ${tables.length} таблиц, но нет ни одной миграции Drizzle: схема неизвестна. ` +
+          "Миграции применяются к пустой базе или к базе, которую уже ведут миграции. Сверь схему (check-schema) и разберись вручную.",
+      );
     }
   }
 
@@ -94,15 +83,6 @@ export async function applyMigrations(
   await migrate(database.db, { migrationsFolder: folder, migrationsTable: MIGRATIONS_TABLE });
   for (const tag of pending) log.info(`Применена миграция ${tag}`);
   return pending;
-}
-
-async function alembicRevision(database: Database): Promise<string | null> {
-  try {
-    const result = await rows<{ version_num: string }>(database, "select version_num from alembic_version");
-    return result[0]?.version_num ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /**

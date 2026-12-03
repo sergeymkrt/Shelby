@@ -1,6 +1,7 @@
 /**
- * Сравнение с настоящими функциями старого бота: fixtures/python-parity.json собран
- * tools/parity/python_fixtures.py из кода medicine-bot. Если тест упал, TS-версия ведёт себя иначе, чем Python.
+ * Сравнение с настоящими функциями старого бота: fixtures/python-parity.json собран из кода medicine-bot
+ * (генератор удалён вместе со старым ботом, образцы заморожены). Если тест упал, TS-версия ведёт себя
+ * иначе, чем Python.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";

@@ -1,6 +1,6 @@
 /**
  * Модули бота против настоящих функций старого бота (packages/core/test/fixtures/python-parity.json,
- * генератор — tools/parity/python_fixtures.py).
+ * замороженные образцы).
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";

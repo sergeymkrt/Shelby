@@ -7,8 +7,8 @@ import { defineConfig } from "drizzle-kit";
  *   3. на Railway миграции применяет pre-deploy (`pnpm bot:migrate`), локально — `pnpm bot:migrate:dev`.
  * `drizzle-kit push` не используем: он меняет базу без файла миграции.
  *
- * 0000_baseline — схема на момент перехода со старого бота (Alembic 0013_transport). На базе старого бота
- * она не выполняется, а только помечается применённой (scripts/migrate.ts).
+ * 0000_baseline — схема на момент перехода со старого бота (Alembic 0013_transport): на проде помечена
+ * применённой без выполнения, пустую базу создаёт целиком.
  */
 // Старый бот принимал SQLAlchemy-адрес `mysql+aiomysql://…`: убираем драйвер.
 const url = (process.env.DATABASE_URL ?? "").replace(/^(mysql|mariadb)\+\w+:\/\//, "mysql://");
@@ -18,6 +18,4 @@ export default defineConfig({
   schema: "./src/schema.ts",
   out: "./drizzle",
   dbCredentials: { url },
-  // Таблица Alembic осталась от старого бота: не трогаем и не сравниваем.
-  tablesFilter: ["!alembic_version"],
 });
