@@ -43,7 +43,7 @@ import {
 } from "discord.js";
 import { showModal } from "../../../framework/modals";
 import { selectValues } from "../../../framework/panel";
-import { birthdayText, birthdayTime, buildGreeting } from "../../birthdays";
+import { birthdayText, birthdayTime, buildGreeting, rescheduleBirthdays } from "../../birthdays";
 import { panelPayload as suggestionsPanel } from "../../suggestions";
 import { refreshBlacklist } from "../../../shared/blacklist";
 import { publishPanel as publishBpPanel, TAGS as BP_TAGS } from "../../../shared/bphelp";
@@ -662,6 +662,7 @@ export async function buildBirthdays(panel: SettingsPanel): Promise<EmbedBuilder
         note += "\n⚠️ Боту нужны права «Видеть канал», «Отправлять сообщения» и «Встраивать ссылки».";
       }
       await panel.rerender(i, note);
+      await rescheduleBirthdays(ctx);
     },
     1,
   );
@@ -740,6 +741,7 @@ async function onBirthdayEdit(panel: SettingsPanel, interaction: MessageComponen
       await ctx.settings.setSetting(Setting.BIRTHDAY_TIME, time, submitted.user.id);
       await panel.logChange(submitted.user, `Поздравления с днём рождения: текст изменён, время ${time}`);
       await panel.rerender(submitted, `✅ Сохранено. Поздравления в ${time} МСК.`);
+      await rescheduleBirthdays(ctx);
     },
   });
 }

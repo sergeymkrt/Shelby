@@ -139,6 +139,15 @@ async function schedule(ctx: BotContext): Promise<void> {
 }
 
 /**
+ * Проверяет сразу и ставит таймер заново. Вызывается после смены канала или времени в /настройки:
+ * старый бот проверял раз в минуту и подхватывал изменения в тот же день, таймер — только назавтра.
+ */
+export async function rescheduleBirthdays(ctx: BotContext): Promise<void> {
+  await check(ctx);
+  await schedule(ctx);
+}
+
+/**
  * Проверка раз в день в заданное время. При запуске — одна проверка сразу: если бот был выключен
  * в момент поздравления, он поздравит в тот же день (повторов не будет: дата рассылки в настройках).
  */
@@ -146,8 +155,7 @@ export const birthdaysModule: Module = {
   name: "birthdays",
   events: [
     on(Events.ClientReady, "on_ready", async (ctx) => {
-      await check(ctx);
-      await schedule(ctx);
+      await rescheduleBirthdays(ctx);
     }),
   ],
 };
