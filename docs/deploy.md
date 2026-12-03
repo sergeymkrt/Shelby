@@ -6,13 +6,15 @@
 
 Из корня репозитория:
 
-| Скрипт                  | Что делает                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------ |
-| `pnpm bot:dev`          | бот с перезапуском при правках, читает `apps/bot-shelby/.env`                        |
-| `pnpm bot:build`        | сборка бота и общих пакетов (`apps/bot-shelby/dist`)                                 |
-| `pnpm bot:start`        | запуск собранного бота (на Railway — без `.env`, из Variables)                       |
-| `pnpm bot:migrate`      | применить новые миграции Drizzle (`packages/db/drizzle/`) к базе из `DATABASE_URL`   |
-| `pnpm bot:check-schema` | сверка схемы Drizzle с базой из `DATABASE_URL`, только чтение; код 1 при расхождении |
+Прод-скрипты берут переменные только из окружения (на Railway — Variables) и `.env` не трогают. Для локальной работы у каждого есть вариант `:dev`, он дополнительно читает `.env` (`apps/bot-shelby/.env` для бота, `packages/db/.env` для базы); переменные окружения важнее `.env`.
+
+| Скрипт                  | Локально                    | Что делает                                                                           |
+| ----------------------- | --------------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm bot:build`        |                             | сборка бота и общих пакетов (`apps/bot-shelby/dist`)                                 |
+| `pnpm bot:start`        | `pnpm bot:start:dev`        | запуск собранного бота                                                               |
+| `pnpm bot:migrate`      | `pnpm bot:migrate:dev`      | применить новые миграции Drizzle (`packages/db/drizzle/`) к базе из `DATABASE_URL`   |
+| `pnpm bot:check-schema` | `pnpm bot:check-schema:dev` | сверка схемы Drizzle с базой из `DATABASE_URL`, только чтение; код 1 при расхождении |
+|                         | `pnpm bot:dev`              | бот из исходников с перезапуском при правках                                         |
 
 ## Настройки сервиса
 
@@ -22,11 +24,13 @@
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Build → Custom Build Command  | `pnpm bot:build`                                                                                                 |
 | Build → Watch Paths           | `/apps/bot-shelby/**`, `/packages/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/turbo.json` |
-| Deploy → Pre-deploy Command   | `pnpm bot:migrate && pnpm bot:check-schema`                                                                      |
-| Deploy → Custom Start Command | `pnpm bot:start`                                                                                                 |
+| Deploy → Pre-deploy Command   | `pnpm -s bot:migrate && pnpm -s bot:check-schema`                                                                |
+| Deploy → Custom Start Command | `pnpm -s bot:start`                                                                                              |
 | Deploy → Replicas             | 1. Два процесса с одним токеном отвечают на кнопки дважды                                                        |
 | Deploy → Overlap / Draining   | overlap 0 (старая копия останавливается раньше, чем стартует новая), draining 15 с                               |
 | Deploy → Restart Policy       | On Failure, до 10 раз                                                                                            |
+
+`-s` убирает из лога эхо команд pnpm (`$ …`): pnpm пишет его в stderr, и Railway красит такие строки красным. Ошибки скриптов и код выхода `-s` не скрывает.
 
 Pre-deploy: сначала миграции, потом сверка. Если миграция упала или схема разошлась с `schema.ts`, деплой не стартует и работает прежняя версия.
 

@@ -4,7 +4,7 @@ import { defineConfig } from "drizzle-kit";
  * Миграции схемы — drizzle/ (в git). Схему меняем так:
  *   1. правим src/schema.ts;
  *   2. `pnpm --filter @shelby/db db:generate --name <что_меняем>` — новый файл в drizzle/, проверить SQL глазами;
- *   3. на Railway миграции применяет pre-deploy (`pnpm bot:migrate`), локально — `pnpm --filter @shelby/db migrate`.
+ *   3. на Railway миграции применяет pre-deploy (`pnpm bot:migrate`), локально — `pnpm bot:migrate:dev`.
  * `drizzle-kit push` не используем: он меняет базу без файла миграции.
  *
  * 0000_baseline — схема на момент перехода со старого бота (Alembic 0013_transport). На базе старого бота

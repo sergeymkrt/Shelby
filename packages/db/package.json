@@ -12,8 +12,10 @@
     "test": "vitest run --passWithNoTests",
     "db:generate": "drizzle-kit generate",
     "db:pull": "drizzle-kit pull",
-    "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
-    "check-schema": "tsx --env-file-if-exists=.env scripts/check-schema.ts"
+    "migrate": "tsx scripts/migrate.ts",
+    "migrate:dev": "tsx --env-file-if-exists=.env scripts/migrate.ts",
+    "check-schema": "tsx scripts/check-schema.ts",
+    "check-schema:dev": "tsx --env-file-if-exists=.env scripts/check-schema.ts"
   },
   "devDependencies": {
     "@shelby/config": "workspace:*",

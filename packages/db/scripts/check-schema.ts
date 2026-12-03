@@ -2,7 +2,7 @@
  * Сверка схемы Drizzle (src/schema.ts) с живой базой MySQL. Только читает: information_schema
  * и по одной строке из каждой таблицы. Схему не меняет.
  *
- *   DATABASE_URL=mysql://… pnpm --filter @shelby/db check-schema
+ *   DATABASE_URL=mysql://… pnpm bot:check-schema   (локально с packages/db/.env — pnpm bot:check-schema:dev)
  *
  * Проверяет: набор таблиц, порядок и типы колонок, NULL, значения по умолчанию, AUTO_INCREMENT,
  * первичные ключи, индексы и уникальные ключи (по именам), внешние ключи, ENGINE и collation таблиц.

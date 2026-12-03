@@ -1,7 +1,7 @@
 /**
  * Применяет миграции Drizzle (drizzle/) к базе из DATABASE_URL. На Railway — pre-deploy сервиса бота.
  *
- *   DATABASE_URL=mysql://… pnpm --filter @shelby/db migrate
+ *   DATABASE_URL=mysql://… pnpm bot:migrate   (локально с packages/db/.env — pnpm bot:migrate:dev)
  *
  * На базе старого бота при первом запуске только помечает 0000_baseline применённой (src/migrations.ts).
  * DDL в MySQL не откатывается транзакцией: если миграция упала посередине, база останется наполовину
