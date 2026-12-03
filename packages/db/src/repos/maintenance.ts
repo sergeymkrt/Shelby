@@ -59,15 +59,3 @@ export async function errorStats(db: Db, sinceIso: string, top = 3): Promise<Err
     last: last ?? null,
   };
 }
-
-/** Текущая миграция Alembic (например, 0012_bp_help) или null. Только чтение: alembic_version не трогаем. */
-export async function schemaRevision(db: Db): Promise<string | null> {
-  try {
-    const rows = (await db.execute(sql`SELECT version_num FROM alembic_version`)) as unknown as [
-      { version_num: string }[],
-    ];
-    return rows[0]?.[0]?.version_num ?? null;
-  } catch {
-    return null;
-  }
-}

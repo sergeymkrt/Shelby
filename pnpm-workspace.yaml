@@ -5,5 +5,6 @@ packages:
 # Каким зависимостям разрешено запускать install-скрипты (pnpm 11).
 allowBuilds:
   esbuild: true
-  # Бэкап базы: снимок в формате SQLite (нативный модуль, обычно ставится готовой сборкой).
-  better-sqlite3: true
+  # Бэкап базы: снимок в формате SQLite. Готовые сборки под все платформы лежат в самом пакете (prebuilds/),
+  # собирать нечего; install-скрипт pnpm всё равно запускал бы node-gyp (нужна Visual Studio).
+  better-sqlite3: false

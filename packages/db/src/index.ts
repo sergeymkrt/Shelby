@@ -1,4 +1,4 @@
-// Схема Drizzle и клиент MySQL. Схема повторяет базу старого бота один в один (см. schema.ts).
+// Схема Drizzle, её миграции (drizzle/) и клиент MySQL.
 export * from "./schema";
 export * as schema from "./schema";
 export { discordId } from "./columns";
@@ -9,11 +9,7 @@ export * from "./repos/settings";
 export * from "./repos/logs";
 export * from "./repos/maintenance";
 
-/**
- * Миграция Alembic старого бота, под которую написана schema.ts. Бот при старте сверяет её с alembic_version
- * и предупреждает, если старый бот успел поменять схему.
- */
-export const EXPECTED_ALEMBIC_REVISION = "0013_transport";
+export * from "./migrations";
 export * from "./repos/nicknames";
 export * from "./repos/users";
 export * from "./repos/points";

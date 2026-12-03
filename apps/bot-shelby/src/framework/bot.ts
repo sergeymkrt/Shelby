@@ -1,17 +1,11 @@
 /**
  * Сборка и запуск бота, как MedicineBot.start() старого бота: база (с ожиданием готовности),
- * хранилище, загрузка модулей, подключение к Discord, синхронизация команд. Миграций нет:
- * схему до переключения меняет только старый бот (PLAN.md), здесь — только сверка ревизии.
+ * хранилище, загрузка модулей, подключение к Discord, синхронизация команд. Миграции схемы бот
+ * не запускает (их применяет pre-deploy, `pnpm bot:migrate`), при старте только сверяет ревизию.
  */
 import { createConsoleLog } from "@shelby/core";
 import { Storage } from "@shelby/core/storage";
-import {
-  addLog,
-  createDatabase,
-  createSettingsStore,
-  EXPECTED_ALEMBIC_REVISION,
-  schemaRevision,
-} from "@shelby/db";
+import { addLog, createDatabase, createSettingsStore, LATEST_MIGRATION, schemaRevision } from "@shelby/db";
 import { Logger } from "@shelby/discord";
 import {
   Client,
@@ -165,11 +159,12 @@ export function createBot(config: Config, modules: Module[]): Bot {
         },
       });
       log.info(`База данных готова: ${database.label}`);
+      // Миграции применяет pre-deploy (`pnpm bot:migrate`), сам бот схему не меняет.
       const revision = await schemaRevision(database.db);
-      if (revision !== EXPECTED_ALEMBIC_REVISION) {
+      if (revision !== LATEST_MIGRATION) {
         log.warn(
-          `Ревизия схемы в базе ${revision ?? "неизвестна"}, ожидается ${EXPECTED_ALEMBIC_REVISION}: ` +
-            "схему менял старый бот, сверь packages/db/src/schema.ts с его миграциями",
+          `Схема базы: ${revision ?? "миграций Drizzle нет"}, код ждёт ${LATEST_MIGRATION}: ` +
+            "запусти pnpm bot:migrate (на Railway — pre-deploy)",
         );
       }
       if (storage) log.info(`Хранилище скриншотов: ${storage.label}`);

@@ -1,7 +1,8 @@
 /**
- * Репозитории на настоящем MySQL со схемой старого бота (миграции Alembic). Запускаются, только если задан
- * TEST_DATABASE_URL (например, mysql://root:shelby@localhost:3306/shelby из docker-compose.yml).
- * Перед каждым тестом все таблицы, кроме alembic_version, очищаются: не запускать на боевой базе.
+ * Репозитории на настоящем MySQL. Запускаются, только если задан TEST_DATABASE_URL (например,
+ * mysql://root:shelby@localhost:3306/shelby из docker-compose.yml). Схему создают миграции Drizzle
+ * (на пустой базе — целиком, на копии базы старого бота — baseline).
+ * Перед каждым тестом все таблицы, кроме служебных, очищаются: не запускать на боевой базе.
  */
 import {
   ContractsCtx,
@@ -15,6 +16,8 @@ import { sql } from "drizzle-orm";
 import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  applyMigrations,
+  SERVICE_TABLES,
   activeBookings,
   activeWarningCount,
   addVehicle,
@@ -91,6 +94,7 @@ describe.skipIf(!url)("репозитории на MySQL", () => {
   beforeAll(async () => {
     database = createDatabase(url!);
     await database.waitReady({ attempts: 3 });
+    await applyMigrations(database, { log: { info: () => {} } });
   });
   afterAll(async () => {
     await database?.close();
@@ -98,7 +102,7 @@ describe.skipIf(!url)("репозитории на MySQL", () => {
   beforeEach(async () => {
     invalidateCache();
     const tables = await raw(
-      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'alembic_version'",
+      `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name NOT IN (${SERVICE_TABLES.map((t) => `'${t}'`).join(", ")})`,
     );
     await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
     for (const t of tables) await database.pool.query(`TRUNCATE TABLE \`${t.name as string}\``);

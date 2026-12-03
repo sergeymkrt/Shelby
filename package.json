@@ -10,6 +10,7 @@
     "bot:dev": "pnpm --filter bot-shelby dev",
     "bot:build": "turbo build --filter=bot-shelby",
     "bot:start": "pnpm --filter bot-shelby start",
+    "bot:migrate": "pnpm --filter @shelby/db migrate",
     "bot:check-schema": "pnpm --filter @shelby/db check-schema",
     "build": "turbo build",
     "dev": "turbo dev",

@@ -12,9 +12,10 @@ import { is } from "drizzle-orm";
 import { getTableConfig, MySqlTable } from "drizzle-orm/mysql-core";
 import type { RowDataPacket } from "mysql2";
 import { createDatabase } from "../src/client";
+import { SERVICE_TABLES } from "../src/migrations";
 import * as schema from "../src/schema";
 
-const IGNORED_TABLES = new Set(["alembic_version"]);
+const IGNORED_TABLES = new Set<string>(SERVICE_TABLES);
 const EXPECTED_ENGINE = "InnoDB";
 const EXPECTED_COLLATION = "utf8mb4_unicode_ci";
 
@@ -211,7 +212,7 @@ function compareMaps(
 
 async function main() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("Задай DATABASE_URL тестовой базы");
+  if (!url) throw new Error("Задай DATABASE_URL");
   const database = createDatabase(url);
   const query = async <T>(text: string) => (await database.pool.query<RowDataPacket[]>(text))[0] as T[];
   const problems: string[] = [];
