@@ -95,12 +95,39 @@ const ts = (iso: unknown) => {
   return `<t:${Math.floor(date.getTime() / 1000)}:R>`;
 };
 
+/** Лимит описания эмбеда в Discord. */
+export const EMBED_DESCRIPTION_LIMIT = 4096;
+
+const more = (count: number) => `…ещё ${count}: в бакете или \`pnpm bot:restore\``;
+
+/**
+ * Строки копий, которые влезают в описание эмбеда после used уже занятых символов. Подписанная ссылка —
+ * несколько сотен символов, и десять копий в 4096 не помещаются: лишние заменяются строкой «…ещё N».
+ * total — сколько копий всего (их может быть больше, чем items).
+ */
+export function fitLines(used: number, items: string[], total: number): string[] {
+  const result: string[] = [];
+  let length = used;
+  for (const [i, item] of items.entries()) {
+    const restAfter = total - i - 1;
+    const reserve = restAfter > 0 ? 1 + more(restAfter).length : 0;
+    if (length + 1 + item.length + reserve > EMBED_DESCRIPTION_LIMIT) {
+      result.push(more(total - i));
+      return result;
+    }
+    result.push(item);
+    length += 1 + item.length;
+  }
+  if (total > items.length) result.push(more(total - items.length));
+  return result;
+}
+
 async function buildEmbed(ctx: BotContext): Promise<EmbedBuilder> {
   const storage = ctx.storage;
   if (storage === null) {
     return baseEmbed(
       "📦 Бэкапы базы",
-      "Бакет не подключён, бэкап выключен. Переменные бакета описаны в AGENTS.md → «Деплой».",
+      "Бакет не подключён, бэкап выключен. Переменные бакета описаны в docs/deploy.md.",
     );
   }
   const raw = await ctx.settings.getSetting(Setting.BACKUP_STATUS);
@@ -121,11 +148,13 @@ async function buildEmbed(ctx: BotContext): Promise<EmbedBuilder> {
   }
   if (backups.length > 0) {
     lines.push(`\n**Копии** (${backups.length}, ссылки действуют 7 дней):`);
+    const items: string[] = [];
     for (const item of backups.slice(-LIST_LIMIT).reverse()) {
       const when = Math.floor(item.modified.getTime() / 1000);
       const name = item.key.startsWith(PREFIX) ? item.key.slice(PREFIX.length) : item.key;
-      lines.push(`• [${name}](${await storage.url(item.key)}) · ${formatSize(item.size)} · <t:${when}:R>`);
+      items.push(`• [${name}](${await storage.url(item.key)}) · ${formatSize(item.size)} · <t:${when}:R>`);
     }
+    lines.push(...fitLines(lines.join("\n").length, items, backups.length));
   } else {
     lines.push("\nКопий пока нет.");
   }
