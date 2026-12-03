@@ -1,23 +1,18 @@
 /**
  * Модуль bphelp: помощь с заданиями боевого пропуска (cogs/bphelp.py).
  *
- * Кнопка «Нужна помощь с БП» в закреплённой публикации форума → форма (какое задание, что не получается,
- * скриншот по желанию) → заявка-публикация в форуме с тегом «Открыто». Кнопку «Закрыто» может нажать автор
- * заявки или руководство: заявка получает тег «Закрыто», ветка закрывается. Каждый день в 00:00 по МСК бот
- * удаляет все заявки (свои публикации «🆘 …», кроме панели) и их записи. Если бот был выключен в полночь,
- * сброс выполнится сразу после запуска.
+ * Кнопка «Нужна помощь с БП» в закреплённой публикации форума → форма из одного поля «С чем помочь»
+ * («Нужна помощь на арене») → заявка-публикация в форуме с тегом «Открыто» и упоминанием семейной роли.
+ * Кнопка «Иду помогать» пишет в ветке, кто идёт, и отмечает автора: помогают выполнить задание в игре,
+ * а не объясняют, как его делать.
+ *
+ * Кнопку «Закрыто» может нажать автор заявки или руководство: заявка получает тег «Закрыто», ветка
+ * закрывается. Каждый день в 07:00 по МСК (RESET_TIME) бот удаляет все заявки (свои публикации «🆘 …»,
+ * кроме панели) и их записи. Если бот был выключен в это время, сброс выполнится сразу после запуска.
  *
  * Кнопки обрабатываются слушателями по custom_id `bphelp:<действие>[:<id>]`, поэтому работают после перезапуска.
  */
-import {
-  mskIsoformat,
-  mskParts,
-  parseDigits,
-  pyStrip,
-  sanitizeSingleLine,
-  Setting,
-  sliceChars,
-} from "@shelby/core";
+import { mskIsoformat, parseDigits, sanitizeSingleLine, Setting, sliceChars } from "@shelby/core";
 import {
   addBpTicket,
   closeBpTicket,
@@ -41,25 +36,23 @@ import {
 import {
   DiscordAPIError,
   Events,
-  FileUploadBuilder,
   ForumChannel,
-  GuildPremiumTier,
   LabelBuilder,
   MessageFlags,
   ModalBuilder,
   TextInputBuilder,
   TextInputStyle,
   ThreadChannel,
-  type Attachment,
   type GatewayDispatchPayload,
+  type MessageMentionOptions,
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from "discord.js";
 import { reply, type RepliableInteraction } from "../framework/reply";
 import { on, type BotContext, type Module } from "../framework/types";
 import {
-  DESCRIPTION_MAX,
   FORM_ID,
+  goText,
   isTicketThread,
   NEW_ID,
   PREFIX,
@@ -72,16 +65,7 @@ import {
   TITLE_MAX,
 } from "../shared/bphelp";
 
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const NOT_CONFIGURED = "Форум помощи с БП не настроен: /настройки → «Помощь с БП».";
-
-/** guild.filesize_limit в disnake: без бустов и на 1-м уровне 10 МБ, 2-й — 50 МБ, 3-й — 100 МБ. */
-const FILESIZE_LIMIT: Record<number, number> = {
-  [GuildPremiumTier.None]: 10_485_760,
-  [GuildPremiumTier.Tier1]: 10_485_760,
-  [GuildPremiumTier.Tier2]: 52_428_800,
-  [GuildPremiumTier.Tier3]: 104_857_600,
-};
 
 async function forum(ctx: BotContext): Promise<ForumChannel | null> {
   const channel = await resolveChannel(
@@ -120,34 +104,14 @@ export function buildForm(): ModalBuilder {
     .setTitle("Нужна помощь с БП")
     .addLabelComponents(
       new LabelBuilder()
-        .setLabel("Какое задание")
+        .setLabel("С чем нужна помощь")
         .setTextInputComponent(
           new TextInputBuilder()
             .setCustomId("title")
             .setStyle(TextInputStyle.Short)
             .setMaxLength(TITLE_MAX)
-            .setPlaceholder("Например: «Выиграть 3 гонки»")
+            .setPlaceholder("Например: «Нужна помощь на арене»")
             .setRequired(true),
-        ),
-      new LabelBuilder()
-        .setLabel("Что не получается")
-        .setTextInputComponent(
-          new TextInputBuilder()
-            .setCustomId("description")
-            .setStyle(TextInputStyle.Paragraph)
-            .setMaxLength(DESCRIPTION_MAX)
-            .setRequired(false)
-            .setPlaceholder("Где застрял, что уже пробовал"),
-        ),
-      new LabelBuilder()
-        .setLabel("Скриншот задания")
-        .setDescription("Необязательно. Картинка PNG, JPG, WEBP или GIF.")
-        .setFileUploadComponent(
-          new FileUploadBuilder()
-            .setCustomId("screenshot")
-            .setRequired(false)
-            .setMinValues(0)
-            .setMaxValues(1),
         ),
     );
 }
@@ -165,26 +129,9 @@ function textValue(interaction: ModalSubmitInteraction, id: string): string {
   }
 }
 
-/** Первый файл из поля загрузки формы или null (resolved_values.get(id) в disnake). */
-function uploadedFile(interaction: ModalSubmitInteraction, id: string): Attachment | null {
-  try {
-    return interaction.fields.getUploadedFiles(id)?.first() ?? null;
-  } catch {
-    return null; // поля нет в ответе формы
-  }
-}
-
 async function submitForm(ctx: BotContext, interaction: ModalSubmitInteraction) {
   const title = sanitizeSingleLine(textValue(interaction, "title"), TITLE_MAX);
-  const description = sliceChars(pyStrip(textValue(interaction, "description")), DESCRIPTION_MAX);
-  if (!title) return reply(interaction, "Напиши, какое задание. Нажми кнопку ещё раз.");
-  const screenshot = uploadedFile(interaction, "screenshot");
-  if (screenshot !== null && !IMAGE_TYPES.includes((screenshot.contentType ?? "").split(";")[0]!)) {
-    return reply(
-      interaction,
-      "Скриншот должен быть картинкой (PNG, JPG, WEBP или GIF). Нажми кнопку ещё раз.",
-    );
-  }
+  if (!title) return reply(interaction, "Напиши, с чем нужна помощь. Нажми кнопку ещё раз.");
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const target = await forum(ctx);
@@ -199,39 +146,29 @@ async function submitForm(ctx: BotContext, interaction: ModalSubmitInteraction) 
     if (!(error instanceof DiscordAPIError || error instanceof ForumTagLimitError)) throw error;
   }
 
-  let file: { attachment: Buffer; name: string } | null = null;
-  let imageUrl: string | null = null;
-  if (screenshot !== null) {
-    if (screenshot.size > (FILESIZE_LIMIT[target.guild.premiumTier] ?? FILESIZE_LIMIT[0]!)) {
-      await interaction.editReply({ content: "❌ Скриншот слишком большой для Discord." });
-      return;
-    }
-    const ext = screenshot.name.includes(".")
-      ? screenshot.name.slice(screenshot.name.lastIndexOf(".") + 1).toLowerCase()
-      : "png";
-    const name = `screenshot.${ext}`;
-    const response = await fetch(screenshot.url);
-    if (!response.ok) throw new Error(`Скриншот не скачан: HTTP ${response.status}`);
-    file = { attachment: Buffer.from(await response.arrayBuffer()), name };
-    imageUrl = `attachment://${name}`;
-  }
-
   const ticketId = await addBpTicket(ctx.db, {
     authorId: interaction.user.id,
     title,
-    description: description || null,
+    description: null,
   });
   const row = (await getBpTicket(ctx.db, ticketId))!;
+  let content: string = interaction.user.toString();
+  let allowedMentions: MessageMentionOptions = { parse: [] };
+  const familyRoleId = toId(await ctx.settings.getSetting(Setting.FAMILY_ROLE));
+  const familyRole = familyRoleId ? target.guild.roles.cache.get(familyRoleId) : undefined;
+  if (familyRole !== undefined) {
+    content = `${familyRole.toString()} ${interaction.user.toString()} нужна помощь!`;
+    allowedMentions = { roles: [familyRole.id], users: [] };
+  }
   let thread: ThreadChannel;
   try {
     thread = await target.threads.create({
       name: sliceChars(`🆘 ${title}`, 100),
       message: {
-        content: interaction.user.toString(),
-        embeds: [ticketEmbed(row, imageUrl)],
+        content,
+        embeds: [ticketEmbed(row)],
         components: ticketComponents(row),
-        allowedMentions: { parse: [] },
-        ...(file ? { files: [file] } : {}),
+        allowedMentions,
       },
       appliedTags: findForumTags(target, TAG_OPEN),
     });
@@ -255,7 +192,25 @@ async function submitForm(ctx: BotContext, interaction: ModalSubmitInteraction) 
     jumpLink: jumpUrl,
   });
   await interaction.editReply({
-    content: `✅ Заявка создана: ${jumpUrl}\nКогда помогут или справишься сам, нажми «✅ Закрыто».`,
+    content: `✅ Заявка создана: ${jumpUrl}\nКогда задание выполнено, нажми «✅ Закрыто».`,
+  });
+}
+
+// ---------- отклик ----------
+
+async function goHelp(ctx: BotContext, interaction: MessageComponentInteraction, ticketId: number) {
+  const row = await getBpTicket(ctx.db, ticketId);
+  if (row === null || row.status !== "OPEN") return reply(interaction, "Заявка уже закрыта.");
+  if (interaction.user.id === row.authorId)
+    return reply(interaction, "Это твоя заявка: жди, кто откликнется.");
+  await interaction.reply({
+    content: goText(interaction.user.toString(), `<@${row.authorId}>`),
+    allowedMentions: { users: [row.authorId] },
+  });
+  await ctx.logger.log("bphelp", "bp_ticket_helper", {
+    user: interaction.user,
+    message: `#${ticketId} «${row.title}» (автор <@${row.authorId}>)`,
+    jumpLink: interaction.message.url,
   });
 }
 
@@ -301,7 +256,7 @@ async function close(ctx: BotContext, interaction: MessageComponentInteraction, 
   }
 }
 
-// ---------- ночной сброс ----------
+// ---------- сброс в 07:00 ----------
 
 async function purgeForum(
   ctx: BotContext,
@@ -334,7 +289,7 @@ async function purgeForum(
     const createdAt = thread.createdTimestamp ?? Number((BigInt(thread.id) >> 22n) + 1420070400000n);
     if (!isTicketThread(thread, botId, panelId) || createdAt >= cutoff.getTime()) continue;
     try {
-      await thread.delete("Ночной сброс заявок помощи с БП");
+      await thread.delete("Утренний сброс заявок помощи с БП");
       deleted++;
     } catch (error) {
       if (!(error instanceof DiscordAPIError)) throw error;
@@ -345,15 +300,17 @@ async function purgeForum(
 }
 
 /**
- * Раз в сутки, в первую минуту после полуночи (или при запуске, если полночь пропущена), удаляет
- * публикации форума, созданные до начала текущих суток, кроме панели.
+ * Раз в сутки, в первую минуту после RESET_TIME (или при запуске, если это время пропущено), удаляет
+ * публикации форума, созданные до последнего момента сброса, кроме панели.
  */
 export async function runReset(ctx: BotContext, now: Date): Promise<void> {
-  const today = mskParts(now).date;
-  if ((await ctx.settings.getSetting(Setting.BP_HELP_LAST_RESET)) === today) return;
-  // Отмечаем день до удаления: ошибка в середине не должна запускать сброс каждую минуту.
-  await ctx.settings.setSetting(Setting.BP_HELP_LAST_RESET, today);
   const cutoff = resetCutoff(now);
+  // Метка — момент сброса целиком (не только дата): старая метка «2026-12-03» от полуночного
+  // сброса не помешает первому сбросу в 07:00.
+  const mark = mskIsoformat(cutoff);
+  if ((await ctx.settings.getSetting(Setting.BP_HELP_LAST_RESET)) === mark) return;
+  // Отмечаем до удаления: ошибка в середине не должна запускать сброс каждую минуту.
+  await ctx.settings.setSetting(Setting.BP_HELP_LAST_RESET, mark);
   const target = await forum(ctx);
   let deleted = 0;
   let failed = 0;
@@ -386,9 +343,9 @@ export const bphelpModule: Module = {
         const colon = rest.indexOf(":");
         const action = colon === -1 ? rest : rest.slice(0, colon);
         const ticketId = colon === -1 ? null : parseDigits(rest.slice(colon + 1));
-        if (action === "close" && ticketId !== null) {
-          await guard(ctx, interaction, () => close(ctx, interaction, ticketId));
-        }
+        if (ticketId === null) return;
+        if (action === "close") await guard(ctx, interaction, () => close(ctx, interaction, ticketId));
+        else if (action === "go") await guard(ctx, interaction, () => goHelp(ctx, interaction, ticketId));
       },
     },
     {
@@ -417,7 +374,9 @@ export const bphelpModule: Module = {
         try {
           await runReset(ctx, new Date());
         } catch (error) {
-          await ctx.logger.logException("event_error", error, { message: "Ночной сброс заявок помощи с БП" });
+          await ctx.logger.logException("event_error", error, {
+            message: "Утренний сброс заявок помощи с БП",
+          });
         }
       },
     },

@@ -8,7 +8,7 @@ import {
   Setting,
   sliceChars,
 } from "@shelby/core";
-import { getIdsSetting, listOpenApplicationsWithThreads } from "@shelby/db";
+import { listOpenApplicationsWithThreads } from "@shelby/db";
 import { getChiefRecruiterId, infoEmbed, resolveChannel } from "@shelby/discord";
 import {
   ButtonStyle,
@@ -30,47 +30,6 @@ import { channelText, checkRole, roleText, rolesText } from "../format";
 import type { SettingsPanel } from "../panel";
 
 const get = (panel: SettingsPanel, key: string) => panel.ctx.settings.getSetting(key);
-
-// ---------- Обзор ----------
-
-export async function buildOverview(panel: SettingsPanel): Promise<EmbedBuilder> {
-  const embed = infoEmbed("", "Выбери раздел кнопкой ниже. В каждом разделе есть «◀ Назад».");
-  const ids = (key: string) => getIdsSetting(panel.ctx.settings, key);
-  embed.addFields(
-    {
-      name: "Каналы",
-      value:
-        `Верификация: ${channelText(await get(panel, Setting.VERIFY_CHANNEL))}\n` +
-        `Приветствие: ${channelText(await get(panel, Setting.WELCOME_CHANNEL))}\n` +
-        `Руководство: ${channelText(await get(panel, Setting.MANAGEMENT_ALERT_CHANNEL))}\n` +
-        `Список ЧС: ${channelText(await get(panel, Setting.BLACKLIST_CHANNEL))}\n` +
-        `Предложения: ${channelText(await get(panel, Setting.SUGGESTIONS_CHANNEL))}\n` +
-        `Заявки на смену ника/фракции: ${channelText(await get(panel, Setting.CHANGE_REQUESTS_CHANNEL))}\n` +
-        `Поздравления: ${channelText(await get(panel, Setting.BIRTHDAY_CHANNEL))}\n` +
-        `Форум задач: ${channelText(await get(panel, Setting.TASKS_FORUM))}\n` +
-        `Помощь с БП: ${channelText(await get(panel, Setting.BP_HELP_FORUM))}`,
-      inline: false,
-    },
-    {
-      name: "Роли",
-      value: sliceChars(
-        `Семейная: ${roleText(await get(panel, Setting.FAMILY_ROLE))}\n` +
-          `Доп. при принятии: ${rolesText(await ids(Setting.FAMILY_EXTRA_ROLES))}\n` +
-          `Руководство: ${rolesText(await ids(Setting.MANAGEMENT_ROLES))}\n` +
-          `Рекрутёры: ${rolesText(await ids(Setting.RECRUITER_ROLES))}\n` +
-          `Автороли: ${rolesText(await ids(Setting.AUTOROLES))}`,
-        1024,
-      ),
-      inline: false,
-    },
-    {
-      name: "Правила",
-      value: (await get(panel, Setting.RULES_MESSAGES)) ? "заданы в JSON" : "стандартный текст",
-      inline: false,
-    },
-  );
-  return embed;
-}
 
 // ---------- Каналы ----------
 
@@ -251,6 +210,8 @@ export async function buildStaff(panel: SettingsPanel): Promise<EmbedBuilder> {
       "**Chief рекрутёров** — один человек: бот добавляет его во все ветки заявок (он остаётся там и " +
       "после «Взять в работу»), а нажав «Взять в работу» в заявке, которую ведёт другой, он её перехватывает. " +
       "Если заявку взял кто-то из руководства, Chief убирается из ветки и перехватить её не может.\n\n" +
+      "**Старший состав (High Staff)** — бот знает, что это HS. Прав руководства у них нет, " +
+      "но они могут ставить задачи через панель «Отправить задачу».\n\n" +
       "Ранги, повышения и прочие роли выдаются вручную. Сними все отметки в списке, чтобы очистить его.",
   );
   const management = await panel.roleListSelect(Setting.MANAGEMENT_ROLES, "Роли руководства", 1);
@@ -262,8 +223,10 @@ export async function buildStaff(panel: SettingsPanel): Promise<EmbedBuilder> {
     .setMaxValues(1);
   if (chief) chiefSelect.setDefaultUsers(chief);
   panel.items.select(chiefSelect, (i) => onChiefRecruiter(panel, i), 3);
+  const highStaff = await panel.roleListSelect(Setting.HIGH_STAFF_ROLES, "Роли старшего состава (HS)", 4);
   embed.addFields(
     { name: "Руководство", value: sliceChars(rolesText(management), 1024), inline: false },
+    { name: "Старший состав", value: sliceChars(rolesText(highStaff), 1024), inline: false },
     { name: "Рекрутёры", value: sliceChars(rolesText(recruiters), 1024), inline: false },
     { name: "Chief рекрутёров", value: chief ? `<@${chief}>` : "не задан", inline: false },
   );

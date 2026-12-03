@@ -1,6 +1,9 @@
 /**
  * Помощь с заданиями боевого пропуска: общее для modules/bphelp.ts и раздела «Помощь с БП» в /настройки
  * (utils/bphelp.py старого бота). Теги «Открыто» и «Закрыто» бот создаёт сам.
+ *
+ * Человек коротко пишет, с чем помочь («Нужна помощь на арене»), бот публикует заявку с тегом семейной роли,
+ * и откликнувшиеся приходят в игру и помогают выполнить задание (не объясняют, как его делать).
  */
 import { COLORS, sliceChars } from "@shelby/core";
 import type { BpTicketRow } from "@shelby/db";
@@ -25,20 +28,24 @@ export const TAG_OPEN = "Открыто";
 export const TAG_CLOSED = "Закрыто";
 export const TAGS: Record<string, string> = { [TAG_OPEN]: "🟢", [TAG_CLOSED]: "✅" };
 
+/** Во сколько по МСК удаляются заявки (RESET_TIME). */
+export const RESET_HOUR = 7;
+export const RESET_LABEL = "07:00";
+
 export const TITLE_MAX = 90;
-export const DESCRIPTION_MAX = 1500;
 const STATUS_TEXT: Record<string, string> = { OPEN: "🟢 Открыто: ждёт помощи", CLOSED: "✅ Закрыто" };
+export const goText = (helper: string, author: string) => `🙋 ${helper} идёт помогать ${author}!`;
 
 const MSK_OFFSET_MS = 3 * 3600 * 1000;
 
 export function panelPayload() {
   const embed = infoEmbed(
     PANEL_TITLE,
-    "Застрял на задании боевого пропуска? Нажми кнопку ниже, напиши, какое задание и что не получается, " +
-      "и при желании приложи скриншот.\n\n" +
-      "Заявка появится в этом форуме, помочь сможет любой, кто её увидит. Обсуждение — в ветке заявки.\n" +
-      "Когда тебе помогли или ты справился сам, нажми «✅ Закрыто».\n\n" +
-      "Каждый день в 00:00 по МСК все заявки удаляются.",
+    "Нужно, чтобы с заданием боевого пропуска помогли в игре? Нажми кнопку ниже и коротко напиши, " +
+      "с чем помочь, например: «Нужна помощь на арене».\n\n" +
+      "Бот отметит семью. Кто свободен — нажмёт «🙋 Иду помогать» и придёт к тебе в игре.\n" +
+      "Когда задание выполнено, нажми «✅ Закрыто».\n\n" +
+      `Каждый день в ${RESET_LABEL} по МСК все заявки удаляются.`,
   );
   const button = new ButtonBuilder()
     .setLabel("Нужна помощь с БП")
@@ -52,9 +59,15 @@ type TicketView = Pick<BpTicketRow, "id" | "title" | "description" | "authorId" 
 
 export function ticketEmbed(row: TicketView, imageUrl: string | null = null): EmbedBuilder {
   const closed = row.status === "CLOSED";
+  // description — только у старых заявок: в новой форме есть одно поле «С чем помочь».
+  const text =
+    row.description ||
+    (closed
+      ? "Задание выполнено."
+      : `Кто свободен — нажми «🙋 Иду помогать» и приходи к <@${row.authorId}>.`);
   const embed = baseEmbed(
     sliceChars(`🆘 ${row.title}`, 256),
-    sliceChars(row.description || "Без описания.", 4000),
+    sliceChars(text, 4000),
     closed ? COLORS.dark : COLORS.success,
   );
   embed.addFields(
@@ -63,7 +76,7 @@ export function ticketEmbed(row: TicketView, imageUrl: string | null = null): Em
   );
   if (closed && row.closedBy) embed.addFields({ name: "Закрыл", value: `<@${row.closedBy}>`, inline: true });
   if (imageUrl) embed.setImage(imageUrl);
-  embed.setFooter({ text: `Заявка #${row.id} · удалится в 00:00 МСК` });
+  embed.setFooter({ text: `Заявка #${row.id} · удалится в ${RESET_LABEL} МСК` });
   return embed;
 }
 
@@ -71,6 +84,11 @@ export function ticketComponents(row: Pick<BpTicketRow, "id" | "status">) {
   if (row.status !== "OPEN") return [];
   return [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setLabel("Иду помогать")
+        .setEmoji("🙋")
+        .setStyle(ButtonStyle.Success)
+        .setCustomId(`${PREFIX}go:${row.id}`),
       new ButtonBuilder()
         .setLabel("Закрыто")
         .setEmoji("✅")
@@ -80,14 +98,19 @@ export function ticketComponents(row: Pick<BpTicketRow, "id" | "status">) {
   ];
 }
 
-/** Начало текущих суток по Москве: ночной сброс удаляет всё, что создано раньше. */
+/**
+ * Последний момент сброса (RESET_TIME по Москве) не позже now: сброс удаляет всё, что создано раньше.
+ * До 07:00 это 07:00 вчерашнего дня.
+ */
 export function resetCutoff(now: Date): Date {
   const msk = new Date(now.getTime() + MSK_OFFSET_MS);
-  return new Date(Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate()) - MSK_OFFSET_MS);
+  const cutoff =
+    Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate(), RESET_HOUR) - MSK_OFFSET_MS;
+  return new Date(now.getTime() >= cutoff ? cutoff : cutoff - 24 * 3600 * 1000);
 }
 
 /**
- * Публикация-заявка: создана ботом, называется «🆘 …» и это не панель. Так ночной сброс
+ * Публикация-заявка: создана ботом, называется «🆘 …» и это не панель. Так сброс в 07:00
  * не тронет чужие публикации, даже если в настройках по ошибке выбран не тот форум.
  */
 export function isTicketThread(

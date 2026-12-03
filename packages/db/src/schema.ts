@@ -1,6 +1,6 @@
 /**
  * Схема базы бота семьи. Повторяет один в один `database/schema.py` старого бота (`D:\Development\Personal\medicine-bot`)
- * и её состояние после миграций Alembic до `0012_bp_help` (MySQL).
+ * и её состояние после миграций Alembic до `0013_transport` (MySQL).
  *
  * Правила (PLAN.md, контракт совместимости):
  * - До переключения на нового бота схему не меняем: `drizzle-kit push` и `migrate` не запускать.
@@ -581,6 +581,47 @@ export const bpHelpTickets = mysqlTable(
     createdAt: varchar("created_at", { length: 40 }).notNull(),
   },
   (t) => [index("idx_bp_help_channel").on(t.channelId), index("idx_bp_help_created").on(t.createdAt)],
+);
+
+// ---------------- Транспорт семьи (cogs/transport.py) ----------------
+
+export const vehicles = mysqlTable("vehicles", {
+  id: id(),
+  name: text("name").notNull(),
+  /** Тип: «Авто», «Вертолёт», «Лодка»… — от него зависит эмодзи. */
+  kind: text("kind"),
+  /** Номер. */
+  plate: text("plate"),
+  /** JSON-массив ID ролей, которым можно брать; пусто — вся семья. */
+  roleIds: text("role_ids"),
+  /** ACTIVE | REPAIR | DELETED */
+  status: varchar("status", { length: 16 }).notNull().default("ACTIVE"),
+  /** Активная бронь; условный UPDATE по ней не даёт занять машину дважды. */
+  bookingId: int("booking_id"),
+  createdAt: varchar("created_at", { length: 40 }).notNull(),
+});
+
+export const vehicleBookings = mysqlTable(
+  "vehicle_bookings",
+  {
+    id: id(),
+    vehicleId: int("vehicle_id").notNull(),
+    userId: discordId("user_id").notNull(),
+    startedAt: varchar("started_at", { length: 40 }).notNull(),
+    endsAt: varchar("ends_at", { length: 40 }).notNull(),
+    /** Напоминание за 5 минут отправлено. */
+    reminded: int("reminded").notNull().default(0),
+    /** NULL — бронь активна. */
+    releasedAt: varchar("released_at", { length: 40 }),
+    releasedBy: discordId("released_by"),
+    /** self | expired | staff | left */
+    releaseReason: varchar("release_reason", { length: 16 }),
+  },
+  (t) => [
+    index("idx_vehicle_bookings_active").on(t.releasedAt, t.endsAt),
+    index("idx_vehicle_bookings_user").on(t.userId, t.releasedAt),
+    index("idx_vehicle_bookings_vehicle").on(t.vehicleId, t.startedAt),
+  ],
 );
 
 // ---------------- Заявки на смену ника или фракции (cogs/changerequests.py) ----------------

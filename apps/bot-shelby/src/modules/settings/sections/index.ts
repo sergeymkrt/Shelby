@@ -11,7 +11,8 @@ import {
   buildTempvoice,
   buildWordfilter,
 } from "./admin";
-import { buildAutoroles, buildFamily, buildMain, buildOverview, buildStaff } from "./basic";
+import { buildAutoroles, buildFamily, buildMain, buildStaff } from "./basic";
+import { buildOverview } from "./overview";
 import {
   buildBirthdays,
   buildBlacklist,
@@ -22,6 +23,7 @@ import {
   buildSuggestions,
   buildTasks,
 } from "./features";
+import { buildTransport } from "./transport";
 
 export const SECTION_BUILDERS: Record<string, (panel: SettingsPanel) => Promise<EmbedBuilder>> = {
   overview: buildOverview,
@@ -36,6 +38,7 @@ export const SECTION_BUILDERS: Record<string, (panel: SettingsPanel) => Promise<
   casepanel: buildCasepanel,
   tasks: buildTasks,
   bphelp: buildBphelp,
+  transport: buildTransport,
   birthdays: buildBirthdays,
   factions: buildFactions,
   news: buildNews,

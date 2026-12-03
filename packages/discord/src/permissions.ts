@@ -84,6 +84,14 @@ export const isManagement: PermissionCheck = async (member, env) => {
 export const isRecruiter: PermissionCheck = (member, env) =>
   hasRoleFrom(member, env, Setting.RECRUITER_ROLES);
 
+/** Старший состав (High Staff): роль из настройки «Старший состав». Прав руководства не даёт. */
+export const isHighStaff: PermissionCheck = (member, env) =>
+  hasRoleFrom(member, env, Setting.HIGH_STAFF_ROLES);
+
+/** Ставить задачи: руководство и старший состав. */
+export const canCreateTasks: PermissionCheck = async (member, env) =>
+  (await isManagement(member, env)) || (await isHighStaff(member, env));
+
 /** ID Chief рекрутёров из настроек или null. */
 export async function getChiefRecruiterId(
   settings: Pick<SettingsStore, "getSetting">,

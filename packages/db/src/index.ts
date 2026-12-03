@@ -13,7 +13,7 @@ export * from "./repos/maintenance";
  * Миграция Alembic старого бота, под которую написана schema.ts. Бот при старте сверяет её с alembic_version
  * и предупреждает, если старый бот успел поменять схему.
  */
-export const EXPECTED_ALEMBIC_REVISION = "0012_bp_help";
+export const EXPECTED_ALEMBIC_REVISION = "0013_transport";
 export * from "./repos/nicknames";
 export * from "./repos/users";
 export * from "./repos/points";
@@ -25,6 +25,7 @@ export * from "./repos/tempvoice";
 export * from "./repos/games";
 export * from "./repos/tasks";
 export * from "./repos/bphelp";
+export * from "./repos/transport";
 export * from "./repos/changerequests";
 export * from "./repos/applications";
 export * from "./sqlite-schema";

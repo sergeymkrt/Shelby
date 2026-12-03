@@ -15,7 +15,21 @@ import { sql } from "drizzle-orm";
 import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  activeBookings,
   activeWarningCount,
+  addVehicle,
+  bookingsToRemind,
+  bookVehicle,
+  expiredBookings,
+  extendBooking,
+  getBooking,
+  getVehicle,
+  listVehicles,
+  markBookingReminded,
+  releaseBooking,
+  setVehicleRoles,
+  setVehicleStatus,
+  vehicleHistory,
   addBpTicket,
   addChangeRequest,
   addGame,
@@ -327,6 +341,67 @@ describe.skipIf(!url)("репозитории на MySQL", () => {
       payouts: 1,
       panels: 0,
     });
+  });
+
+  it("транспорт: бронь, одновременная бронь, лимит, ремонт и удаление, истечение и напоминание", async () => {
+    const at = (minutes: number) =>
+      new Date(Date.UTC(2026, 11, 3, 15, minutes)).toISOString().slice(0, 19) + "+03:00";
+    const car = await addVehicle(db(), { name: "Buffalo", kind: "Авто", plate: "FAM1" });
+    const [bid, error] = await bookVehicle(db(), car, BIG, { endsAt: at(60), limit: 1, at: at(0) });
+    expect(error).toBeNull();
+    expect((await getVehicle(db(), car))!.bookingId).toBe(bid);
+    expect(await bookVehicle(db(), car, BIG2, { endsAt: at(60), limit: 1 })).toEqual([null, "busy"]);
+    expect((await activeBookings(db())).map((b) => [b.userId, b.vehicleName])).toEqual([[BIG, "Buffalo"]]);
+    expect(await releaseBooking(db(), bid!, { by: BIG, reason: "self" })).toBe(true);
+    expect(await releaseBooking(db(), bid!, { by: BIG, reason: "self" })).toBe(false);
+    expect((await getVehicle(db(), car))!.bookingId).toBeNull();
+    expect((await getBooking(db(), bid!))!.releaseReason).toBe("self");
+
+    // Одновременно: проходит одна бронь, проигравшие ничего не записывают.
+    const sultan = await addVehicle(db(), { name: "Sultan" });
+    const race = await Promise.all(
+      ["1", "2", "3", "4"].map((uid) => bookVehicle(db(), sultan, uid, { endsAt: at(60), limit: 1 })),
+    );
+    expect(race.filter(([id]) => id !== null)).toHaveLength(1);
+    expect(race.filter(([, e]) => e === "busy")).toHaveLength(3);
+    expect(await vehicleHistory(db(), sultan, 10)).toHaveLength(1);
+
+    // Лимит: 0 — без лимита.
+    const [a, b, c] = [
+      await addVehicle(db(), { name: "A" }),
+      await addVehicle(db(), { name: "B" }),
+      await addVehicle(db(), { name: "C" }),
+    ];
+    expect((await bookVehicle(db(), a, "9", { endsAt: at(3), limit: 2 }))[1]).toBeNull();
+    expect((await bookVehicle(db(), b, "9", { endsAt: at(60), limit: 2 }))[1]).toBeNull();
+    expect(await bookVehicle(db(), c, "9", { endsAt: at(60), limit: 2 })).toEqual([null, "limit"]);
+    expect((await bookVehicle(db(), c, "9", { endsAt: at(60), limit: 0 }))[1]).toBeNull();
+
+    // Ремонт только свободной машины, на ремонте не берётся, удалённая пропадает из каталога.
+    const heli = await addVehicle(db(), { name: "Maverick", kind: "Вертолёт" });
+    const [hb] = await bookVehicle(db(), heli, "7", { endsAt: at(60), limit: 0 });
+    expect(await setVehicleStatus(db(), heli, "REPAIR")).toBe(false);
+    await releaseBooking(db(), hb!, { by: "8", reason: "staff" });
+    expect(await setVehicleStatus(db(), heli, "REPAIR")).toBe(true);
+    expect(await bookVehicle(db(), heli, "7", { endsAt: at(60), limit: 0 })).toEqual([null, "busy"]);
+    await setVehicleStatus(db(), heli, "DELETED");
+    expect((await listVehicles(db())).map((v) => v.name)).not.toContain("Maverick");
+    expect(await vehicleHistory(db(), heli)).toHaveLength(1);
+
+    // Роли машины — JSON-массив как у Python.
+    await setVehicleRoles(db(), car, [BIG, "500"]);
+    const [roles] = await raw(`SELECT role_ids FROM vehicles WHERE id = ${car}`);
+    expect(roles!.role_ids).toBe("[500, 1488650733023789227]");
+
+    // Истечение и напоминание: короткая бронь A заканчивается в at(3).
+    const short = (await activeBookings(db(), "9")).find((x) => x.vehicleId === a)!;
+    expect((await bookingsToRemind(db(), at(5))).map((x) => x.id)).toEqual([short.id]);
+    expect(await markBookingReminded(db(), short.id)).toBe(true);
+    expect(await markBookingReminded(db(), short.id)).toBe(false);
+    expect((await expiredBookings(db(), at(3))).map((x) => x.id)).toEqual([short.id]);
+    expect(await expiredBookings(db(), at(2))).toEqual([]);
+    expect(await extendBooking(db(), short.id, at(33))).toBe(true);
+    expect((await getBooking(db(), short.id))!.reminded).toBe(0);
   });
 
   it("служебное: простой запрос и версия сервера", async () => {

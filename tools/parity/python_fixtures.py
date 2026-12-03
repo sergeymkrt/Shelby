@@ -59,6 +59,8 @@ from utils.payout_file import build_payout_file, file_name as payout_file_name  
 from datetime import datetime, timezone  # noqa: E402
 from config import MSK_TZ  # noqa: E402
 from cogs.tempvoice import panel_embed as tv_panel_embed  # noqa: E402
+import asyncio  # noqa: E402
+from utils import transport as tr  # noqa: E402
 
 EMOJIS = ["🎮", " 🎮 ", "❤️", "❤", "<:shelby:123456789012345678>", "<a:dance:987654321098765432>",
           "<:имя:111>", "<:bad name:1>", "", None, "text"]
@@ -457,6 +459,8 @@ TICKET_ROWS = [
 CUTOFF_NOWS = [
     datetime(2026, 12, 2, 0, 0, tzinfo=MSK_TZ), datetime(2026, 12, 2, 23, 59, 59, 999999, tzinfo=MSK_TZ),
     datetime(2026, 12, 1, 21, 30, tzinfo=timezone.utc),
+    datetime(2026, 12, 2, 6, 59, 59, 999999, tzinfo=MSK_TZ), datetime(2026, 12, 2, 7, 0, tzinfo=MSK_TZ),
+    datetime(2026, 12, 2, 4, 30, tzinfo=timezone.utc), datetime(2027, 1, 1, 3, 0, tzinfo=MSK_TZ),
 ]
 THREADS = [
     {"id": 10, "owner_id": 1, "name": "🆘 Гонки"}, {"id": 11, "owner_id": 2, "name": "🆘 Гонки"},
@@ -498,6 +502,82 @@ def tasks_fixture():
             {"thread": t, "panel": panel, "result": is_ticket_thread(FakeThread(t), 1, panel)}
             for t in THREADS for panel in (None, 10, "10", "")
         ],
+    }
+
+
+TR_NOW = datetime(2026, 12, 3, 18, 0, tzinfo=MSK_TZ)
+TR_VEHICLES = [
+    {"id": 1, "name": "Buffalo STX", "kind": "Авто", "plate": "FAM1", "role_ids": None, "status": "ACTIVE",
+     "booking_id": None},
+    {"id": 2, "name": "Maverick", "kind": "Вертолёт", "plate": None, "role_ids": "[500, 600]", "status": "ACTIVE",
+     "booking_id": None},
+    {"id": 3, "name": "Dinghy", "kind": "лодка", "plate": "", "role_ids": "[]", "status": "REPAIR",
+     "booking_id": None},
+    {"id": 4, "name": "Sanchez", "kind": "Мото", "plate": "M-4", "role_ids": "oops", "status": "ACTIVE",
+     "booking_id": 9},
+    {"id": 5, "name": "Mule", "kind": "Грузовик", "plate": None, "role_ids": "5", "status": "ACTIVE",
+     "booking_id": None},
+    {"id": 6, "name": "Luxor", "kind": "самолёт", "plate": None, "role_ids": '["7", 8]', "status": "ACTIVE",
+     "booking_id": None},
+    {"id": 7, "name": "Без типа", "kind": None, "plate": None, "role_ids": None, "status": "ACTIVE",
+     "booking_id": None},
+]
+TR_BOOKING = {"id": 9, "vehicle_id": 4, "user_id": 798548965258952765, "started_at": "2026-12-03T17:30:00+03:00",
+              "ends_at": "2026-12-03T18:45:30.123456+03:00", "vehicle_name": "Sanchez", "vehicle_kind": "Мото"}
+
+
+class FakeTransportDb:
+    def __init__(self, vehicles, bookings, limit):
+        self.vehicles, self.bookings, self.limit = vehicles, bookings, limit
+
+    async def list_vehicles(self):
+        return self.vehicles
+
+    async def active_bookings(self):
+        return self.bookings
+
+    async def get_setting(self, key, default=None):
+        return self.limit if key == tr.Setting.TRANSPORT_LIMIT else default
+
+
+def transport_fixture():
+    def panel(vehicles, bookings, limit):
+        payload = asyncio.run(tr.panel_payload(FakeTransportDb(vehicles, bookings, limit)))
+        return {"limit": limit, "vehicles": big_to_str(vehicles), "bookings": big_to_str(bookings),
+                "panel": payload_view(payload)}
+
+    many = [{**TR_VEHICLES[0], "id": i, "name": f"Машина номер {i} " + "x" * 40} for i in range(1, 80)]
+    return {
+        "durations": [{"minutes": m, "result": tr.duration_label(m)} for m in (1, 30, 59, 60, 90, 120, 150, 180)],
+        "kinds": [{"kind": k, "result": tr.kind_emoji(k)} for k in (
+            None, "", "Авто", "Вертолёт", "HELI", "лодка", "катер", "Яхта", "мотоцикл", "Байк", "грузовик",
+            "Фура", "Самолёт", "джет", "Plane", "лодка-вертолёт", "что-то")],
+        "roles": [{"role_ids": v["role_ids"], "result": [str(i) for i in tr.vehicle_roles(v)]} for v in TR_VEHICLES]
+        + [{"role_ids": t, "result": [str(i) for i in tr.vehicle_roles({"role_ids": t})]}
+           for t in ("[1488650733023789227]", "[true]", "[1.5]", "[\"x\"]", "null", "{}")],
+        "extended": [
+            {"end": e, "minutes": m, "now": TR_NOW.isoformat(), "result": tr.extended_end(e, m, TR_NOW)}
+            for e in ("2026-12-03T18:30:00+03:00", "2026-12-03T20:30:00+03:00", "2026-12-03T17:55:00+03:00",
+                      "2026-12-03T19:00:00", "2026-12-03T15:00:00+00:00", "2026-12-03T18:30:00.250000+03:00")
+            for m in tr.DURATIONS
+        ],
+        "ends_after": [{"start": TR_NOW.isoformat(), "minutes": m, "result": tr.ends_after(TR_NOW, m)}
+                       for m in tr.DURATIONS],
+        "ts": [{"value": v, "style": st, "result": tr.ts(v, st)} for v in (
+            "2026-12-03T18:45:30.123456+03:00", "2026-12-03T19:00:00", "2026-12-03T15:00:00+00:00")
+            for st in ("t", "R")],
+        "lines": [{"vehicle": big_to_str(v), "booking": big_to_str(b), "result": tr.vehicle_line(v, b)}
+                  for v in TR_VEHICLES for b in (None, TR_BOOKING)],
+        "panels": [
+            panel(TR_VEHICLES, [TR_BOOKING], None),
+            panel(TR_VEHICLES, [TR_BOOKING], 0),
+            panel(TR_VEHICLES[:2], [], 3),
+            panel([], [], "2"),
+            panel(many, [], "x"),
+        ],
+        "reminder": big_to_str([c.to_component_dict() for c in tr.reminder_components(42)]),
+        "take_buttons": big_to_str([c.to_component_dict() for c in tr.duration_buttons("vehicle:take:", 7)]),
+        "ext_buttons": big_to_str([c.to_component_dict() for c in tr.duration_buttons("vehicle:ext:", 9, sign="+")]),
     }
 
 
@@ -1005,6 +1085,7 @@ def main():
         "tempvoice": tempvoice_fixture(),
         "games": games_fixture(),
         "tasks": tasks_fixture(),
+        "transport": transport_fixture(),
         "item13": item13_fixture(),
         "item14": item14_fixture(),
         "item16": item16_fixture(),

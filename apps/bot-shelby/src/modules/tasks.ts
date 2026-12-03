@@ -6,7 +6,8 @@
  *
  * В публикации кнопка «Взять в работу»: взять может только исполнитель (человек или обладатель любой из ролей)
  * и только один — это гарантирует условный UPDATE в БД. После этого появляется «Завершить», которую нажать
- * может только взявший. Выполненная задача получает тег «Выполнено», ветка закрывается. Пока задача не
+ * может только взявший. Выполненная задача получает тег «Выполнено», ветка закрывается. Ставят задачи
+ * руководство и старший состав (/настройки → «Руководство и рекрутёры»). Пока задача не
  * выполнена, руководство может удалить её кнопкой «Удалить» (с подтверждением); любую задачу — командой
  * /задача-удалить. Если публикацию удалили руками, запись удаляется вслед за ней.
  *
@@ -42,6 +43,7 @@ import {
   getGuildMember,
   infoEmbed,
   isForbidden,
+  canCreateTasks,
   isManagement,
   requires,
   resolveChannel,
@@ -89,7 +91,7 @@ import {
 const STATS_DAYS = 30;
 const PICKER_TIMEOUT = 600;
 const FORM_ID = `${PREFIX}form`;
-const NO_RIGHTS = "Ставить задачи может только руководство.";
+const NO_RIGHTS = "Ставить задачи могут только руководство и старший состав.";
 const NO_ASSIGNEES = "Нет разрешённых исполнителей: добавь роли или людей в /настройки → «Задачи».";
 
 function canTake(member: GuildMember | null, row: TaskRow): boolean {
@@ -149,8 +151,12 @@ async function assigneeOptions(ctx: BotContext, guild: Guild): Promise<[Role[], 
 const isManager = async (ctx: BotContext, interaction: RepliableInteraction) =>
   isManagement(await getGuildMember(interaction, ctx.config.serverId), ctx.env);
 
+/** Ставить задачи: руководство и старший состав. */
+const mayCreate = async (ctx: BotContext, interaction: RepliableInteraction) =>
+  canCreateTasks(await getGuildMember(interaction, ctx.config.serverId), ctx.env);
+
 async function openForm(ctx: BotContext, interaction: MessageComponentInteraction) {
-  if (!(await isManager(ctx, interaction))) return reply(interaction, NO_RIGHTS);
+  if (!(await mayCreate(ctx, interaction))) return reply(interaction, NO_RIGHTS);
   if ((await forum(ctx)) === null)
     return reply(interaction, "Форум задач не настроен: /настройки → «Задачи».");
   const [roles, users] = await assigneeOptions(ctx, interaction.guild!);
@@ -191,7 +197,7 @@ const field = (interaction: ModalSubmitInteraction, id: string) => {
 };
 
 async function submitForm(ctx: BotContext, interaction: ModalSubmitInteraction) {
-  if (!(await isManager(ctx, interaction))) return reply(interaction, NO_RIGHTS);
+  if (!(await mayCreate(ctx, interaction))) return reply(interaction, NO_RIGHTS);
   const title = sanitizeSingleLine(field(interaction, "title"), 90);
   const description = sliceChars(pyStrip(field(interaction, "description")), 3000);
   const rawPriority = pyStrip(field(interaction, "priority"));
@@ -237,7 +243,7 @@ async function submitForm(ctx: BotContext, interaction: ModalSubmitInteraction) 
   const authorId = interaction.user.id;
   const pick = async (i: MessageComponentInteraction, roleIds: string[], userId: string | null) => {
     if (i.user.id !== authorId) return; // interaction_check: чужие нажатия без ответа
-    if (!(await isManager(ctx, i))) {
+    if (!(await mayCreate(ctx, i))) {
       await i.reply({ content: NO_RIGHTS, flags: MessageFlags.Ephemeral });
       return;
     }

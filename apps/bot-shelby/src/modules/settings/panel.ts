@@ -8,9 +8,10 @@ import { compareIds, Setting, sliceChars } from "@shelby/core";
 import { getIdsSetting } from "@shelby/db";
 import { getGuildMember, isManagement } from "@shelby/discord";
 import {
-  ButtonStyle,
+  DiscordAPIError,
   MessageFlags,
   RoleSelectMenuBuilder,
+  StringSelectMenuBuilder,
   type ChatInputCommandInteraction,
   type EmbedBuilder,
   type MessageComponentInteraction,
@@ -30,11 +31,33 @@ import { SECTION_BUILDERS } from "./sections";
 
 export const PANEL_TIMEOUT = 600;
 
+/** Группы разделов в списке и их порядок. */
+export const SECTION_GROUPS: [string, string[]][] = [
+  ["Основа", ["main", "family", "staff", "autoroles", "factions", "logs"]],
+  [
+    "Модули",
+    [
+      "news",
+      "tempvoice",
+      "blacklist",
+      "suggestions",
+      "changes",
+      "roster",
+      "casepanel",
+      "birthdays",
+      "tasks",
+      "bphelp",
+      "transport",
+    ],
+  ],
+  ["Служебное", ["punish", "wordfilter", "access", "rules"]],
+];
+
 export const SECTIONS: Record<string, [string, string]> = {
   overview: ["Обзор", "Сводка всех настроек"],
   main: ["Каналы", "Верификация и КД на неё, приветствие, руководство"],
   family: ["Семейные роли", "Обязательная роль и доп. роли при принятии"],
-  staff: ["Руководство и рекрутёры", "Роли с доступом к модерации и заявкам"],
+  staff: ["Руководство и рекрутёры", "Роли руководства, старшего состава и рекрутёров"],
   autoroles: ["Автороли", "Роли для всех, кто заходит на сервер"],
   factions: ["Фракции", "Роль для каждой фракции из анкеты"],
   news: ["Новости и ЛС", "Канал новостей, приветствие в личку"],
@@ -47,6 +70,7 @@ export const SECTIONS: Record<string, [string, string]> = {
   birthdays: ["Дни рождения", "Канал и текст поздравлений"],
   tasks: ["Задачи", "Форум задач, панель, исполнители"],
   bphelp: ["Помощь с БП", "Форум заявок на помощь с боевым пропуском"],
+  transport: ["Транспорт", "Машины семьи, канал списка, лимит броней"],
   punish: ["Наказания и баллы", "Баллы за контракты и выговоры, мало баллов, список выговоров"],
   wordfilter: ["Фильтр слов", "Запрещённые слова и что делать при их обнаружении"],
   access: ["Доступ к командам", "Какие роли какими командами пользуются"],
@@ -58,6 +82,7 @@ export const SECTIONS: Record<string, [string, string]> = {
 export const ROLE_LISTS: Record<string, string> = {
   [Setting.MANAGEMENT_ROLES]: "Роли руководства",
   [Setting.RECRUITER_ROLES]: "Роли рекрутёров",
+  [Setting.HIGH_STAFF_ROLES]: "Роли старшего состава",
   [Setting.AUTOROLES]: "Автороли",
   [Setting.BLACKLIST_ROLES]: "Роли, которые ведут ЧС",
   [Setting.TASK_ASSIGNEE_ROLES]: "Роли-исполнители задач",
@@ -88,41 +113,67 @@ export class SettingsPanel {
 
   async rerender(interaction: PanelInteraction, note: string | null = null): Promise<void> {
     const embed = await this.build();
-    await editPanel(interaction, { content: note ?? "", embeds: [embed], components: this.items.build() });
+    const payload = { content: note ?? "", embeds: [embed], components: this.items.build() };
+    if (!(interaction.replied || interaction.deferred)) return editPanel(interaction, payload);
+    try {
+      await editPanel(interaction, payload);
+    } catch (error) {
+      if (!(error instanceof DiscordAPIError) || error.status !== 404) throw error;
+      // Сообщения панели уже нет: его закрыли, или удалили канал/ветку, где открыли /настройки
+      // (например, старую панель помощи с БП при публикации новой). Действие уже выполнено.
+      try {
+        await interaction.followUp({ content: note || "Готово.", flags: MessageFlags.Ephemeral });
+      } catch (err) {
+        if (!(err instanceof DiscordAPIError)) throw err;
+      }
+    }
   }
 
   async build(): Promise<EmbedBuilder> {
     this.items = new PanelItems("settings");
-    if (this.section === "overview") {
-      // Главное меню: кнопка на каждый раздел (по 5 кнопок в ряду).
-      const sections = Object.keys(SECTIONS).filter((key) => key !== "overview");
-      sections.forEach((key, index) => {
-        this.items.button(
-          SECTIONS[key]![0],
-          (i) => this.onSection(i, key),
-          Math.floor(index / 5),
-          ButtonStyle.Primary,
-        );
-      });
-    } else {
-      // Навигация в разделе: ряд 0 всегда отдан под неё, разделы используют ряды 1–4.
-      this.items.button("◀ Назад", (i) => this.onBack(i), 0);
-    }
+    // Ряд 0 — список разделов (в разделе первым пунктом идёт «Обзор»), разделы используют ряды 1–4.
+    this.items.select(
+      this.sectionSelect(),
+      (i) => this.onSection(i, selectValues(i)[0]!),
+      0,
+      "settings:section",
+    );
     const embed = await SECTION_BUILDERS[this.section]!(this);
-    const title = this.section === "overview" ? "Настройки" : `Настройки › ${SECTIONS[this.section]![0]}`;
+    const title = this.section === "overview" ? "Настройки" : `Настройки · ${SECTIONS[this.section]![0]}`;
     embed.setTitle(sliceChars(title, 256));
     return embed;
+  }
+
+  /** Список разделов по группам: группа — в описании под названием. */
+  private sectionSelect(): StringSelectMenuBuilder {
+    const options = [];
+    if (this.section !== "overview") {
+      options.push({ label: "◀ Обзор", value: "overview", description: "Что настроено, а чего не хватает" });
+    }
+    for (const [group, keys] of SECTION_GROUPS) {
+      for (const key of keys) {
+        const [label, description] = SECTIONS[key]!;
+        options.push({
+          label,
+          value: key,
+          description: sliceChars(`${group} · ${description}`, 100),
+          default: key === this.section,
+        });
+      }
+    }
+    return new StringSelectMenuBuilder()
+      .setPlaceholder(this.section === "overview" ? "Выбери раздел…" : "Другой раздел…")
+      .addOptions(options);
+  }
+
+  /** Перейти в раздел (кнопки обзора и список разделов). */
+  async goTo(interaction: MessageComponentInteraction, section: string) {
+    await this.onSection(interaction, section);
   }
 
   private async onSection(interaction: MessageComponentInteraction, section: string) {
     this.section = section;
     this.confirm = null;
-    await this.rerender(interaction);
-  }
-
-  private async onBack(interaction: MessageComponentInteraction) {
-    this.confirm = null;
-    this.section = "overview";
     await this.rerender(interaction);
   }
 

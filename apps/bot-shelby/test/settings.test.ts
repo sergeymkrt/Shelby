@@ -8,7 +8,7 @@ import { SECTIONS, type SettingsPanel } from "../src/modules/settings/panel";
 describe("/настройки", () => {
   it("все разделы старого бота собираются", () => {
     expect(Object.keys(SECTION_BUILDERS).sort()).toEqual(Object.keys(SECTIONS).sort());
-    expect(Object.keys(SECTIONS)).toHaveLength(21);
+    expect(Object.keys(SECTIONS)).toHaveLength(22);
   });
 
   it("команды для доступа: подкоманды полным именем, без команд владельца, по алфавиту", () => {

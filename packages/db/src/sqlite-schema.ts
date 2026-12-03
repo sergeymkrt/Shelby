@@ -1,15 +1,15 @@
-// Сгенерировано tools/parity/sqlite_schema.py из medicine-bot 0290381. Не править руками.
+// Сгенерировано tools/parity/sqlite_schema.py из medicine-bot a109b1e. Не править руками.
 /** Схема SQLite после миграций Alembic старого бота: снимок бэкапа создаётся по ней. */
 
-export const SQLITE_REVISION = "0012_bp_help";
+export const SQLITE_REVISION = "0013_transport";
 
 /** CREATE TABLE / CREATE INDEX в порядке создания. */
 export const SQLITE_DDL: readonly string[] = [
   "CREATE TABLE alembic_version (\n\tversion_num VARCHAR(32) NOT NULL, \n\tCONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)\n)",
   'CREATE TABLE settings (\n\t"key" TEXT, \n\tvalue TEXT NOT NULL, \n\tupdated_at TEXT, \n\tupdated_by INTEGER, \n\tPRIMARY KEY ("key")\n)',
   "CREATE TABLE applications (\n\tid INTEGER PRIMARY KEY AUTOINCREMENT, \n\tdiscord_id INTEGER NOT NULL, \n\tusername TEXT, \n\tglobal_name TEXT, \n\tthread_id INTEGER, \n\tmessage_id INTEGER, \n\tstatus TEXT DEFAULT 'draft' NOT NULL, \n\tclaimed_by INTEGER, \n\taccepted_by INTEGER, \n\trejected_by INTEGER, \n\treject_reason TEXT, \n\tage INTEGER, \n\tfaction TEXT, \n\treal_name TEXT, \n\tstatic TEXT, \n\tin_game_nick TEXT, \n\tsource TEXT, \n\tcreated_at TEXT NOT NULL, \n\tupdated_at TEXT NOT NULL\n, birthday TEXT)",
-  "CREATE INDEX idx_applications_user ON applications (discord_id, status)",
   "CREATE INDEX idx_applications_thread ON applications (thread_id)",
+  "CREATE INDEX idx_applications_user ON applications (discord_id, status)",
   "CREATE TABLE warnings (\n\tid INTEGER PRIMARY KEY AUTOINCREMENT, \n\tuser_id INTEGER NOT NULL, \n\tauthor_id INTEGER NOT NULL, \n\treason TEXT NOT NULL, \n\tactive INTEGER DEFAULT 1, \n\tcreated_at TEXT NOT NULL, \n\tremoved_at TEXT, \n\tremoved_by INTEGER, \n\tremove_reason TEXT\n, expires_at TEXT, evidence TEXT)",
   "CREATE INDEX idx_warnings_user ON warnings (user_id, active)",
   "CREATE TABLE points_history (\n\tid INTEGER PRIMARY KEY AUTOINCREMENT, \n\tuser_id INTEGER NOT NULL, \n\tauthor_id INTEGER NOT NULL, \n\tamount INTEGER NOT NULL, \n\tbalance_after INTEGER NOT NULL, \n\treason TEXT, \n\tcreated_at TEXT NOT NULL\n)",
@@ -56,6 +56,11 @@ export const SQLITE_DDL: readonly string[] = [
   "CREATE TABLE bp_help_tickets (\n\tid INTEGER PRIMARY KEY AUTOINCREMENT, \n\tauthor_id INTEGER NOT NULL, \n\ttitle TEXT NOT NULL, \n\tdescription TEXT, \n\tchannel_id INTEGER, \n\tmessage_id INTEGER, \n\tstatus TEXT DEFAULT 'OPEN' NOT NULL, \n\tclosed_by INTEGER, \n\tclosed_at TEXT, \n\tcreated_at TEXT NOT NULL\n)",
   "CREATE INDEX idx_bp_help_channel ON bp_help_tickets (channel_id)",
   "CREATE INDEX idx_bp_help_created ON bp_help_tickets (created_at)",
+  "CREATE TABLE vehicle_bookings (\n\tid INTEGER PRIMARY KEY AUTOINCREMENT, \n\tvehicle_id INTEGER NOT NULL, \n\tuser_id INTEGER NOT NULL, \n\tstarted_at TEXT NOT NULL, \n\tends_at TEXT NOT NULL, \n\treminded INTEGER DEFAULT 0 NOT NULL, \n\treleased_at TEXT, \n\treleased_by INTEGER, \n\trelease_reason TEXT\n)",
+  "CREATE INDEX idx_vehicle_bookings_active ON vehicle_bookings (released_at, ends_at)",
+  "CREATE INDEX idx_vehicle_bookings_user ON vehicle_bookings (user_id, released_at)",
+  "CREATE INDEX idx_vehicle_bookings_vehicle ON vehicle_bookings (vehicle_id, started_at)",
+  "CREATE TABLE vehicles (\n\tid INTEGER PRIMARY KEY AUTOINCREMENT, \n\tname TEXT NOT NULL, \n\tkind TEXT, \n\tplate TEXT, \n\trole_ids TEXT, \n\tstatus TEXT DEFAULT 'ACTIVE' NOT NULL, \n\tbooking_id INTEGER, \n\tcreated_at TEXT NOT NULL\n)",
 ];
 
 /** Таблицы в порядке зависимостей (metadata.sorted_tables): колонки и есть ли автоинкремент id. */
@@ -309,6 +314,26 @@ export const SQLITE_TABLES: readonly { name: string; columns: readonly string[];
         "updated_at",
       ],
       autoincrement: false,
+    },
+    {
+      name: "vehicle_bookings",
+      columns: [
+        "id",
+        "vehicle_id",
+        "user_id",
+        "started_at",
+        "ends_at",
+        "reminded",
+        "released_at",
+        "released_by",
+        "release_reason",
+      ],
+      autoincrement: true,
+    },
+    {
+      name: "vehicles",
+      columns: ["id", "name", "kind", "plate", "role_ids", "status", "booking_id", "created_at"],
+      autoincrement: true,
     },
     {
       name: "warnings",

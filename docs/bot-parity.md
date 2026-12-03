@@ -1,6 +1,6 @@
 # Список совместимости: старый бот → bot-shelby
 
-Что должен повторить новый бот, чтобы заменить старого без заметной разницы (PLAN.md, шаг 3). Источник — `medicine-bot` на коммите `0290381 2026-12-02`. Списки команд, `custom_id`, слушателей, планировщиков, ключей и таблиц собраны разбором кода (AST) и сверены вручную; описания поведения взяты из docstring'ов и AGENTS.md старого бота.
+Что должен повторить новый бот, чтобы заменить старого без заметной разницы (PLAN.md, шаг 3). Источник — `medicine-bot` на коммите `a109b1e 2026-12-03` (до этого — `0290381 2026-12-02`; что изменилось — раздел «Изменения после 0290381» в конце). Списки команд, `custom_id`, слушателей, планировщиков, ключей и таблиц собраны разбором кода (AST) и сверены вручную; описания поведения взяты из docstring'ов и AGENTS.md старого бота.
 
 Как пользоваться: при переносе модуля (шаг 5) отмечать `[x]` у каждого пункта, когда он работает на тестовом сервере так же, как у старого бота. Тексты сообщений, эмбедов, ошибок и подписей переносить дословно из указанных файлов.
 
@@ -8,11 +8,11 @@
 
 ## Сводка
 
-- Модулей: 28 (по разделу на каждый ког из `COGS` в `bot.py`).
+- Модулей: 29 (по разделу на каждый ког из `COGS` в `bot.py`).
 - Слэш-команд: 50 конечных (из них 17 подкоманд в 4 группах: `/чс`, `/контракты`, `/ник`, `/баллы`).
-- Планировщиков `tasks.loop`: 5 (+ отложенное обновление состава и паузы 1,5 с перед чтением журнала аудита).
-- Таблиц: 29, ключей настроек: 52 + лог-каналы `log_<категория>_channel_id`.
-- Тестов старого бота: 13 файлов, 132 теста (unittest).
+- Планировщиков `tasks.loop`: 6 (+ отложенное обновление состава и паузы 1,5 с перед чтением журнала аудита).
+- Таблиц: 31, ключей настроек: 56 + лог-каналы `log_<категория>_channel_id`.
+- Тестов старого бота: 140 тестов (unittest).
 
 ## Общие правила совместимости
 
@@ -21,7 +21,7 @@
 - [ ] Команды регистрируются на сервере `SERVER_ID` (guild-команды), имена, описания, параметры и ограничения — как в таблицах ниже.
 - [ ] Параметры с русскими именами; общие фабрики `utils/params.py`: `участник` (пользователь), `причина` (текст, max_length=500), `количество`.
 - [ ] Глобальная проверка «Доступ к командам» (`command_access` = `{"баллы выдать": [role_id]}`): если у команды выбраны роли, её используют только они, владелец и «Администратор».
-- [ ] Права (`utils/permissions.py`): `is_management`, `can_moderate` (руководство), `can_handle_applications` (руководство, рекрутёры, Chief), `can_take_over_applications` (Chief и руководство), `can_blacklist` (+ `blacklist_role_ids`), `can_points` (= `can_moderate`), `is_recruiter`, `is_owner`. Право Discord «Администратор» считается руководством.
+- [ ] Права (`utils/permissions.py`): `is_management`, `can_moderate` (руководство), `can_handle_applications` (руководство, рекрутёры, Chief), `can_take_over_applications` (Chief и руководство), `can_blacklist` (+ `blacklist_role_ids`), `can_points` (= `can_moderate`), `is_recruiter`, `is_high_staff` (старший состав, `high_staff_role_ids`), `can_create_tasks` (руководство и старший состав), `is_owner`. Право Discord «Администратор» считается руководством.
 - [ ] Команды, доступ к которым «Доступ к командам» не меняет (`OWNER_ONLY_COMMANDS`): `/бэкап` и `/правила-загрузить` — только владелец, `/настройки` — руководство (чтобы нельзя было закрыть панель самому себе).
 - [ ] Защита владельца (`OWNER_PROTECTED`): выговор, мут, кик, бан, снятие баллов, ЧС на владельца отклоняются.
 - [ ] Служебные ответы — ephemeral. Ошибки в кнопках и формах ловятся как в `BaseView` / `BaseModal` (`utils/ui.py`): лог с трейсбеком и `error_reply` пользователю.
@@ -42,7 +42,7 @@
 - Defer у компонента с последующим `edit_original_response` идёт с `with_message=True`: ответ — новое эфемерное сообщение, а не правка сообщения с кнопками.
 - `max_messages=10000` — общий кэш сообщений; в discord.js лимит кэша на канал.
 - `tasks.loop` стартует при загрузке кога; первый прогон сразу, затем по интервалу.
-- Модалки с компонентом `Label` и загрузкой файла (`FileUpload`) — в bphelp и форме отчёта контрактов.
+- Модалки с компонентом `Label` и загрузкой файла (`FileUpload`) — в форме отчёта контрактов (в bphelp — только `Label` с одним полем, с коммита `134a4c0`).
 
 ## Разделы `/настройки` по модулям
 
@@ -65,6 +65,7 @@
 | Дни рождения            | `birthdays`   | birthdays                             |
 | Задачи                  | `tasks`       | tasks                                 |
 | Помощь с БП             | `bphelp`      | bphelp                                |
+| Транспорт               | `transport`   | transport                             |
 | Наказания и баллы       | `punish`      | moderation, points                    |
 | Фильтр слов             | `wordfilter`  | wordfilter                            |
 | Доступ к командам       | `access`      | core (права, шаг 4)                   |
@@ -120,13 +121,13 @@
 
 Эфемерные панели и поля форм: `json`, `limit`, `minutes`, `name`, `text`, `time`, `timeout`, `words`
 
-Модалки: `WelcomeDmModal`, `VerifyCooldownModal`, `TempVoiceModal`, `BirthdayModal`, `PunishModal`, `WordFilterModal`, `RulesModal`
+Модалки: `WelcomeDmModal`, `VerifyCooldownModal`, `VehicleModal`, `TransportLimitModal`, `TempVoiceModal`, `BirthdayModal`, `PunishModal`, `WordFilterModal`, `RulesModal`
 
-**Ключи настроек**: `autorole_ids`, `birthday_channel_id`, `birthday_text`, `birthday_time`, `blacklist_channel_id`, `blacklist_message_ids`, `blacklist_notify_channel_id`, `blacklist_ping`, `blacklist_role_ids`, `blacklist_show_reason`, `bp_help_forum_id`, `bp_help_panel_id`, `change_requests_channel_id`, `chief_recruiter_id`, `command_access`, `faction_roles`, `family_extra_role_ids`, `family_role_id`, `low_points_role_ids`, `management_alert_channel_id`, `management_role_ids`, `news_channel_id`, `punishments`, `punish_alert_channel_id`, `recruiter_role_ids`, `roster_roles`, `roster_channel_id`, `roster_message_ids`, `rules_messages`, `rules_text`, `suggestions_channel_id`, `tasks_forum_id`, `task_assignee_role_ids`, `task_assignee_user_ids`, `temp_voice_category_id`, `temp_voice_creator_id`, `temp_voice_limit`, `temp_voice_name`, `verify_channel_id`, `verify_cooldown_minutes`, `warnings_list_channel_id`, `warnings_list_message_ids`, `welcome_channel_id`, `welcome_dm_enabled`, `welcome_dm_text`, `word_filter`, `word_filter_exempt_role_ids`
+**Ключи настроек**: `autorole_ids`, `birthday_channel_id`, `birthday_text`, `birthday_time`, `blacklist_channel_id`, `blacklist_message_ids`, `blacklist_notify_channel_id`, `blacklist_ping`, `blacklist_role_ids`, `blacklist_show_reason`, `bp_help_forum_id`, `bp_help_panel_id`, `change_requests_channel_id`, `chief_recruiter_id`, `command_access`, `faction_roles`, `family_extra_role_ids`, `family_role_id`, `high_staff_role_ids`, `low_points_role_ids`, `management_alert_channel_id`, `management_role_ids`, `news_channel_id`, `punishments`, `punish_alert_channel_id`, `recruiter_role_ids`, `roster_roles`, `roster_channel_id`, `roster_message_ids`, `rules_messages`, `rules_text`, `suggestions_channel_id`, `tasks_forum_id`, `task_assignee_role_ids`, `task_assignee_user_ids`, `temp_voice_category_id`, `temp_voice_creator_id`, `temp_voice_limit`, `temp_voice_name`, `transport_channel_id`, `transport_limit`, `transport_message_id`, `verify_channel_id`, `verify_cooldown_minutes`, `warnings_list_channel_id`, `warnings_list_message_ids`, `welcome_channel_id`, `welcome_dm_enabled`, `welcome_dm_text`, `word_filter`, `word_filter_exempt_role_ids`
 
-**Таблицы**: `applications`, `blacklist`, `settings`, `temp_voice_channels`, `users`, `warnings`
+**Таблицы**: `applications`, `blacklist`, `settings`, `temp_voice_channels`, `users`, `vehicle_bookings`, `vehicles`, `warnings`
 
-**Логи** (категория/действие): `settings/command_access_changed`
+**Логи** (категория/действие): `settings/command_access_changed`, `transport/vehicle_added`, `transport/vehicle_updated`, `transport/vehicle_deleted`
 
 **Тесты старого бота**: нет, проверять вручную.
 
@@ -134,6 +135,8 @@
 
 - Каждое действие в панели перепроверяет права (`interaction_check`): не руководство — «Менять настройки может только руководство.».
 - До коммита `0290381` (2026-12-02) панель была только у владельца.
+- Если сообщения панели уже нет (закрыли или удалили канал/ветку, где её открыли), результат действия приходит отдельным эфемерным ответом (`1e765bd`).
+- В разделе «Руководство и рекрутёры» — список ролей старшего состава (HS) в ряду 4 (`a109b1e`).
 
 ## 3. rules — правила
 
@@ -689,7 +692,7 @@ Raw-события удаления, массового удаления и пр
 
 Файлы: `cogs/tasks.py`, `utils/tasks.py`
 
-Панель «Отправить задачу» → форма → выбор исполнителя (несколько ролей или человек) → публикация в форуме задач с тегом P1/P2/P3. «Взять в работу» (только один, условный UPDATE), «Завершить», «Удалить» с подтверждением; `/задача-удалить`; `/stats` за 30 дней.
+Панель «Отправить задачу» (руководство и старший состав, `can_create_tasks`) → форма → выбор исполнителя (несколько ролей или человек) → публикация в форуме задач с тегом P1/P2/P3. «Взять в работу» (только один, условный UPDATE), «Завершить», «Удалить» с подтверждением; `/задача-удалить`; `/stats` за 30 дней.
 
 **Команды**
 
@@ -738,16 +741,17 @@ Raw-события удаления, массового удаления и пр
 
 Файлы: `cogs/bphelp.py`, `utils/bphelp.py`
 
-Закреплённая публикация «🆘 Нужна помощь с БП» в форуме → форма (задание, что не получается, скриншот через FileUpload) → публикация с тегом «Открыто». «✅ Закрыто» — автор или руководство. Каждый день в 00:00 МСК удаляются все заявки (публикации бота «🆘 …», кроме панели).
+Закреплённая публикация «🆘 Нужна помощь с БП» в форуме → форма из одного поля «С чем помочь» → публикация с тегом «Открыто» и упоминанием семейной роли. «🙋 Иду помогать» — бот пишет в ветке, кто идёт, и отмечает автора. «✅ Закрыто» — автор или руководство. Каждый день в 07:00 МСК удаляются все заявки (публикации бота «🆘 …», кроме панели).
 
 **Компоненты (`custom_id`)**
 
 Обрабатываются по `custom_id` и после перезапуска (кнопки на сообщениях в каналах и их формы). Менять нельзя:
 
 - [ ] `bphelp:close:{row['id']}`
+- [ ] `bphelp:go:{row['id']}`
 - [ ] `bphelp:new`
 
-Эфемерные панели и поля форм: `description`, `screenshot`, `title`
+Эфемерные панели и поля форм: `title`
 
 **Слушатели событий**
 
@@ -765,15 +769,60 @@ Raw-события удаления, массового удаления и пр
 
 **Таблицы**: `bp_help_tickets`, `settings`
 
-**Логи** (категория/действие): `bphelp/bp_ticket_closed`, `bphelp/bp_ticket_created`, `bphelp/bp_tickets_reset`, `errors/event_error`, `errors/view_error`
+**Логи** (категория/действие): `bphelp/bp_ticket_closed`, `bphelp/bp_ticket_created`, `bphelp/bp_ticket_helper`, `bphelp/bp_tickets_reset`, `errors/event_error`, `errors/view_error`
 
 **Тесты старого бота**: `tests/test_bphelp.py`
 
 **Особенности**
 
 - Модуль появился 2026-12-02, после первой версии плана.
-- Форма использует компонент загрузки файла в модалке (`disnake.ui.Label` + `FileUpload`). В discord.js 14.28 есть `LabelBuilder`, `FileUploadBuilder`, `getUploadedFiles`.
-- Если бот был выключен в полночь, сброс выполняется сразу после запуска (`BP_HELP_LAST_RESET`).
+- С `134a4c0` форма из одного поля, без скриншота; `description` в базе бывает только у старых заявок (эмбед показывает его, как раньше).
+- С `564a976` сброс в 07:00 МСК, а не в полночь. Метка `bp_help_last_reset` — момент сброса целиком (`2026-12-03T07:00:00+03:00`), старая метка-дата первому сбросу в 07:00 не мешает.
+- Если бот был выключен в момент сброса, сброс выполняется сразу после запуска.
+
+## 22a. transport — транспорт семьи
+
+Файлы: `cogs/transport.py`, `utils/transport.py`, `database/transport.py`, миграция `0013_transport`
+
+Живое сообщение в канале со списком машин: 🟢 свободна / 🔴 занята кем и до скольки / ⚫ на ремонте. «🚗 Забронировать» → машина → срок 30 мин–3 ч; «🔓 Освободить» (своё; руководство — любое); «⏱ Продлить» (не дальше 3 ч от «сейчас»). Брать может семья (`family_role_id`) и руководство, у машины можно ограничить роли; лимит броней на человека — `transport_limit` (по умолчанию 1). Планировщик снимает истёкшие брони и за 5 мин напоминает в ЛС (кнопки «+30 мин», «+1 ч», «Освободить»); уход с сервера снимает брони. Каталог, канал и лимит — /настройки → «Транспорт».
+
+**Компоненты (`custom_id`)**
+
+Обрабатываются по `custom_id` и после перезапуска (кнопки на сообщении в канале и в ЛС). Менять нельзя:
+
+- [ ] `vehicle:book`
+- [ ] `vehicle:release`
+- [ ] `vehicle:extend`
+- [ ] `vehicle:pick` (выбор машины) → `vehicle:take:{vehicle_id}:{minutes}`
+- [ ] `vehicle:freepick` (выбор брони для освобождения)
+- [ ] `vehicle:extpick` (выбор брони для продления) → `vehicle:ext:{booking_id}:{minutes}`
+- [ ] `vehicle:rel:{booking_id}` (в ЛС-напоминании)
+
+**Слушатели событий**
+
+- [ ] `on_button_click` (`cogs/transport.py`)
+- [ ] `on_dropdown` (`cogs/transport.py`)
+- [ ] `on_member_remove` (`cogs/transport.py`)
+
+**Планировщики**
+
+- [ ] `scheduler`: `tasks.loop(minutes=1)` (`cogs/transport.py`): истечение и напоминания
+
+Раздел `/настройки`: «Транспорт»
+
+**Ключи настроек**: `transport_channel_id`, `transport_message_id`, `transport_limit`, `family_role_id`
+
+**Таблицы**: `vehicles`, `vehicle_bookings`, `settings`
+
+**Логи** (категория/действие): `transport/vehicle_booked`, `transport/vehicle_released`, `transport/vehicle_extended`, `transport/vehicle_expired`, `transport/vehicle_added`, `transport/vehicle_updated`, `transport/vehicle_deleted`, `errors/transport_panel`, `errors/event_error`, `errors/view_error`
+
+**Тесты старого бота**: `tests/test_transport.py`
+
+**Особенности**
+
+- Модуль появился 2026-12-03 (`1d6c24e`).
+- Машина захватывается условным UPDATE (`booking_id = 0`, пока брони нет) в одной транзакции с созданием брони: из одновременных броней проходит одна.
+- Удалённая машина (`status = DELETED`) пропадает из каталога, история броней остаётся.
 
 ## 23. changerequests — смена ника и фракции
 
@@ -1055,3 +1104,14 @@ Raw-события удаления, массового удаления и пр
 | `Setting.BACKUP_LAST_DATE`         | `backup_last_date`                                             |
 | `Setting.BACKUP_STATUS`            | `backup_status`                                                |
 | `log_channel_key(категория)`       | `log_<категория>_channel_id`, общий — `log_default_channel_id` |
+
+## Изменения после 0290381
+
+Перенесены 2026-12-03 из коммитов старого бота `134a4c0`…`a109b1e`:
+
+- `134a4c0` bphelp: форма из одного поля, упоминание семейной роли, кнопка «🙋 Иду помогать» (`bphelp:go:<id>`), лог `bp_ticket_helper`.
+- `1e765bd` /настройки: если сообщения панели уже нет, результат приходит отдельным эфемерным ответом.
+- `1d6c24e` новый модуль transport (раздел 22a), таблицы `vehicles` и `vehicle_bookings`, миграция `0013_transport`, раздел /настройки «Транспорт».
+- `564a976` bphelp: сброс в 07:00 МСК вместо полуночи.
+- `bb65fb4` /настройки → «Транспорт»: подпись поля лимита короче 45 символов.
+- `a109b1e` роли старшего состава (`high_staff_role_ids`): ставят задачи наравне с руководством.

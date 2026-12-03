@@ -8,7 +8,7 @@ const tables: MySqlTable[] = (Object.values(schema) as unknown[]).filter((value)
 );
 
 describe("schema", () => {
-  it("29 таблиц, как в старом боте", () => {
+  it("31 таблица, как в старом боте", () => {
     expect(tables.map((table) => getTableConfig(table).name).sort()).toEqual(
       [
         "applications",
@@ -38,6 +38,8 @@ describe("schema", () => {
         "suggestions",
         "tasks",
         "temp_voice_channels",
+        "vehicle_bookings",
+        "vehicles",
         "users",
         "warnings",
       ].sort(),

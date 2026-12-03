@@ -1,4 +1,4 @@
-// СГЕНЕРИРОВАНО из utils/keys.py старого бота (medicine-bot, коммит 0290381). Не править руками:
+// СГЕНЕРИРОВАНО из utils/keys.py старого бота (medicine-bot, коммит a109b1e). Не править руками:
 // ключи таблицы settings должны совпадать со старым ботом.
 
 export const Setting = {
@@ -12,6 +12,7 @@ export const Setting = {
   FAMILY_EXTRA_ROLES: "family_extra_role_ids", // JSON-массив ID: доп. роли, рекрутёр выбирает при принятии
   MANAGEMENT_ROLES: "management_role_ids", // JSON-массив ID: руководство (модерация, дела, баллы, ЧС)
   RECRUITER_ROLES: "recruiter_role_ids", // JSON-массив ID
+  HIGH_STAFF_ROLES: "high_staff_role_ids", // JSON-массив ID: старший состав (HS), без доп. прав, кроме задач
   CHIEF_RECRUITER: "chief_recruiter_id", // ID человека: Chief рекрутёров (во всех ветках заявок, может перехватить)
   AUTOROLES: "autorole_ids", // JSON-массив ID
   FACTION_ROLES: "faction_roles", // {"EMS": role_id, ...}
@@ -50,8 +51,12 @@ export const Setting = {
   TASK_ASSIGNEE_USERS: "task_assignee_user_ids", // JSON-массив ID: люди, которым можно назначить задачу
   // Помощь с заданиями БП (cogs/bphelp.py, общее в utils/bphelp.py)
   BP_HELP_FORUM: "bp_help_forum_id", // форум, где каждая заявка — публикация
-  BP_HELP_PANEL: "bp_help_panel_id", // ID закреплённой публикации с кнопкой: ночной сброс её не трогает
-  BP_HELP_LAST_RESET: "bp_help_last_reset", // ISO-дата последнего ночного сброса. Меняет только бот
+  BP_HELP_PANEL: "bp_help_panel_id", // ID закреплённой публикации с кнопкой: сброс в 07:00 её не трогает
+  BP_HELP_LAST_RESET: "bp_help_last_reset", // ISO-время последнего сброса (07:00 МСК). Меняет только бот
+  // Транспорт семьи (cogs/transport.py, общее в utils/transport.py)
+  TRANSPORT_CHANNEL: "transport_channel_id", // канал с живым списком машин и кнопками брони
+  TRANSPORT_MESSAGE: "transport_message_id", // ID этого сообщения: бот его обновляет
+  TRANSPORT_LIMIT: "transport_limit", // сколько машин один человек может держать одновременно (0 — без лимита)
   // Заявки на смену ника и фракции (cogs/changerequests.py, панель — utils/changerequests.py)
   CHANGE_REQUESTS_CHANNEL: "change_requests_channel_id", // куда приходят заявки руководству
   // Наказания и баллы (utils/punishments.py, раздел /настройки → «Наказания и баллы»)

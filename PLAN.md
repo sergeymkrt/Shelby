@@ -39,7 +39,7 @@ shelby/
 
 - Код: `D:\Development\Personal\medicine-bot`, git-репозиторий. Начинать с файла `AGENTS.md`: там описаны все модули, паттерны и деплой.
 - Стек: Python 3.12+, **disnake**, SQLAlchemy 2 Core (async), Alembic, aiomysql, boto3.
-- Объём (на 2026-12-02, коммит `0290381`): около 16 тысяч строк кода в `cogs/` и `utils/` и 132 теста, 28 модулей (cogs), 50 слэш-команд и подкоманд, 5 планировщиков `tasks.loop`, 29 таблиц, 12 миграций (последняя — `0012_bp_help`). Старый бот ещё меняется: перед каждым шагом сверять с его свежими коммитами.
+- Объём (на 2026-12-03, коммит `a109b1e`): около 17 тысяч строк кода в `cogs/` и `utils/` и 140 тестов, 29 модулей (cogs), 50 слэш-команд и подкоманд, 6 планировщиков `tasks.loop`, 31 таблица, 13 миграций (последняя — `0013_transport`). Старый бот ещё меняется: перед каждым шагом сверять с его свежими коммитами.
 - **Файл `.env` не читать и не выводить.**
 
 ## Главное требование: полная замена
@@ -89,7 +89,7 @@ shelby/
 
 ## Шаг 2. Схема базы в Drizzle
 
-- [x] Перенести все 29 таблиц из `database/schema.py` старого бота в `packages/db` (Drizzle, `mysql-core`): колонки, типы, длины VARCHAR, значения по умолчанию, индексы, уникальные ключи, внешние ключи, `utf8mb4_unicode_ci`.
+- [x] Перенести все таблицы (сейчас 31) из `database/schema.py` старого бота в `packages/db` (Drizzle, `mysql-core`): колонки, типы, длины VARCHAR, значения по умолчанию, индексы, уникальные ключи, внешние ключи, `utf8mb4_unicode_ci`.
 - [x] Discord ID: `bigint` в режиме `string`. В Drizzle 0.45 у MySQL такого режима нет, поэтому свой тип `discordId` (`packages/db/src/columns.ts`).
 - [ ] Проверить схему на тестовой базе: `pnpm --filter @shelby/db check-schema` сравнивает схему с `information_schema` базы (только чтение); для ручного просмотра есть `db:pull`; расхождений быть не должно. `drizzle-kit push` и `migrate` на этом этапе **не запускать**.
 - [x] Клиент: пул `mysql2`, переподключение (аналог `pool_pre_ping` и `pool_recycle`), ожидание готовности базы при старте (аналог `wait_ready`).
@@ -161,7 +161,7 @@ shelby/
 9. [ ] `suggestions`, `reactionroles`.
 10. [ ] `tempvoice` (временные голосовые каналы).
 11. [ ] `games`, `birthdays`.
-12. [ ] `tasks` (`/задача-удалить`, `/stats`, атомарное взятие в работу) и `bphelp` (помощь с заданиями БП, ночной сброс).
+12. [ ] `tasks` (`/задача-удалить`, `/stats`, атомарное взятие в работу, ставят руководство и старший состав), `bphelp` (помощь с заданиями БП, сброс в 07:00) и `transport` (бронирование транспорта семьи).
 13. [ ] `changerequests`, `departures`, `roster`.
 14. [ ] `verification` (анкеты, ветки заявок, КД, `/rct_stats`, `/панель-заявок`).
 15. [ ] `backup` (`/бэкап`, ежедневный снимок в формате SQLite через `better-sqlite3`, gzip, ротация).
@@ -169,7 +169,7 @@ shelby/
 
 Готово, когда: все пункты `docs/bot-parity.md` отмечены, все тесты проходят.
 
-Состояние (2026-12-02): в коде перенесены пункты 1 (`core`), 2 (`rules`, `say`, `news`) 3 (`autoroles`, `audit`, `messagelog`, `wordfilter`) 4 (`nicknames`) 5 (`profiles`, `casefiles`) 6 (`points`) 7 (`moderation`) 8 (`blacklist`) 9 (`suggestions`, `reactionroles`) 10 (`tempvoice`) 11 (`games`, `birthdays`) 12 (`tasks`, `bphelp`) 13 (`changerequests`, `departures`, `roster`) 14 (`verification`) 15 (`backup`) и 16 (`contracts`), а также панель `/настройки` целиком (все 21 раздел); на тестовом сервере не проверены (шаг 0). Для пункта 2 добавлены общие части: разбор JSON как в Python 3.13 (`pyLoads`: те же тексты ошибок и позиции), `message_json` (Discohook), отправка в канал/форум (`@shelby/discord` channels), модальные формы с обработкой ошибок как `BaseModal` (`framework/modals.ts`). Эмбеды не проверяют длины до отправки (как disnake): в `@shelby/discord` отключены проверки конструкторов discord.js. Для пункта 3: при подключении бот загружает всех участников сервера до слушателей `on_ready` (как chunking в disnake), иначе `on_member_update` не видит «до»; правка сообщения логируется по сырому событию с текстом «до» из кэша на момент события; фильтр слов сравнивает через `casefold` из Python (таблица отличий от `lower` сгенерирована) и `\w` как в Python.
+Состояние (2026-12-02): в коде перенесены пункты 1 (`core`), 2 (`rules`, `say`, `news`) 3 (`autoroles`, `audit`, `messagelog`, `wordfilter`) 4 (`nicknames`) 5 (`profiles`, `casefiles`) 6 (`points`) 7 (`moderation`) 8 (`blacklist`) 9 (`suggestions`, `reactionroles`) 10 (`tempvoice`) 11 (`games`, `birthdays`) 12 (`tasks`, `bphelp`) 13 (`changerequests`, `departures`, `roster`) 14 (`verification`) 15 (`backup`) и 16 (`contracts`), а также панель `/настройки` целиком (все 22 раздела); 2026-12-03 перенесены изменения старого бота до `a109b1e` (транспорт, новая помощь с БП, старший состав — `docs/bot-parity.md`, «Изменения после 0290381»); на тестовом сервере не проверены (шаг 0). Для пункта 2 добавлены общие части: разбор JSON как в Python 3.13 (`pyLoads`: те же тексты ошибок и позиции), `message_json` (Discohook), отправка в канал/форум (`@shelby/discord` channels), модальные формы с обработкой ошибок как `BaseModal` (`framework/modals.ts`). Эмбеды не проверяют длины до отправки (как disnake): в `@shelby/discord` отключены проверки конструкторов discord.js. Для пункта 3: при подключении бот загружает всех участников сервера до слушателей `on_ready` (как chunking в disnake), иначе `on_member_update` не видит «до»; правка сообщения логируется по сырому событию с текстом «до» из кэша на момент события; фильтр слов сравнивает через `casefold` из Python (таблица отличий от `lower` сгенерирована) и `\w` как в Python.
 
 ## Шаг 6. Проверка на тестовом сервере
 

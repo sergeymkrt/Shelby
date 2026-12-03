@@ -1,4 +1,4 @@
-// СГЕНЕРИРОВАНО из config.py старого бота (medicine-bot, коммит 0290381). Не править руками:
+// СГЕНЕРИРОВАНО из config.py старого бота (medicine-bot, коммит a109b1e). Не править руками:
 // тексты и подписи должны совпадать со старым ботом. Переменные окружения — в apps/bot-shelby/src/config.ts.
 
 export const BOT_NAME = "Shelby";
@@ -51,6 +51,7 @@ export const LOG_CATEGORIES = [
   "games",
   "tasks",
   "bphelp",
+  "transport",
   "settings",
   "backups",
   "errors",
@@ -76,6 +77,7 @@ export const LOG_CATEGORY_LABELS: Readonly<Record<string, string>> = {
   games: "Игры",
   tasks: "Задачи",
   bphelp: "Помощь с БП",
+  transport: "Транспорт",
   settings: "Настройки",
   backups: "Бэкапы",
   errors: "Ошибки",
@@ -200,8 +202,17 @@ export const LOG_ACTION_LABELS: Readonly<Record<string, string>> = {
   task_completed: "Задача выполнена",
   task_deleted: "Задача удалена",
   bp_ticket_created: "Новая заявка на помощь с БП",
+  bp_ticket_helper: "Откликнулся на заявку помощи с БП",
   bp_ticket_closed: "Заявка на помощь с БП закрыта",
-  bp_tickets_reset: "Ночной сброс заявок помощи с БП",
+  vehicle_booked: "Транспорт забронирован",
+  vehicle_released: "Транспорт освобождён",
+  vehicle_extended: "Бронь транспорта продлена",
+  vehicle_expired: "Бронь транспорта истекла",
+  vehicle_added: "Транспорт добавлен",
+  vehicle_updated: "Транспорт изменён",
+  vehicle_deleted: "Транспорт удалён",
+  transport_panel: "Список транспорта не обновился",
+  bp_tickets_reset: "Утренний сброс заявок помощи с БП",
   backup_created: "Бэкап базы создан",
   backup_error: "Бэкап базы не создан",
   message_deleted: "Сообщение удалено",
@@ -261,6 +272,8 @@ export const CATEGORY_ALIASES: Readonly<Record<string, string>> = {
   bphelp: "bphelp",
   бп: "bphelp",
   "помощь с бп": "bphelp",
+  transport: "transport",
+  транспорт: "transport",
   backups: "backups",
   бэкапы: "backups",
   errors: "errors",

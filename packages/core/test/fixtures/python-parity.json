@@ -1,5 +1,5 @@
 {
-  "source": "medicine-bot 0290381",
+  "source": "medicine-bot a109b1e",
   "sanitize_single_line": [
     {
       "text": "",
@@ -5680,7 +5680,7 @@
     "tasks_panel": {
       "embed": {
         "title": "\ud83d\udccb \u0417\u0430\u0434\u0430\u0447\u0438",
-        "description": "\u041d\u0430\u0436\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0443 \u043d\u0438\u0436\u0435, \u0447\u0442\u043e\u0431\u044b \u043f\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443: \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435, \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435 \u0438 \u043f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442, \u0437\u0430\u0442\u0435\u043c \u0432\u044b\u0431\u0435\u0440\u0438 \u0438\u0441\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044f (\u0440\u043e\u043b\u044c \u0438\u043b\u0438 \u0447\u0435\u043b\u043e\u0432\u0435\u043a\u0430).\n\n\u0417\u0430\u0434\u0430\u0447\u0430 \u0441\u0442\u0430\u043d\u0435\u0442 \u043f\u0443\u0431\u043b\u0438\u043a\u0430\u0446\u0438\u0435\u0439 \u0432 \u0444\u043e\u0440\u0443\u043c\u0435 \u0437\u0430\u0434\u0430\u0447, \u0438\u0441\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c \u043f\u043e\u043b\u0443\u0447\u0438\u0442 \u0443\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u0435. \u0421\u0442\u0430\u0432\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0438 \u043c\u043e\u0436\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u0440\u0443\u043a\u043e\u0432\u043e\u0434\u0441\u0442\u0432\u043e.",
+        "description": "\u041d\u0430\u0436\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0443 \u043d\u0438\u0436\u0435, \u0447\u0442\u043e\u0431\u044b \u043f\u043e\u0441\u0442\u0430\u0432\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0443: \u043d\u0430\u0437\u0432\u0430\u043d\u0438\u0435, \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u0435 \u0438 \u043f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442, \u0437\u0430\u0442\u0435\u043c \u0432\u044b\u0431\u0435\u0440\u0438 \u0438\u0441\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044f (\u0440\u043e\u043b\u044c \u0438\u043b\u0438 \u0447\u0435\u043b\u043e\u0432\u0435\u043a\u0430).\n\n\u0417\u0430\u0434\u0430\u0447\u0430 \u0441\u0442\u0430\u043d\u0435\u0442 \u043f\u0443\u0431\u043b\u0438\u043a\u0430\u0446\u0438\u0435\u0439 \u0432 \u0444\u043e\u0440\u0443\u043c\u0435 \u0437\u0430\u0434\u0430\u0447, \u0438\u0441\u043f\u043e\u043b\u043d\u0438\u0442\u0435\u043b\u044c \u043f\u043e\u043b\u0443\u0447\u0438\u0442 \u0443\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u0435. \u0421\u0442\u0430\u0432\u0438\u0442\u044c \u0437\u0430\u0434\u0430\u0447\u0438 \u043c\u043e\u0433\u0443\u0442 \u0440\u0443\u043a\u043e\u0432\u043e\u0434\u0441\u0442\u0432\u043e \u0438 \u0441\u0442\u0430\u0440\u0448\u0438\u0439 \u0441\u043e\u0441\u0442\u0430\u0432.",
         "color": 3447003,
         "footer": {
           "text": "Shelby"
@@ -5704,7 +5704,7 @@
     "bp_panel": {
       "embed": {
         "title": "\ud83c\udd98 \u041f\u043e\u043c\u043e\u0449\u044c \u0441 \u0437\u0430\u0434\u0430\u043d\u0438\u044f\u043c\u0438 \u0411\u041f",
-        "description": "\u0417\u0430\u0441\u0442\u0440\u044f\u043b \u043d\u0430 \u0437\u0430\u0434\u0430\u043d\u0438\u0438 \u0431\u043e\u0435\u0432\u043e\u0433\u043e \u043f\u0440\u043e\u043f\u0443\u0441\u043a\u0430? \u041d\u0430\u0436\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0443 \u043d\u0438\u0436\u0435, \u043d\u0430\u043f\u0438\u0448\u0438, \u043a\u0430\u043a\u043e\u0435 \u0437\u0430\u0434\u0430\u043d\u0438\u0435 \u0438 \u0447\u0442\u043e \u043d\u0435 \u043f\u043e\u043b\u0443\u0447\u0430\u0435\u0442\u0441\u044f, \u0438 \u043f\u0440\u0438 \u0436\u0435\u043b\u0430\u043d\u0438\u0438 \u043f\u0440\u0438\u043b\u043e\u0436\u0438 \u0441\u043a\u0440\u0438\u043d\u0448\u043e\u0442.\n\n\u0417\u0430\u044f\u0432\u043a\u0430 \u043f\u043e\u044f\u0432\u0438\u0442\u0441\u044f \u0432 \u044d\u0442\u043e\u043c \u0444\u043e\u0440\u0443\u043c\u0435, \u043f\u043e\u043c\u043e\u0447\u044c \u0441\u043c\u043e\u0436\u0435\u0442 \u043b\u044e\u0431\u043e\u0439, \u043a\u0442\u043e \u0435\u0451 \u0443\u0432\u0438\u0434\u0438\u0442. \u041e\u0431\u0441\u0443\u0436\u0434\u0435\u043d\u0438\u0435 \u2014 \u0432 \u0432\u0435\u0442\u043a\u0435 \u0437\u0430\u044f\u0432\u043a\u0438.\n\u041a\u043e\u0433\u0434\u0430 \u0442\u0435\u0431\u0435 \u043f\u043e\u043c\u043e\u0433\u043b\u0438 \u0438\u043b\u0438 \u0442\u044b \u0441\u043f\u0440\u0430\u0432\u0438\u043b\u0441\u044f \u0441\u0430\u043c, \u043d\u0430\u0436\u043c\u0438 \u00ab\u2705 \u0417\u0430\u043a\u0440\u044b\u0442\u043e\u00bb.\n\n\u041a\u0430\u0436\u0434\u044b\u0439 \u0434\u0435\u043d\u044c \u0432 00:00 \u043f\u043e \u041c\u0421\u041a \u0432\u0441\u0435 \u0437\u0430\u044f\u0432\u043a\u0438 \u0443\u0434\u0430\u043b\u044f\u044e\u0442\u0441\u044f.",
+        "description": "\u041d\u0443\u0436\u043d\u043e, \u0447\u0442\u043e\u0431\u044b \u0441 \u0437\u0430\u0434\u0430\u043d\u0438\u0435\u043c \u0431\u043e\u0435\u0432\u043e\u0433\u043e \u043f\u0440\u043e\u043f\u0443\u0441\u043a\u0430 \u043f\u043e\u043c\u043e\u0433\u043b\u0438 \u0432 \u0438\u0433\u0440\u0435? \u041d\u0430\u0436\u043c\u0438 \u043a\u043d\u043e\u043f\u043a\u0443 \u043d\u0438\u0436\u0435 \u0438 \u043a\u043e\u0440\u043e\u0442\u043a\u043e \u043d\u0430\u043f\u0438\u0448\u0438, \u0441 \u0447\u0435\u043c \u043f\u043e\u043c\u043e\u0447\u044c, \u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440: \u00ab\u041d\u0443\u0436\u043d\u0430 \u043f\u043e\u043c\u043e\u0449\u044c \u043d\u0430 \u0430\u0440\u0435\u043d\u0435\u00bb.\n\n\u0411\u043e\u0442 \u043e\u0442\u043c\u0435\u0442\u0438\u0442 \u0441\u0435\u043c\u044c\u044e. \u041a\u0442\u043e \u0441\u0432\u043e\u0431\u043e\u0434\u0435\u043d \u2014 \u043d\u0430\u0436\u043c\u0451\u0442 \u00ab\ud83d\ude4b \u0418\u0434\u0443 \u043f\u043e\u043c\u043e\u0433\u0430\u0442\u044c\u00bb \u0438 \u043f\u0440\u0438\u0434\u0451\u0442 \u043a \u0442\u0435\u0431\u0435 \u0432 \u0438\u0433\u0440\u0435.\n\u041a\u043e\u0433\u0434\u0430 \u0437\u0430\u0434\u0430\u043d\u0438\u0435 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e, \u043d\u0430\u0436\u043c\u0438 \u00ab\u2705 \u0417\u0430\u043a\u0440\u044b\u0442\u043e\u00bb.\n\n\u041a\u0430\u0436\u0434\u044b\u0439 \u0434\u0435\u043d\u044c \u0432 07:00 \u043f\u043e \u041c\u0421\u041a \u0432\u0441\u0435 \u0437\u0430\u044f\u0432\u043a\u0438 \u0443\u0434\u0430\u043b\u044f\u044e\u0442\u0441\u044f.",
         "color": 3447003,
         "footer": {
           "text": "Shelby"
@@ -5753,11 +5753,23 @@
             }
           ],
           "footer": {
-            "text": "\u0417\u0430\u044f\u0432\u043a\u0430 #3 \u00b7 \u0443\u0434\u0430\u043b\u0438\u0442\u0441\u044f \u0432 00:00 \u041c\u0421\u041a"
+            "text": "\u0417\u0430\u044f\u0432\u043a\u0430 #3 \u00b7 \u0443\u0434\u0430\u043b\u0438\u0442\u0441\u044f \u0432 07:00 \u041c\u0421\u041a"
           }
         },
         "image_out": null,
         "components": [
+          {
+            "type": 2,
+            "id": 0,
+            "style": 3,
+            "disabled": false,
+            "label": "\u0418\u0434\u0443 \u043f\u043e\u043c\u043e\u0433\u0430\u0442\u044c",
+            "custom_id": "bphelp:go:3",
+            "emoji": {
+              "name": "\ud83d\ude4b",
+              "id": null
+            }
+          },
           {
             "type": 2,
             "id": 0,
@@ -5784,7 +5796,7 @@
         "image": "attachment://screenshot.png",
         "embed": {
           "title": "\ud83c\udd98 \u0412\u044b\u0438\u0433\u0440\u0430\u0442\u044c 3 \u0433\u043e\u043d\u043a\u0438",
-          "description": "\u0411\u0435\u0437 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f.",
+          "description": "\u0417\u0430\u0434\u0430\u043d\u0438\u0435 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e.",
           "color": 2895667,
           "fields": [
             {
@@ -5804,7 +5816,7 @@
             }
           ],
           "footer": {
-            "text": "\u0417\u0430\u044f\u0432\u043a\u0430 #3 \u00b7 \u0443\u0434\u0430\u043b\u0438\u0442\u0441\u044f \u0432 00:00 \u041c\u0421\u041a"
+            "text": "\u0417\u0430\u044f\u0432\u043a\u0430 #3 \u00b7 \u0443\u0434\u0430\u043b\u0438\u0442\u0441\u044f \u0432 07:00 \u041c\u0421\u041a"
           }
         },
         "image_out": "attachment://screenshot.png",
@@ -5822,7 +5834,7 @@
         "image": null,
         "embed": {
           "title": "\ud83c\udd98 \u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437\u0437",
-          "description": "\u0411\u0435\u0437 \u043e\u043f\u0438\u0441\u0430\u043d\u0438\u044f.",
+          "description": "\u0417\u0430\u0434\u0430\u043d\u0438\u0435 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e.",
           "color": 2895667,
           "fields": [
             {
@@ -5837,7 +5849,7 @@
             }
           ],
           "footer": {
-            "text": "\u0417\u0430\u044f\u0432\u043a\u0430 #3 \u00b7 \u0443\u0434\u0430\u043b\u0438\u0442\u0441\u044f \u0432 00:00 \u041c\u0421\u041a"
+            "text": "\u0417\u0430\u044f\u0432\u043a\u0430 #3 \u00b7 \u0443\u0434\u0430\u043b\u0438\u0442\u0441\u044f \u0432 07:00 \u041c\u0421\u041a"
           }
         },
         "image_out": null,
@@ -5847,15 +5859,31 @@
     "cutoff": [
       {
         "now": "2026-12-02T00:00:00+03:00",
-        "result": "2026-12-02T00:00:00+03:00"
+        "result": "2026-12-01T07:00:00+03:00"
       },
       {
         "now": "2026-12-02T23:59:59.999999+03:00",
-        "result": "2026-12-02T00:00:00+03:00"
+        "result": "2026-12-02T07:00:00+03:00"
       },
       {
         "now": "2026-12-01T21:30:00+00:00",
-        "result": "2026-12-02T00:00:00+03:00"
+        "result": "2026-12-01T07:00:00+03:00"
+      },
+      {
+        "now": "2026-12-02T06:59:59.999999+03:00",
+        "result": "2026-12-01T07:00:00+03:00"
+      },
+      {
+        "now": "2026-12-02T07:00:00+03:00",
+        "result": "2026-12-02T07:00:00+03:00"
+      },
+      {
+        "now": "2026-12-02T04:30:00+00:00",
+        "result": "2026-12-02T07:00:00+03:00"
+      },
+      {
+        "now": "2027-01-01T03:00:00+03:00",
+        "result": "2026-12-31T07:00:00+03:00"
       }
     ],
     "threads": [
@@ -6038,6 +6066,1885 @@
         },
         "panel": "",
         "result": true
+      }
+    ]
+  },
+  "transport": {
+    "durations": [
+      {
+        "minutes": 1,
+        "result": "1 \u043c\u0438\u043d"
+      },
+      {
+        "minutes": 30,
+        "result": "30 \u043c\u0438\u043d"
+      },
+      {
+        "minutes": 59,
+        "result": "59 \u043c\u0438\u043d"
+      },
+      {
+        "minutes": 60,
+        "result": "1 \u0447"
+      },
+      {
+        "minutes": 90,
+        "result": "1 \u0447 30 \u043c\u0438\u043d"
+      },
+      {
+        "minutes": 120,
+        "result": "2 \u0447"
+      },
+      {
+        "minutes": 150,
+        "result": "2 \u0447 30 \u043c\u0438\u043d"
+      },
+      {
+        "minutes": 180,
+        "result": "3 \u0447"
+      }
+    ],
+    "kinds": [
+      {
+        "kind": null,
+        "result": "\ud83d\ude97"
+      },
+      {
+        "kind": "",
+        "result": "\ud83d\ude97"
+      },
+      {
+        "kind": "\u0410\u0432\u0442\u043e",
+        "result": "\ud83d\ude97"
+      },
+      {
+        "kind": "\u0412\u0435\u0440\u0442\u043e\u043b\u0451\u0442",
+        "result": "\ud83d\ude81"
+      },
+      {
+        "kind": "HELI",
+        "result": "\ud83d\ude81"
+      },
+      {
+        "kind": "\u043b\u043e\u0434\u043a\u0430",
+        "result": "\ud83d\udea4"
+      },
+      {
+        "kind": "\u043a\u0430\u0442\u0435\u0440",
+        "result": "\ud83d\udea4"
+      },
+      {
+        "kind": "\u042f\u0445\u0442\u0430",
+        "result": "\ud83d\udea4"
+      },
+      {
+        "kind": "\u043c\u043e\u0442\u043e\u0446\u0438\u043a\u043b",
+        "result": "\ud83c\udfcd\ufe0f"
+      },
+      {
+        "kind": "\u0411\u0430\u0439\u043a",
+        "result": "\ud83c\udfcd\ufe0f"
+      },
+      {
+        "kind": "\u0433\u0440\u0443\u0437\u043e\u0432\u0438\u043a",
+        "result": "\ud83d\ude9a"
+      },
+      {
+        "kind": "\u0424\u0443\u0440\u0430",
+        "result": "\ud83d\ude9a"
+      },
+      {
+        "kind": "\u0421\u0430\u043c\u043e\u043b\u0451\u0442",
+        "result": "\u2708\ufe0f"
+      },
+      {
+        "kind": "\u0434\u0436\u0435\u0442",
+        "result": "\u2708\ufe0f"
+      },
+      {
+        "kind": "Plane",
+        "result": "\u2708\ufe0f"
+      },
+      {
+        "kind": "\u043b\u043e\u0434\u043a\u0430-\u0432\u0435\u0440\u0442\u043e\u043b\u0451\u0442",
+        "result": "\ud83d\ude81"
+      },
+      {
+        "kind": "\u0447\u0442\u043e-\u0442\u043e",
+        "result": "\ud83d\ude97"
+      }
+    ],
+    "roles": [
+      {
+        "role_ids": null,
+        "result": []
+      },
+      {
+        "role_ids": "[500, 600]",
+        "result": ["500", "600"]
+      },
+      {
+        "role_ids": "[]",
+        "result": []
+      },
+      {
+        "role_ids": "oops",
+        "result": []
+      },
+      {
+        "role_ids": "5",
+        "result": []
+      },
+      {
+        "role_ids": "[\"7\", 8]",
+        "result": ["7", "8"]
+      },
+      {
+        "role_ids": null,
+        "result": []
+      },
+      {
+        "role_ids": "[1488650733023789227]",
+        "result": ["1488650733023789227"]
+      },
+      {
+        "role_ids": "[true]",
+        "result": ["1"]
+      },
+      {
+        "role_ids": "[1.5]",
+        "result": ["1"]
+      },
+      {
+        "role_ids": "[\"x\"]",
+        "result": []
+      },
+      {
+        "role_ids": "null",
+        "result": []
+      },
+      {
+        "role_ids": "{}",
+        "result": []
+      }
+    ],
+    "extended": [
+      {
+        "end": "2026-12-03T18:30:00+03:00",
+        "minutes": 30,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T19:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T18:30:00+03:00",
+        "minutes": 60,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T19:30:00+03:00"
+      },
+      {
+        "end": "2026-12-03T18:30:00+03:00",
+        "minutes": 120,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T20:30:00+03:00"
+      },
+      {
+        "end": "2026-12-03T18:30:00+03:00",
+        "minutes": 180,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": null
+      },
+      {
+        "end": "2026-12-03T20:30:00+03:00",
+        "minutes": 30,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T21:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T20:30:00+03:00",
+        "minutes": 60,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": null
+      },
+      {
+        "end": "2026-12-03T20:30:00+03:00",
+        "minutes": 120,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": null
+      },
+      {
+        "end": "2026-12-03T20:30:00+03:00",
+        "minutes": 180,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": null
+      },
+      {
+        "end": "2026-12-03T17:55:00+03:00",
+        "minutes": 30,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T18:30:00+03:00"
+      },
+      {
+        "end": "2026-12-03T17:55:00+03:00",
+        "minutes": 60,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T19:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T17:55:00+03:00",
+        "minutes": 120,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T20:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T17:55:00+03:00",
+        "minutes": 180,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T21:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T19:00:00",
+        "minutes": 30,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T19:30:00+03:00"
+      },
+      {
+        "end": "2026-12-03T19:00:00",
+        "minutes": 60,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T20:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T19:00:00",
+        "minutes": 120,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T21:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T19:00:00",
+        "minutes": 180,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": null
+      },
+      {
+        "end": "2026-12-03T15:00:00+00:00",
+        "minutes": 30,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T18:30:00+03:00"
+      },
+      {
+        "end": "2026-12-03T15:00:00+00:00",
+        "minutes": 60,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T19:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T15:00:00+00:00",
+        "minutes": 120,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T20:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T15:00:00+00:00",
+        "minutes": 180,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T21:00:00+03:00"
+      },
+      {
+        "end": "2026-12-03T18:30:00.250000+03:00",
+        "minutes": 30,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T19:00:00.250000+03:00"
+      },
+      {
+        "end": "2026-12-03T18:30:00.250000+03:00",
+        "minutes": 60,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T19:30:00.250000+03:00"
+      },
+      {
+        "end": "2026-12-03T18:30:00.250000+03:00",
+        "minutes": 120,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": "2026-12-03T20:30:00.250000+03:00"
+      },
+      {
+        "end": "2026-12-03T18:30:00.250000+03:00",
+        "minutes": 180,
+        "now": "2026-12-03T18:00:00+03:00",
+        "result": null
+      }
+    ],
+    "ends_after": [
+      {
+        "start": "2026-12-03T18:00:00+03:00",
+        "minutes": 30,
+        "result": "2026-12-03T18:30:00+03:00"
+      },
+      {
+        "start": "2026-12-03T18:00:00+03:00",
+        "minutes": 60,
+        "result": "2026-12-03T19:00:00+03:00"
+      },
+      {
+        "start": "2026-12-03T18:00:00+03:00",
+        "minutes": 120,
+        "result": "2026-12-03T20:00:00+03:00"
+      },
+      {
+        "start": "2026-12-03T18:00:00+03:00",
+        "minutes": 180,
+        "result": "2026-12-03T21:00:00+03:00"
+      }
+    ],
+    "ts": [
+      {
+        "value": "2026-12-03T18:45:30.123456+03:00",
+        "style": "t",
+        "result": "<t:1796312730:t>"
+      },
+      {
+        "value": "2026-12-03T18:45:30.123456+03:00",
+        "style": "R",
+        "result": "<t:1796312730:R>"
+      },
+      {
+        "value": "2026-12-03T19:00:00",
+        "style": "t",
+        "result": "<t:1796313600:t>"
+      },
+      {
+        "value": "2026-12-03T19:00:00",
+        "style": "R",
+        "result": "<t:1796313600:R>"
+      },
+      {
+        "value": "2026-12-03T15:00:00+00:00",
+        "style": "t",
+        "result": "<t:1796310000:t>"
+      },
+      {
+        "value": "2026-12-03T15:00:00+00:00",
+        "style": "R",
+        "result": "<t:1796310000:R>"
+      }
+    ],
+    "lines": [
+      {
+        "vehicle": {
+          "id": 1,
+          "name": "Buffalo STX",
+          "kind": "\u0410\u0432\u0442\u043e",
+          "plate": "FAM1",
+          "role_ids": null,
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": null,
+        "result": "\ud83d\udfe2 \ud83d\ude97 Buffalo STX `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430"
+      },
+      {
+        "vehicle": {
+          "id": 1,
+          "name": "Buffalo STX",
+          "kind": "\u0410\u0432\u0442\u043e",
+          "plate": "FAM1",
+          "role_ids": null,
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": {
+          "id": 9,
+          "vehicle_id": 4,
+          "user_id": "798548965258952765",
+          "started_at": "2026-12-03T17:30:00+03:00",
+          "ends_at": "2026-12-03T18:45:30.123456+03:00",
+          "vehicle_name": "Sanchez",
+          "vehicle_kind": "\u041c\u043e\u0442\u043e"
+        },
+        "result": "\ud83d\udd34 \ud83d\ude97 Buffalo STX `FAM1` \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)"
+      },
+      {
+        "vehicle": {
+          "id": 2,
+          "name": "Maverick",
+          "kind": "\u0412\u0435\u0440\u0442\u043e\u043b\u0451\u0442",
+          "plate": null,
+          "role_ids": "[500, 600]",
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": null,
+        "result": "\ud83d\udfe2 \ud83d\ude81 Maverick \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430 \u00b7 <@&500>, <@&600>"
+      },
+      {
+        "vehicle": {
+          "id": 2,
+          "name": "Maverick",
+          "kind": "\u0412\u0435\u0440\u0442\u043e\u043b\u0451\u0442",
+          "plate": null,
+          "role_ids": "[500, 600]",
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": {
+          "id": 9,
+          "vehicle_id": 4,
+          "user_id": "798548965258952765",
+          "started_at": "2026-12-03T17:30:00+03:00",
+          "ends_at": "2026-12-03T18:45:30.123456+03:00",
+          "vehicle_name": "Sanchez",
+          "vehicle_kind": "\u041c\u043e\u0442\u043e"
+        },
+        "result": "\ud83d\udd34 \ud83d\ude81 Maverick \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)"
+      },
+      {
+        "vehicle": {
+          "id": 3,
+          "name": "Dinghy",
+          "kind": "\u043b\u043e\u0434\u043a\u0430",
+          "plate": "",
+          "role_ids": "[]",
+          "status": "REPAIR",
+          "booking_id": null
+        },
+        "booking": null,
+        "result": "\u26ab \ud83d\udea4 Dinghy \u2014 \u043d\u0430 \u0440\u0435\u043c\u043e\u043d\u0442\u0435"
+      },
+      {
+        "vehicle": {
+          "id": 3,
+          "name": "Dinghy",
+          "kind": "\u043b\u043e\u0434\u043a\u0430",
+          "plate": "",
+          "role_ids": "[]",
+          "status": "REPAIR",
+          "booking_id": null
+        },
+        "booking": {
+          "id": 9,
+          "vehicle_id": 4,
+          "user_id": "798548965258952765",
+          "started_at": "2026-12-03T17:30:00+03:00",
+          "ends_at": "2026-12-03T18:45:30.123456+03:00",
+          "vehicle_name": "Sanchez",
+          "vehicle_kind": "\u041c\u043e\u0442\u043e"
+        },
+        "result": "\u26ab \ud83d\udea4 Dinghy \u2014 \u043d\u0430 \u0440\u0435\u043c\u043e\u043d\u0442\u0435"
+      },
+      {
+        "vehicle": {
+          "id": 4,
+          "name": "Sanchez",
+          "kind": "\u041c\u043e\u0442\u043e",
+          "plate": "M-4",
+          "role_ids": "oops",
+          "status": "ACTIVE",
+          "booking_id": 9
+        },
+        "booking": null,
+        "result": "\ud83d\udfe2 \ud83c\udfcd\ufe0f Sanchez `M-4` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430"
+      },
+      {
+        "vehicle": {
+          "id": 4,
+          "name": "Sanchez",
+          "kind": "\u041c\u043e\u0442\u043e",
+          "plate": "M-4",
+          "role_ids": "oops",
+          "status": "ACTIVE",
+          "booking_id": 9
+        },
+        "booking": {
+          "id": 9,
+          "vehicle_id": 4,
+          "user_id": "798548965258952765",
+          "started_at": "2026-12-03T17:30:00+03:00",
+          "ends_at": "2026-12-03T18:45:30.123456+03:00",
+          "vehicle_name": "Sanchez",
+          "vehicle_kind": "\u041c\u043e\u0442\u043e"
+        },
+        "result": "\ud83d\udd34 \ud83c\udfcd\ufe0f Sanchez `M-4` \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)"
+      },
+      {
+        "vehicle": {
+          "id": 5,
+          "name": "Mule",
+          "kind": "\u0413\u0440\u0443\u0437\u043e\u0432\u0438\u043a",
+          "plate": null,
+          "role_ids": "5",
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": null,
+        "result": "\ud83d\udfe2 \ud83d\ude9a Mule \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430"
+      },
+      {
+        "vehicle": {
+          "id": 5,
+          "name": "Mule",
+          "kind": "\u0413\u0440\u0443\u0437\u043e\u0432\u0438\u043a",
+          "plate": null,
+          "role_ids": "5",
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": {
+          "id": 9,
+          "vehicle_id": 4,
+          "user_id": "798548965258952765",
+          "started_at": "2026-12-03T17:30:00+03:00",
+          "ends_at": "2026-12-03T18:45:30.123456+03:00",
+          "vehicle_name": "Sanchez",
+          "vehicle_kind": "\u041c\u043e\u0442\u043e"
+        },
+        "result": "\ud83d\udd34 \ud83d\ude9a Mule \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)"
+      },
+      {
+        "vehicle": {
+          "id": 6,
+          "name": "Luxor",
+          "kind": "\u0441\u0430\u043c\u043e\u043b\u0451\u0442",
+          "plate": null,
+          "role_ids": "[\"7\", 8]",
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": null,
+        "result": "\ud83d\udfe2 \u2708\ufe0f Luxor \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430 \u00b7 <@&7>, <@&8>"
+      },
+      {
+        "vehicle": {
+          "id": 6,
+          "name": "Luxor",
+          "kind": "\u0441\u0430\u043c\u043e\u043b\u0451\u0442",
+          "plate": null,
+          "role_ids": "[\"7\", 8]",
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": {
+          "id": 9,
+          "vehicle_id": 4,
+          "user_id": "798548965258952765",
+          "started_at": "2026-12-03T17:30:00+03:00",
+          "ends_at": "2026-12-03T18:45:30.123456+03:00",
+          "vehicle_name": "Sanchez",
+          "vehicle_kind": "\u041c\u043e\u0442\u043e"
+        },
+        "result": "\ud83d\udd34 \u2708\ufe0f Luxor \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)"
+      },
+      {
+        "vehicle": {
+          "id": 7,
+          "name": "\u0411\u0435\u0437 \u0442\u0438\u043f\u0430",
+          "kind": null,
+          "plate": null,
+          "role_ids": null,
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": null,
+        "result": "\ud83d\udfe2 \ud83d\ude97 \u0411\u0435\u0437 \u0442\u0438\u043f\u0430 \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430"
+      },
+      {
+        "vehicle": {
+          "id": 7,
+          "name": "\u0411\u0435\u0437 \u0442\u0438\u043f\u0430",
+          "kind": null,
+          "plate": null,
+          "role_ids": null,
+          "status": "ACTIVE",
+          "booking_id": null
+        },
+        "booking": {
+          "id": 9,
+          "vehicle_id": 4,
+          "user_id": "798548965258952765",
+          "started_at": "2026-12-03T17:30:00+03:00",
+          "ends_at": "2026-12-03T18:45:30.123456+03:00",
+          "vehicle_name": "Sanchez",
+          "vehicle_kind": "\u041c\u043e\u0442\u043e"
+        },
+        "result": "\ud83d\udd34 \ud83d\ude97 \u0411\u0435\u0437 \u0442\u0438\u043f\u0430 \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)"
+      }
+    ],
+    "panels": [
+      {
+        "limit": null,
+        "vehicles": [
+          {
+            "id": 1,
+            "name": "Buffalo STX",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 2,
+            "name": "Maverick",
+            "kind": "\u0412\u0435\u0440\u0442\u043e\u043b\u0451\u0442",
+            "plate": null,
+            "role_ids": "[500, 600]",
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 3,
+            "name": "Dinghy",
+            "kind": "\u043b\u043e\u0434\u043a\u0430",
+            "plate": "",
+            "role_ids": "[]",
+            "status": "REPAIR",
+            "booking_id": null
+          },
+          {
+            "id": 4,
+            "name": "Sanchez",
+            "kind": "\u041c\u043e\u0442\u043e",
+            "plate": "M-4",
+            "role_ids": "oops",
+            "status": "ACTIVE",
+            "booking_id": 9
+          },
+          {
+            "id": 5,
+            "name": "Mule",
+            "kind": "\u0413\u0440\u0443\u0437\u043e\u0432\u0438\u043a",
+            "plate": null,
+            "role_ids": "5",
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 6,
+            "name": "Luxor",
+            "kind": "\u0441\u0430\u043c\u043e\u043b\u0451\u0442",
+            "plate": null,
+            "role_ids": "[\"7\", 8]",
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 7,
+            "name": "\u0411\u0435\u0437 \u0442\u0438\u043f\u0430",
+            "kind": null,
+            "plate": null,
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          }
+        ],
+        "bookings": [
+          {
+            "id": 9,
+            "vehicle_id": 4,
+            "user_id": "798548965258952765",
+            "started_at": "2026-12-03T17:30:00+03:00",
+            "ends_at": "2026-12-03T18:45:30.123456+03:00",
+            "vehicle_name": "Sanchez",
+            "vehicle_kind": "\u041c\u043e\u0442\u043e"
+          }
+        ],
+        "panel": {
+          "embed": {
+            "title": "\ud83d\ude97 \u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442 \u0441\u0435\u043c\u044c\u0438",
+            "description": "\ud83d\udfe2 \ud83d\ude97 Buffalo STX `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude81 Maverick \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430 \u00b7 <@&500>, <@&600>\n\u26ab \ud83d\udea4 Dinghy \u2014 \u043d\u0430 \u0440\u0435\u043c\u043e\u043d\u0442\u0435\n\ud83d\udd34 \ud83c\udfcd\ufe0f Sanchez `M-4` \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)\n\ud83d\udfe2 \ud83d\ude9a Mule \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \u2708\ufe0f Luxor \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430 \u00b7 <@&7>, <@&8>\n\ud83d\udfe2 \ud83d\ude97 \u0411\u0435\u0437 \u0442\u0438\u043f\u0430 \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430",
+            "color": 3447003,
+            "fields": [
+              {
+                "inline": false,
+                "name": "\u041a\u0430\u043a \u0431\u0440\u0430\u0442\u044c",
+                "value": "\u00ab\ud83d\ude97 \u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u00bb \u2192 \u043c\u0430\u0448\u0438\u043d\u0430 \u2192 \u0441\u0440\u043e\u043a (30 \u043c\u0438\u043d, 1 \u0447, 2 \u0447, 3 \u0447). \u0417\u0430 5 \u043c\u0438\u043d \u0434\u043e \u043a\u043e\u043d\u0446\u0430 \u0431\u043e\u0442 \u043d\u0430\u043f\u043e\u043c\u043d\u0438\u0442 \u0432 \u041b\u0421, \u043f\u043e \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u0438 \u043c\u0430\u0448\u0438\u043d\u0430 \u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u0441\u044f \u0441\u0430\u043c\u0430. \u041e\u0434\u043d\u043e\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u2014 \u043d\u0435 \u0431\u043e\u043b\u044c\u0448\u0435 1."
+              }
+            ],
+            "footer": {
+              "text": "\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u043e: 5 \u0438\u0437 7"
+            }
+          },
+          "components": [
+            {
+              "type": 2,
+              "id": 0,
+              "style": 3,
+              "disabled": false,
+              "label": "\u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c",
+              "custom_id": "vehicle:book",
+              "emoji": {
+                "name": "\ud83d\ude97",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 2,
+              "disabled": false,
+              "label": "\u041e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u044c",
+              "custom_id": "vehicle:release",
+              "emoji": {
+                "name": "\ud83d\udd13",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 1,
+              "disabled": false,
+              "label": "\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c",
+              "custom_id": "vehicle:extend",
+              "emoji": {
+                "name": "\u23f1",
+                "id": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "limit": 0,
+        "vehicles": [
+          {
+            "id": 1,
+            "name": "Buffalo STX",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 2,
+            "name": "Maverick",
+            "kind": "\u0412\u0435\u0440\u0442\u043e\u043b\u0451\u0442",
+            "plate": null,
+            "role_ids": "[500, 600]",
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 3,
+            "name": "Dinghy",
+            "kind": "\u043b\u043e\u0434\u043a\u0430",
+            "plate": "",
+            "role_ids": "[]",
+            "status": "REPAIR",
+            "booking_id": null
+          },
+          {
+            "id": 4,
+            "name": "Sanchez",
+            "kind": "\u041c\u043e\u0442\u043e",
+            "plate": "M-4",
+            "role_ids": "oops",
+            "status": "ACTIVE",
+            "booking_id": 9
+          },
+          {
+            "id": 5,
+            "name": "Mule",
+            "kind": "\u0413\u0440\u0443\u0437\u043e\u0432\u0438\u043a",
+            "plate": null,
+            "role_ids": "5",
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 6,
+            "name": "Luxor",
+            "kind": "\u0441\u0430\u043c\u043e\u043b\u0451\u0442",
+            "plate": null,
+            "role_ids": "[\"7\", 8]",
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 7,
+            "name": "\u0411\u0435\u0437 \u0442\u0438\u043f\u0430",
+            "kind": null,
+            "plate": null,
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          }
+        ],
+        "bookings": [
+          {
+            "id": 9,
+            "vehicle_id": 4,
+            "user_id": "798548965258952765",
+            "started_at": "2026-12-03T17:30:00+03:00",
+            "ends_at": "2026-12-03T18:45:30.123456+03:00",
+            "vehicle_name": "Sanchez",
+            "vehicle_kind": "\u041c\u043e\u0442\u043e"
+          }
+        ],
+        "panel": {
+          "embed": {
+            "title": "\ud83d\ude97 \u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442 \u0441\u0435\u043c\u044c\u0438",
+            "description": "\ud83d\udfe2 \ud83d\ude97 Buffalo STX `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude81 Maverick \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430 \u00b7 <@&500>, <@&600>\n\u26ab \ud83d\udea4 Dinghy \u2014 \u043d\u0430 \u0440\u0435\u043c\u043e\u043d\u0442\u0435\n\ud83d\udd34 \ud83c\udfcd\ufe0f Sanchez `M-4` \u2014 <@798548965258952765> \u0434\u043e <t:1796312730:t> (<t:1796312730:R>)\n\ud83d\udfe2 \ud83d\ude9a Mule \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \u2708\ufe0f Luxor \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430 \u00b7 <@&7>, <@&8>\n\ud83d\udfe2 \ud83d\ude97 \u0411\u0435\u0437 \u0442\u0438\u043f\u0430 \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430",
+            "color": 3447003,
+            "fields": [
+              {
+                "inline": false,
+                "name": "\u041a\u0430\u043a \u0431\u0440\u0430\u0442\u044c",
+                "value": "\u00ab\ud83d\ude97 \u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u00bb \u2192 \u043c\u0430\u0448\u0438\u043d\u0430 \u2192 \u0441\u0440\u043e\u043a (30 \u043c\u0438\u043d, 1 \u0447, 2 \u0447, 3 \u0447). \u0417\u0430 5 \u043c\u0438\u043d \u0434\u043e \u043a\u043e\u043d\u0446\u0430 \u0431\u043e\u0442 \u043d\u0430\u043f\u043e\u043c\u043d\u0438\u0442 \u0432 \u041b\u0421, \u043f\u043e \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u0438 \u043c\u0430\u0448\u0438\u043d\u0430 \u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u0441\u044f \u0441\u0430\u043c\u0430. "
+              }
+            ],
+            "footer": {
+              "text": "\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u043e: 5 \u0438\u0437 7"
+            }
+          },
+          "components": [
+            {
+              "type": 2,
+              "id": 0,
+              "style": 3,
+              "disabled": false,
+              "label": "\u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c",
+              "custom_id": "vehicle:book",
+              "emoji": {
+                "name": "\ud83d\ude97",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 2,
+              "disabled": false,
+              "label": "\u041e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u044c",
+              "custom_id": "vehicle:release",
+              "emoji": {
+                "name": "\ud83d\udd13",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 1,
+              "disabled": false,
+              "label": "\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c",
+              "custom_id": "vehicle:extend",
+              "emoji": {
+                "name": "\u23f1",
+                "id": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "limit": 3,
+        "vehicles": [
+          {
+            "id": 1,
+            "name": "Buffalo STX",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 2,
+            "name": "Maverick",
+            "kind": "\u0412\u0435\u0440\u0442\u043e\u043b\u0451\u0442",
+            "plate": null,
+            "role_ids": "[500, 600]",
+            "status": "ACTIVE",
+            "booking_id": null
+          }
+        ],
+        "bookings": [],
+        "panel": {
+          "embed": {
+            "title": "\ud83d\ude97 \u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442 \u0441\u0435\u043c\u044c\u0438",
+            "description": "\ud83d\udfe2 \ud83d\ude97 Buffalo STX `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude81 Maverick \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430 \u00b7 <@&500>, <@&600>",
+            "color": 3447003,
+            "fields": [
+              {
+                "inline": false,
+                "name": "\u041a\u0430\u043a \u0431\u0440\u0430\u0442\u044c",
+                "value": "\u00ab\ud83d\ude97 \u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u00bb \u2192 \u043c\u0430\u0448\u0438\u043d\u0430 \u2192 \u0441\u0440\u043e\u043a (30 \u043c\u0438\u043d, 1 \u0447, 2 \u0447, 3 \u0447). \u0417\u0430 5 \u043c\u0438\u043d \u0434\u043e \u043a\u043e\u043d\u0446\u0430 \u0431\u043e\u0442 \u043d\u0430\u043f\u043e\u043c\u043d\u0438\u0442 \u0432 \u041b\u0421, \u043f\u043e \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u0438 \u043c\u0430\u0448\u0438\u043d\u0430 \u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u0441\u044f \u0441\u0430\u043c\u0430. \u041e\u0434\u043d\u043e\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u2014 \u043d\u0435 \u0431\u043e\u043b\u044c\u0448\u0435 3."
+              }
+            ],
+            "footer": {
+              "text": "\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u043e: 2 \u0438\u0437 2"
+            }
+          },
+          "components": [
+            {
+              "type": 2,
+              "id": 0,
+              "style": 3,
+              "disabled": false,
+              "label": "\u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c",
+              "custom_id": "vehicle:book",
+              "emoji": {
+                "name": "\ud83d\ude97",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 2,
+              "disabled": false,
+              "label": "\u041e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u044c",
+              "custom_id": "vehicle:release",
+              "emoji": {
+                "name": "\ud83d\udd13",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 1,
+              "disabled": false,
+              "label": "\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c",
+              "custom_id": "vehicle:extend",
+              "emoji": {
+                "name": "\u23f1",
+                "id": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "limit": "2",
+        "vehicles": [],
+        "bookings": [],
+        "panel": {
+          "embed": {
+            "title": "\ud83d\ude97 \u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442 \u0441\u0435\u043c\u044c\u0438",
+            "description": "\u041c\u0430\u0448\u0438\u043d \u043f\u043e\u043a\u0430 \u043d\u0435\u0442: \u0440\u0443\u043a\u043e\u0432\u043e\u0434\u0441\u0442\u0432\u043e \u0434\u043e\u0431\u0430\u0432\u043b\u044f\u0435\u0442 \u0438\u0445 \u0432 /\u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u2192 \u00ab\u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442\u00bb.",
+            "color": 3447003,
+            "fields": [
+              {
+                "inline": false,
+                "name": "\u041a\u0430\u043a \u0431\u0440\u0430\u0442\u044c",
+                "value": "\u00ab\ud83d\ude97 \u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u00bb \u2192 \u043c\u0430\u0448\u0438\u043d\u0430 \u2192 \u0441\u0440\u043e\u043a (30 \u043c\u0438\u043d, 1 \u0447, 2 \u0447, 3 \u0447). \u0417\u0430 5 \u043c\u0438\u043d \u0434\u043e \u043a\u043e\u043d\u0446\u0430 \u0431\u043e\u0442 \u043d\u0430\u043f\u043e\u043c\u043d\u0438\u0442 \u0432 \u041b\u0421, \u043f\u043e \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u0438 \u043c\u0430\u0448\u0438\u043d\u0430 \u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u0441\u044f \u0441\u0430\u043c\u0430. \u041e\u0434\u043d\u043e\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u2014 \u043d\u0435 \u0431\u043e\u043b\u044c\u0448\u0435 2."
+              }
+            ],
+            "footer": {
+              "text": "\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u043e: 0 \u0438\u0437 0"
+            }
+          },
+          "components": [
+            {
+              "type": 2,
+              "id": 0,
+              "style": 3,
+              "disabled": false,
+              "label": "\u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c",
+              "custom_id": "vehicle:book",
+              "emoji": {
+                "name": "\ud83d\ude97",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 2,
+              "disabled": false,
+              "label": "\u041e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u044c",
+              "custom_id": "vehicle:release",
+              "emoji": {
+                "name": "\ud83d\udd13",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 1,
+              "disabled": false,
+              "label": "\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c",
+              "custom_id": "vehicle:extend",
+              "emoji": {
+                "name": "\u23f1",
+                "id": null
+              }
+            }
+          ]
+        }
+      },
+      {
+        "limit": "x",
+        "vehicles": [
+          {
+            "id": 1,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 2,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 3,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 4,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 5,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 6,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 7,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 8,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 8 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 9,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 9 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 10,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 10 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 11,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 11 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 12,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 13,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 13 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 14,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 14 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 15,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 15 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 16,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 16 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 17,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 18,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 18 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 19,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 19 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 20,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 20 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 21,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 21 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 22,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 22 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 23,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 23 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 24,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 24 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 25,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 26,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 26 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 27,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 27 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 28,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 28 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 29,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 29 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 30,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 30 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 31,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 31 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 32,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 32 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 33,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 33 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 34,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 34 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 35,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 35 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 36,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 36 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 37,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 37 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 38,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 38 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 39,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 39 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 40,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 40 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 41,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 41 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 42,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 42 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 43,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 43 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 44,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 44 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 45,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 45 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 46,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 46 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 47,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 47 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 48,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 48 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 49,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 49 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 50,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 50 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 51,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 51 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 52,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 52 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 53,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 53 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 54,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 54 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 55,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 55 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 56,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 56 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 57,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 57 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 58,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 58 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 59,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 59 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 60,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 60 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 61,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 61 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 62,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 62 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 63,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 63 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 64,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 64 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 65,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 65 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 66,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 66 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 67,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 67 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 68,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 68 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 69,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 69 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 70,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 70 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 71,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 71 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 72,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 72 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 73,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 73 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 74,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 74 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 75,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 75 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 76,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 76 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 77,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 77 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 78,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 78 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          },
+          {
+            "id": 79,
+            "name": "\u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 79 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "kind": "\u0410\u0432\u0442\u043e",
+            "plate": "FAM1",
+            "role_ids": null,
+            "status": "ACTIVE",
+            "booking_id": null
+          }
+        ],
+        "bookings": [],
+        "panel": {
+          "embed": {
+            "title": "\ud83d\ude97 \u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442 \u0441\u0435\u043c\u044c\u0438",
+            "description": "\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 4 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 5 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 6 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 7 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 8 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 9 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 10 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 11 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 13 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 14 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 15 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 16 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 17 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 18 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 19 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 20 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 21 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 22 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 23 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 24 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 25 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 26 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 27 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 28 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 29 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 30 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 31 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 32 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 33 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 34 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 35 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 36 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 37 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 38 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 39 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 40 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 41 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 42 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 43 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 44 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 45 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 46 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 47 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 48 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 49 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\ud83d\udfe2 \ud83d\ude97 \u041c\u0430\u0448\u0438\u043d\u0430 \u043d\u043e\u043c\u0435\u0440 50 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx `FAM1` \u2014 \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u0430\n\u2026",
+            "color": 3447003,
+            "fields": [
+              {
+                "inline": false,
+                "name": "\u041a\u0430\u043a \u0431\u0440\u0430\u0442\u044c",
+                "value": "\u00ab\ud83d\ude97 \u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c\u00bb \u2192 \u043c\u0430\u0448\u0438\u043d\u0430 \u2192 \u0441\u0440\u043e\u043a (30 \u043c\u0438\u043d, 1 \u0447, 2 \u0447, 3 \u0447). \u0417\u0430 5 \u043c\u0438\u043d \u0434\u043e \u043a\u043e\u043d\u0446\u0430 \u0431\u043e\u0442 \u043d\u0430\u043f\u043e\u043c\u043d\u0438\u0442 \u0432 \u041b\u0421, \u043f\u043e \u0438\u0441\u0442\u0435\u0447\u0435\u043d\u0438\u0438 \u043c\u0430\u0448\u0438\u043d\u0430 \u043e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u0441\u044f \u0441\u0430\u043c\u0430. \u041e\u0434\u043d\u043e\u0432\u0440\u0435\u043c\u0435\u043d\u043d\u043e \u2014 \u043d\u0435 \u0431\u043e\u043b\u044c\u0448\u0435 1."
+              }
+            ],
+            "footer": {
+              "text": "\u0421\u0432\u043e\u0431\u043e\u0434\u043d\u043e: 79 \u0438\u0437 79"
+            }
+          },
+          "components": [
+            {
+              "type": 2,
+              "id": 0,
+              "style": 3,
+              "disabled": false,
+              "label": "\u0417\u0430\u0431\u0440\u043e\u043d\u0438\u0440\u043e\u0432\u0430\u0442\u044c",
+              "custom_id": "vehicle:book",
+              "emoji": {
+                "name": "\ud83d\ude97",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 2,
+              "disabled": false,
+              "label": "\u041e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u044c",
+              "custom_id": "vehicle:release",
+              "emoji": {
+                "name": "\ud83d\udd13",
+                "id": null
+              }
+            },
+            {
+              "type": 2,
+              "id": 0,
+              "style": 1,
+              "disabled": false,
+              "label": "\u041f\u0440\u043e\u0434\u043b\u0438\u0442\u044c",
+              "custom_id": "vehicle:extend",
+              "emoji": {
+                "name": "\u23f1",
+                "id": null
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "reminder": [
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "+30 \u043c\u0438\u043d",
+        "custom_id": "vehicle:ext:42:30"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "+1 \u0447",
+        "custom_id": "vehicle:ext:42:60"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 2,
+        "disabled": false,
+        "label": "\u041e\u0441\u0432\u043e\u0431\u043e\u0434\u0438\u0442\u044c",
+        "custom_id": "vehicle:rel:42",
+        "emoji": {
+          "name": "\ud83d\udd13",
+          "id": null
+        }
+      }
+    ],
+    "take_buttons": [
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "30 \u043c\u0438\u043d",
+        "custom_id": "vehicle:take:7:30"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "1 \u0447",
+        "custom_id": "vehicle:take:7:60"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "2 \u0447",
+        "custom_id": "vehicle:take:7:120"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "3 \u0447",
+        "custom_id": "vehicle:take:7:180"
+      }
+    ],
+    "ext_buttons": [
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "+30 \u043c\u0438\u043d",
+        "custom_id": "vehicle:ext:9:30"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "+1 \u0447",
+        "custom_id": "vehicle:ext:9:60"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "+2 \u0447",
+        "custom_id": "vehicle:ext:9:120"
+      },
+      {
+        "type": 2,
+        "id": 0,
+        "style": 1,
+        "disabled": false,
+        "label": "+3 \u0447",
+        "custom_id": "vehicle:ext:9:180"
       }
     ]
   },
