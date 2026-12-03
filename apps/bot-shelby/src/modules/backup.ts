@@ -6,11 +6,11 @@
  * не даёт второй копии за день; если бот был выключен в назначенное время, бэкап сделается после запуска.
  * Хранится BACKUP_KEEP последних копий. Без бакета бэкап выключен.
  *
- * /бэкап (только владелец): список копий со ссылками на скачивание и кнопка «Сделать сейчас».
+ * /бэкап (руководство): список копий со ссылками на скачивание и кнопка «Сделать сейчас».
  */
 import { BACKUP_TIME, formatSize, mskParts, parseIso, Setting } from "@shelby/core";
 import { nowIso } from "@shelby/db";
-import { baseEmbed, isOwner, ownerOnly } from "@shelby/discord";
+import { baseEmbed, getGuildMember, isManagement, requires } from "@shelby/discord";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -165,7 +165,7 @@ export const backupModule: Module = {
     {
       name: "бэкап",
       description: "Бэкапы базы в бакете: список, скачать, сделать сейчас",
-      checks: [ownerOnly()],
+      checks: [requires(isManagement, "Бэкапы доступны только руководству.")],
       run: async (ctx, interaction) => {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         await interaction.editReply({ embeds: [await buildEmbed(ctx)], components: backupView(ctx) });
@@ -175,9 +175,9 @@ export const backupModule: Module = {
           timeoutSeconds: 300,
           handlers: {
             "backup:now": async (i) => {
-              if (!isOwner(i.user, ctx.env)) {
+              if (!(await isManagement(await getGuildMember(i, ctx.env.serverId), ctx.env))) {
                 await i.reply({
-                  content: "Только владелец бота может это делать.",
+                  content: "Бэкапы доступны только руководству.",
                   flags: MessageFlags.Ephemeral,
                 });
                 return;
