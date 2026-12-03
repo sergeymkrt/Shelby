@@ -8,7 +8,7 @@
 
 | Что | Решение |
 |---|---|
-| Репозиторий | Монорепозиторий: **Turborepo + pnpm**, корень — `D:\Development\Personal\ShelbyWebsite` |
+| Репозиторий | Монорепозиторий: **Turborepo + pnpm**, корень — `D:\Development\Personal\Shelby` |
 | Язык | TypeScript везде |
 | Сайт | **Next.js (App Router)** + **shadcn/ui** + **Tailwind v4** |
 | Боты | **discord.js v14** |
