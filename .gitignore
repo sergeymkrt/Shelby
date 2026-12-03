@@ -26,6 +26,8 @@ coverage/
 *.sqlite3
 *.sql
 *.sql.gz
+# Миграции Drizzle — код, а не дамп
+!packages/db/drizzle/*.sql
 *.gz
 backups/
 dumps/
