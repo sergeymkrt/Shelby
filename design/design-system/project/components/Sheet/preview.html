@@ -1,0 +1,33 @@
+<!-- @dsCard group="Слои" height=500 width=1040 subtitle="Фильтры справа и действие снизу на телефоне" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.stage{position:relative;height:452px;border:1px solid var(--border);border-radius:var(--radius-xl);overflow:hidden;background:var(--muted)}.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}.opts{display:grid;gap:8px}.opt{display:flex;align-items:center;gap:10px;font-size:14px}</style><title>Sheet</title></head>
+<body>
+<div class="grid">
+  <div class="stage">
+    <div class="sh-overlay sh-overlay--inline"></div>
+    <aside class="sh-sheet sh-sheet--inline" role="dialog" aria-modal="true" aria-labelledby="s1-t">
+      <div class="sh-sheet__head"><h2 class="sh-sheet__title" id="s1-t">Фильтры</h2><button class="sh-icon-btn" type="button" aria-label="Закрыть"><i data-lucide="x" class="sh-ico"></i></button></div>
+      <div class="sh-sheet__body">
+        <div class="sh-field"><label class="sh-label" for="s1-a">Автор</label><input class="sh-input" id="s1-a" placeholder="Имя или Static ID"></div>
+        <div class="sh-field"><span class="sh-label">Отдел</span>
+          <div class="opts"><label class="opt"><input class="sh-check" type="checkbox" checked>PM</label><label class="opt"><input class="sh-check" type="checkbox">IN</label><label class="opt"><input class="sh-check" type="checkbox">DI</label><label class="opt"><input class="sh-check" type="checkbox" checked>PSID</label><label class="opt"><input class="sh-check" type="checkbox">HAD</label></div>
+        </div>
+        <div class="sh-field"><span class="sh-label">Дата подачи</span><button class="sh-datefield" type="button"><i data-lucide="calendar" class="sh-ico"></i>01.12 — 04.12.2026</button></div>
+      </div>
+      <div class="sh-sheet__foot"><button class="sh-btn sh-btn--outline" type="button">Сбросить</button><button class="sh-btn" type="button">Показать 37</button></div>
+    </aside>
+  </div>
+  <div class="stage">
+    <div class="sh-overlay sh-overlay--inline"></div>
+    <aside class="sh-sheet sh-sheet--inline sh-sheet--bottom" role="dialog" aria-modal="true" aria-labelledby="s2-t">
+      <div class="sh-sheet__head"><h2 class="sh-sheet__title" id="s2-t">Вернуть на доработку</h2><button class="sh-icon-btn" type="button" aria-label="Закрыть"><i data-lucide="x" class="sh-ico"></i></button></div>
+      <div class="sh-sheet__body">
+        <div class="sh-field"><label class="sh-label" for="s2-c">Что исправить</label><textarea class="sh-input" id="s2-c">Добавьте скриншот с плашкой на фото 7.</textarea></div>
+      </div>
+      <div class="sh-sheet__foot"><button class="sh-btn" type="button">Вернуть автору</button></div>
+    </aside>
+  </div>
+</div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body></html>

@@ -1,0 +1,17 @@
+<!-- @dsCard group="Кабинет" height=300 width=1040 subtitle="Команда и ID в одно нажатие" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.col{display:grid;gap:20px;max-width:640px}.meta{display:flex;flex-wrap:wrap;gap:24px;font-size:13px;color:var(--muted-foreground)}.meta>div{display:grid;gap:4px}</style><title>CopyCommand</title></head>
+<body class="sh-cabinet">
+<div class="col">
+  <div class="sh-field"><span class="sh-label">Команда для кадрового бота</span>
+  <div class="sh-copy"><code class="sh-copy__code"><span class="tok-cmd">/повышение</span> <span class="tok-arg">пользователь:</span> &lt;@412345678901234567&gt; <span class="tok-arg">был:</span> 5 <span class="tok-arg">стал:</span> 6 <span class="tok-arg">причина:</span> https://[сайт]/r/k7Qm2xVb</code><button class="sh-copy__btn" type="button" data-copy><i data-lucide="copy" class="sh-ico"></i><span>Копировать</span></button></div>
+  <span class="sh-hint">Скопируйте и выполните у кадрового бота. Сайт команду сам не отправляет.</span></div>
+  <div class="meta">
+    <div>Discord ID<span class="sh-copy sh-copy--inline"><code class="sh-copy__code">412345678901234567</code><button class="sh-copy__btn" type="button" data-copy aria-label="Копировать Discord ID"><i data-lucide="copy" class="sh-ico"></i></button></span></div>
+    <div>Static ID<span class="sh-copy sh-copy--inline"><code class="sh-copy__code">131560</code><button class="sh-copy__btn" type="button" data-copy aria-label="Копировать Static ID"><i data-lucide="copy" class="sh-ico"></i></button></span></div>
+  </div>
+</div>
+<script>document.addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(!b)return;var c=b.parentElement.querySelector(".sh-copy__code");try{navigator.clipboard.writeText(c.textContent.trim())}catch(_){}b.setAttribute("data-copied","");var s=b.querySelector("span");if(s){s.dataset.t=s.dataset.t||s.textContent;s.textContent="Скопировано"}setTimeout(function(){b.removeAttribute("data-copied");if(s)s.textContent=s.dataset.t},1600)});</script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body></html>

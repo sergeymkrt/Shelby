@@ -13,9 +13,9 @@
   "groups": [],
   "lastChange": {
     "by": "Claude",
-    "at": "2026-11-26T21:10:19Z",
+    "at": "2026-12-04T22:00:00Z",
     "via": "Claude Code",
-    "note": "Версия 2: современный стиль, токены в семантике shadcn/ui, новые компоненты"
+    "note": "Кабинет: AppShell, Header, Sidebar, DataTable, StatusBadge, Dialog, Sheet, CopyCommand, FileField, EvidenceReview, Calendar, EmptyState, Skeleton; плотность sh-cabinet"
   },
   "layout": "files",
   "libraries": [],

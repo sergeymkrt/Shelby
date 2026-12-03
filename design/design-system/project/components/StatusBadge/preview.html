@@ -1,0 +1,29 @@
+<!-- @dsCard group="Кабинет" height=300 width=1040 subtitle="Все статусы заявки и отчёта" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.col{display:grid;gap:12px;align-content:start;justify-items:start}</style><title>StatusBadge</title></head>
+<body>
+<div class="grid">
+  <div class="col">
+    <span class="sh-overline" style="color:var(--muted-foreground)">Подача</span>
+    <span class="sh-status sh-status--draft">Черновик</span>
+    <span class="sh-status sh-status--pending">Ожидает рассмотрения</span>
+    <span class="sh-status sh-status--withdrawn">Отозван</span>
+  </div>
+  <div class="col">
+    <span class="sh-overline" style="color:var(--muted-foreground)">Рассмотрение</span>
+    <span class="sh-status sh-status--review">На рассмотрении <span class="sh-status__meta">· А. Торн</span></span>
+    <span class="sh-status sh-status--rework">На доработке</span>
+    <span class="sh-status sh-status--rejected">Отклонён</span>
+    <span class="sh-status sh-status--approved">Одобрен</span>
+    <span class="sh-status sh-status--approved sh-status--changed">Одобрен <span class="sh-status__meta">· изменено</span></span>
+  </div>
+  <div class="col">
+    <span class="sh-overline" style="color:var(--muted-foreground)">Повышение</span>
+    <span class="sh-status sh-status--exec">Ожидает исполнения</span>
+    <span class="sh-status sh-status--midnight">Ожидает <span class="sh-mono">00:00</span> МСК</span>
+    <span class="sh-status sh-status--queue">В очереди Discord</span>
+    <span class="sh-status sh-status--queue">Взято <span class="sh-status__meta">· Дж. Грей</span></span>
+    <span class="sh-status sh-status--confirmed">Повышение подтверждено</span>
+  </div>
+</div>
+</body></html>

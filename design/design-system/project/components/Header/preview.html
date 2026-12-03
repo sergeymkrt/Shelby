@@ -1,0 +1,43 @@
+<!-- @dsCard group="Навигация" height=300 width=1040 subtitle="Шапка сайта: сотрудник, гость, телефон" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.col{display:grid;gap:16px}.frame{border:1px solid var(--border);border-radius:var(--radius-xl);overflow:hidden}.menu{display:flex;justify-content:flex-end;padding:8px 16px 0}.phone{width:390px;container:shell/inline-size}</style><title>Header</title></head>
+<body>
+<div class="col">
+  <div class="frame"><header class="sh-header">
+  <button class="sh-icon-btn sh-header__burger" type="button" aria-label="Открыть меню"><i data-lucide="menu" class="sh-ico"></i></button>
+  <a class="sh-header__mark" href="#">Shelby<span>.</span></a>
+  <nav class="sh-header__nav" aria-label="Разделы"><a class="sh-header__link" href="#">Главная</a><a class="sh-header__link" href="#" aria-current="page">EMS</a><a class="sh-header__link" href="#">FAMQ</a></nav>
+  <div class="sh-header__side">
+    <a class="sh-btn sh-btn--ghost sh-btn--sm sh-header__help" href="#"><i data-lucide="circle-help" class="sh-ico sh-ico--sm"></i>Помощь</a>
+    <button class="sh-icon-btn" type="button" aria-label="Уведомления: 3 новых"><i data-lucide="bell" class="sh-ico"></i><span class="sh-header__count">3</span></button>
+    <button class="sh-header__user" type="button" aria-haspopup="menu"><span class="sh-avatar">ТШ</span><span class="sh-header__nick">PM | Томас Шелби | 104233</span><i data-lucide="chevron-down" class="sh-ico"></i></button>
+  </div>
+</header><div class="menu"><div class="sh-menu" role="menu" aria-label="Профиль">
+  <div class="sh-menu__label">Вошли через Discord</div>
+  <a class="sh-menu__item" role="menuitem" href="#"><i data-lucide="user" class="sh-ico"></i>Профиль</a>
+  <div class="sh-menu__sep"></div>
+  <a class="sh-menu__item" role="menuitem" href="#"><i data-lucide="log-out" class="sh-ico"></i>Выйти</a>
+</div></div></div>
+  <div class="frame"><header class="sh-header">
+  <button class="sh-icon-btn sh-header__burger" type="button" aria-label="Открыть меню"><i data-lucide="menu" class="sh-ico"></i></button>
+  <a class="sh-header__mark" href="#">Shelby<span>.</span></a>
+  <nav class="sh-header__nav" aria-label="Разделы"><a class="sh-header__link" href="#" aria-current="page">Главная</a><a class="sh-header__link" href="#">EMS</a><a class="sh-header__link" href="#">FAMQ</a></nav>
+  <div class="sh-header__side">
+    <a class="sh-btn sh-btn--ghost sh-btn--sm sh-header__help" href="#"><i data-lucide="circle-help" class="sh-ico sh-ico--sm"></i>Помощь</a>
+    <a class="sh-btn sh-btn--sm" href="#"><i data-lucide="log-in" class="sh-ico sh-ico--sm"></i>Войти через Discord</a>
+  </div>
+</header></div>
+  <div class="frame phone"><header class="sh-header">
+  <button class="sh-icon-btn sh-header__burger" type="button" aria-label="Открыть меню"><i data-lucide="menu" class="sh-ico"></i></button>
+  <a class="sh-header__mark" href="#">Shelby<span>.</span></a>
+  <nav class="sh-header__nav" aria-label="Разделы"><a class="sh-header__link" href="#">Главная</a><a class="sh-header__link" href="#" aria-current="page">EMS</a><a class="sh-header__link" href="#">FAMQ</a></nav>
+  <div class="sh-header__side">
+    <a class="sh-btn sh-btn--ghost sh-btn--sm sh-header__help" href="#"><i data-lucide="circle-help" class="sh-ico sh-ico--sm"></i>Помощь</a>
+    <button class="sh-icon-btn" type="button" aria-label="Уведомления: 0 новых"><i data-lucide="bell" class="sh-ico"></i></button>
+    <button class="sh-header__user" type="button" aria-haspopup="menu"><span class="sh-avatar">ТШ</span><span class="sh-header__nick">PM | Томас Шелби | 104233</span><i data-lucide="chevron-down" class="sh-ico"></i></button>
+  </div>
+</header></div>
+</div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body></html>

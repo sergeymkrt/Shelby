@@ -45,3 +45,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Исходник ТЗ в Word: в репозитории его копия docs/spec/ems-site-spec.md
+docs/*.docx

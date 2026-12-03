@@ -1,0 +1,149 @@
+<!-- @dsCard group="Кабинет" height=1240 width=1040 subtitle="Реестр: вкладки, фильтры, выбор, телефон" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.col{display:grid;gap:24px}.row{display:flex;gap:24px;align-items:flex-start}.row>.sh-dt{flex:none;width:390px}</style><title>DataTable</title></head>
+<body class="sh-cabinet">
+<div class="col">
+<section class="sh-dt" aria-label="Реестр отчётов"><div class="sh-dt__top"><div class="sh-dt__tabs" role="tablist" aria-label="Отчёты"><button class="sh-dt__tab" role="tab" type="button" aria-selected="true">Ожидают<span class="sh-mono">12</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">На рассмотрении<span class="sh-mono">3</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">Все<span class="sh-mono">148</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">История</button></div><div class="sh-dt__toolbar">
+      <label class="sh-search"><i data-lucide="search" class="sh-ico"></i><input class="sh-input" type="search" placeholder="Автор: имя или Static ID" aria-label="Поиск по автору"></label>
+      <button class="sh-chip sh-chip--active" type="button">Отдел: <b>PM</b><i data-lucide="x" class="sh-ico"></i></button>
+      <button class="sh-chip" type="button"><i data-lucide="plus" class="sh-ico"></i>Тип отчёта</button>
+      <button class="sh-chip" type="button"><i data-lucide="plus" class="sh-ico"></i>Ранг</button>
+      <button class="sh-chip" type="button"><i data-lucide="plus" class="sh-ico"></i>Дата подачи</button>
+      <button class="sh-btn sh-btn--outline sh-btn--sm" type="button" style="margin-left:auto"><i data-lucide="sliders-horizontal" class="sh-ico sh-ico--sm"></i>Все фильтры</button>
+    </div></div><div class="sh-dt__scroll"><table class="sh-table">
+    <thead><tr><th class="dt-select" style="width:20px"><input class="sh-check" type="checkbox" aria-label="Выбрать все"></th><th><button class="sh-th-sort" type="button">Автор<i data-lucide="chevrons-up-down" class="sh-ico"></i></button></th><th>Номер</th><th>Тип</th><th class="num">Ранг</th><th class="num"><button class="sh-th-sort" type="button" aria-sort="descending">Подан<i data-lucide="arrow-down" class="sh-ico"></i></button></th><th>Статус</th><th><span class="sr-only" style="position:absolute;clip:rect(0 0 0 0)">Действие</span></th></tr></thead>
+    <tbody><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1047"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ДГ</span><span>Джон Грей <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">131560</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1047</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">3 → 4</td>
+      <td class="num dt-meta">04.12 21:40</td>
+      <td class="dt-status"><span class="sh-status sh-status--pending">Ожидает рассмотрения</span></td>
+      <td class="muted dt-act"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button">Взять</button></td>
+    </tr><tr class="is-locked">
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1046"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ЭЛ</span><span>Эсме Ли <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">120874</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1046</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">5 → 6</td>
+      <td class="num dt-meta">04.12 19:12</td>
+      <td class="dt-status"><span class="sh-status sh-status--review">На рассмотрении <span class="sh-status__meta">· А. Торн</span></span></td>
+      <td class="muted dt-act"><span class="sh-lock"><i data-lucide="lock" class="sh-ico"></i>Взял А. Торн</span></td>
+    </tr><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1045"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">МЛ</span><span>Майкл Ли <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">140902</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1045</td>
+      <td class="dt-meta">Недельный</td>
+      <td class="num dt-meta dt-rank">2</td>
+      <td class="num dt-meta">04.12 18:03</td>
+      <td class="dt-status"><span class="sh-status sh-status--pending">Ожидает рассмотрения</span></td>
+      <td class="muted dt-act"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button">Взять</button></td>
+    </tr><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1044"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ФШ</span><span>Финн Шелби <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">118230</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1044</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">1 → 2</td>
+      <td class="num dt-meta">04.12 16:55</td>
+      <td class="dt-status"><span class="sh-status sh-status--rework">На доработке <span class="sh-status__meta">· Т. Шелби</span></span></td>
+      <td class="muted dt-act"><a class="sh-btn sh-btn--ghost sh-btn--sm" href="#">Открыть</a></td>
+    </tr><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1043"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ЛС</span><span>Лиззи Старк <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">109377</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1043</td>
+      <td class="dt-meta">Недельный</td>
+      <td class="num dt-meta dt-rank">4</td>
+      <td class="num dt-meta">04.12 14:20</td>
+      <td class="dt-status"><span class="sh-status sh-status--pending">Ожидает рассмотрения</span></td>
+      <td class="muted dt-act"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button">Взять</button></td>
+    </tr><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1042"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ЧС</span><span>Чарли Стронг <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">102115</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1042</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">6 → 7</td>
+      <td class="num dt-meta">03.12 23:48</td>
+      <td class="dt-status"><span class="sh-status sh-status--approved">Одобрен <span class="sh-status__meta">· Т. Шелби</span></span></td>
+      <td class="muted dt-act"><a class="sh-btn sh-btn--ghost sh-btn--sm" href="#">Открыть</a></td>
+    </tr></tbody></table></div><div class="sh-dt__foot"><span class="sh-mono">1–6 из 12</span><div class="sh-dt__pager"><button class="sh-icon-btn sh-icon-btn--sm sh-icon-btn--outline" type="button" aria-label="Назад" disabled style="opacity:.5"><i data-lucide="chevron-left" class="sh-ico sh-ico--sm"></i></button><button class="sh-icon-btn sh-icon-btn--sm sh-icon-btn--outline" type="button" aria-label="Дальше"><i data-lucide="chevron-right" class="sh-ico sh-ico--sm"></i></button></div></div></section>
+<section class="sh-dt" aria-label="Реестр отчётов"><div class="sh-dt__top"><div class="sh-dt__tabs" role="tablist" aria-label="Отчёты"><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">Ожидают<span class="sh-mono">12</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">На рассмотрении<span class="sh-mono">3</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="true">Все<span class="sh-mono">148</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">История</button></div><div class="sh-dt__bulk"><span>Выбрано: <b class="sh-mono">2</b></span><button class="sh-btn sh-btn--ghost sh-btn--sm" type="button">Снять выбор</button><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button"><i data-lucide="download" class="sh-ico sh-ico--sm"></i>Экспорт строк</button></div></div><div class="sh-dt__scroll"><table class="sh-table">
+    <thead><tr><th class="dt-select" style="width:20px"><input class="sh-check" type="checkbox" aria-label="Выбрать все"></th><th><button class="sh-th-sort" type="button">Автор<i data-lucide="chevrons-up-down" class="sh-ico"></i></button></th><th>Номер</th><th>Тип</th><th class="num">Ранг</th><th class="num"><button class="sh-th-sort" type="button" aria-sort="descending">Подан<i data-lucide="arrow-down" class="sh-ico"></i></button></th><th>Статус</th><th><span class="sr-only" style="position:absolute;clip:rect(0 0 0 0)">Действие</span></th></tr></thead>
+    <tbody><tr aria-selected="true">
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1047" checked></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ДГ</span><span>Джон Грей <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">131560</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1047</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">3 → 4</td>
+      <td class="num dt-meta">04.12 21:40</td>
+      <td class="dt-status"><span class="sh-status sh-status--pending">Ожидает рассмотрения</span></td>
+      <td class="muted dt-act"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button">Взять</button></td>
+    </tr><tr class="is-locked">
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1046"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ЭЛ</span><span>Эсме Ли <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">120874</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1046</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">5 → 6</td>
+      <td class="num dt-meta">04.12 19:12</td>
+      <td class="dt-status"><span class="sh-status sh-status--review">На рассмотрении <span class="sh-status__meta">· А. Торн</span></span></td>
+      <td class="muted dt-act"><span class="sh-lock"><i data-lucide="lock" class="sh-ico"></i>Взял А. Торн</span></td>
+    </tr><tr aria-selected="true">
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1045" checked></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">МЛ</span><span>Майкл Ли <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">140902</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1045</td>
+      <td class="dt-meta">Недельный</td>
+      <td class="num dt-meta dt-rank">2</td>
+      <td class="num dt-meta">04.12 18:03</td>
+      <td class="dt-status"><span class="sh-status sh-status--pending">Ожидает рассмотрения</span></td>
+      <td class="muted dt-act"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button">Взять</button></td>
+    </tr></tbody></table></div></section>
+<section class="sh-dt" style="width:390px" aria-label="Реестр отчётов"><div class="sh-dt__top"><div class="sh-dt__tabs" role="tablist" aria-label="Отчёты"><button class="sh-dt__tab" role="tab" type="button" aria-selected="true">Ожидают<span class="sh-mono">12</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">На рассмотрении<span class="sh-mono">3</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">Все<span class="sh-mono">148</span></button><button class="sh-dt__tab" role="tab" type="button" aria-selected="false">История</button></div><div class="sh-dt__toolbar">
+      <label class="sh-search"><i data-lucide="search" class="sh-ico"></i><input class="sh-input" type="search" placeholder="Автор: имя или Static ID" aria-label="Поиск по автору"></label>
+      <button class="sh-chip sh-chip--active" type="button">Отдел: <b>PM</b><i data-lucide="x" class="sh-ico"></i></button>
+      <button class="sh-chip" type="button"><i data-lucide="plus" class="sh-ico"></i>Тип отчёта</button>
+      <button class="sh-chip" type="button"><i data-lucide="plus" class="sh-ico"></i>Ранг</button>
+      <button class="sh-chip" type="button"><i data-lucide="plus" class="sh-ico"></i>Дата подачи</button>
+      <button class="sh-btn sh-btn--outline sh-btn--sm" type="button" style="margin-left:auto"><i data-lucide="sliders-horizontal" class="sh-ico sh-ico--sm"></i>Все фильтры</button>
+    </div></div><div class="sh-dt__scroll"><table class="sh-table">
+    <thead><tr><th class="dt-select" style="width:20px"><input class="sh-check" type="checkbox" aria-label="Выбрать все"></th><th><button class="sh-th-sort" type="button">Автор<i data-lucide="chevrons-up-down" class="sh-ico"></i></button></th><th>Номер</th><th>Тип</th><th class="num">Ранг</th><th class="num"><button class="sh-th-sort" type="button" aria-sort="descending">Подан<i data-lucide="arrow-down" class="sh-ico"></i></button></th><th>Статус</th><th><span class="sr-only" style="position:absolute;clip:rect(0 0 0 0)">Действие</span></th></tr></thead>
+    <tbody><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1047"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ДГ</span><span>Джон Грей <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">131560</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1047</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">3 → 4</td>
+      <td class="num dt-meta">04.12 21:40</td>
+      <td class="dt-status"><span class="sh-status sh-status--pending">Ожидает рассмотрения</span></td>
+      <td class="muted dt-act"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button">Взять</button></td>
+    </tr><tr class="is-locked">
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1046"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ЭЛ</span><span>Эсме Ли <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">120874</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1046</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">5 → 6</td>
+      <td class="num dt-meta">04.12 19:12</td>
+      <td class="dt-status"><span class="sh-status sh-status--review">На рассмотрении <span class="sh-status__meta">· А. Торн</span></span></td>
+      <td class="muted dt-act"><span class="sh-lock"><i data-lucide="lock" class="sh-ico"></i>Взял А. Торн</span></td>
+    </tr><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1045"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">МЛ</span><span>Майкл Ли <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">140902</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1045</td>
+      <td class="dt-meta">Недельный</td>
+      <td class="num dt-meta dt-rank">2</td>
+      <td class="num dt-meta">04.12 18:03</td>
+      <td class="dt-status"><span class="sh-status sh-status--pending">Ожидает рассмотрения</span></td>
+      <td class="muted dt-act"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button">Взять</button></td>
+    </tr><tr>
+      <td class="dt-select"><input class="sh-check" type="checkbox" aria-label="Выбрать отчёт №1044"></td>
+      <td class="dt-who"><div class="sh-person"><span class="sh-avatar">ФШ</span><span>Финн Шелби <span class="sh-mono" style="color:var(--muted-foreground);font-size:12px">118230</span></span></div></td>
+      <td class="num dt-meta" style="text-align:left">№1044</td>
+      <td class="dt-meta">Повышение</td>
+      <td class="num dt-meta dt-rank">1 → 2</td>
+      <td class="num dt-meta">04.12 16:55</td>
+      <td class="dt-status"><span class="sh-status sh-status--rework">На доработке <span class="sh-status__meta">· Т. Шелби</span></span></td>
+      <td class="muted dt-act"><a class="sh-btn sh-btn--ghost sh-btn--sm" href="#">Открыть</a></td>
+    </tr></tbody></table></div><div class="sh-dt__foot"><span class="sh-mono">1–4 из 12</span><div class="sh-dt__pager"><button class="sh-icon-btn sh-icon-btn--sm sh-icon-btn--outline" type="button" aria-label="Назад" disabled style="opacity:.5"><i data-lucide="chevron-left" class="sh-ico sh-ico--sm"></i></button><button class="sh-icon-btn sh-icon-btn--sm sh-icon-btn--outline" type="button" aria-label="Дальше"><i data-lucide="chevron-right" class="sh-ico sh-ico--sm"></i></button></div></div></section>
+</div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body></html>

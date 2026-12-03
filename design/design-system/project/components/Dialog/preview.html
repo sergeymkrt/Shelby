@@ -1,0 +1,35 @@
+<!-- @dsCard group="Слои" height=470 width=1040 subtitle="Подтверждение и отказ с причиной" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.stage{position:relative;height:420px;border:1px solid var(--border);border-radius:var(--radius-xl);overflow:hidden;background:var(--muted)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}</style><title>Dialog</title></head>
+<body>
+<div class="grid">
+  <div class="stage">
+    <div class="sh-overlay sh-overlay--inline">
+      <div class="sh-dialog" role="dialog" aria-modal="true" aria-labelledby="d1-t" aria-describedby="d1-d">
+        <button class="sh-icon-btn sh-icon-btn--sm sh-dialog__close" type="button" aria-label="Закрыть"><i data-lucide="x" class="sh-ico sh-ico--sm"></i></button>
+        <div class="sh-dialog__head">
+          <h2 class="sh-dialog__title" id="d1-t">Принять отчёт №1042</h2>
+          <p class="sh-dialog__desc" id="d1-d">Засчитано 14 из 16 доказательств, итог — <span class="sh-mono">65</span> баллов. После принятия появится команда для повышения.</p>
+        </div>
+        <div class="sh-field"><label class="sh-label" for="d1-c">Комментарий <span style="color:var(--muted-foreground);font-weight:400">— необязательно</span></label><textarea class="sh-input" id="d1-c" style="min-height:72px" placeholder="Что отметить автору"></textarea></div>
+        <div class="sh-dialog__foot"><button class="sh-btn sh-btn--ghost" type="button">Отмена</button><button class="sh-btn" type="button">Продолжить</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="stage">
+    <div class="sh-overlay sh-overlay--inline">
+      <div class="sh-dialog sh-dialog--destructive" role="dialog" aria-modal="true" aria-labelledby="d2-t">
+        <button class="sh-icon-btn sh-icon-btn--sm sh-dialog__close" type="button" aria-label="Закрыть"><i data-lucide="x" class="sh-ico sh-ico--sm"></i></button>
+        <div class="sh-dialog__head">
+          <h2 class="sh-dialog__title" id="d2-t">Отклонить отчёт №1042</h2>
+          <p class="sh-dialog__desc">Автор увидит причину. Он сможет подать новый связанный отчёт.</p>
+        </div>
+        <div class="sh-field sh-field--invalid"><label class="sh-label" for="d2-c">Причина отказа</label><textarea class="sh-input" id="d2-c" style="min-height:72px" aria-invalid="true" aria-describedby="d2-h"></textarea><span class="sh-hint" id="d2-h">Напишите причину — без неё отклонить нельзя.</span></div>
+        <div class="sh-dialog__foot"><button class="sh-btn sh-btn--ghost" type="button">Отмена</button><button class="sh-btn sh-btn--destructive" type="button">Продолжить</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body></html>

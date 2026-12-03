@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Б1 «Информация EMS»</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/shelby/tokens.css">
+<link rel="stylesheet" href="ds/shelby/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght,SHRP@500..800,0..100&amp;family=Golos+Text:wght@400..600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0c0b0a}
+.board{display:flex;flex-wrap:wrap;align-items:flex-start;gap:56px 48px;padding:48px;background:var(--background);color:var(--foreground);font-family:var(--font-text);-webkit-font-smoothing:antialiased}
+.fr{display:grid;gap:12px;align-content:start}
+.fr-label{display:flex;gap:12px;align-items:baseline;font-family:var(--font-mono);font-size:13px;color:var(--muted-foreground)}
+.fr-label b{font-weight:500;color:var(--foreground)}
+.frame{position:relative;border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--background)}
+.frame>.sh-shell{min-height:100%}
+.frame .sh-shell>.sh-sidebar{position:static;height:auto}
+.frame--fixed>.sh-shell{height:100%}
+.notes{display:grid;gap:12px;max-width:380px;font-size:14px;line-height:1.55;color:var(--muted-foreground)}
+.notes p{margin:0}.notes b{color:var(--foreground);font-weight:500}
+.ph{display:grid;place-items:center;border:1px dashed var(--border);border-radius:var(--radius-xl);font-family:var(--font-mono);font-size:13px;color:var(--muted-foreground);text-align:center;padding:16px}
+.ph-line{display:block;height:10px;border-radius:4px;background:var(--ink-800)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.g75{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;align-items:start}
+.sec{display:grid;gap:16px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px}
+.tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:20px;border:1px solid var(--border);border-radius:var(--radius-xl);background:var(--card);color:var(--foreground);text-decoration:none}
+.tile:hover{background:var(--ink-800)}
+.tile__ic{display:grid;place-items:center;width:44px;height:44px;border-radius:var(--radius-lg);background:var(--ems-surface);color:var(--ems-foreground)}
+.tile__t{font-family:var(--font-display);font-variation-settings:"SHRP" 100;font-size:17px;font-weight:600;letter-spacing:-0.01em}
+.tile__s{font-size:13px;color:var(--muted-foreground)}
+.list{display:grid;margin:0;padding:0;list-style:none;max-height:232px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ink-700) transparent}
+.list a{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--border);color:var(--foreground);text-decoration:none;font-size:14px}
+.list a:hover{color:var(--amber-300)}
+.list .sh-mono{font-size:12px;color:var(--muted-foreground);flex:none}
+.price{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}
+.price .sh-mono{color:var(--foreground)}
+.w-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted-foreground)}
+.w-head .sh-ico{width:16px;height:16px}
+.w-val{font-family:var(--font-mono);font-size:24px;font-weight:500;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}
+.w-sub{font-size:13px;color:var(--muted-foreground)}
+.duty{display:grid;gap:8px;align-content:start}
+.duty h3{display:flex;justify-content:space-between;margin:0;font-size:14px;font-weight:500}
+.duty h3 .sh-mono{color:var(--success)}
+.honor{position:relative;min-height:320px;border-radius:var(--radius-xl);overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:20px;box-sizing:border-box}
+.honor__name{font-family:var(--font-display);font-variation-settings:"SHRP" 100;font-size:22px;font-weight:700;letter-spacing:-0.02em}
+.stick{position:sticky;bottom:0}
+</style>
+</helmet>
+<div class="board" style="width:2356px;box-sizing:border-box">
+
+<div class="fr"><div class="fr-label"><b>Б1 · гость · 1440</b><span>без роли EMS; сотрудник видит ту же страницу со своей панелью</span></div><div class="frame" style="width:1440px"><div class="sh-shell sh-cabinet"><header class="sh-header">
+  <button class="sh-icon-btn sh-header__burger" type="button" aria-label="Открыть меню"><svg class="lucide lucide-menu sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg></button>
+  <a class="sh-header__mark" href="#">Shelby<span>.</span></a>
+  <nav class="sh-header__nav" aria-label="Разделы"><a class="sh-header__link" href="#">Главная</a><a class="sh-header__link" href="#" aria-current="page">EMS</a><a class="sh-header__link" href="#">FAMQ</a></nav>
+  <div class="sh-header__side">
+    <a class="sh-btn sh-btn--ghost sh-btn--sm sh-header__help" href="#"><svg class="lucide lucide-circle-help sh-ico sh-ico--sm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Помощь</a>
+    <a class="sh-btn sh-btn--sm" href="#"><svg class="lucide lucide-log-in sh-ico sh-ico--sm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>Войти через Discord</a>
+  </div>
+</header><aside class="sh-sidebar" aria-label="Разделы EMS">
+  <div class="sh-sidebar__context"><span class="sh-overline" style="color:var(--ems-foreground)">EMS</span></div>
+  <div class="sh-sidebar__section"><a class="sh-sidebar__item" href="#" aria-current="page"><svg class="lucide lucide-info sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="sh-sidebar__text">Информация EMS</span></a><a class="sh-sidebar__item" href="#"><svg class="lucide lucide-file-pen-line sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2"/><path d="M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/><path d="M8 18h1"/></svg><span class="sh-sidebar__text">Заявления и услуги</span></a><a class="sh-sidebar__item" href="#"><svg class="lucide lucide-book-text sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 11h8"/><path d="M8 7h6"/></svg><span class="sh-sidebar__text">Устав EMS</span></a><a class="sh-sidebar__item" href="#"><svg class="lucide lucide-folder-open sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg><span class="sh-sidebar__text">Документы</span></a><a class="sh-sidebar__item" href="#"><svg class="lucide lucide-receipt sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg><span class="sh-sidebar__text">Прейскурант</span></a><a class="sh-sidebar__item" href="#"><svg class="lucide lucide-badge-check sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></svg><span class="sh-sidebar__text">Лицензии парамедика</span></a><a class="sh-sidebar__item" href="#"><svg class="lucide lucide-users sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sh-sidebar__text">Руководство</span></a></div>
+  <div class="sh-sidebar__foot"><a class="sh-btn sh-btn--outline sh-btn--sm" style="width:100%" href="#"><svg class="lucide lucide-log-in sh-ico sh-ico--sm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>Войти через Discord</a></div>
+</aside><main class="sh-shell__main" style="gap:48px">
+  <section class="cut-tr" style="--cut:var(--cut-lg);position:relative;min-height:300px;border-radius:var(--radius-xl);overflow:hidden;display:flex;align-items:flex-end;padding:32px;box-sizing:border-box;background:radial-gradient(60% 90% at 80% 10%,var(--ems-glow),transparent 70%),var(--ems-surface)">
+    <div class="sh-twill" style="position:absolute;inset:0;opacity:.5;background-color:transparent"></div>
+    <div style="position:relative;display:grid;gap:12px">
+      <span class="sh-overline" style="color:var(--ems-foreground)">Emergency Medical Services</span>
+      <h1 class="sh-display" style="margin:0;font-size:64px;font-weight:800;line-height:.95">EMS</h1>
+      <span class="sh-mono" style="font-size:12px;color:var(--muted-foreground)">[широкий баннер EMS — изображение, без кнопок и без подзаголовка]</span>
+    </div>
+  </section>
+
+  <section class="g75" style="grid-template-columns:minmax(0,6fr) minmax(0,6fr)">
+    <div class="sh-twill" style="aspect-ratio:4/3;border-radius:var(--radius-xl);display:grid;place-items:center;font-family:var(--font-mono);font-size:13px;color:var(--muted-foreground)">[Крупное фото EMS]</div>
+    <div style="display:grid;gap:16px;align-content:start">
+      <span class="sh-overline">О фракции</span>
+      <h2 class="sh-page-title">О фракции EMS</h2>
+      <div style="display:grid;gap:10px"><span class="ph-line" style="width:96%"></span><span class="ph-line" style="width:92%"></span><span class="ph-line" style="width:98%"></span><span class="ph-line" style="width:88%"></span><span class="ph-line" style="width:94%"></span><span class="ph-line" style="width:90%"></span><span class="ph-line" style="width:97%"></span><span class="ph-line" style="width:60%"></span></div>
+      <span class="sh-mono" style="font-size:12px;color:var(--muted-foreground)">[описание ~10 предложений — блок контента, правит техредактор]</span>
+      <div class="sh-card" style="grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 16px;margin-top:8px">
+        <span class="sh-avatar" style="width:40px;height:40px">CD</span>
+        <span style="display:grid;gap:2px"><span style="font-weight:500">[Ник Chief Doctor]</span><span class="sh-mono" style="font-size:12px;color:var(--muted-foreground)">Static [000000]</span></span>
+        <span class="sh-badge sh-badge--secondary">Chief Doctor</span>
+      </div>
+      <a class="sh-btn sh-btn--link" href="#" style="justify-self:start">Руководство и старший состав</a>
+    </div>
+  </section>
+
+  <section class="sec"><div class="sec-head"><h2 class="sh-section-title" style="font-size:22px">Кадровые заявления</h2></div>
+    <div class="g2">
+      <a class="tile" href="#"><span class="tile__ic"><svg class="lucide lucide-user-x sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/></svg></span><span style="display:grid;gap:2px"><span class="tile__t">Вынесение из ЧС</span><span class="tile__s">Заявление</span></span><svg class="lucide lucide-arrow-right sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+      <a class="tile" href="#"><span class="tile__ic"><svg class="lucide lucide-rotate-ccw sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></span><span style="display:grid;gap:2px"><span class="tile__t">Восстановление</span><span class="tile__s">Заявление</span></span><svg class="lucide lucide-arrow-right sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+      <a class="tile" href="#"><span class="tile__ic"><svg class="lucide lucide-arrow-right-left sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></span><span style="display:grid;gap:2px"><span class="tile__t">Перевод в EMS</span><span class="tile__s">Заявление</span></span><svg class="lucide lucide-arrow-right sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+      <a class="tile" href="#"><span class="tile__ic"><svg class="lucide lucide-briefcase-medical sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11v4"/><path d="M14 13h-4"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M18 6v14"/><path d="M6 6v14"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg></span><span style="display:grid;gap:2px"><span class="tile__t">Трудоустройство</span><span class="tile__s">Заявление</span></span><svg class="lucide lucide-arrow-right sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+    </div>
+  </section>
+
+  <section class="sec"><div class="sec-head"><h2 class="sh-section-title" style="font-size:22px">Публичные сервисы</h2></div>
+    <div class="g3">
+      <a class="tile" href="#"><span class="tile__ic"><svg class="lucide lucide-message-square-warning sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v2"/><path d="M12 13h.01"/></svg></span><span style="display:grid;gap:2px"><span class="tile__t">Жалобы и предложения</span><span class="tile__s">[каталог или страница — открытый вопрос]</span></span><svg class="lucide lucide-arrow-right sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+      <a class="tile" href="#"><span class="tile__ic"><svg class="lucide lucide-calendar-clock sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg></span><span style="display:grid;gap:2px"><span class="tile__t">Запись на приём</span><span class="tile__s">Форма</span></span><svg class="lucide lucide-arrow-right sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+      <a class="tile" href="#"><span class="tile__ic"><svg class="lucide lucide-id-card sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10h2"/><path d="M16 14h2"/><path d="M6.17 15a3 3 0 0 1 5.66 0"/><circle cx="9" cy="11" r="2"/><rect x="2" y="5" width="20" height="14" rx="2"/></svg></span><span style="display:grid;gap:2px"><span class="tile__t">Пропуск EMS</span><span class="tile__s">Форма</span></span><svg class="lucide lucide-arrow-right sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+    </div>
+  </section>
+
+  <div class="g2">
+    <section class="sh-card"><div class="sec-head"><h3 class="sh-section-title">Устав EMS</h3><a class="sh-btn sh-btn--link" href="#">Открыть устав</a></div><ul class="list"><li><a href="#"><span class="sh-mono">1.1</span><span>[Статья устава]</span></a></li><li><a href="#"><span class="sh-mono">1.2</span><span>[Статья устава]</span></a></li><li><a href="#"><span class="sh-mono">2.1</span><span>[Статья устава]</span></a></li><li><a href="#"><span class="sh-mono">2.4</span><span>[Статья устава]</span></a></li><li><a href="#"><span class="sh-mono">3.1</span><span>[Статья устава]</span></a></li></ul></section>
+    <section class="sh-card"><div class="sec-head"><h3 class="sh-section-title">Официальные документы</h3><a class="sh-btn sh-btn--link" href="#">Все документы</a></div><ul class="list"><li><a href="#"><span class="sh-mono">01.12</span><span>[Название документа]</span></a></li><li><a href="#"><span class="sh-mono">28.11</span><span>[Название документа]</span></a></li><li><a href="#"><span class="sh-mono">24.11</span><span>[Название документа]</span></a></li><li><a href="#"><span class="sh-mono">19.11</span><span>[Название документа]</span></a></li><li><a href="#"><span class="sh-mono">12.11</span><span>[Название документа]</span></a></li></ul></section>
+  </div>
+
+  <div class="g2">
+    <section class="sh-card">
+      <h3 class="sh-section-title">Лицензии парамедика</h3>
+      <div style="display:grid;grid-template-columns:140px minmax(0,1fr);gap:16px">
+        <div class="sh-twill" style="aspect-ratio:3/4;border-radius:var(--radius-md);display:grid;place-items:center;font-family:var(--font-mono);font-size:11px;color:var(--muted-foreground)">[фото]</div>
+        <div style="display:grid;gap:8px;align-content:start"><span class="ph-line" style="width:95%"></span><span class="ph-line" style="width:88%"></span><span class="ph-line" style="width:92%"></span><span class="ph-line" style="width:70%"></span><span class="sh-mono" style="font-size:12px;color:var(--muted-foreground)">[описание лицензии]</span></div>
+      </div>
+      <div class="sh-card__foot" style="font-family:var(--font-text)"><a class="sh-btn sh-btn--outline sh-btn--sm" href="#">Реестр лицензий</a><a class="sh-btn sh-btn--secondary sh-btn--sm" href="#">Заявление на лицензию</a></div>
+    </section>
+    <section class="sh-card">
+      <h3 class="sh-section-title">Прейскурант</h3>
+      <div><div class="price"><span>[Главная услуга 1]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Главная услуга 2]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Главная услуга 3]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Главная услуга 4]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Главная услуга 5]</span><span class="sh-mono">[цена] $</span></div></div>
+      <button class="sh-btn sh-btn--outline sh-btn--sm" type="button" style="justify-self:start">Показать все цены</button>
+    </section>
+  </div>
+</main></div></div></div>
+<div style="display:grid;gap:48px;align-content:start">
+<div class="fr"><div class="fr-label"><b>Модальное окно</b><span>«Показать все цены», без перезагрузки</span></div><div class="frame" style="width:760px;height:720px"><div class="sh-overlay sh-overlay--inline"><div class="sh-dialog sh-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="pr-t" style="max-height:640px">
+    <button class="sh-icon-btn sh-icon-btn--sm sh-dialog__close" type="button" aria-label="Закрыть"><svg class="lucide lucide-x sh-ico sh-ico--sm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <div class="sh-dialog__head"><h2 class="sh-dialog__title" id="pr-t">Прейскурант</h2><p class="sh-dialog__desc">Все услуги EMS. Цены задаёт источник прейскуранта.</p></div>
+    <label class="sh-search" style="max-width:none"><svg class="lucide lucide-search sh-ico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input class="sh-input" type="search" placeholder="Найти услугу" aria-label="Найти услугу"></label>
+    <div style="display:grid;gap:16px"><div><div class="sh-sidebar__label" style="padding:0 0 4px">[Категория 1]</div><div class="price"><span>[Услуга 1]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Услуга 2]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Услуга 3]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Услуга 4]</span><span class="sh-mono">[цена] $</span></div></div><div><div class="sh-sidebar__label" style="padding:0 0 4px">[Категория 2]</div><div class="price"><span>[Услуга 1]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Услуга 2]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Услуга 3]</span><span class="sh-mono">[цена] $</span></div><div class="price"><span>[Услуга 4]</span><span class="sh-mono">[цена] $</span></div></div></div>
+  </div></div></div></div>
+<div class="notes"><span class="sh-overline">Заметки к схеме</span><p><b>Порядок блоков</b> строго по ТЗ: баннер без кнопок → о фракции с карточкой Chief Doctor → кадровые заявления 2×2 → публичные сервисы в ряд → устав и документы → лицензии и прейскурант.</p><p>Подзаголовок «Формы, пропуска, экзамены и служебные инструменты» после баннера не показываем.</p><p>Устав и документы — живые данные, 3–5 пунктов с прокруткой, каждый пункт ведёт к статье или документу.</p><p>Пять главных цен отмечаются в источнике прейскуранта.</p><p>Текст, фото EMS, данные Chief Doctor, фото и описание лицензии правит техредактор (режим ✎).</p><p>Квадратные скобки — данные, которых ещё нет. Тексты из ТЗ — без скобок.</p></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2356,"height":2246}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

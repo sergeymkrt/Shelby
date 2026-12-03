@@ -2,12 +2,12 @@
 
 Сайт и Discord-боты семьи Shelby и фракции EMS (GTA5 RP, Majestic). Монорепозиторий на TypeScript: Turborepo + pnpm.
 
-План работ и что осталось — [PLAN.md](PLAN.md). Что умеет бот семьи по модулям (команды, `custom_id`, ключи настроек, таблицы) — [docs/bot-modules.md](docs/bot-modules.md). Деплой, миграции, бэкап и восстановление — [docs/deploy.md](docs/deploy.md).
+План работ и что осталось — [PLAN.md](PLAN.md). Сайт и бот EMS: этапы, правила и открытые вопросы — [docs/site-plan.md](docs/site-plan.md), ТЗ — [docs/spec/ems-site-spec.md](docs/spec/ems-site-spec.md). Что умеет бот семьи по модулям (команды, `custom_id`, ключи настроек, таблицы) — [docs/bot-modules.md](docs/bot-modules.md). Деплой, миграции, бэкап и восстановление — [docs/deploy.md](docs/deploy.md).
 
 ## Структура
 
 - `apps/bot-shelby` — бот семьи на discord.js v14, на проде. Переписан со старого Python-бота (`medicine-bot`, архивирован) как полная замена: та же база, те же `custom_id`, команды, ключи настроек и переменные окружения.
-- `apps/web` — сайт (Next.js), следующий. `apps/bot-ems` — бот EMS, в конце.
+- `apps/web` — сайт (Next.js), следующий: сначала раздел EMS, потом семья. `apps/bot-ems` — бот отдельного Discord-сервера EMS, делается вместе с сайтом.
 - `packages/db` — схема Drizzle, её миграции (`packages/db/drizzle/`) и клиент MySQL.
 - `packages/core` — общая логика и схемы zod, без Discord (её использует и сайт).
 - `packages/discord` — общий код для Discord: эмбеды, права, каналы.
@@ -52,6 +52,7 @@ TEST_DATABASE_URL=mysql://root:shelby@localhost:3306/shelby pnpm test   # + те
 - `custom_id` постоянных панелей и префиксы компонентов не менять: старые сообщения с кнопками остаются в каналах. Добавил или поменял команду, кнопку, ключ настройки, планировщик — поправь раздел модуля в `docs/bot-modules.md`.
 - Схему базы менять только миграциями Drizzle: `schema.ts` → `db:generate` → проверить SQL (у новой таблицы дописать `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`) → закоммитить вместе. `drizzle-kit push` не использовать. Применяет миграции pre-deploy на Railway, не бот. Порядок — [docs/deploy.md](docs/deploy.md), «Миграции схемы».
 - `.env` не читать, не выводить и не коммитить. `.env` читают только скрипты `dev` и `*:dev`; прод-скрипты (`bot:start`, `bot:migrate`, `bot:check-schema`, `bot:restore`) берут переменные только из окружения.
+- Сайт: правила — раздел «Правила сайта» в [docs/site-plan.md](docs/site-plan.md). Главное: права проверяет сервер одной функцией из `@shelby/core`; таблицы EMS — `ems_*`; в Discord сайт пишет только через очередь, которую доставляет бот; вопросы форм и нормативы не выдумывать, а спрашивать; цвета и стиль — из дизайн-системы Shelby, из ТЗ берём только функционал. Закончил пункт этапа — отметь его в плане.
 - `*.sql` в `.gitignore` (дампы): миграции в `packages/db/drizzle/` — исключение, проверь, что новая миграция попала в `git status`.
 
 ## Деплой

@@ -1,0 +1,54 @@
+<!-- @dsCard group="Кабинет" height=660 width=1040 subtitle="Оценка доказательств по одному файлу" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.wrap{max-width:820px}</style><title>EvidenceReview</title></head>
+<body class="sh-cabinet">
+<div class="wrap"><section class="sh-evr" id="evr" aria-label="Альбом доказательств">
+  <div class="sh-evr__head">
+    <div style="display:grid;gap:4px"><h2 class="sh-section-title">Альбом доказательств</h2><span class="sh-evr__pos" data-pos>Файл 5 из 8</span></div>
+    <div class="sh-evr__counts" aria-live="polite">
+      <span class="sh-status sh-status--approved">Засчитано <span class="sh-status__meta" data-c="ok">3</span></span>
+      <span class="sh-status sh-status--rejected">Отклонено <span class="sh-status__meta" data-c="no">1</span></span>
+      <span class="sh-status sh-status--draft">Без оценки <span class="sh-status__meta" data-c="none">4</span></span>
+    </div>
+  </div>
+  <div class="sh-evr__stage sh-twill" data-stage>
+    <span class="sh-evr__mark" data-mark></span>
+    <span data-big style="font-family:var(--font-display);font-weight:800;font-size:64px;letter-spacing:-0.04em;color:var(--amber-600)">5</span>
+    <button class="sh-icon-btn sh-evr__nav sh-evr__nav--prev" type="button" aria-label="Предыдущий файл" data-prev><i data-lucide="chevron-left" class="sh-ico"></i></button>
+    <button class="sh-icon-btn sh-evr__nav sh-evr__nav--next" type="button" aria-label="Следующий файл" data-next><i data-lucide="chevron-right" class="sh-ico"></i></button>
+    <span class="sh-evr__caption" data-cap>IMG_0416.jpg · ПМП ночь</span>
+  </div>
+  <div class="sh-evr__actions">
+    <button class="sh-evr__btn sh-evr__btn--ok" type="button" aria-pressed="false" data-ok><i data-lucide="thumbs-up" class="sh-ico"></i>Засчитать</button>
+    <button class="sh-evr__btn sh-evr__btn--no" type="button" aria-pressed="false" data-no><i data-lucide="thumbs-down" class="sh-ico"></i>Отклонить</button>
+    <button class="sh-evr__btn sh-evr__btn--next" type="button" data-next>Следующее<i data-lucide="arrow-right" class="sh-ico"></i></button>
+  </div>
+  <div class="sh-field" data-reason hidden><label class="sh-label" for="evr-r">Почему отклонено <span style="color:var(--muted-foreground);font-weight:400">— необязательно</span></label><input class="sh-input" id="evr-r" placeholder="Нет плашки с временем"></div>
+  <div class="sh-evr__hint"><span class="sh-kbd">1</span>засчитать<span class="sh-kbd">2</span>отклонить<span class="sh-kbd">←</span><span class="sh-kbd">→</span>листать. После оценки открывается следующий файл без оценки.</div>
+  <div class="sh-evr__strip" role="list" data-strip><button class="sh-evr__thumb sh-twill is-ok" type="button" role="listitem" aria-label="Файл 1"></button><button class="sh-evr__thumb sh-twill is-ok" type="button" role="listitem" aria-label="Файл 2"></button><button class="sh-evr__thumb sh-twill is-ok" type="button" role="listitem" aria-label="Файл 3"></button><button class="sh-evr__thumb sh-twill is-no" type="button" role="listitem" aria-label="Файл 4"></button><button class="sh-evr__thumb sh-twill" type="button" role="listitem" aria-label="Файл 5" aria-current="true"></button><button class="sh-evr__thumb sh-twill" type="button" role="listitem" aria-label="Файл 6"></button><button class="sh-evr__thumb sh-twill" type="button" role="listitem" aria-label="Файл 7"></button><button class="sh-evr__thumb sh-twill" type="button" role="listitem" aria-label="Файл 8"></button></div>
+  <ul class="sh-evr__history" data-hist><li><time>21:31</time>А. Торн открыл(а) отчёт на проверку</li></ul>
+</section>
+<script>(function(){var root=document.getElementById("evr");var N=8,Q="ПМП ночь";
+var g=[];for(var i=0;i<N;i++)g.push(i<3?"ok":(i===3?"no":null));var cur=4;
+var $=function(s){return root.querySelector(s)};
+function hhmm(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function log(t){var h=$("[data-hist]");if(!h)return;var li=document.createElement("li");li.innerHTML="<time>"+hhmm()+"</time>"+t;h.insertBefore(li,h.firstChild)}
+function render(){var st=$("[data-stage]");st.classList.toggle("is-ok",g[cur]==="ok");st.classList.toggle("is-no",g[cur]==="no");
+$("[data-big]").textContent=(cur+1);
+$("[data-cap]").textContent=(cur===5?"VID_0"+(102+cur)+".mp4 · 0:42":"IMG_0"+(412+cur)+".jpg")+" · "+Q;
+$("[data-mark]").innerHTML=g[cur]==="ok"?'<span class="sh-status sh-status--approved">Засчитано</span>':g[cur]==="no"?'<span class="sh-status sh-status--rejected">Отклонено</span>':"";
+$("[data-pos]").textContent="Файл "+(cur+1)+" из "+N;
+$("[data-ok]").setAttribute("aria-pressed",g[cur]==="ok");$("[data-no]").setAttribute("aria-pressed",g[cur]==="no");
+$("[data-reason]").hidden=g[cur]!=="no";
+var c={ok:0,no:0,none:0};g.forEach(function(x){c[x||"none"]++});["ok","no","none"].forEach(function(k){$('[data-c="'+k+'"]').textContent=c[k]});
+var s=$("[data-strip]");s.innerHTML="";g.forEach(function(x,i){var b=document.createElement("button");b.type="button";b.className="sh-evr__thumb sh-twill"+(x?" is-"+x:"");b.setAttribute("role","listitem");b.setAttribute("aria-label","Файл "+(i+1)+(x==="ok"?", засчитан":x==="no"?", отклонён":", без оценки"));if(i===cur)b.setAttribute("aria-current","true");b.onclick=function(){cur=i;render()};s.appendChild(b)})}
+function grade(v){var was=g[cur];if(was===v)return;g[cur]=v;log("Вы: файл "+(cur+1)+" — "+(was?(was==="ok"?"засчитан":"отклонён")+" → ":"")+(v==="ok"?"засчитан":"отклонён"));
+if(v==="ok"){var n=g.indexOf(null,cur+1);if(n<0)n=g.indexOf(null);if(n>=0)cur=n}render()}
+$("[data-ok]").onclick=function(){grade("ok")};$("[data-no]").onclick=function(){grade("no")};
+root.querySelectorAll("[data-next]").forEach(function(b){b.onclick=function(){cur=(cur+1)%N;render()}});
+$("[data-prev]").onclick=function(){cur=(cur-1+N)%N;render()};
+root.addEventListener("keydown",function(e){if(e.target.tagName==="INPUT")return;if(e.key==="1")grade("ok");else if(e.key==="2")grade("no");else if(e.key==="ArrowRight"){cur=(cur+1)%N;render()}else if(e.key==="ArrowLeft"){cur=(cur-1+N)%N;render()}});
+root.tabIndex=-1;render()})();</script></div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body></html>

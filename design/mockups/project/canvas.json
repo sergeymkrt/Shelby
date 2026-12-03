@@ -1,15 +1,84 @@
 {
   "v": 3,
-  "createdOnFiles": { "v": 1, "at": "2026-11-26T21:16:00Z" },
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-26T21:16:00Z"
+  },
   "title": "Shelby — главная",
-  "launch": { "view": "focused", "file": "Main.dc.html" },
+  "launch": {
+    "view": "focused",
+    "file": "Main.dc.html"
+  },
   "pages": [],
   "boards": {
-    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 4200, "title": "Главная · десктоп", "expand": "fill" }
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 4200,
+      "title": "Главная · десктоп",
+      "expand": "fill"
+    },
+    "Shell.dc.html": {
+      "x": 1640,
+      "y": 0,
+      "w": 1608,
+      "h": 2601,
+      "title": "Оболочка · Header и левая панель"
+    },
+    "B1.dc.html": {
+      "x": 3448,
+      "y": 0,
+      "w": 2356,
+      "h": 2246,
+      "title": "Б1 «Информация EMS»"
+    },
+    "V1.dc.html": {
+      "x": 6004,
+      "y": 0,
+      "w": 1972,
+      "h": 2131,
+      "title": "В1 «Главная EMS»"
+    },
+    "Form.dc.html": {
+      "x": 8176,
+      "y": 0,
+      "w": 1984,
+      "h": 2433,
+      "title": "Страница формы"
+    },
+    "Registry.dc.html": {
+      "x": 10360,
+      "y": 0,
+      "w": 1984,
+      "h": 2581,
+      "title": "Д3 «Реестр отчётов»"
+    },
+    "D4.dc.html": {
+      "x": 12544,
+      "y": 0,
+      "w": 1984,
+      "h": 3820,
+      "title": "Д4 «Проверка отчёта»"
+    }
   },
-  "order": ["Main.dc.html"],
+  "order": [
+    "Main.dc.html",
+    "Shell.dc.html",
+    "B1.dc.html",
+    "V1.dc.html",
+    "Form.dc.html",
+    "Registry.dc.html",
+    "D4.dc.html"
+  ],
   "notes": {},
   "designSystems": [
-    { "title": "Shelby", "namespace": "shelby", "artifact": "https://claude.ai/artifact/378bq5VFAiaBo9PqEueqcp", "version": "1795727437-b44d", "copiedAt": "2026-11-26T21:16:00Z" }
+    {
+      "title": "Shelby",
+      "namespace": "shelby",
+      "artifact": "https://claude.ai/artifact/378bq5VFAiaBo9PqEueqcp",
+      "version": "1796336219-ac62",
+      "copiedAt": "2026-12-04T22:00:00Z"
+    }
   ]
 }

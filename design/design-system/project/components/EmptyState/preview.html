@@ -1,0 +1,36 @@
+<!-- @dsCard group="Состояния" height=560 width=1040 subtitle="Пусто, не найдено, ошибка, нет доступа" -->
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><style>html,body{margin:0;background:var(--background);color:var(--foreground)}body{padding:24px;font-family:var(--font-text);-webkit-font-smoothing:antialiased}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.wide{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:16px}</style><title>EmptyState</title></head>
+<body class="sh-cabinet">
+<div class="grid">
+  <div class="sh-empty">
+    <span class="sh-empty__icon"><i data-lucide="inbox" class="sh-ico"></i></span>
+    <h3 class="sh-empty__title">Отчётов на проверку нет</h3>
+    <p class="sh-empty__text">Новые отчёты вашего отдела появятся здесь. Мы пришлём уведомление, когда кто-то подаст отчёт.</p>
+  </div>
+  <div class="sh-empty">
+    <span class="sh-empty__icon"><i data-lucide="search-x" class="sh-ico"></i></span>
+    <h3 class="sh-empty__title">По фильтрам ничего не нашлось</h3>
+    <p class="sh-empty__text">Отдел: PSID, статус: «Отклонён», 01.12 — 04.12.2026.</p>
+    <div class="sh-empty__actions"><button class="sh-btn sh-btn--outline sh-btn--sm" type="button">Сбросить фильтры</button></div>
+  </div>
+  <div class="sh-empty sh-empty--error" role="alert">
+    <span class="sh-empty__icon"><i data-lucide="triangle-alert" class="sh-ico"></i></span>
+    <h3 class="sh-empty__title">Не удалось загрузить реестр</h3>
+    <p class="sh-empty__text">Сервер не ответил. Данные не потерялись — попробуйте ещё раз через минуту.</p>
+    <div class="sh-empty__actions"><button class="sh-btn sh-btn--secondary sh-btn--sm" type="button"><i data-lucide="refresh-cw" class="sh-ico sh-ico--sm"></i>Повторить</button></div>
+  </div>
+  <div class="sh-empty sh-empty--denied">
+    <span class="sh-empty__icon"><i data-lucide="lock" class="sh-ico"></i></span>
+    <h3 class="sh-empty__title">Эта страница для HighStaff PM</h3>
+    <p class="sh-empty__text">Доступ даёт роль на сервере EMS. Если она у вас есть, выйдите и войдите снова.</p>
+    <div class="sh-empty__actions"><a class="sh-btn sh-btn--outline sh-btn--sm" href="#">Вернуться в EMS</a></div>
+  </div>
+  <div class="wide">
+    <div class="sh-empty sh-empty--compact"><span class="sh-empty__icon"><i data-lucide="calendar-x" class="sh-ico sh-ico--sm"></i></span><p class="sh-empty__title">Ближайших событий нет</p><p class="sh-empty__text">Сроки недельника появятся в четверг.</p></div>
+    <div class="sh-empty sh-empty--compact"><span class="sh-empty__icon"><i data-lucide="shield-check" class="sh-ico sh-ico--sm"></i></span><p class="sh-empty__title">Взысканий нет</p><p class="sh-empty__text">Так держать.</p></div>
+  </div>
+</div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons({ attrs: { "stroke-width": 1.75 } });</script>
+</body></html>
