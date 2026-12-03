@@ -4,9 +4,13 @@
   "type": "module",
   "packageManager": "pnpm@11.2.2",
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   },
   "scripts": {
+    "bot:dev": "pnpm --filter bot-shelby dev",
+    "bot:build": "turbo build --filter=bot-shelby",
+    "bot:start": "pnpm --filter bot-shelby start",
+    "bot:check-schema": "pnpm --filter @shelby/db check-schema",
     "build": "turbo build",
     "dev": "turbo dev",
     "lint": "turbo lint",

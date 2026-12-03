@@ -33,7 +33,8 @@ pnpm typecheck
 pnpm lint
 pnpm test         # Vitest
 pnpm format
-pnpm --filter bot-shelby dev     # бот с перезапуском, читает apps/bot-shelby/.env
+pnpm bot:dev                     # бот с перезапуском, читает apps/bot-shelby/.env
+pnpm bot:build && pnpm bot:start # сборка и запуск, как на Railway
 docker compose up -d mysql       # локальный MySQL 8.4: mysql://root:shelby@localhost:3306/shelby
 pnpm --filter @shelby/db check-schema   # сверить схему Drizzle с базой из DATABASE_URL (только чтение)
 TEST_DATABASE_URL=mysql://root:shelby@localhost:3306/shelby pnpm --filter @shelby/db test   # + тесты репозиториев на MySQL (очищают базу!)
@@ -50,8 +51,4 @@ TEST_DATABASE_URL=mysql://root:shelby@localhost:3306/shelby pnpm --filter @shelb
 
 ## Деплой
 
-Railway, без Dockerfile (Railpack). Настройки сервиса бота задаются в интерфейсе Railway, корень — корень репозитория:
-
-- Build command: `pnpm turbo build --filter=bot-shelby`
-- Start command: `pnpm --filter bot-shelby start`
-- Watch paths: `apps/bot-shelby/**`, `packages/**`, `pnpm-lock.yaml` — иначе бот пересобирается при любом изменении в репозитории.
+Railway, без Dockerfile (Railpack). Настройки сервиса бота — в `apps/bot-shelby/railway.json` (в сервисе: Railway Config File = `/apps/bot-shelby/railway.json`, корень — корень репозитория): сборка `pnpm bot:build`, перед запуском `pnpm bot:check-schema`, запуск `pnpm bot:start`, одна реплика без перекрытия деплоев. Переменные — `apps/bot-shelby/.env.example`. Сервис, переменные и переключение со старого бота — [docs/deploy.md](docs/deploy.md).
