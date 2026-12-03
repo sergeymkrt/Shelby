@@ -1,4 +1,4 @@
-# Локальный MySQL для разработки и тестов (PLAN.md, шаг 2). Версия как на Railway: 8.4.
+# Локальный MySQL для разработки и тестов. Версия как на Railway: 8.4.
 #   docker compose up -d mysql
 #   DATABASE_URL=mysql://root:shelby@localhost:3306/shelby
 # Данные лежат в томе mysql-data; удалить: docker compose down -v

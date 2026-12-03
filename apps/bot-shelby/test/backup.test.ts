@@ -1,106 +1,123 @@
-/** Бэкап: имя копии как у старого бота, снимок в SQLite по схеме Alembic, ротация. */
-import { mkdtempSync, rmSync } from "node:fs";
-import { readFileSync } from "node:fs";
+/** Бэкап: имя копии, снимок SQLite по schema.ts, ротация, восстановление (в том числе старых снимков). */
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { SQLITE_DDL, SQLITE_REVISION } from "@shelby/db";
+import { LATEST_MIGRATION, SNAPSHOT_FORMAT, SNAPSHOT_TABLES } from "@shelby/db";
 import Sqlite from "better-sqlite3";
 import type { Pool } from "mysql2/promise";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type fixtureData from "../../../packages/core/test/fixtures/python-parity.json";
-import { backupKey, createBackup, snapshot } from "../src/shared/backup";
+import { backupKey, createBackup, readSnapshotInfo, restore, snapshot } from "../src/shared/backup";
 
 const fixtures: typeof fixtureData = JSON.parse(
   readFileSync(new URL("../../../packages/core/test/fixtures/python-parity.json", import.meta.url), "utf8"),
 );
 
-/** MySQL-заглушка: таблицы → строки (как их отдаёт mysql2: BIGINT строкой). */
+const BIG = "1488650733023789227";
+const BIG2 = "798548965258952765";
+
+/**
+ * MySQL-заглушка: таблицы → строки (как их отдаёт mysql2: BIGINT строкой). Понимает запросы снимка
+ * (SELECT … ORDER BY … LIMIT … OFFSET) и восстановления (SELECT 1, DELETE, INSERT … VALUES ?).
+ */
 function fakePool(tables: Record<string, Record<string, unknown>[]>) {
   const queries: string[] = [];
+  const inserted: Record<string, unknown[][]> = {};
+  const state = { committed: false, rolledBack: false };
   const connection = {
-    query: async (text: string) => {
+    query: async (text: string, values?: unknown[]) => {
       queries.push(text);
       if (text.includes("information_schema")) return [Object.keys(tables).map((name) => ({ name }))];
-      const match = /FROM `([^`]+)` ORDER BY .* LIMIT (\d+) OFFSET (\d+)/.exec(text);
+      let match = /FROM `([^`]+)` ORDER BY .* LIMIT (\d+) OFFSET (\d+)/.exec(text);
       if (match) {
         const rows = tables[match[1]!] ?? [];
         return [rows.slice(Number(match[3]), Number(match[3]) + Number(match[2]))];
       }
+      match = /^SELECT 1 FROM `([^`]+)` LIMIT 1$/.exec(text);
+      if (match) return [(tables[match[1]!] ?? []).slice(0, 1)];
+      match = /^DELETE FROM `([^`]+)`$/.exec(text);
+      if (match) {
+        tables[match[1]!] = [];
+        return [{}];
+      }
+      match = /^INSERT INTO `([^`]+)`/.exec(text);
+      if (match) {
+        (inserted[match[1]!] ??= []).push(...(values![0] as unknown[][]));
+        return [{}];
+      }
       return [[]];
     },
+    beginTransaction: async () => undefined,
+    commit: async () => void (state.committed = true),
+    rollback: async () => void (state.rolledBack = true),
     release: () => undefined,
   };
-  return { pool: { getConnection: async () => connection } as unknown as Pool, queries };
+  return { pool: { getConnection: async () => connection } as unknown as Pool, queries, inserted, state };
 }
 
-let dir: string | null = null;
-afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
-  dir = null;
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "shelby-test-"));
 });
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const logs = Array.from({ length: 1203 }, (_, i) => ({
+  id: i + 1,
+  category: "errors",
+  action: "event_error",
+  user_id: BIG,
+  actor_id: null,
+  target_id: null,
+  message: `ошибка ${i}`,
+  metadata: null,
+  jump_link: null,
+  created_at: "2026-12-02T10:00:00.000000+03:00",
+}));
 
 describe("бэкап базы", () => {
   it.each(fixtures.backup_keys)("имя копии на $at", ({ at, key }) => {
     expect(backupKey(new Date(at))).toBe(key);
   });
 
-  it("снимок: схема старого бота, строки, большие ID, счётчики, alembic_version", async () => {
-    dir = mkdtempSync(join(tmpdir(), "shelby-test-"));
-    const logs = Array.from({ length: 1203 }, (_, i) => ({
-      id: i + 1,
-      category: "errors",
-      action: "event_error",
-      user_id: "1488650733023789227",
-      actor_id: null,
-      target_id: null,
-      message: `ошибка ${i}`,
-      metadata: null,
-      jump_link: null,
-      created_at: "2026-12-02T10:00:00.000000+03:00",
-    }));
+  it("снимок: все таблицы schema.ts, служебная _backup, большие ID, счётчики автоинкремента", async () => {
     const { pool, queries } = fakePool({
-      settings: [
-        { key: "birthday_time", value: '"10:00"', updated_at: null, updated_by: "798548965258952765" },
-      ],
+      settings: [{ key: "birthday_time", value: '"10:00"', updated_at: null, updated_by: BIG2 }],
       logs,
       warnings: [],
     });
     const dest = join(dir, "snap.db");
-    await snapshot(pool, dest);
+    await snapshot(pool, dest, new Date("2026-12-03T02:00:00Z"));
 
     expect(queries[1]).toBe("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
     const db = new Sqlite(dest, { readonly: true });
     try {
-      const ddl = (
-        db
-          .prepare(
-            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
-          )
-          .all() as { sql: string }[]
-      ).map((r) => r.sql);
-      expect(ddl).toEqual([...SQLITE_DDL]);
-      expect(db.prepare("SELECT version_num FROM alembic_version").pluck().all()).toEqual([SQLITE_REVISION]);
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .pluck()
+        .all();
+      expect(new Set(tables)).toEqual(new Set(["_backup", ...SNAPSHOT_TABLES.map((t) => t.name)]));
+      expect(db.prepare('SELECT "key", value FROM _backup ORDER BY "key"').raw().all()).toEqual([
+        ["created_at", "2026-12-03T05:00:00.000000+03:00"],
+        ["format", String(SNAPSHOT_FORMAT)],
+        ["schema", LATEST_MIGRATION],
+      ]);
       expect(db.prepare("SELECT key, value FROM settings").all()).toEqual([
         { key: "birthday_time", value: '"10:00"' },
       ]);
-      expect(db.prepare("SELECT updated_by FROM settings").safeIntegers().pluck().get()).toBe(
-        798548965258952765n,
-      );
+      expect(db.prepare("SELECT updated_by FROM settings").safeIntegers().pluck().get()).toBe(BigInt(BIG2));
       expect(db.prepare("SELECT COUNT(*) FROM logs").pluck().get()).toBe(1203);
       expect(db.prepare("SELECT user_id FROM logs WHERE id = 1203").safeIntegers().pluck().get()).toBe(
-        1488650733023789227n,
+        BigInt(BIG),
       );
-      const seq = Object.fromEntries(
-        (db.prepare("SELECT name, seq FROM sqlite_sequence").all() as { name: string; seq: number }[]).map(
-          (r) => [r.name, r.seq],
-        ),
-      );
-      expect(seq.logs).toBe(1203);
-      expect(seq.warnings).toBe(0); // пустая таблица: счётчик тоже есть
+      expect(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'logs'").pluck().get()).toBe(1203);
     } finally {
       db.close();
     }
+    const info = readSnapshotInfo(dest);
+    expect(info).toMatchObject({ format: SNAPSHOT_FORMAT, schema: LATEST_MIGRATION });
+    expect(info.rows.get("logs")).toBe(1203);
+    expect(info.rows.has("_backup")).toBe(false);
   });
 
   it("загрузка gzip и ротация: остаются keep последних", async () => {
@@ -129,5 +146,63 @@ describe("бэкап базы", () => {
     const raw = gunzipSync(files.get(last!.key)!);
     expect(raw.subarray(0, 15).toString()).toBe("SQLite format 3");
     expect(last!.rawSize).toBe(raw.length);
+  });
+
+  it("восстановление: строки снимка в пустую базу, большие ID строкой, одной транзакцией", async () => {
+    const source = fakePool({
+      settings: [{ key: "family_role_id", value: BIG, updated_at: null, updated_by: BIG2 }],
+      logs: logs.slice(0, 3),
+    });
+    const file = join(dir, "snap.db");
+    await snapshot(source.pool, file);
+
+    const target = fakePool({});
+    const result = await restore(target.pool, file);
+    expect(target.state).toEqual({ committed: true, rolledBack: false });
+    expect(target.queries[0]).toBe("SET FOREIGN_KEY_CHECKS = 0");
+    expect(target.queries.at(-1)).toBe("SET FOREIGN_KEY_CHECKS = 1");
+    expect(target.inserted.settings).toEqual([["family_role_id", BIG, null, BIG2]]);
+    expect(target.inserted.logs).toHaveLength(3);
+    expect(target.inserted.logs![0]![0]).toBe("1");
+    expect(result.restored.get("logs")).toBe(3);
+    expect(result.restored.get("warnings")).toBe(0);
+    expect(result.skippedTables).toEqual([]);
+  });
+
+  it("восстановление в непустую базу: без replace — ошибка и откат, с replace — замена", async () => {
+    const file = join(dir, "snap.db");
+    await snapshot(fakePool({ settings: [] }).pool, file);
+
+    const busy = fakePool({ users: [{ discord_id: BIG }] });
+    await expect(restore(busy.pool, file)).rejects.toThrow(/--replace/);
+    expect(busy.state).toEqual({ committed: false, rolledBack: true });
+
+    const replaced = fakePool({ users: [{ discord_id: BIG }] });
+    await restore(replaced.pool, file, { replace: true });
+    expect(replaced.queries).toContain("DELETE FROM `users`");
+    expect(replaced.state.committed).toBe(true);
+  });
+
+  it("старый снимок (формат 1, alembic_version): переносятся известные таблицы и колонки", async () => {
+    const file = join(dir, "old.db");
+    const old = new Sqlite(file);
+    old.exec(`
+      CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY);
+      INSERT INTO alembic_version VALUES ('0013_transport');
+      CREATE TABLE settings ("key" TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT, updated_by INTEGER, legacy TEXT);
+      INSERT INTO settings VALUES ('owner_id', '1', NULL, ${BIG}, 'x');
+      CREATE TABLE removed_table (id INTEGER);
+    `);
+    old.close();
+
+    const info = readSnapshotInfo(file);
+    expect(info).toMatchObject({ format: 1, schema: "0013_transport", createdAt: null });
+    expect([...info.rows.keys()].sort()).toEqual(["removed_table", "settings"]);
+
+    const target = fakePool({});
+    const result = await restore(target.pool, file);
+    expect(target.inserted.settings).toEqual([["owner_id", "1", null, BIG]]);
+    expect(result.skippedTables).toEqual(["removed_table"]);
+    expect(result.skippedColumns).toEqual(["settings.legacy"]);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Модули бота в порядке COGS из bot.py старого бота (от порядка зависит очередь слушателей событий).
- * Перенесённые модули добавляются на своё место (PLAN.md, шаг 5; что повторить — docs/bot-parity.md).
+ * Что делает каждый модуль — docs/bot-modules.md.
  *
  * Порядок старого бота: core, settings, rules, verification, profiles, nicknames, points, moderation,
  * audit, autoroles, news, tempvoice, contracts, blacklist, suggestions, changerequests, reactionroles,

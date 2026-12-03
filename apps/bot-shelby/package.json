@@ -8,6 +8,8 @@
     "build": "tsup",
     "start": "node --enable-source-maps dist/index.js",
     "start:dev": "node --env-file-if-exists=.env --enable-source-maps dist/index.js",
+    "restore": "tsx scripts/restore.ts",
+    "restore:dev": "tsx --env-file-if-exists=.env scripts/restore.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

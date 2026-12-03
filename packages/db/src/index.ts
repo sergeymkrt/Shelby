@@ -24,5 +24,5 @@ export * from "./repos/bphelp";
 export * from "./repos/transport";
 export * from "./repos/changerequests";
 export * from "./repos/applications";
-export * from "./sqlite-schema";
+export * from "./snapshot-schema";
 export * from "./repos/contracts";

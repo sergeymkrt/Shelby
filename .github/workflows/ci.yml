@@ -1,0 +1,68 @@
+# Проверки на каждый push в main и pull request: формат, линтер, типы, сборка бота,
+# миграции на пустой MySQL со сверкой схемы и все тесты (с тестами репозиториев и бэкапа на MySQL).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        # Как на Railway.
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: shelby
+          MYSQL_DATABASE: shelby
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pshelby"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
+    env:
+      DATABASE_URL: mysql://root:shelby@127.0.0.1:3306/shelby
+      TEST_DATABASE_URL: mysql://root:shelby@127.0.0.1:3306/shelby
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Версия pnpm — из packageManager в package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Формат
+        run: pnpm format:check
+
+      - name: Линтер
+        run: pnpm lint
+
+      - name: Типы
+        run: pnpm typecheck
+
+      - name: Сборка бота
+        run: pnpm bot:build
+
+      # Пустая база: миграции создают схему целиком, сверка с schema.ts — как pre-deploy на Railway.
+      - name: Миграции и сверка схемы
+        run: pnpm bot:migrate && pnpm bot:check-schema
+
+      - name: Тесты
+        run: pnpm test
