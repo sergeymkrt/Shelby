@@ -226,8 +226,11 @@ export interface RestoreResult {
 }
 
 /** Значение из SQLite для MySQL: BigInt (Discord ID) — строкой, без потери точности. */
-function toMysql(value: unknown): unknown {
-  return typeof value === "bigint" ? value.toString() : value;
+/** Значение из SQLite для MySQL: BigInt — строкой, DATETIME (ISO-строка UTC в снимке) — датой. */
+function toMysql(value: unknown, datetime = false): unknown {
+  if (typeof value === "bigint") return value.toString();
+  if (datetime && typeof value === "string") return new Date(value);
+  return value;
 }
 
 async function firstNonEmpty(connection: PoolConnection): Promise<string | null> {
@@ -279,6 +282,7 @@ export async function restore(pool: Pool, file: string, { replace = false } = {}
       for (const name of sourceColumns) {
         if (!table.columns.some((c) => c.name === name)) result.skippedColumns.push(`${table.name}.${name}`);
       }
+      const isDatetime = columns.map((name) => table.columns.find((c) => c.name === name)?.datetime === true);
       const insert = `INSERT INTO ${quoteMy(table.name)} (${columns.map(quoteMy).join(", ")}) VALUES ?`;
       let batch: unknown[][] = [];
       let count = 0;
@@ -286,7 +290,7 @@ export async function restore(pool: Pool, file: string, { replace = false } = {}
         .prepare(`SELECT ${columns.map(quoteLite).join(", ")} FROM ${quoteLite(table.name)}`)
         .raw()
         .iterate() as Iterable<unknown[]>) {
-        batch.push(row.map(toMysql));
+        batch.push(row.map((v, i) => toMysql(v, isDatetime[i])));
         if (batch.length >= BATCH) {
           await connection.query(insert, [batch]);
           count += batch.length;

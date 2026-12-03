@@ -14,9 +14,10 @@ import { Sheet, SheetContent, SheetTrigger } from "@shelby/ui/sheet";
 import { cn } from "@shelby/ui/utils";
 import { BellIcon, ChevronDownIcon, LifeBuoyIcon, LogOutIcon, MenuIcon, UserIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { setPreviewRole } from "@/lib/preview-actions";
+import { authClient } from "@/lib/auth-client";
+import { loginHref } from "@/lib/next-path";
 import type { ViewerProfile } from "@/lib/viewer";
 import { Sidebar } from "./sidebar";
 
@@ -34,16 +35,9 @@ const NAV = [
 const iconBtn =
   "relative inline-grid size-11 md:size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-160 hover:bg-accent hover:text-foreground [&_svg]:size-5";
 
-export function Header({
-  viewer,
-  profile,
-  preview,
-}: {
-  viewer: SiteViewer;
-  profile: ViewerProfile | null;
-  preview: boolean;
-}) {
+export function Header({ viewer, profile }: { viewer: SiteViewer; profile: ViewerProfile | null }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [, startTransition] = useTransition();
@@ -134,10 +128,13 @@ export function Header({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onSelect={() => {
-                    // Вход появится на этапе 2; локально «Выйти» возвращает к гостю.
-                    if (preview) startTransition(() => setPreviewRole("guest"));
-                  }}
+                  onSelect={() =>
+                    startTransition(async () => {
+                      await authClient.signOut();
+                      router.push("/");
+                      router.refresh();
+                    })
+                  }
                 >
                   <LogOutIcon strokeWidth={1.75} />
                   Выйти
@@ -147,7 +144,7 @@ export function Header({
           </>
         ) : (
           <Button asChild size="sm" variant="secondary" className="ml-1">
-            <Link href="/login">Войти</Link>
+            <Link href={loginHref(pathname)}>Войти</Link>
           </Button>
         )}
       </div>

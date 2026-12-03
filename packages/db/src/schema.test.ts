@@ -8,8 +8,24 @@ const tables: MySqlTable[] = (Object.values(schema) as unknown[]).filter((value)
 );
 
 describe("schema", () => {
-  it("31 таблица, как в старом боте", () => {
-    expect(tables.map((table) => getTableConfig(table).name).sort()).toEqual(
+  const names = tables.map((table) => getTableConfig(table).name).sort();
+  const isSite = (name: string) => /^(auth|ems)_/.test(name);
+
+  it("таблицы сайта: вход (auth_*) и EMS (ems_*)", () => {
+    expect(names.filter(isSite)).toEqual([
+      "auth_account",
+      "auth_session",
+      "auth_user",
+      "auth_verification",
+      "ems_member_roles",
+      "ems_members",
+      "ems_roles",
+      "ems_settings",
+    ]);
+  });
+
+  it("31 таблица бота семьи, как в старом боте", () => {
+    expect(names.filter((name) => !isSite(name))).toEqual(
       [
         "applications",
         "blacklist",

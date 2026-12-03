@@ -26,3 +26,4 @@ export * from "./repos/changerequests";
 export * from "./repos/applications";
 export * from "./snapshot-schema";
 export * from "./repos/contracts";
+export * from "./repos/ems";

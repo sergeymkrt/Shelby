@@ -1,0 +1,148 @@
+/**
+ * Бот EMS, этап 2: держит в базе кэш участников и ролей сервера EMS (ems_members, ems_member_roles, ems_roles).
+ * Сайт по этому кэшу решает, кто сотрудник: снятие роли в Discord закрывает доступ на следующем запросе.
+ *
+ * Как не потерять изменения: события Discord пишем сразу; при старте и каждые SYNC_MINUTES минут — полная
+ * сверка (участники и роли целиком), она чинит всё, что пропущено, пока бот лежал или база была недоступна.
+ * Ботов сервера в кэш не пишем. В Discord бот пока ничего не отправляет.
+ */
+import type { ConsoleLog } from "@shelby/core";
+import {
+  createDatabase,
+  type Database,
+  LATEST_MIGRATION,
+  markEmsMemberLeft,
+  markEmsRoleDeleted,
+  schemaRevision,
+  syncEmsMembers,
+  syncEmsRoles,
+  upsertEmsMember,
+  upsertEmsRole,
+} from "@shelby/db";
+import { Client, Events, GatewayIntentBits, type Guild, type GuildMember, Partials } from "discord.js";
+import type { EmsBotConfig } from "./config";
+import { isEveryone, memberSnapshot, roleSnapshot } from "./snapshot";
+
+export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
+  const database: Database = createDatabase(config.databaseUrl);
+  const db = database.db;
+  const client = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+    // Ушедший участник может не быть в кэше: событие всё равно нужно.
+    partials: [Partials.GuildMember, Partials.User],
+  });
+  let timer: NodeJS.Timeout | null = null;
+  let syncing = false;
+
+  const ours = (guildId: string) => guildId === config.serverId;
+  const guarded =
+    <A extends unknown[]>(what: string, fn: (...args: A) => Promise<void>) =>
+    (...args: A) => {
+      fn(...args).catch((error: unknown) => log.error(`${what}: ошибка (исправит следующая сверка)`, error));
+    };
+
+  async function fullSync(guild: Guild, reason: string) {
+    if (syncing) return;
+    syncing = true;
+    const started = performance.now();
+    try {
+      const roles = await guild.roles.fetch();
+      await syncEmsRoles(db, [...roles.values()].filter((r) => !isEveryone(r)).map(roleSnapshot));
+      const members = await guild.members.fetch();
+      const people = [...members.values()].filter((m) => !m.user.bot);
+      const { written, left } = await syncEmsMembers(db, people.map(memberSnapshot));
+      const sec = ((performance.now() - started) / 1000).toFixed(1);
+      log.info(`Сверка (${reason}): участников ${written}, ушли ${left}, ролей ${roles.size - 1}, ${sec} с`);
+    } finally {
+      syncing = false;
+    }
+  }
+
+  const writeMember = async (m: GuildMember) => {
+    if (!ours(m.guild.id) || m.user.bot) return;
+    const full = m.partial ? await m.fetch() : m;
+    await upsertEmsMember(db, memberSnapshot(full));
+  };
+
+  client.on(Events.GuildMemberAdd, guarded("Участник зашёл", writeMember));
+  client.on(
+    Events.GuildMemberUpdate,
+    guarded("Участник изменился", (_old, m: GuildMember) => writeMember(m)),
+  );
+  client.on(
+    Events.GuildMemberRemove,
+    guarded("Участник ушёл", async (m) => {
+      if (ours(m.guild.id)) await markEmsMemberLeft(db, m.id);
+    }),
+  );
+  // Имя пользователя и аватар аккаунта: событие пользователя, не участника.
+  client.on(
+    Events.UserUpdate,
+    guarded("Пользователь изменился", async (_old, user) => {
+      const member = client.guilds.cache.get(config.serverId)?.members.cache.get(user.id);
+      if (member) await writeMember(member);
+    }),
+  );
+  client.on(
+    Events.GuildRoleCreate,
+    guarded("Роль создана", async (r) => {
+      if (ours(r.guild.id)) await upsertEmsRole(db, roleSnapshot(r));
+    }),
+  );
+  client.on(
+    Events.GuildRoleUpdate,
+    guarded("Роль изменена", async (_old, r) => {
+      if (ours(r.guild.id)) await upsertEmsRole(db, roleSnapshot(r));
+    }),
+  );
+  client.on(
+    Events.GuildRoleDelete,
+    guarded("Роль удалена", async (r) => {
+      if (ours(r.guild.id)) await markEmsRoleDeleted(db, r.id);
+    }),
+  );
+
+  client.once(
+    Events.ClientReady,
+    guarded("Старт", async (c) => {
+      log.info(`Вошёл как ${c.user.tag}`);
+      const guild = c.guilds.cache.get(config.serverId);
+      if (!guild) {
+        log.error(
+          `Бота нет на сервере ${config.serverId}. Пригласи его ссылкой из Developer Portal → OAuth2 → URL Generator (scope bot).`,
+        );
+        return;
+      }
+      log.info(`Сервер EMS: ${guild.name}`);
+      await fullSync(guild, "старт");
+      timer = setInterval(
+        guarded("Сверка по расписанию", async () => {
+          const g = client.guilds.cache.get(config.serverId);
+          if (g) await fullSync(g, "по расписанию");
+        }),
+        config.syncMinutes * 60_000,
+      );
+    }),
+  );
+
+  return {
+    async start() {
+      await database.waitReady({
+        onRetry: (attempt, attempts) => log.warn(`База недоступна, попытка ${attempt}/${attempts}`),
+      });
+      const revision = await schemaRevision(db);
+      if (revision !== LATEST_MIGRATION) {
+        throw new Error(
+          `Схема базы ${revision ?? "без миграций"}, нужна ${LATEST_MIGRATION}. Примени миграции: pnpm bot:migrate:dev`,
+        );
+      }
+      log.info(`База: ${database.label}, схема ${revision}`);
+      await client.login(config.botToken);
+    },
+    async stop() {
+      if (timer) clearInterval(timer);
+      await client.destroy();
+      await database.close();
+    },
+  };
+}

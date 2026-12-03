@@ -20,9 +20,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function Page({ params }: Props) {
-  const page = findPage(toPath((await params).path));
+  const path = toPath((await params).path);
+  const page = findPage(path);
   if (!page) notFound();
   const { access } = await getViewer();
-  if (!canOpen(access, page.audience)) return <Denied page={page} signedIn={access.signedIn} />;
+  if (!canOpen(access, page.audience)) return <Denied page={page} signedIn={access.signedIn} path={path} />;
   return <StubPage page={page} />;
 }

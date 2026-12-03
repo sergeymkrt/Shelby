@@ -15,6 +15,13 @@
       "when": 1796327189662,
       "tag": "0001_drop_alembic_version",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796338154862,
+      "tag": "0002_site_auth_ems_members",
+      "breakpoints": true
     }
   ]
 }

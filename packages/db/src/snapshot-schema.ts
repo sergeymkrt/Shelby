@@ -12,6 +12,8 @@ export interface SnapshotColumn {
   /** Тип в SQLite: INTEGER (в т. ч. Discord ID), REAL или TEXT. */
   type: "INTEGER" | "REAL" | "TEXT";
   notNull: boolean;
+  /** DATETIME: в снимке — ISO-строка UTC, при восстановлении снова дата. */
+  datetime?: true;
 }
 
 export interface SnapshotTable {
@@ -27,9 +29,23 @@ export const SNAPSHOT_META_TABLE = "_backup";
 /** 1 — снимок старого бота (схема Alembic, alembic_version), 2 — снимок по schema.ts с таблицей _backup. */
 export const SNAPSHOT_FORMAT = 2;
 
+/**
+ * Таблицы schema.ts, которых нет в снимке: сессии и токены входа на сайт (их не храним в копиях,
+ * после восстановления люди входят заново) и кэш сервера EMS, который бот EMS заполняет сам.
+ */
+export const NOT_IN_SNAPSHOT: ReadonlySet<string> = new Set([
+  "auth_user",
+  "auth_session",
+  "auth_account",
+  "auth_verification",
+  "ems_members",
+  "ems_member_roles",
+  "ems_roles",
+]);
+
 function sqliteType(mysqlType: string): SnapshotColumn["type"] {
   const type = mysqlType.toLowerCase();
-  if (/int/.test(type)) return "INTEGER";
+  if (/int|boolean/.test(type)) return "INTEGER";
   if (/float|double|decimal|real/.test(type)) return "REAL";
   return "TEXT";
 }
@@ -39,6 +55,7 @@ function build(): SnapshotTable[] {
   for (const value of Object.values(schema) as unknown[]) {
     if (!is(value, MySqlTable)) continue;
     const config = getTableConfig(value);
+    if (NOT_IN_SNAPSHOT.has(config.name)) continue;
     const primaryKey = config.columns.filter((c) => c.primary).map((c) => c.name);
     for (const pk of config.primaryKeys) primaryKey.push(...pk.columns.map((c) => c.name));
     const auto = config.columns.find((c) => c.primary && "autoIncrement" in c && Boolean(c.autoIncrement));
@@ -48,6 +65,7 @@ function build(): SnapshotTable[] {
         name: c.name,
         type: sqliteType(c.getSQLType()),
         notNull: c.notNull || primaryKey.includes(c.name),
+        ...(/^datetime/i.test(c.getSQLType()) ? { datetime: true as const } : {}),
       })),
       primaryKey,
       autoincrement: auto !== undefined,

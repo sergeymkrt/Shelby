@@ -7,7 +7,8 @@
  *   проверить SQL → применяет pre-deploy (`pnpm bot:migrate`). `drizzle-kit push` не используем.
  * - Типы как у SQLAlchemy на MySQL: Integer → INT, Text → TEXT, String(n) → VARCHAR(n),
  *   Float → FLOAT, Discord ID → BIGINT (в TypeScript строка, см. columns.ts).
- * - Время — строки ISO по Москве (nowIso), флаги — INT 0/1, списки ID — JSON в TEXT.
+ * - Время — строки ISO по Москве (nowIso), флаги — INT 0/1, списки ID — JSON в TEXT. Это таблицы бота семьи;
+ *   в таблицах сайта и EMS (auth_*, ems_*) время — DATETIME(3) в UTC, флаги — BOOLEAN.
  * - Имена индексов, уникальных ключей и внешних ключей — как в базе. Безымянные ограничения
  *   SQLAlchemy MySQL называл сам: UNIQUE по колонке — именем колонки, внешний ключ — `<таблица>_ibfk_N`,
  *   а для колонки внешнего ключа без своего индекса создавал индекс с именем колонки. Такие имена помечены
@@ -17,6 +18,8 @@
  * они дописаны вручную, в миграции с новой таблицей их тоже нужно дописать (check-schema проверит).
  */
 import {
+  boolean,
+  datetime,
   float,
   foreignKey,
   index,
@@ -649,3 +652,164 @@ export const changeRequests = mysqlTable(
   },
   (t) => [index("idx_change_requests_user").on(t.userId, t.kind, t.status)],
 );
+
+// ---------------- Сайт: вход (Better Auth) ----------------
+// Таблицы Better Auth (apps/web/src/lib/auth.ts). Ключи полей — имена полей Better Auth, колонки — snake_case.
+// Время — DATETIME(3) в UTC (пул открыт с timezone 'Z'). В снимок бэкапа не входят: сессии и токены
+// не храним в копиях, после восстановления люди входят заново (snapshot-schema.ts, NOT_IN_SNAPSHOT).
+
+const authId = () => varchar("id", { length: 64 }).primaryKey();
+const utc = (name: string) => datetime(name, { mode: "date", fsp: 3 });
+
+/** Пользователь сайта. Входят только через Discord; email Discord не запрашиваем (scope identify). */
+export const authUser = mysqlTable(
+  "auth_user",
+  {
+    id: authId(),
+    /** Discord ID: по нему сайт находит человека в ems_members. */
+    discordId: discordId("discord_id").notNull(),
+    name: varchar("name", { length: 191 }).notNull(),
+    /** Заглушка `<discordId>@discord.invalid`: Better Auth требует email, настоящий не берём. */
+    email: varchar("email", { length: 191 }).notNull(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [unique("uq_auth_user_discord").on(t.discordId), unique("uq_auth_user_email").on(t.email)],
+);
+
+export const authSession = mysqlTable(
+  "auth_session",
+  {
+    id: authId(),
+    userId: varchar("user_id", { length: 64 }).notNull(),
+    token: varchar("token", { length: 191 }).notNull(),
+    expiresAt: utc("expires_at").notNull(),
+    ipAddress: varchar("ip_address", { length: 64 }),
+    userAgent: text("user_agent"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    unique("uq_auth_session_token").on(t.token),
+    index("idx_auth_session_user").on(t.userId),
+    foreignKey({ name: "fk_auth_session_user", columns: [t.userId], foreignColumns: [authUser.id] }).onDelete(
+      "cascade",
+    ),
+  ],
+);
+
+/** Привязка к Discord. Токены Discord сайту не нужны (кроме входа), Better Auth хранит их зашифрованными. */
+export const authAccount = mysqlTable(
+  "auth_account",
+  {
+    id: authId(),
+    userId: varchar("user_id", { length: 64 }).notNull(),
+    accountId: varchar("account_id", { length: 191 }).notNull(),
+    providerId: varchar("provider_id", { length: 64 }).notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: utc("access_token_expires_at"),
+    refreshTokenExpiresAt: utc("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    unique("uq_auth_account_provider").on(t.providerId, t.accountId),
+    index("idx_auth_account_user").on(t.userId),
+    foreignKey({ name: "fk_auth_account_user", columns: [t.userId], foreignColumns: [authUser.id] }).onDelete(
+      "cascade",
+    ),
+  ],
+);
+
+/** Временные значения Better Auth (state входа через Discord). */
+export const authVerification = mysqlTable(
+  "auth_verification",
+  {
+    id: authId(),
+    identifier: varchar("identifier", { length: 191 }).notNull(),
+    value: text("value").notNull(),
+    expiresAt: utc("expires_at").notNull(),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [index("idx_auth_verification_identifier").on(t.identifier)],
+);
+
+// ---------------- EMS ----------------
+// Таблицы EMS — с префиксом ems_. Время — DATETIME(3) в UTC.
+
+/**
+ * Участники Discord-сервера EMS: кэш, который ведёт бот EMS (apps/bot-ems) по событиям и полной сверке.
+ * Ушедших не удаляем: left_at. Поля имени — разбор ника `ОТДЕЛ | Имя Фамилия | Static` (parseEmsNick),
+ * nick_issues — несоответствия формату через запятую, пусто — ник по формату.
+ */
+export const emsMembers = mysqlTable(
+  "ems_members",
+  {
+    discordId: discordId("discord_id").primaryKey(),
+    username: varchar("username", { length: 64 }).notNull(),
+    globalName: varchar("global_name", { length: 64 }),
+    /** Ник на сервере EMS; null — не задан. */
+    serverNick: varchar("server_nick", { length: 64 }),
+    /** Аватар: серверный, если есть, иначе аккаунта; полный адрес CDN. */
+    avatarUrl: varchar("avatar_url", { length: 255 }),
+    nickPrefix: varchar("nick_prefix", { length: 64 }),
+    firstName: varchar("first_name", { length: 64 }),
+    lastName: varchar("last_name", { length: 64 }),
+    staticId: varchar("static_id", { length: 16 }),
+    nickIssues: varchar("nick_issues", { length: 128 }).notNull().default(""),
+    joinedAt: utc("joined_at"),
+    /** Ушёл с сервера; null — на сервере. */
+    leftAt: utc("left_at"),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [index("idx_ems_members_left").on(t.leftAt), index("idx_ems_members_static").on(t.staticId)],
+);
+
+/** Роли участника на сервере EMS (кэш бота). */
+export const emsMemberRoles = mysqlTable(
+  "ems_member_roles",
+  {
+    discordId: discordId("discord_id").notNull(),
+    roleId: discordId("role_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_ems_member_roles", columns: [t.discordId, t.roleId] }),
+    index("idx_ems_member_roles_role").on(t.roleId),
+    foreignKey({
+      name: "fk_ems_member_roles_member",
+      columns: [t.discordId],
+      foreignColumns: [emsMembers.discordId],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Роли сервера EMS (кэш бота): для выбора роли в настройках по названию. */
+export const emsRoles = mysqlTable("ems_roles", {
+  roleId: discordId("role_id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  color: int("color").notNull().default(0),
+  position: int("position").notNull().default(0),
+  /** Роль бота или интеграции: её нельзя выдать вручную. */
+  managed: boolean("managed").notNull().default(false),
+  /** Удалена на сервере. */
+  deletedAt: utc("deleted_at"),
+  updatedAt: utc("updated_at").notNull(),
+});
+
+/**
+ * Настройки EMS, которые меняют на сайте (ID ролей и каналов — не в переменных окружения, §Ж2).
+ * Значение — JSON. Ключи — EMS_SETTING в repos/ems.ts.
+ */
+export const emsSettings = mysqlTable("ems_settings", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: utc("updated_at").notNull(),
+  updatedBy: discordId("updated_by"),
+});

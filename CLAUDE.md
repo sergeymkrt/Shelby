@@ -7,7 +7,7 @@
 ## Структура
 
 - `apps/bot-shelby` — бот семьи на discord.js v14, на проде. Переписан со старого Python-бота (`medicine-bot`, архивирован) как полная замена: та же база, те же `custom_id`, команды, ключи настроек и переменные окружения.
-- `apps/web` — сайт (Next.js 16, App Router), сначала раздел EMS, потом семья. Каталог страниц — `src/lib/pages.ts`, оболочка — `src/components/shell/`. `apps/bot-ems` — бот отдельного Discord-сервера EMS, делается вместе с сайтом.
+- `apps/web` — сайт (Next.js 16, App Router), сначала раздел EMS, потом семья. Каталог страниц — `src/lib/pages.ts`, оболочка — `src/components/shell/`. `apps/bot-ems` — бот отдельного Discord-сервера EMS: кэш участников и ролей сервера в `ems_*`, из которого сайт решает, кто сотрудник. Вход на сайт — Better Auth через Discord (`apps/web/src/lib/auth.ts`), кто открыл страницу — `getViewer()` (`src/lib/viewer.ts`); сайт берёт из `@shelby/db` вход `@shelby/db/site` (без миграций).
 - `packages/db` — схема Drizzle, её миграции (`packages/db/drizzle/`) и клиент MySQL.
 - `packages/core` — общая логика и схемы zod, без Discord (её использует и сайт).
 - `packages/discord` — общий код для Discord: эмбеды, права, каналы.
@@ -42,7 +42,8 @@ pnpm --filter @shelby/db db:generate --name <имя>   # миграция из �
 pnpm bot:migrate:dev                    # применить миграции к базе из DATABASE_URL (packages/db/.env)
 pnpm bot:check-schema:dev               # сверить схему Drizzle с базой из DATABASE_URL (только чтение)
 pnpm bot:restore:dev <latest|backups/….db.gz|файл> [--replace]   # восстановить базу из снимка бэкапа
-pnpm web:dev                     # сайт на http://localhost:3000, роли — переключателем «Просмотр»
+pnpm web:dev                     # сайт на http://localhost:3000, читает apps/web/.env (без него — только гость)
+pnpm ems:dev                     # бот EMS с перезапуском, читает apps/bot-ems/.env
 pnpm web:build && pnpm web:start # сборка и запуск сайта как на Railway
 TEST_DATABASE_URL=mysql://root:shelby@localhost:3306/shelby pnpm test   # + тесты на MySQL (очищают базу! бэкап — в <база>_backup_test)
 ```

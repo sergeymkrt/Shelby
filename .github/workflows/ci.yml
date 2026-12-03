@@ -60,6 +60,9 @@ jobs:
       - name: Сборка бота
         run: pnpm bot:build
 
+      - name: Сборка бота EMS
+        run: pnpm ems:build
+
       - name: Сборка сайта
         run: pnpm web:build
 

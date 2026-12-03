@@ -1,7 +1,6 @@
 import type * as React from "react";
 import { getViewer } from "@/lib/viewer";
 import { Header } from "./header";
-import { PreviewSwitch } from "./preview-switch";
 import { Sidebar } from "./sidebar";
 
 /**
@@ -9,7 +8,7 @@ import { Sidebar } from "./sidebar";
  * Плотность «кабинета». На телефоне панель уезжает в меню Header.
  */
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const { access, profile, preview } = await getViewer();
+  const { access, profile } = await getViewer();
   return (
     <div className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[264px_minmax(0,1fr)]">
       <a
@@ -18,7 +17,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         Перейти к содержимому
       </a>
-      <Header viewer={access} profile={profile} preview={preview !== null} />
+      <Header viewer={access} profile={profile} />
       <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 py-4 md:flex">
         <Sidebar viewer={access} />
       </aside>
@@ -28,7 +27,6 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
-      {preview ? <PreviewSwitch role={preview} /> : null}
     </div>
   );
 }

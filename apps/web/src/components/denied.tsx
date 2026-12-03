@@ -4,6 +4,7 @@ import { EmptyState } from "@shelby/ui/empty-state";
 import { LockIcon } from "lucide-react";
 import Link from "next/link";
 import { PageHead } from "@/components/shell/page-head";
+import { loginHref } from "@/lib/next-path";
 import type { SitePage } from "@/lib/pages";
 
 const WHO: Record<Exclude<SiteAudience, "public">, string> = {
@@ -15,7 +16,7 @@ const WHO: Record<Exclude<SiteAudience, "public">, string> = {
 };
 
 /** «Нет доступа»: гостю — войти, вошедшему — кому открыт раздел. Название раздела не раскрываем. */
-export function Denied({ page, signedIn }: { page: SitePage; signedIn: boolean }) {
+export function Denied({ page, signedIn, path }: { page: SitePage; signedIn: boolean; path: string }) {
   const who = page.audience === "public" ? "" : WHO[page.audience];
   return (
     <>
@@ -31,7 +32,7 @@ export function Denied({ page, signedIn }: { page: SitePage; signedIn: boolean }
             </Button>
           ) : (
             <Button asChild>
-              <Link href="/login">Войти через Discord</Link>
+              <Link href={loginHref(path)}>Войти через Discord</Link>
             </Button>
           )
         }

@@ -17,6 +17,21 @@ import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   applyMigrations,
+  countEmsMembers,
+  deleteEmsSetting,
+  EMS_SETTING,
+  type EmsMemberSnapshot,
+  getEmsMember,
+  getEmsSetting,
+  listEmsNickIssues,
+  listEmsRoles,
+  markEmsMemberLeft,
+  markEmsRoleDeleted,
+  setEmsSetting,
+  syncEmsMembers,
+  syncEmsRoles,
+  upsertEmsMember,
+  upsertEmsRole,
   SERVICE_TABLES,
   activeBookings,
   activeWarningCount,
@@ -413,5 +428,112 @@ describe.skipIf(!url)("репозитории на MySQL", () => {
     expect(await database.serverLabel()).toMatch(/^MySQL 8\.4/);
     const [row] = await database.db.execute(sql`select 1 as x`);
     expect(Number((row as unknown as { x: unknown }[])[0]!.x)).toBe(1);
+  });
+});
+
+// Кэш сервера EMS и настройки EMS. В том же файле, что и остальные: тесты на одной базе идут по очереди.
+describe.skipIf(!url)("EMS на MySQL", () => {
+  let database: Database;
+  const db = () => database.db;
+  const T0 = new Date("2026-12-04T10:00:00.000Z");
+  const T1 = new Date("2026-12-04T11:00:00.000Z");
+  const member = (over: Partial<EmsMemberSnapshot> = {}): EmsMemberSnapshot => ({
+    discordId: BIG,
+    username: "tommy",
+    globalName: "Tommy",
+    serverNick: "PM | Томас Шелби | 104233",
+    avatarUrl: null,
+    joinedAt: T0,
+    roleIds: ["111", "222"],
+    ...over,
+  });
+
+  beforeAll(async () => {
+    database = createDatabase(url!);
+    await database.waitReady({ attempts: 3 });
+    await applyMigrations(database, { log: { info: () => {} } });
+  });
+  afterAll(async () => {
+    await database?.close();
+  });
+  beforeEach(async () => {
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
+    for (const t of ["ems_member_roles", "ems_members", "ems_roles", "ems_settings"]) {
+      await database.pool.query(`TRUNCATE TABLE \`${t}\``);
+    }
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 1");
+  });
+
+  it("участник: ник разобран, роли записаны, время в UTC", async () => {
+    await upsertEmsMember(db(), member(), T1);
+    const m = await getEmsMember(db(), BIG);
+    expect(m).toMatchObject({
+      discordId: BIG,
+      nickPrefix: "PM",
+      firstName: "Томас",
+      lastName: "Шелби",
+      staticId: "104233",
+      nickIssues: "",
+      leftAt: null,
+    });
+    expect(m!.roleIds.sort()).toEqual(["111", "222"]);
+    expect(m!.joinedAt?.toISOString()).toBe(T0.toISOString());
+    expect(m!.updatedAt.toISOString()).toBe(T1.toISOString());
+  });
+
+  it("смена ника и ролей заменяет их целиком; уход снимает роли", async () => {
+    await upsertEmsMember(db(), member(), T0);
+    await upsertEmsMember(db(), member({ serverNick: "tommy", roleIds: ["333"] }), T1);
+    let m = await getEmsMember(db(), BIG);
+    expect(m).toMatchObject({ firstName: "tommy", nickIssues: "no-prefix,no-static,no-surname" });
+    expect(m!.roleIds).toEqual(["333"]);
+    expect(await listEmsNickIssues(db())).toHaveLength(1);
+
+    await markEmsMemberLeft(db(), BIG, T1);
+    m = await getEmsMember(db(), BIG);
+    expect(m!.leftAt?.toISOString()).toBe(T1.toISOString());
+    expect(m!.roleIds).toEqual([]);
+    expect(await listEmsNickIssues(db())).toHaveLength(0);
+
+    // Вернулся — снова на сервере.
+    await upsertEmsMember(db(), member(), T1);
+    expect((await getEmsMember(db(), BIG))!.leftAt).toBeNull();
+  });
+
+  it("полная сверка помечает ушедших", async () => {
+    await syncEmsMembers(db(), [member(), member({ discordId: BIG2, roleIds: [] })], T0);
+    expect(await countEmsMembers(db())).toBe(2);
+    const result = await syncEmsMembers(db(), [member({ roleIds: ["111"] })], T1);
+    expect(result).toEqual({ written: 1, left: 1 });
+    expect(await countEmsMembers(db())).toBe(1);
+    expect((await getEmsMember(db(), BIG2))!.leftAt?.toISOString()).toBe(T1.toISOString());
+    expect((await getEmsMember(db(), BIG))!.roleIds).toEqual(["111"]);
+  });
+
+  it("роли сервера: сверка помечает удалённые", async () => {
+    await syncEmsRoles(
+      db(),
+      [
+        { roleId: "111", name: "EMS", color: 0xd32f25, position: 5, managed: false },
+        { roleId: "222", name: "PM", color: 0, position: 3, managed: false },
+      ],
+      T0,
+    );
+    await syncEmsRoles(db(), [{ roleId: "111", name: "EMS", color: 0, position: 5, managed: false }], T1);
+    expect((await listEmsRoles(db())).map((r) => r.name)).toEqual(["EMS"]);
+    await upsertEmsRole(db(), { roleId: "222", name: "PM", color: 0, position: 9, managed: false }, T1);
+    expect((await listEmsRoles(db())).map((r) => r.name)).toEqual(["PM", "EMS"]);
+    await markEmsRoleDeleted(db(), "222", T1);
+    expect((await listEmsRoles(db())).map((r) => r.name)).toEqual(["EMS"]);
+  });
+
+  it("настройки EMS: ID роли строкой", async () => {
+    expect(await getEmsSetting(db(), EMS_SETTING.employeeRoleId)).toBeNull();
+    await setEmsSetting(db(), EMS_SETTING.employeeRoleId, BIG, BIG2, T0);
+    expect(await getEmsSetting<string>(db(), EMS_SETTING.employeeRoleId)).toBe(BIG);
+    await setEmsSetting(db(), EMS_SETTING.employeeRoleId, "111", BIG2, T1);
+    expect(await getEmsSetting<string>(db(), EMS_SETTING.employeeRoleId)).toBe("111");
+    await deleteEmsSetting(db(), EMS_SETTING.employeeRoleId);
+    expect(await getEmsSetting(db(), EMS_SETTING.employeeRoleId)).toBeNull();
   });
 });

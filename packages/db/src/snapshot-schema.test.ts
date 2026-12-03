@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { SNAPSHOT_TABLES, snapshotDdl } from "./snapshot-schema";
+import { NOT_IN_SNAPSHOT, SNAPSHOT_TABLES, snapshotDdl } from "./snapshot-schema";
 
 const table = (name: string) => SNAPSHOT_TABLES.find((t) => t.name === name)!;
 
 describe("схема снимка бэкапа из schema.ts", () => {
-  it("все 31 таблица, родители раньше дочерних", () => {
+  it("31 таблица бота семьи и ems_settings, родители раньше дочерних", () => {
     const names = SNAPSHOT_TABLES.map((t) => t.name);
-    expect(names).toHaveLength(31);
+    expect(names).toHaveLength(32);
+    expect(names).toContain("ems_settings");
     const before = (a: string, b: string) => expect(names.indexOf(a)).toBeLessThan(names.indexOf(b));
     before("contract_categories", "contract_options");
     before("contract_options", "contract_reports");
@@ -35,5 +36,19 @@ describe("схема снимка бэкапа из schema.ts", () => {
     expect(snapshotDdl(table("logs"))).toMatch(
       /^CREATE TABLE "logs" \(\n {2}"id" INTEGER PRIMARY KEY AUTOINCREMENT,/,
     );
+  });
+
+  it("без входа на сайт и кэша сервера EMS", () => {
+    const names = new Set(SNAPSHOT_TABLES.map((t) => t.name));
+    for (const name of NOT_IN_SNAPSHOT) expect(names.has(name), name).toBe(false);
+  });
+
+  it("DATETIME помечен: при восстановлении ISO-строка снова становится датой", () => {
+    expect(table("ems_settings").columns).toContainEqual({
+      name: "updated_at",
+      type: "TEXT",
+      notNull: true,
+      datetime: true,
+    });
   });
 });

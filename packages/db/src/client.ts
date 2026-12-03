@@ -35,6 +35,8 @@ export function createDatabase(databaseUrl: string): Database {
     // BIGINT (Discord ID) приходит строкой без потери точности.
     supportBigNumbers: true,
     bigNumberStrings: true,
+    // DATETIME в таблицах сайта и EMS — UTC. Старые таблицы бота семьи хранят время строками и это не трогает.
+    timezone: "Z",
     connectionLimit: 10,
     // Аналог pool_pre_ping/pool_recycle: MySQL закрывает простаивающие соединения (wait_timeout),
     // поэтому простаивающие соединения закрываем сами раньше, а живые держим keep-alive.

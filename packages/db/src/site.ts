@@ -1,0 +1,5 @@
+// Вход для сайта (@shelby/db/site): схема, клиент и репозитории сайта и EMS.
+// Без миграций: они читают папку drizzle/ с диска, а бандлер Next её не тащит. Миграции применяет pre-deploy.
+export * from "./schema";
+export { createDatabase, type Database, type Db } from "./client";
+export * from "./repos/ems";

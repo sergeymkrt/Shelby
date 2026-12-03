@@ -17,7 +17,7 @@
 | База | **MySQL 8.4** на Railway, ORM **Drizzle**, схема меняется только миграциями Drizzle. Одна база: таблицы EMS с префиксом `ems_` |
 | Вход на сайт | Discord (Auth.js или Better Auth), доступ по ролям на Discord-серверах |
 | Формы | react-hook-form + zod (одни схемы для сайта и ботов) |
-| Хостинг | **Railway**: сервисы bot-shelby, MySQL, Bucket; позже web и bot-ems |
+| Хостинг | **Railway**: сервисы bot-shelby, MySQL, Bucket; web и bot-ems — в самом конце, по решению Сергея |
 | Проверки | GitHub Actions (`.github/workflows/ci.yml`): формат, линтер, типы, сборка, миграции на пустой MySQL, тесты |
 | Дизайн | Дизайн-система Shelby: `design/design-system/project/` (README, tokens.json, превью компонентов), токены названы как в shadcn |
 
