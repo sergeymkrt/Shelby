@@ -1,0 +1,215 @@
+/*
+ * Shelby: Tailwind v4 + токены дизайн-системы (README «Перенос в shadcn»).
+ * Значения — в tokens.css (генерируется из tokens.json). Здесь только связь с Tailwind и базовые стили.
+ * Палитра Tailwind по умолчанию отключена: в коде доступны только наши цвета.
+ */
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Классы из компонентов @shelby/ui попадают в сборку приложения. */
+@source "../";
+
+/* Шрифты подключает приложение (next/font) и кладёт в --font-*-src; без них — системные. */
+:root {
+  --font-display:
+    var(--font-geologica-src, Geologica), var(--font-golos-src, "Golos Text"), system-ui, sans-serif;
+  --font-text: var(--font-golos-src, "Golos Text"), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-src, "JetBrains Mono"), ui-monospace, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --header-h: 56px;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --shadow-*: initial;
+  --radius-*: initial;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-ems: var(--ems);
+  --color-ems-foreground: var(--ems-foreground);
+  --color-ems-surface: var(--ems-surface);
+  --color-success: var(--success);
+  --color-info: var(--info);
+  --color-glass: var(--glass);
+  --color-glow: var(--glow);
+  --color-ems-glow: var(--ems-glow);
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-850: var(--ink-850);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+  --color-ink-500: var(--ink-500);
+  --color-bone-50: var(--bone-50);
+  --color-bone-300: var(--bone-300);
+  --color-bone-400: var(--bone-400);
+  --color-amber-300: var(--amber-300);
+  --color-amber-400: var(--amber-400);
+  --color-amber-600: var(--amber-600);
+  --color-amber-950: var(--amber-950);
+  --color-siren-300: var(--siren-300);
+  --color-siren-500: var(--siren-500);
+  --color-oxblood-900: var(--oxblood-900);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-text);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-full: var(--radius-full);
+
+  --shadow-pop: var(--shadow-pop);
+  --shadow-glow-amber: var(--glow-amber);
+
+  --ease-shelby: var(--ease);
+  --animate-rise: sh-rise 240ms var(--ease);
+  --animate-breathe: sh-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes sh-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sh-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes sh-slide-l {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sh-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  html {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-text);
+    -webkit-font-smoothing: antialiased;
+    scroll-padding-top: calc(var(--header-h) + 16px);
+  }
+  body {
+    min-height: 100dvh;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  /* Плёночное зерно поверх фона (README «Твид»). */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--amber-600);
+    color: var(--bone-50);
+  }
+}
+
+@layer components {
+  /* Заголовки Geologica с заточенными углами (ось SHRP). */
+  .font-display {
+    font-variation-settings: "SHRP" 100;
+  }
+  /* Данные и надзаголовки — моно с табличными цифрами. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+  .overline {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  /* Срез лезвием: верхний правый угол. */
+  .cut-tr {
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--cut, var(--cut-lg))) 0,
+      100% var(--cut, var(--cut-lg)),
+      100% 100%,
+      0 100%
+    );
+  }
+  /* Твид: саржа, как ткань кепки. */
+  .twill {
+    background-color: var(--muted);
+    background-image:
+      repeating-linear-gradient(45deg, rgba(242, 237, 230, var(--twill-opacity)) 0 1px, transparent 1px 7px),
+      repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 7px);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-700) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: color, background-color, border-color !important;
+  }
+}

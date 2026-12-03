@@ -1,0 +1,156 @@
+"use client";
+
+import type { SiteViewer } from "@shelby/core/site";
+import { Avatar } from "@shelby/ui/avatar";
+import { Button } from "@shelby/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@shelby/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetTrigger } from "@shelby/ui/sheet";
+import { cn } from "@shelby/ui/utils";
+import { BellIcon, ChevronDownIcon, LifeBuoyIcon, LogOutIcon, MenuIcon, UserIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { setPreviewRole } from "@/lib/preview-actions";
+import type { ViewerProfile } from "@/lib/viewer";
+import { Sidebar } from "./sidebar";
+
+/** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
+const NAV = [
+  {
+    href: "/",
+    label: "Главная",
+    match: (p: string) => !/^\/(ems|famq)(\/|$)/.test(p) && !p.startsWith("/admin"),
+  },
+  { href: "/ems", label: "EMS", match: (p: string) => /^\/ems(\/|$)/.test(p) },
+  { href: "/famq", label: "FAMQ", match: (p: string) => /^\/famq(\/|$)/.test(p) },
+];
+
+const iconBtn =
+  "relative inline-grid size-11 md:size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-160 hover:bg-accent hover:text-foreground [&_svg]:size-5";
+
+export function Header({
+  viewer,
+  profile,
+  preview,
+}: {
+  viewer: SiteViewer;
+  profile: ViewerProfile | null;
+  preview: boolean;
+}) {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const navLinks = (onNavigate?: () => void, mobile = false) =>
+    NAV.map((n) => (
+      <Link
+        key={n.href}
+        href={n.href}
+        onClick={onNavigate}
+        aria-current={n.match(pathname) ? "page" : undefined}
+        className={cn(
+          "inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground no-underline transition-colors duration-160 hover:bg-accent hover:text-foreground",
+          "aria-[current=page]:bg-secondary aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--primary)]",
+          mobile && "h-11 flex-1 justify-center",
+        )}
+      >
+        {n.label}
+      </Link>
+    ));
+
+  return (
+    <header
+      className={cn(
+        "sticky top-0 z-40 col-span-full flex h-14 items-center gap-3 border-b bg-ink-900 pr-2 pl-3 md:gap-6 md:pr-4 md:pl-5",
+        scrolled && "bg-glass backdrop-blur-[16px]",
+      )}
+    >
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetTrigger className={cn(iconBtn, "-ml-1 md:hidden")} aria-label="Открыть меню">
+          <MenuIcon strokeWidth={1.75} />
+        </SheetTrigger>
+        <SheetContent side="left" title="Меню">
+          <div className="flex gap-1 border-b p-3">{navLinks(() => setMenuOpen(false), true)}</div>
+          <div className="scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
+            <Sidebar viewer={viewer} onNavigate={() => setMenuOpen(false)} />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Link
+        href="/"
+        className="font-display text-xl font-extrabold tracking-[-0.04em] text-foreground no-underline"
+        aria-label="Shelby — на главную"
+      >
+        Shelby<span className="text-primary">.</span>
+      </Link>
+
+      <nav aria-label="Основное" className="mr-auto hidden gap-0.5 md:flex">
+        {navLinks()}
+      </nav>
+
+      <div className="ml-auto flex items-center gap-1">
+        <Link
+          href="/help"
+          className={cn(iconBtn, "hidden md:inline-grid")}
+          aria-label="Помощь"
+          title="Помощь"
+        >
+          <LifeBuoyIcon strokeWidth={1.75} />
+        </Link>
+
+        {viewer.signedIn && profile ? (
+          <>
+            <Link href="/notifications" className={iconBtn} aria-label="Уведомления" title="Уведомления">
+              <BellIcon strokeWidth={1.75} />
+            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent py-0 pr-2 pl-1 text-sm font-medium text-foreground hover:bg-accent max-md:pr-1">
+                <Avatar src={profile.avatarUrl} initials={profile.initials} />
+                <span className="max-w-[220px] truncate max-md:hidden">{profile.nick}</span>
+                <ChevronDownIcon className="size-4 text-muted-foreground max-md:hidden" strokeWidth={1.75} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <div className="px-3 pt-2 pb-1 text-xs text-muted-foreground md:hidden">{profile.nick}</div>
+                <DropdownMenuItem asChild>
+                  <Link href="/profile">
+                    <UserIcon strokeWidth={1.75} />
+                    Профиль
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    // Вход появится на этапе 2; локально «Выйти» возвращает к гостю.
+                    if (preview) startTransition(() => setPreviewRole("guest"));
+                  }}
+                >
+                  <LogOutIcon strokeWidth={1.75} />
+                  Выйти
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        ) : (
+          <Button asChild size="sm" variant="secondary" className="ml-1">
+            <Link href="/login">Войти</Link>
+          </Button>
+        )}
+      </div>
+    </header>
+  );
+}

@@ -7,13 +7,14 @@
 ## Структура
 
 - `apps/bot-shelby` — бот семьи на discord.js v14, на проде. Переписан со старого Python-бота (`medicine-bot`, архивирован) как полная замена: та же база, те же `custom_id`, команды, ключи настроек и переменные окружения.
-- `apps/web` — сайт (Next.js), следующий: сначала раздел EMS, потом семья. `apps/bot-ems` — бот отдельного Discord-сервера EMS, делается вместе с сайтом.
+- `apps/web` — сайт (Next.js 16, App Router), сначала раздел EMS, потом семья. Каталог страниц — `src/lib/pages.ts`, оболочка — `src/components/shell/`. `apps/bot-ems` — бот отдельного Discord-сервера EMS, делается вместе с сайтом.
 - `packages/db` — схема Drizzle, её миграции (`packages/db/drizzle/`) и клиент MySQL.
 - `packages/core` — общая логика и схемы zod, без Discord (её использует и сайт).
 - `packages/discord` — общий код для Discord: эмбеды, права, каналы.
+- `packages/ui` — компоненты сайта на shadcn/ui и Tailwind v4; `src/styles/tokens.css` генерируется из `design/design-system/project/tokens.json` (`pnpm --filter @shelby/ui tokens`), руками не править.
 - `packages/config` — общие tsconfig, ESLint (flat config), Prettier.
 - `design/` — дизайн-система Shelby (`design/design-system/project/`: README, tokens.json) и макеты.
-- `.github/workflows/ci.yml` — CI на каждый push в main и PR: формат, линтер, типы, сборка бота, миграции на пустой MySQL со сверкой схемы, все тесты (с MySQL).
+- `.github/workflows/ci.yml` — CI на каждый push в main и PR: формат, линтер, типы, сборка бота и сайта, миграции на пустой MySQL со сверкой схемы, все тесты (с MySQL).
 
 Бот устроен так (`apps/bot-shelby/src`):
 
@@ -41,6 +42,8 @@ pnpm --filter @shelby/db db:generate --name <имя>   # миграция из �
 pnpm bot:migrate:dev                    # применить миграции к базе из DATABASE_URL (packages/db/.env)
 pnpm bot:check-schema:dev               # сверить схему Drizzle с базой из DATABASE_URL (только чтение)
 pnpm bot:restore:dev <latest|backups/….db.gz|файл> [--replace]   # восстановить базу из снимка бэкапа
+pnpm web:dev                     # сайт на http://localhost:3000, роли — переключателем «Просмотр»
+pnpm web:build && pnpm web:start # сборка и запуск сайта как на Railway
 TEST_DATABASE_URL=mysql://root:shelby@localhost:3306/shelby pnpm test   # + тесты на MySQL (очищают базу! бэкап — в <база>_backup_test)
 ```
 

@@ -1,0 +1,40 @@
+{
+  "name": "@shelby/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./globals.css": "./src/styles/globals.css",
+    "./utils": "./src/lib/utils.ts",
+    "./*": "./src/components/*.tsx"
+  },
+  "scripts": {
+    "tokens": "tsx scripts/tokens.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "~1.86.0",
+    "radix-ui": "^1.8.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@shelby/config": "workspace:*",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.15.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

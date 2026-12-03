@@ -1,0 +1,227 @@
+import { canOpen, type SiteViewer } from "@shelby/core/site";
+import {
+  AwardIcon,
+  BadgeCheckIcon,
+  BellIcon,
+  BookOpenIcon,
+  BookTextIcon,
+  BotIcon,
+  ChartColumnIcon,
+  ClockIcon,
+  GraduationCapIcon,
+  LandmarkIcon,
+  ListChecksIcon,
+  StethoscopeIcon,
+  UserCogIcon,
+  Building2Icon,
+  CalendarDaysIcon,
+  CalendarOffIcon,
+  ClipboardCheckIcon,
+  FilePenLineIcon,
+  FilesIcon,
+  FolderOpenIcon,
+  HandCoinsIcon,
+  HistoryIcon,
+  HouseIcon,
+  InfoIcon,
+  LayoutDashboardIcon,
+  LifeBuoyIcon,
+  type LucideIcon,
+  MessagesSquareIcon,
+  PartyPopperIcon,
+  ReceiptIcon,
+  RulerIcon,
+  ScaleIcon,
+  ScrollTextIcon,
+  ShieldHalfIcon,
+  ShieldIcon,
+  SirenIcon,
+  TrendingUpIcon,
+  UserIcon,
+  UsersIcon,
+  WrenchIcon,
+} from "lucide-react";
+import { navLabel, pageByPath, type SiteSection } from "@/lib/pages";
+
+/** Пункт левой панели. Название и доступ берутся из каталога страниц. Иконку пункта внутри группы
+ * панель не рисует, она нужна, когда пункт закреплён. */
+export interface NavItem {
+  href: string;
+  label: string;
+  icon?: LucideIcon;
+}
+
+export interface NavGroup {
+  label: string;
+  icon: LucideIcon;
+  items: NavItem[];
+}
+
+export interface NavSection {
+  /** Надпись над разделом; у первого раздела может не быть. */
+  label?: string;
+  items: (NavItem | NavGroup)[];
+}
+
+export interface NavTree {
+  /** Контекст панели: «Shelby», «EMS», «Кабинет EMS», «FAMQ», «Администрирование». */
+  context: string;
+  sections: NavSection[];
+}
+
+export const isGroup = (x: NavItem | NavGroup): x is NavGroup => "items" in x;
+
+type Spec = [path: string, icon?: LucideIcon];
+
+/** Пункты, которые человек не может открыть, не показываем (§1.2); группы без пунктов — тоже. */
+function build(
+  viewer: SiteViewer,
+  context: string,
+  sections: { label?: string; items: (Spec | { group: string; icon: LucideIcon; items: Spec[] })[] }[],
+): NavTree {
+  const item = ([path, icon]: Spec): NavItem | null => {
+    const p = pageByPath(path);
+    return canOpen(viewer, p.audience) ? { href: path, label: navLabel(p), icon } : null;
+  };
+  return {
+    context,
+    sections: sections
+      .map((s) => ({
+        label: s.label,
+        items: s.items
+          .map((x): NavItem | NavGroup | null => {
+            if (Array.isArray(x)) return item(x);
+            const items = x.items.map(item).filter((i): i is NavItem => i !== null);
+            return items.length ? { label: x.group, icon: x.icon, items } : null;
+          })
+          .filter((x): x is NavItem | NavGroup => x !== null),
+      }))
+      .filter((s) => s.items.length > 0),
+  };
+}
+
+const EMS_PUBLIC: Spec[] = [
+  ["/ems/info", InfoIcon],
+  ["/ems/forms", FilePenLineIcon],
+  ["/ems/charter", BookTextIcon],
+  ["/ems/documents", FolderOpenIcon],
+  ["/ems/prices", ReceiptIcon],
+  ["/ems/licenses", BadgeCheckIcon],
+  ["/ems/leadership", UsersIcon],
+];
+
+const DEPTS = ["pm", "in", "di", "psid", "had"] as const;
+
+export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
+  switch (section) {
+    case "general":
+      return build(viewer, "Shelby", [
+        {
+          items: [
+            ["/", HouseIcon],
+            ["/calendar", CalendarDaysIcon],
+            ["/notifications", BellIcon],
+            ["/profile", UserIcon],
+            ["/help", LifeBuoyIcon],
+          ],
+        },
+        {
+          label: "Разделы",
+          items: [
+            ["/ems/info", SirenIcon],
+            ["/famq", ShieldIcon],
+          ],
+        },
+        { label: "Администрирование", items: [["/admin", LayoutDashboardIcon]] },
+      ]);
+
+    case "ems":
+      if (!canOpen(viewer, "ems")) return build(viewer, "EMS", [{ items: EMS_PUBLIC }]);
+      return build(viewer, "Кабинет EMS", [
+        {
+          items: [
+            ["/ems/home", HouseIcon],
+            ["/ems/tools", WrenchIcon],
+            ["/ems/kb", BookOpenIcon],
+            ["/ems/honor", AwardIcon],
+          ],
+        },
+        {
+          label: "Моё",
+          items: [
+            ["/ems/me/applications", FilesIcon],
+            ["/ems/me/rank", TrendingUpIcon],
+            ["/ems/me/discipline", ScaleIcon],
+            ["/ems/me/absences", CalendarOffIcon],
+          ],
+        },
+        {
+          label: "Разделы",
+          items: [
+            {
+              group: "Служебное",
+              icon: ShieldHalfIcon,
+              items: [
+                ["/ems/work/reports", ClipboardCheckIcon],
+                ["/ems/work/instructor", GraduationCapIcon],
+                ["/ems/work/highstaff", ShieldHalfIcon],
+                ["/ems/work/personnel", UserCogIcon],
+                ["/ems/work/control", ListChecksIcon],
+                ["/ems/work/duty", ClockIcon],
+                ["/ems/work/therapist", StethoscopeIcon],
+                ["/ems/work/ratings", ChartColumnIcon],
+                ["/ems/work/management", LandmarkIcon],
+              ],
+            },
+            {
+              group: "Отделы",
+              icon: Building2Icon,
+              items: DEPTS.map((d): Spec => [`/ems/${d}`, Building2Icon]),
+            },
+            { group: "Информация EMS", icon: InfoIcon, items: EMS_PUBLIC },
+          ],
+        },
+      ]);
+
+    case "famq":
+      return build(viewer, "FAMQ", [
+        { items: [["/famq", ShieldIcon]] },
+        {
+          label: "Семья",
+          items: [
+            ["/famq/home", HouseIcon],
+            ["/famq/contracts", ScrollTextIcon],
+            ["/famq/payouts", HandCoinsIcon],
+            ["/famq/events", PartyPopperIcon],
+            ["/famq/members", UsersIcon],
+            ["/famq/bot", BotIcon],
+          ],
+        },
+      ]);
+
+    case "admin":
+      return build(viewer, "Администрирование", [
+        {
+          items: [
+            ["/admin", LayoutDashboardIcon],
+            ["/admin/roles", UsersIcon],
+            ["/admin/forms", MessagesSquareIcon],
+            ["/admin/norms", RulerIcon],
+            ["/admin/discord", ClipboardCheckIcon],
+            ["/admin/audit", HistoryIcon],
+          ],
+        },
+      ]);
+  }
+}
+
+/** Все пункты дерева подряд: для закреплённого и поиска активного. */
+export function flatItems(tree: NavTree): NavItem[] {
+  return tree.sections.flatMap((s) => s.items.flatMap((x) => (isGroup(x) ? x.items : [x])));
+}
+
+/** Пункт активен на своей странице и на вложенных (реестр — и на проверке отчёта). */
+export function isActive(href: string, pathname: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(href + "/");
+}

@@ -1,0 +1,527 @@
+import type { SiteAudience } from "@shelby/core/site";
+
+/**
+ * Каталог страниц сайта: адрес, код ТЗ (§1.1), название, кому открыта, на каком этапе появится.
+ * Буквы ТЗ — не адреса; адреса согласованы 2026-12-04. Из каталога строятся заглушки, левая панель,
+ * хлебные крошки и проверка доступа. Готовая страница получает свой page.tsx, запись в каталоге остаётся.
+ */
+export type SiteSection = "general" | "ems" | "famq" | "admin";
+
+export interface SitePage {
+  /** Адрес. `[id]` — один сегмент с любым значением. */
+  path: string;
+  /** Код из ТЗ: «Б1», «Д4». */
+  code: string;
+  title: string;
+  /** Короткое название для левой панели, если отличается. */
+  nav?: string;
+  /** Что здесь будет — строка под заголовком заглушки. */
+  lead: string;
+  audience: SiteAudience;
+  section: SiteSection;
+  /** Этап плана docs/site-plan.md, на котором страница появится. */
+  stage: number;
+}
+
+export const SECTION_TITLE: Record<SiteSection, string> = {
+  general: "Shelby",
+  ems: "EMS",
+  famq: "FAMQ",
+  admin: "Администрирование",
+};
+
+export const PAGES: SitePage[] = [
+  // А. Общее
+  {
+    path: "/",
+    code: "А1",
+    title: "Главная Shelby",
+    nav: "Главная",
+    lead: "Быстрые действия, ближайшие события и новости.",
+    audience: "public",
+    section: "general",
+    stage: 4,
+  },
+  {
+    path: "/calendar",
+    code: "А2",
+    title: "Календарь",
+    lead: "Общий календарь с фильтрами видимости, личные события и напоминания.",
+    audience: "public",
+    section: "general",
+    stage: 11,
+  },
+  {
+    path: "/help",
+    code: "А3",
+    title: "Помощь",
+    lead: "Частые вопросы, инструкции и контакты.",
+    audience: "public",
+    section: "general",
+    stage: 4,
+  },
+  {
+    path: "/profile",
+    code: "А4",
+    title: "Профиль",
+    lead: "Ник с сервера EMS, аватар, отдел и должность, настройки уведомлений.",
+    audience: "signed-in",
+    section: "general",
+    stage: 4,
+  },
+  {
+    path: "/notifications",
+    code: "А5",
+    title: "Уведомления",
+    lead: "Все уведомления с фильтрами: обязательные и те, что можно отключить.",
+    audience: "signed-in",
+    section: "general",
+    stage: 4,
+  },
+  {
+    path: "/login",
+    code: "—",
+    title: "Вход",
+    lead: "Вход через Discord.",
+    audience: "public",
+    section: "general",
+    stage: 2,
+  },
+  {
+    path: "/r/[token]",
+    code: "Б6",
+    title: "Результат заявления",
+    lead: "Результат конкретной формы по прямой ссылке, только чтение.",
+    audience: "public",
+    section: "general",
+    stage: 5,
+  },
+
+  // Б. EMS, публичная часть
+  {
+    path: "/ems/info",
+    code: "Б1",
+    title: "Информация EMS",
+    nav: "Информация EMS",
+    lead: "Об EMS, руководство, устав, документы, цены и лицензии на одной странице.",
+    audience: "public",
+    section: "ems",
+    stage: 6,
+  },
+  {
+    path: "/ems/charter",
+    code: "Б2",
+    title: "Устав EMS",
+    lead: "Устав с поиском и личными шпаргалками.",
+    audience: "public",
+    section: "ems",
+    stage: 6,
+  },
+  {
+    path: "/ems/documents",
+    code: "Б3",
+    title: "Официальные документы",
+    nav: "Документы",
+    lead: "Реестр документов, загрузка и черновики.",
+    audience: "public",
+    section: "ems",
+    stage: 6,
+  },
+  {
+    path: "/ems/prices",
+    code: "Б4",
+    title: "Прейскурант",
+    lead: "Цены на услуги EMS.",
+    audience: "public",
+    section: "ems",
+    stage: 6,
+  },
+  {
+    path: "/ems/licenses",
+    code: "Б5",
+    title: "Лицензии парамедика",
+    nav: "Лицензии",
+    lead: "Как получить лицензию и реестр выданных.",
+    audience: "public",
+    section: "ems",
+    stage: 6,
+  },
+  {
+    path: "/ems/forms",
+    code: "Б6",
+    title: "Заявления и услуги",
+    lead: "Публичные формы: заявления, жалобы, услуги.",
+    audience: "public",
+    section: "ems",
+    stage: 6,
+  },
+  {
+    path: "/ems/leadership",
+    code: "Б7",
+    title: "Руководство и старший состав",
+    nav: "Руководство",
+    lead: "Кто руководит EMS и как связаться.",
+    audience: "public",
+    section: "ems",
+    stage: 6,
+  },
+
+  // В. EMS, личный кабинет
+  {
+    path: "/ems/home",
+    code: "В1",
+    title: "Главная EMS",
+    lead: "Личные виджеты и рабочие блоки по роли.",
+    audience: "ems",
+    section: "ems",
+    stage: 7,
+  },
+  {
+    path: "/ems/tools",
+    code: "В2",
+    title: "Инструменты EMS",
+    nav: "Инструменты",
+    lead: "Общие инструменты сотрудника.",
+    audience: "ems",
+    section: "ems",
+    stage: 7,
+  },
+  {
+    path: "/ems/me/applications",
+    code: "В3",
+    title: "Мои заявления",
+    lead: "Поданные заявления, черновики и их статусы.",
+    audience: "ems",
+    section: "ems",
+    stage: 5,
+  },
+  {
+    path: "/ems/me/rank",
+    code: "В4",
+    title: "Отчётность и мой ранг",
+    nav: "Отчётность и ранг",
+    lead: "Личные нормативы, отчёты и путь к повышению.",
+    audience: "ems",
+    section: "ems",
+    stage: 8,
+  },
+  {
+    path: "/ems/kb",
+    code: "В5",
+    title: "База знаний EMS",
+    nav: "База знаний",
+    lead: "Общая база знаний.",
+    audience: "ems",
+    section: "ems",
+    stage: 7,
+  },
+  {
+    path: "/ems/honor",
+    code: "В6",
+    title: "Доска почёта",
+    lead: "Лучшие сотрудники и архив.",
+    audience: "ems",
+    section: "ems",
+    stage: 11,
+  },
+  {
+    path: "/ems/me/discipline",
+    code: "В7",
+    title: "Моя дисциплина",
+    lead: "Взыскания, отработка и обжалование.",
+    audience: "ems",
+    section: "ems",
+    stage: 9,
+  },
+  {
+    path: "/ems/me/absences",
+    code: "В8",
+    title: "Мои отпуска и перерывы",
+    nav: "Мои отпуска",
+    lead: "Перерывы, IC- и OOC-отпуска.",
+    audience: "ems",
+    section: "ems",
+    stage: 9,
+  },
+
+  // Г. Отделы
+  ...(
+    [
+      ["pm", "Г1", "PM", "Paramedic"],
+      ["in", "Г2", "IN", "Internship"],
+      ["di", "Г3", "DI", "Department of Internship"],
+      ["psid", "Г4", "PSID", "PSID"],
+      ["had", "Г5", "HAD", "HAD"],
+    ] as const
+  ).flatMap(([slug, code, short, name]): SitePage[] => [
+    {
+      path: `/ems/${slug}`,
+      code,
+      title: short === name ? `Отдел ${short}` : `${short} · ${name}`,
+      nav: short,
+      lead: "Главная отдела: формы, сервисы и база знаний.",
+      audience: "ems",
+      section: "ems",
+      stage: 7,
+    },
+    {
+      path: `/ems/${slug}/kb`,
+      code: "Г6",
+      title: `База знаний ${short}`,
+      lead: "База знаний отдела.",
+      audience: "ems",
+      section: "ems",
+      stage: 7,
+    },
+  ]),
+
+  // Д. Служебные инструменты
+  {
+    path: "/ems/work/instructor",
+    code: "Д1",
+    title: "Инструктор",
+    lead: "Отчёты стажёров и их проверка.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 8,
+  },
+  {
+    path: "/ems/work/highstaff",
+    code: "Д2",
+    title: "HighStaff",
+    lead: "Инструменты HighStaff отдела и общего HighStaff.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 8,
+  },
+  {
+    path: "/ems/work/reports",
+    code: "Д3",
+    title: "Реестр отчётов",
+    lead: "Отчёты на проверку и история решений.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 8,
+  },
+  {
+    path: "/ems/work/reports/[id]",
+    code: "Д4",
+    title: "Проверка отчёта",
+    lead: "Альбом доказательств, оценки и решение.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 8,
+  },
+  {
+    path: "/ems/work/personnel",
+    code: "Д5",
+    title: "Кадровые действия",
+    lead: "Повышения, переводы и кадровый аудит.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 10,
+  },
+  {
+    path: "/ems/work/control",
+    code: "Д6",
+    title: "Контроль работы",
+    lead: "Брифинги и запросы проделанной работы.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 9,
+  },
+  {
+    path: "/ems/work/ratings",
+    code: "Д7",
+    title: "Рейтинги и премии",
+    lead: "Рейтинги отделов, премии и экспорт.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 11,
+  },
+  {
+    path: "/ems/work/management",
+    code: "Д8",
+    title: "Руководство EMS",
+    nav: "Панель руководства",
+    lead: "Панель руководства.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 11,
+  },
+  {
+    path: "/ems/work/duty",
+    code: "Д9",
+    title: "Дежурства",
+    lead: "График дежурств.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 10,
+  },
+  {
+    path: "/ems/work/therapist",
+    code: "Д10",
+    title: "Терапевт",
+    lead: "Квалификация «Терапевт».",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 10,
+  },
+
+  // Е. FAMQ
+  {
+    path: "/famq",
+    code: "Е1",
+    title: "Семья Шелби",
+    nav: "О семье",
+    lead: "Публичная страница семьи.",
+    audience: "public",
+    section: "famq",
+    stage: 13,
+  },
+  {
+    path: "/famq/home",
+    code: "Е2",
+    title: "Кабинет участника",
+    nav: "Кабинет",
+    lead: "Кабинет участника семьи.",
+    audience: "family",
+    section: "famq",
+    stage: 13,
+  },
+  {
+    path: "/famq/contracts",
+    code: "Е3",
+    title: "Контракты",
+    lead: "Контракты семьи.",
+    audience: "family",
+    section: "famq",
+    stage: 13,
+  },
+  {
+    path: "/famq/payouts",
+    code: "Е4",
+    title: "Выплаты и рейтинги",
+    lead: "Выплаты и рейтинги участников.",
+    audience: "family",
+    section: "famq",
+    stage: 13,
+  },
+  {
+    path: "/famq/events",
+    code: "Е5",
+    title: "Мероприятия",
+    lead: "Мероприятия, регистрация и розыгрыши.",
+    audience: "family",
+    section: "famq",
+    stage: 13,
+  },
+  {
+    path: "/famq/members",
+    code: "Е6",
+    title: "Состав семьи",
+    nav: "Состав",
+    lead: "Участники и роли.",
+    audience: "family",
+    section: "famq",
+    stage: 13,
+  },
+  {
+    path: "/famq/bot",
+    code: "Е7",
+    title: "Бот семьи",
+    lead: "Настройки бота семьи.",
+    audience: "family",
+    section: "famq",
+    stage: 13,
+  },
+
+  // Ж. Администрирование
+  {
+    path: "/admin",
+    code: "Ж1",
+    title: "Обзор",
+    lead: "Состояние сайта, бота и очередей.",
+    audience: "admin",
+    section: "admin",
+    stage: 12,
+  },
+  {
+    path: "/admin/roles",
+    code: "Ж2",
+    title: "Роли и права",
+    lead: "Роли сайта, роли Discord, точечные права.",
+    audience: "admin",
+    section: "admin",
+    stage: 3,
+  },
+  {
+    path: "/admin/forms",
+    code: "Ж3",
+    title: "Конструктор форм",
+    lead: "Формы, вопросы и маршруты в Discord.",
+    audience: "admin",
+    section: "admin",
+    stage: 5,
+  },
+  {
+    path: "/admin/norms",
+    code: "Ж4",
+    title: "Нормативы и правила",
+    lead: "Нормативы, сроки и баллы отделов.",
+    audience: "admin",
+    section: "admin",
+    stage: 8,
+  },
+  {
+    path: "/admin/discord",
+    code: "Ж5",
+    title: "Discord",
+    lead: "Каналы, шаблоны embed и очереди доставки.",
+    audience: "admin",
+    section: "admin",
+    stage: 12,
+  },
+  {
+    path: "/admin/audit",
+    code: "Ж6",
+    title: "Журнал действий",
+    lead: "Кто, что и когда изменил.",
+    audience: "admin",
+    section: "admin",
+    stage: 3,
+  },
+];
+
+const byPath = new Map(PAGES.map((p) => [p.path, p]));
+
+/** Страница каталога по адресу, с учётом `[id]`. */
+export function findPage(pathname: string): SitePage | undefined {
+  const exact = byPath.get(pathname);
+  if (exact) return exact;
+  const parts = pathname.split("/");
+  return PAGES.find((p) => {
+    if (!p.path.includes("[")) return false;
+    const pp = p.path.split("/");
+    return (
+      pp.length === parts.length &&
+      pp.every((seg, i) => (seg.startsWith("[") ? parts[i] !== "" : seg === parts[i]))
+    );
+  });
+}
+
+export function pageByPath(path: string): SitePage {
+  const p = byPath.get(path);
+  if (!p) throw new Error(`Нет страницы ${path} в каталоге`);
+  return p;
+}
+
+/** Раздел по адресу: от него зависит содержимое левой панели. */
+export function sectionOf(pathname: string): SiteSection {
+  if (pathname === "/ems" || pathname.startsWith("/ems/")) return "ems";
+  if (pathname === "/famq" || pathname.startsWith("/famq/")) return "famq";
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return "admin";
+  return "general";
+}
+
+export const navLabel = (p: SitePage) => p.nav ?? p.title;

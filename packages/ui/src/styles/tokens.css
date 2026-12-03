@@ -1,0 +1,82 @@
+/* Сгенерировано из design/design-system/project/tokens.json скриптом packages/ui/scripts/tokens.ts. Руками не править. */
+:root {
+  /* Примитивы */
+  --ink-950: #0c0b0a;
+  --ink-900: #121110;
+  --ink-850: #1a1816;
+  --ink-800: #24211e;
+  --ink-700: #2e2a26;
+  --ink-500: #6b645d;
+  --bone-50: #f2ede6;
+  --bone-300: #a8a199;
+  --bone-400: #837c74;
+  --amber-300: #f0c27f;
+  --amber-400: #e3a857;
+  --amber-600: #9a6a2c;
+  --amber-950: #120d07;
+  --siren-300: #ff6b5e;
+  --siren-500: #d32f25;
+  --oxblood-900: #2a0d0c;
+  --green-400: #5fc28a;
+  --steel-400: #8fb4d9;
+  /* Семантика (имена shadcn/ui и свои) */
+  --background: var(--ink-950);
+  --foreground: var(--bone-50);
+  --card: var(--ink-850);
+  --card-foreground: var(--bone-50);
+  --popover: var(--ink-850);
+  --popover-foreground: var(--bone-50);
+  --primary: var(--amber-400);
+  --primary-foreground: var(--amber-950);
+  --secondary: var(--ink-800);
+  --secondary-foreground: var(--bone-50);
+  --muted: var(--ink-900);
+  --muted-foreground: var(--bone-300);
+  --accent: var(--ink-800);
+  --accent-foreground: var(--bone-50);
+  --destructive: var(--siren-500);
+  --destructive-foreground: #ffffff;
+  --border: var(--ink-700);
+  --input: var(--ink-500);
+  --ring: var(--amber-300);
+  --chart-1: var(--amber-400);
+  --chart-2: var(--steel-400);
+  --chart-3: var(--green-400);
+  --chart-4: var(--bone-300);
+  --chart-5: var(--siren-300);
+  --ems: var(--siren-500);
+  --ems-foreground: var(--siren-300);
+  --ems-surface: var(--oxblood-900);
+  --success: var(--green-400);
+  --info: var(--steel-400);
+  --glass: rgba(18, 17, 16, 0.72);
+  --glow: rgba(227, 168, 87, 0.16);
+  --ems-glow: rgba(211, 47, 37, 0.18);
+  /* Шрифты */
+  --font-display: Geologica, "Golos Text", system-ui, sans-serif;
+  --font-text: "Golos Text", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Отступы, радиусы, срез, тени, фактура */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-20: 80px;
+  --space-32: 128px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 999px;
+  --cut-sm: 12px;
+  --cut-lg: 28px;
+  --shadow-pop: 0 20px 48px -16px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(242, 237, 230, 0.06);
+  --glow-amber: 0 0 0 1px rgba(227, 168, 87, 0.45), 0 10px 30px -10px rgba(227, 168, 87, 0.55);
+  --grain-opacity: 0.05;
+  --twill-opacity: 0.05;
+}

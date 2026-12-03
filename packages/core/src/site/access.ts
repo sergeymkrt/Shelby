@@ -1,0 +1,63 @@
+/**
+ * Доступ к разделам сайта. Одна функция, которую вызывает сервер перед показом страницы,
+ * и та же — для скрытия пунктов меню (скрытие — только удобство).
+ *
+ * Этап 1: грубые уровни доступа, пока нет входа и ролей. На этапе 3 сюда придут разрешения §7.5
+ * и жёсткие запреты; сигнатура `canOpen(viewer, audience)` останется точкой входа.
+ */
+
+/** Кто может открыть раздел. */
+export type SiteAudience =
+  /** Все, без входа: Б1–Б7, Е1, публичный результат формы. */
+  | "public"
+  /** Любой, кто вошёл: профиль, уведомления. */
+  | "signed-in"
+  /** Сотрудник EMS (есть роль EMS на сервере): кабинет В, отделы Г. */
+  | "ems"
+  /** Служебные инструменты EMS по роли: Д1–Д10. */
+  | "ems-staff"
+  /** Участник семьи: кабинет FAMQ Е2–Е7. */
+  | "family"
+  /** Технический администратор: админка Ж. */
+  | "admin";
+
+/** Что сайт знает о человеке. Гость — все поля false. */
+export interface SiteViewer {
+  signedIn: boolean;
+  ems: boolean;
+  emsStaff: boolean;
+  family: boolean;
+  /** Технический администратор: заранее заданный список, не роли Discord. */
+  admin: boolean;
+}
+
+export const GUEST: SiteViewer = {
+  signedIn: false,
+  ems: false,
+  emsStaff: false,
+  family: false,
+  admin: false,
+};
+
+export function canOpen(viewer: SiteViewer, audience: SiteAudience): boolean {
+  if (audience === "public") return true;
+  if (!viewer.signedIn) return false;
+  if (viewer.admin) return true;
+  switch (audience) {
+    case "signed-in":
+      return true;
+    case "ems":
+      return viewer.ems || viewer.emsStaff;
+    case "ems-staff":
+      return viewer.emsStaff;
+    case "family":
+      return viewer.family;
+    case "admin":
+      return false;
+  }
+}
+
+/** Куда ведёт пункт Header «EMS» (§1.2): без EMS-роли — Б1, сотруднику — В1. */
+export function emsEntryPath(viewer: SiteViewer): "/ems/info" | "/ems/home" {
+  return canOpen(viewer, "ems") ? "/ems/home" : "/ems/info";
+}

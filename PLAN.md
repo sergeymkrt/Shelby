@@ -27,13 +27,13 @@
 shelby/
 ├─ apps/
 │  ├─ bot-shelby/    бот семьи
-│  ├─ web/           сайт (следующий, сначала EMS)
+│  ├─ web/           сайт (каркас готов, сначала EMS)
 │  └─ bot-ems/       бот EMS (вместе с сайтом)
 ├─ packages/
 │  ├─ db/            схема Drizzle, миграции (drizzle/), клиент MySQL
 │  ├─ core/          общая логика и схемы zod, без Discord
 │  ├─ discord/       общий код для Discord: эмбеды, права, каналы
-│  ├─ ui/            shadcn + токены Shelby (когда дойдём до сайта)
+│  ├─ ui/            shadcn + токены Shelby
 │  └─ config/        общие tsconfig, eslint, prettier
 └─ design/           дизайн-система и макеты
 ```
