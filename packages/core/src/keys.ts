@@ -1,5 +1,5 @@
-// СГЕНЕРИРОВАНО из utils/keys.py старого бота (medicine-bot, коммит a109b1e). Не править руками:
-// ключи таблицы settings должны совпадать со старым ботом.
+// Ключи таблицы settings. Сгенерированы из utils/keys.py старого бота (medicine-bot, коммит a109b1e):
+// значения существующих ключей не менять — они уже лежат в базе. Новые ключи — в конце.
 
 export const Setting = {
   // Каналы
@@ -77,6 +77,9 @@ export const Setting = {
   // Бэкап БД в бакет (cogs/backup.py, utils/backup.py). Меняет только бот, не /настройки.
   BACKUP_LAST_DATE: "backup_last_date", // ISO-дата последнего планового бэкапа, чтобы не делать дважды
   BACKUP_STATUS: "backup_status", // {"at", "ok", "key", "size", "error", "last_ok_at"} — для /бот и /бэкап
+  // ---- Новые ключи (после перехода со старого бота) ----
+  // Где выложены панели без своего ключа места (/панели-обновить, shared/panels.ts). Меняет только бот.
+  PANEL_MESSAGES: "panel_messages", // [{"kind", "channel_id", "message_ids": [...]}, ...]
 } as const;
 
 export type SettingKey = (typeof Setting)[keyof typeof Setting];

@@ -22,6 +22,7 @@ import { gamesModule } from "./games";
 import { messagelogModule } from "./messagelog";
 import { moderationModule } from "./moderation";
 import { newsModule } from "./news";
+import { panelsModule } from "./panels";
 import { pointsModule } from "./points";
 import { profilesModule } from "./profiles";
 import { nicknamesModule } from "./nicknames";
@@ -67,4 +68,6 @@ export const MODULES: Module[] = [
   sayModule,
   rosterModule,
   casefilesModule,
+  // Новые модули (после перехода со старого бота).
+  panelsModule,
 ];

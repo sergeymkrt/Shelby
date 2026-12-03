@@ -1,5 +1,5 @@
-// СГЕНЕРИРОВАНО из config.py старого бота (medicine-bot, коммит a109b1e). Не править руками:
-// тексты и подписи должны совпадать со старым ботом. Переменные окружения — в apps/bot-shelby/src/config.ts.
+// Сгенерировано из config.py старого бота (medicine-bot, коммит a109b1e): существующие тексты и подписи
+// не менять без причины — их видят в Discord. Новое — добавлять. Переменные окружения — в apps/bot-shelby/src/config.ts.
 
 export const BOT_NAME = "Shelby";
 
@@ -159,6 +159,7 @@ export const LOG_ACTION_LABELS: Readonly<Record<string, string>> = {
   voice_server: "Серверный мут или заглушение",
   rules_updated: "Правила обновлены",
   rules_reset: "Правила сброшены",
+  panels_refreshed: "Панели бота обновлены",
   alert_failed: "Уведомление руководству не отправлено",
   birthday_greeted: "Поздравление с днём рождения",
   birthday_error: "Поздравление не отправлено",

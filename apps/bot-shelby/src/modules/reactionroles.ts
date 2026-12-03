@@ -118,7 +118,11 @@ async function syncReactions(message: Message, panel: RrPanelRow, items: RrItemR
 type Postable = Parameters<typeof sendTo>[0];
 
 /** Публикует панель в channel или обновляет уже опубликованную. Возвращает итог текстом. */
-async function publish(ctx: BotContext, panelId: number, channel: Postable | null = null): Promise<string> {
+export async function publish(
+  ctx: BotContext,
+  panelId: number,
+  channel: Postable | null = null,
+): Promise<string> {
   const panel = (await getRrPanel(ctx.db, panelId))!;
   const items = await listRrItems(ctx.db, panelId);
   if (items.length === 0) return "❌ Сначала добавь в панель хотя бы одну роль.";

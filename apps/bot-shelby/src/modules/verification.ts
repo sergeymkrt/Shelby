@@ -7,6 +7,7 @@
  * /rct_stats — статистика рекрутёров (рекрутёр видит только свою). Кнопки с фиксированными custom_id
  * (persistent view старого бота) работают после перезапуска.
  */
+import { rememberPanel } from "../shared/panelLocations";
 import {
   ageOn,
   BOT_NAME,
@@ -754,9 +755,9 @@ export const verificationModule: Module = {
       description: "Выложить панель подачи заявки",
       guildOnly: true,
       checks: [requires(canHandleApplications)],
-      run: async (_ctx, interaction) => {
+      run: async (ctx, interaction) => {
         const channel = interaction.channel as TextChannel;
-        await channel.send(verificationPanel());
+        await rememberPanel(ctx, "verification", await channel.send(verificationPanel()));
         await interaction.reply({ content: "Панель заявок отправлена.", flags: MessageFlags.Ephemeral });
       },
     },

@@ -47,6 +47,7 @@ import { birthdayText, birthdayTime, buildGreeting, rescheduleBirthdays } from "
 import { panelPayload as suggestionsPanel } from "../../suggestions";
 import { refreshBlacklist } from "../../../shared/blacklist";
 import { publishPanel as publishBpPanel, TAGS as BP_TAGS } from "../../../shared/bphelp";
+import { type ButtonPanelKind, rememberPanel } from "../../../shared/panelLocations";
 import { panelPayload as caseFilesPanel } from "../../../shared/casefiles";
 import { panelPayload as changeRequestsPanel } from "../../../shared/changerequests";
 import { getRosterRoles, refreshRoster, ROLE_LABELS } from "../../../shared/roster";
@@ -77,6 +78,7 @@ function channelPicker(
 async function publishPanel(
   panel: SettingsPanel,
   interaction: MessageComponentInteraction,
+  kind: ButtonPanelKind,
   channelId: string,
   threadName: string,
   payload: Parameters<typeof sendTo>[2],
@@ -90,7 +92,9 @@ async function publishPanel(
   }
   let url: string;
   try {
-    url = (await sendTo(channel as Parameters<typeof sendTo>[0], threadName, payload)).url;
+    const message = await sendTo(channel as Parameters<typeof sendTo>[0], threadName, payload);
+    url = message.url;
+    await rememberPanel(panel.ctx, kind, message);
   } catch (error) {
     if (!(error instanceof DiscordAPIError)) throw error;
     await panel.rerender(interaction, `❌ Не удалось опубликовать: ${discordErrorText(error)}`);
@@ -248,7 +252,15 @@ export async function buildSuggestions(panel: SettingsPanel): Promise<EmbedBuild
     "Опубликовать панель «Предложить» в…",
     POSTABLE_TYPES,
     (i, id) =>
-      publishPanel(panel, i, id, "Предложения", suggestionsPanel(), "Панель предложений опубликована"),
+      publishPanel(
+        panel,
+        i,
+        "suggestions",
+        id,
+        "Предложения",
+        suggestionsPanel(),
+        "Панель предложений опубликована",
+      ),
     2,
   );
   return embed;
@@ -287,6 +299,7 @@ export async function buildChanges(panel: SettingsPanel): Promise<EmbedBuilder> 
       publishPanel(
         panel,
         i,
+        "changerequests",
         id,
         "Смена ника и фракции",
         changeRequestsPanel(),
@@ -309,7 +322,8 @@ export async function buildCasepanel(panel: SettingsPanel): Promise<EmbedBuilder
     panel,
     "Опубликовать панель дел в…",
     POSTABLE_TYPES,
-    (i, id) => publishPanel(panel, i, id, "Личные дела", caseFilesPanel(), "Панель дел опубликована"),
+    (i, id) =>
+      publishPanel(panel, i, "casefiles", id, "Личные дела", caseFilesPanel(), "Панель дел опубликована"),
     1,
   );
   return embed;
@@ -495,7 +509,7 @@ export async function buildTasks(panel: SettingsPanel): Promise<EmbedBuilder> {
     panel,
     "Опубликовать панель «Отправить задачу» в…",
     POSTABLE_TYPES,
-    (i, id) => publishPanel(panel, i, id, "Задачи", tasksPanel(), "Панель задач опубликована"),
+    (i, id) => publishPanel(panel, i, "tasks", id, "Задачи", tasksPanel(), "Панель задач опубликована"),
     2,
   );
   const roles = await panel.roleListSelect(

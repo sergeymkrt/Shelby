@@ -838,7 +838,13 @@ export async function spawnPanel(ctx: ContractsCtx, actor: Actor, channelId: str
 
 /** Пересобирает кнопки во всех панелях. Возвращает [обновлено, удалено пропавших]. */
 export async function refreshPanels(ctx: ContractsCtx, actor: Actor): Promise<[number, number]> {
-  const s = await check(ctx, actor, "catalog");
+  await check(ctx, actor, "catalog");
+  return rebuildPanels(ctx);
+}
+
+/** refreshPanels без проверки прав: для /панели-обновить, права проверяет сама команда (руководство). */
+export async function rebuildPanels(ctx: ContractsCtx): Promise<[number, number]> {
+  const s = await getSettings(ctx);
   const categories = await panelCategories(ctx);
   let updated = 0;
   let removed = 0;

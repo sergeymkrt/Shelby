@@ -5,6 +5,7 @@ import { DiscordAPIError, MessageFlags } from "discord.js";
 import { opt } from "../framework/commands";
 import { send } from "../framework/reply";
 import type { Module } from "../framework/types";
+import { rememberPanel } from "../shared/panelLocations";
 import { getRulesPayloads, saveRules, sendRulesToChannel, sendRulesToInteraction } from "../shared/rules";
 
 const MAX_RULES_FILE = 100_000;
@@ -37,7 +38,7 @@ export const rulesModule: Module = {
         const channel = interaction.channel;
         if (!channel?.isSendable()) throw new Error("В этот канал нельзя отправить сообщение");
         try {
-          await sendRulesToChannel(channel, await getRulesPayloads(ctx));
+          await rememberPanel(ctx, "rules", await sendRulesToChannel(channel, await getRulesPayloads(ctx)));
         } catch (error) {
           // Как except disnake.HTTPException: остальные ошибки — в общий обработчик.
           if (!(error instanceof DiscordAPIError)) throw error;
