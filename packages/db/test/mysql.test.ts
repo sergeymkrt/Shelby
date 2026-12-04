@@ -47,6 +47,16 @@ import {
   createEmsPunishmentRequest,
   decideEmsPunishmentRequest,
   flagOverduePunishments,
+  answerEmsWorkRequest,
+  cancelEmsWorkRequest,
+  createEmsBriefingReport,
+  createEmsWorkRequest,
+  decideEmsWorkReport,
+  flagOverdueWorkRequests,
+  listEmsWorkReports,
+  listEmsWorkRequests,
+  takeEmsWorkReport,
+  workDashboard,
   absenceDashboard,
   cancelEmsAbsence,
   createEmsAbsence,
@@ -608,6 +618,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_absences",
       "ems_absence_approvals",
       "ems_absence_events",
+      "ems_work_requests",
+      "ems_work_reports",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1597,6 +1609,132 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "slot",
         "slot",
         "approve",
+      ]);
+    });
+
+    it("контроль работы (Д6): брифинг, запрос со сроком, ответ, бронь, решение, просрочка", async () => {
+      const H = 3_600_000;
+      const ORG = "333333333333333333";
+      const author = { authorName: "Иван", staticId: "123", department: "PM", rank: 3 };
+      const ev = '{"files":[],"links":["https://x.test/a"]}';
+      const brief = await createEmsBriefingReport(
+        db(),
+        {
+          ...author,
+          authorId: BIG,
+          organizerId: ORG,
+          organizerName: "Организатор",
+          periodFrom: new Date(T0.getTime() - H),
+          periodTo: T0,
+          work: "ПМП",
+          evidence: ev,
+        },
+        T0,
+      );
+      expect(brief).toMatchObject({ kind: "briefing", status: "pending", organizerId: ORG, late: false });
+      expect(await listNotifications(db(), ORG)).toHaveLength(1);
+
+      // Бронь: взял один — второй ни взять, ни решить не может; через 30 минут — может.
+      expect(await takeEmsWorkReport(db(), { id: brief.id, actorId: ORG, release: false }, T0)).toMatchObject(
+        { takenBy: ORG },
+      );
+      expect(await takeEmsWorkReport(db(), { id: brief.id, actorId: BIG2, release: false }, T0)).toBe(
+        "taken",
+      );
+      expect(
+        await decideEmsWorkReport(db(), { id: brief.id, actorId: BIG2, approve: true, comment: null }, T0),
+      ).toBe("taken");
+      const later = new Date(T0.getTime() + 31 * 60_000);
+      expect(
+        await decideEmsWorkReport(db(), { id: brief.id, actorId: BIG2, approve: true, comment: null }, later),
+      ).toMatchObject({ status: "approved", decidedBy: BIG2, takenBy: null });
+      expect(
+        await decideEmsWorkReport(db(), { id: brief.id, actorId: ORG, approve: false, comment: "x" }, later),
+      ).toBe("status");
+
+      // Запрос: срок 2 ч; ответ в срок; отклонённый — уведомление инициатору.
+      const req = {
+        subjectId: BIG,
+        subjectName: "Иван",
+        staticId: "123",
+        department: "PM",
+        initiatorId: ORG,
+        initiatorName: "Организатор",
+        periodFrom: new Date(T0.getTime() - H / 2),
+        periodTo: T0,
+        note: "",
+        dueAt: new Date(T0.getTime() + 2 * H),
+        periodText: "p",
+        dueText: "d",
+      };
+      const r1 = await createEmsWorkRequest(db(), req, T0);
+      expect(r1.status).toBe("open");
+      expect(await workDashboard(db(), ORG, T0)).toEqual({ briefing: 0, answers: 0, waiting: 1, overdue: 0 });
+      // Ответить может только тот, у кого запросили.
+      expect(
+        await answerEmsWorkRequest(
+          db(),
+          { ...author, authorId: BIG2, requestId: r1.id, work: "w", evidence: ev },
+          T0,
+        ),
+      ).toBe("status");
+      const ans = await answerEmsWorkRequest(
+        db(),
+        { ...author, authorId: BIG, requestId: r1.id, work: "Вызовы", evidence: ev },
+        new Date(T0.getTime() + H),
+      );
+      if (ans === "status") throw new Error("status");
+      expect(ans).toMatchObject({
+        kind: "request",
+        requestId: r1.id,
+        organizerId: ORG,
+        periodFrom: req.periodFrom,
+        late: false,
+      });
+      expect(
+        await answerEmsWorkRequest(
+          db(),
+          { ...author, authorId: BIG, requestId: r1.id, work: "ещё", evidence: ev },
+          T0,
+        ),
+      ).toBe("status");
+      const before = (await listNotifications(db(), ORG)).length;
+      expect(
+        await decideEmsWorkReport(db(), { id: ans.id, actorId: BIG2, approve: false, comment: "мало" }, T0),
+      ).toMatchObject({ status: "rejected", decisionComment: "мало" });
+      expect(await listNotifications(db(), ORG)).toHaveLength(before + 1);
+
+      // Без ответа: просрочка помечается один раз; ответ после срока — «Поздно»; отмена — только открытого.
+      const r2 = await createEmsWorkRequest(db(), req, T0);
+      const r3 = await createEmsWorkRequest(db(), req, T0);
+      const late = new Date(T0.getTime() + 3 * H);
+      expect(await flagOverdueWorkRequests(db(), T0)).toBe(0);
+      expect(await flagOverdueWorkRequests(db(), late)).toBe(2);
+      expect(await flagOverdueWorkRequests(db(), late)).toBe(0);
+      expect(await listEmsWorkRequests(db(), { phase: "overdue" }, late)).toHaveLength(2);
+      const lateAns = await answerEmsWorkRequest(
+        db(),
+        { ...author, authorId: BIG, requestId: r2.id, work: "w", evidence: ev },
+        late,
+      );
+      expect(lateAns).toMatchObject({ late: true });
+      expect(await cancelEmsWorkRequest(db(), { id: r2.id, actorId: ORG }, late)).toBe("status");
+      expect(await cancelEmsWorkRequest(db(), { id: r3.id, actorId: ORG }, late)).toMatchObject({
+        status: "cancelled",
+        cancelledBy: ORG,
+      });
+      expect(
+        (await listEmsWorkReports(db(), { organizerId: ORG, status: "pending" })).map((r) => r.id),
+      ).toEqual([(lateAns as { id: number }).id]);
+
+      // Журнал: три запроса и два решения проверяющего.
+      const acts = await database.pool.query<RowDataPacket[]>(
+        "SELECT kind, result, COUNT(*) n FROM ems_actions WHERE kind LIKE 'work%' GROUP BY kind, result ORDER BY kind, result",
+      );
+      expect(acts[0].map((r) => [r.kind, r.result, Number(r.n)])).toEqual([
+        ["work_request", "requested", 3],
+        ["work_review", "approved", 1],
+        ["work_review", "rejected", 1],
       ]);
     });
 

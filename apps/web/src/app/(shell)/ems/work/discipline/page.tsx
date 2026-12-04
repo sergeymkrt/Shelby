@@ -30,6 +30,8 @@ export const metadata: Metadata = { title: "Дисциплина" };
 
 type Search = {
   tab?: string;
+  /** Выбрать сотрудника в форме выдачи (из контроля работы). */
+  subject?: string;
   q?: string;
   dept?: string;
   status?: string;
@@ -292,6 +294,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
         create={rights.create}
         issue={rights.issue}
         mode={{ kind: tab === "mass" ? "mass" : "new" }}
+        preset={tab === "new" ? sp.subject : undefined}
       />
     );
   }

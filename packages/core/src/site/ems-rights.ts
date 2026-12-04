@@ -57,6 +57,7 @@ export const EMS_OBJECTS = [
   "prices",
   "ranks",
   "kb",
+  "work",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -99,6 +100,7 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   prices: "прейскурант",
   ranks: "ранги",
   kb: "база знаний",
+  work: "контроль работы",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -126,6 +128,8 @@ export interface EmsRightsRequest {
   reportKind?: "promotion" | "weekly";
   /** Должность, которую назначают или снимают (§7.3). */
   position?: EmsPosition;
+  /** Организатор брифинга или инициатор запроса работы (Д6): сверка по ID, не по имени. */
+  organizerId?: string | null;
   /** Кто принял решение, которое хотят изменить (override_decision, §8.2). */
   reviewer?: EmsActor | null;
   /** Когда объект создан: ACD рассматривает не раньше 30 минут. */
@@ -183,7 +187,7 @@ export const EMS_HARD_RULES: readonly HardRule[] = [
     text: `ACD рассматривает отчёты не раньше ${ACD_REVIEW_DELAY_MINUTES} минут после подачи.`,
     check: (a, r) => {
       if (!a.acd || isChief(a) || a.admin) return null;
-      if (r.object !== "reports" || !DECISIONS.has(r.permission)) return null;
+      if ((r.object !== "reports" && r.object !== "work") || !DECISIONS.has(r.permission)) return null;
       if (!r.createdAt) return "Неизвестно, когда подан отчёт: ACD рассматривать не может.";
       const minutes = ((r.now ?? new Date()).getTime() - r.createdAt.getTime()) / 60_000;
       return minutes < ACD_REVIEW_DELAY_MINUTES
@@ -237,6 +241,7 @@ const isWeeklyDecision = (r: EmsRightsRequest) =>
   r.object === "reports" &&
   r.reportKind === "weekly" &&
   ["review", "approve", "reject", "return_for_revision"].includes(r.permission);
+const isInstructor = (a: EmsActor) => [...a.positions.values()].some((s) => s.has("instructor"));
 const isOwn = (a: EmsActor, r: EmsRightsRequest) => r.authorId === a.discordId || r.subjectId === a.discordId;
 /** Автор отчёта — обычный состав: не инструктор и не HighStaff. Неизвестный автор — не обычный. */
 const ordinaryAuthor = (r: EmsRightsRequest) => !!r.author && !r.author.highStaff && !r.author.positions.size;
@@ -253,7 +258,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     source: "§7.2, §7.4",
     text: "Своё: смотреть свои отчёты, взыскания, отпуска и заявления; править то, что подал сам.",
     allows: (a, r) =>
-      ["reports", "punishments", "absences", "forms"].includes(r.object) &&
+      ["reports", "punishments", "absences", "forms", "work"].includes(r.object) &&
       ((r.permission === "view" && isOwn(a, r)) ||
         (r.permission === "modify_own" && r.authorId === a.discordId)),
   },
@@ -263,7 +268,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     text: "Любой сотрудник подаёт свои отчёты, заявления и заявки на отпуск или перерыв.",
     allows: (a, r) =>
       r.permission === "create" &&
-      (r.object === "reports" || r.object === "absences" || r.object === "forms") &&
+      (r.object === "reports" || r.object === "absences" || r.object === "forms" || r.object === "work") &&
       (r.subjectId == null || r.subjectId === a.discordId),
   },
   {
@@ -365,16 +370,46 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     },
   },
   {
+    id: "work-view",
+    source: "Г5в, Д6",
+    text: "Контроль работы открыт HAD, HighStaff, инструкторам и руководству; все отчёты видят весь HAD и руководство, остальные — где они организатор или инициатор.",
+    allows: (a, r) => {
+      if (r.object !== "work") return false;
+      if (r.permission === "view_all") return inHad(a) || a.acd;
+      if (r.permission !== "view") return false;
+      if (inHad(a) || a.acd) return true;
+      return (a.highStaff || isInstructor(a)) && (r.organizerId == null || r.organizerId === a.discordId);
+    },
+  },
+  {
+    id: "work-request",
+    source: "Г5в, Д6",
+    text: "Запросить проделанную работу: весь HAD и ACD — у любого, HighStaff и инструкторы — у сотрудников своего отдела.",
+    allows: (a, r) => {
+      if (r.object !== "work" || r.permission !== "create" || r.subjectId == null) return false;
+      if (inHad(a) || a.acd) return true;
+      const d = dept(r);
+      return !!d && (isHighStaffOf(a, d) || isInstructorOf(a, d));
+    },
+  },
+  {
+    id: "work-review",
+    source: "Г5в, Д6, §7.4",
+    text: "Отчёты после брифинга и о проделанной работе принимают HighStaff HAD и руководство — все (ACD — не раньше 30 минут); HAD, HighStaff и инструкторы — только те, где они организатор или инициатор.",
+    allows: (a, r) => {
+      if (r.object !== "work" || !["review", "approve", "reject"].includes(r.permission)) return false;
+      if (isHighStaffOf(a, "HAD") || a.acd) return true;
+      return !!r.organizerId && r.organizerId === a.discordId && (inHad(a) || a.highStaff || isInstructor(a));
+    },
+  },
+  {
     id: "docs-publish",
     source: "§7.4",
     text: "Документы публикуют: отдел PSID, инструкторы, HighStaff и руководство. Удаляют — только CD/DCD.",
     allows: (a, r) =>
       r.object === "docs" &&
       (r.permission === "create" || r.permission === "publish") &&
-      (a.departments.has("PSID") ||
-        a.highStaff ||
-        a.acd ||
-        [...a.positions.values()].some((s) => s.has("instructor"))),
+      (a.departments.has("PSID") || a.highStaff || a.acd || isInstructor(a)),
   },
   {
     id: "docs-view",

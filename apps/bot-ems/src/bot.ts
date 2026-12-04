@@ -13,6 +13,7 @@ import {
   auditEmsRoleChanges,
   createDatabase,
   flagOverduePunishments,
+  flagOverdueWorkRequests,
   type Database,
   LATEST_MIGRATION,
   markEmsChannelDeleted,
@@ -177,9 +178,12 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
         config.syncMinutes * 60_000,
       );
       // Просроченная отработка взысканий: пометка и уведомления (сайт сам по времени не срабатывает).
-      const overdue = guarded("Просрочка взысканий", async () => {
+      const overdue = guarded("Просрочка взысканий и запросов работы", async () => {
         const n = await flagOverduePunishments(db);
         if (n) log.info(`Просрочена отработка взысканий: ${n}`);
+        // Запросы проделанной работы без ответа в срок (Q18): только уведомление инициатору.
+        const w = await flagOverdueWorkRequests(db);
+        if (w) log.info(`Нет ответа на запрос работы: ${w}`);
       });
       void overdue();
       overdueTimer = setInterval(overdue, 5 * 60_000);

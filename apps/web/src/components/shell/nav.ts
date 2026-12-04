@@ -18,6 +18,7 @@ import {
   CalendarClockIcon,
   CalendarOffIcon,
   ClipboardCheckIcon,
+  ClipboardListIcon,
   FilePenLineIcon,
   FilesIcon,
   GavelIcon,
@@ -155,6 +156,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/ems/me/rank", TrendingUpIcon],
             ["/ems/me/discipline", ScaleIcon],
             ["/ems/me/absences", CalendarOffIcon],
+            ["/ems/me/work", ClipboardListIcon],
           ],
         },
         {

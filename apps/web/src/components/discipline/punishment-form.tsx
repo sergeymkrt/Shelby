@@ -81,6 +81,7 @@ export function PunishmentForm({
   create,
   issue,
   mode,
+  preset,
 }: {
   employees: EmployeeChoice[];
   articles: ArticleChoice[];
@@ -88,16 +89,25 @@ export function PunishmentForm({
   create: string[];
   issue: string[];
   mode: { kind: "new" } | { kind: "mass" } | { kind: "resubmit"; id: number; initial: PunishmentInitial };
+  /** Сотрудник, выбранный заранее («Создать взыскание» из контроля работы). */
+  preset?: string;
 }) {
   const router = useRouter();
   const init = mode.kind === "resubmit" ? mode.initial : null;
   const [manual, setManual] = useState(!!init && !init.subjectId);
-  const [subjectId, setSubjectId] = useState<string | null>(init?.subjectId ?? null);
+  const presetEmployee = mode.kind === "new" ? employees.find((e) => e.discordId === preset) : undefined;
+  const [subjectId, setSubjectId] = useState<string | null>(
+    init?.subjectId ?? presetEmployee?.discordId ?? null,
+  );
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [subjectName, setSubjectName] = useState(init?.subjectId ? "" : (init?.subjectName ?? ""));
   const [staticId, setStaticId] = useState(init?.subjectId ? "" : (init?.staticId ?? ""));
-  const [department, setDepartment] = useState<string>(init?.department ?? "");
+  const [department, setDepartment] = useState<string>(
+    init?.department ??
+      presetEmployee?.departments.find((d) => create.includes(d) || issue.includes(d)) ??
+      "",
+  );
   const [kind, setKind] = useState<PunishmentKind>((init?.kind as PunishmentKind) ?? "strict");
   const [articleId, setArticleId] = useState<number | null>(init?.articleId ?? null);
   const [articleQuery, setArticleQuery] = useState("");

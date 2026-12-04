@@ -17,3 +17,4 @@ export * from "./norms";
 export * from "./actions";
 export * from "./punishments";
 export * from "./absences";
+export * from "./work";

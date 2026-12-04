@@ -15,3 +15,4 @@ export * from "./repos/norms";
 export * from "./repos/actions";
 export * from "./repos/punishments";
 export * from "./repos/absences";
+export * from "./repos/work";

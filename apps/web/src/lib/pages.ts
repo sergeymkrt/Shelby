@@ -279,6 +279,16 @@ export const PAGES: SitePage[] = [
     section: "ems",
     stage: 9,
   },
+  {
+    path: "/ems/me/work",
+    code: "В2",
+    title: "Брифинги и запросы работы",
+    nav: "Отчёты о работе",
+    lead: "Отчёт после брифинга и ответы на запросы проделанной работы.",
+    audience: "ems",
+    section: "ems",
+    stage: 9,
+  },
 
   // Г. Отделы
   ...(
@@ -408,6 +418,15 @@ export const PAGES: SitePage[] = [
     code: "Д6",
     title: "Контроль работы",
     lead: "Брифинги и запросы проделанной работы.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 9,
+  },
+  {
+    path: "/ems/work/control/[id]",
+    code: "Д6",
+    title: "Отчёт о работе",
+    lead: "Карточка отчёта после брифинга или о проделанной работе.",
     audience: "ems-staff",
     section: "ems",
     stage: 9,

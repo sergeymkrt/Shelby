@@ -3,6 +3,7 @@ import {
   NORM_SCOPE_TITLE,
   type NormScope,
   PUNISHMENT_RULES_SCOPE,
+  WORK_RULES_SCOPE,
 } from "@shelby/core/site";
 import { getEmsMemberNames, listEmsNormsVersions } from "@shelby/db/site";
 import { cn } from "@shelby/ui/utils";
@@ -12,6 +13,7 @@ import { Denied } from "@/components/denied";
 import { AbsenceRulesEditor } from "@/components/norms/absence-rules-editor";
 import { NormsEditor } from "@/components/norms/norms-editor";
 import { PunishmentRulesEditor } from "@/components/norms/punishment-rules-editor";
+import { WorkRulesEditor } from "@/components/norms/work-rules-editor";
 import { PageHead } from "@/components/shell/page-head";
 import { absenceRights, currentAbsenceRules } from "@/lib/absences";
 import { getDb } from "@/lib/db";
@@ -20,6 +22,7 @@ import { currentNorms, editableNormScopes } from "@/lib/norms";
 import { pageByPath } from "@/lib/pages";
 import { currentPunishmentRules, disciplineRights } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
+import { currentWorkRules, workRights } from "@/lib/work";
 
 export const metadata: Metadata = { title: "Нормативы и правила" };
 
@@ -35,25 +38,36 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
   const scopes = await editableNormScopes(viewer);
   const discipline = (await disciplineRights(viewer)).configure;
   const absences = (await absenceRights(viewer)).configure;
-  if (!scopes.length && !discipline && !absences)
+  const work = (await workRights(viewer)).configure;
+  if (!scopes.length && !discipline && !absences && !work)
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const asked = (await searchParams).scope;
   const tabs = [
     ...scopes.map(scopeParam),
     ...(discipline ? ["discipline"] : []),
     ...(absences ? ["absences"] : []),
+    ...(work ? ["work"] : []),
   ];
   const tab = tabs.includes(asked ?? "") ? asked! : tabs[0]!;
-  const special = tab === "discipline" || tab === "absences";
+  const special = tab === "discipline" || tab === "absences" || tab === "work";
   const scope = special ? null : (scopes.find((s) => scopeParam(s) === tab) ?? null);
   const db = getDb();
-  const [current, punishment, absence, versions] = await Promise.all([
+  const [current, punishment, absence, workRules, versions] = await Promise.all([
     scope !== null ? currentNorms(scope) : null,
     tab === "discipline" ? currentPunishmentRules() : null,
     tab === "absences" ? currentAbsenceRules() : null,
-    listEmsNormsVersions(db, scope ?? (tab === "absences" ? ABSENCE_RULES_SCOPE : PUNISHMENT_RULES_SCOPE)),
+    tab === "work" ? currentWorkRules() : null,
+    listEmsNormsVersions(
+      db,
+      scope ??
+        (tab === "absences"
+          ? ABSENCE_RULES_SCOPE
+          : tab === "work"
+            ? WORK_RULES_SCOPE
+            : PUNISHMENT_RULES_SCOPE),
+    ),
   ]);
-  const version = current?.version ?? punishment?.version ?? absence?.version ?? 0;
+  const version = current?.version ?? punishment?.version ?? absence?.version ?? workRules?.version ?? 0;
   const names = await getEmsMemberNames(
     db,
     versions.map((v) => v.authorId),
@@ -85,7 +99,9 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
                 ? "Взыскания"
                 : t === "absences"
                   ? "Отсутствия"
-                  : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
+                  : t === "work"
+                    ? "Контроль работы"
+                    : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
             </Link>
           ))}
         </nav>
@@ -95,9 +111,11 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
           ? `Действует версия ${version}.`
           : tab === "absences"
             ? "Настройки не меняли: перерыв 15, 30 или 60 минут, лимитов нет."
-            : scope === null
-              ? "Настройки не меняли: действуют значения по умолчанию (3/3, IN и старший состав 2/2, 48/72 ч)."
-              : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
+            : tab === "work"
+              ? "Настройки не меняли: срок ответа на запрос работы — 2 часа."
+              : scope === null
+                ? "Настройки не меняли: действуют значения по умолчанию (3/3, IN и старший состав 2/2, 48/72 ч)."
+                : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
       </p>
       {scope !== null && current ? (
         <NormsEditor key={`${scope}:${version}`} scope={scope} version={version} initial={current.norms} />
@@ -105,6 +123,8 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
         <PunishmentRulesEditor key={`disc:${version}`} version={version} initial={punishment.rules} />
       ) : absence ? (
         <AbsenceRulesEditor key={`abs:${version}`} version={version} initial={absence.rules} />
+      ) : workRules ? (
+        <WorkRulesEditor key={`work:${version}`} version={version} initial={workRules.rules} />
       ) : null}
       {versions.length ? (
         <section className="grid gap-2">

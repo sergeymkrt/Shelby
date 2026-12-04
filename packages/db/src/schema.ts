@@ -1628,3 +1628,76 @@ export const emsAbsenceEvents = mysqlTable(
   },
   (t) => [index("ix_ems_absence_events_absence").on(t.absenceId, t.id)],
 );
+
+/**
+ * Запрос «проделанной работы» (Д6, Q18): инициатор просит у сотрудника отчёт за период; срок ответа —
+ * настройка. Просрочку (overdue_at) помечает бот EMS и уведомляет инициатора; взыскание само не выдаётся.
+ */
+export const emsWorkRequests = mysqlTable(
+  "ems_work_requests",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    subjectId: discordId("subject_id").notNull(),
+    subjectName: varchar("subject_name", { length: 100 }).notNull(),
+    staticId: varchar("static_id", { length: 16 }),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    initiatorId: discordId("initiator_id").notNull(),
+    initiatorName: varchar("initiator_name", { length: 100 }).notNull(),
+    periodFrom: utc("period_from").notNull(),
+    periodTo: utc("period_to").notNull(),
+    note: varchar("note", { length: 1000 }).notNull().default(""),
+    dueAt: utc("due_at").notNull(),
+    /** open — ждёт ответа, answered — ответ дан (report_id), cancelled — отменён инициатором. */
+    status: varchar("status", { length: 16 }).notNull(),
+    reportId: bigint("report_id", { mode: "number" }),
+    overdueAt: utc("overdue_at"),
+    cancelledBy: discordId("cancelled_by"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    index("ix_ems_work_requests_subject").on(t.subjectId, t.status),
+    index("ix_ems_work_requests_due").on(t.status, t.dueAt),
+    index("ix_ems_work_requests_initiator").on(t.initiatorId, t.createdAt),
+  ],
+);
+
+/**
+ * Отчёт о работе (Д6): после брифинга (организатор — сотрудник из списка) или ответ на запрос
+ * (организатор — инициатор запроса). Бронь проверяющего — 30 минут, как у отчётов.
+ */
+export const emsWorkReports = mysqlTable(
+  "ems_work_reports",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    requestId: bigint("request_id", { mode: "number" }),
+    authorId: discordId("author_id").notNull(),
+    authorName: varchar("author_name", { length: 100 }).notNull(),
+    staticId: varchar("static_id", { length: 16 }),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    rank: int("rank"),
+    organizerId: discordId("organizer_id").notNull(),
+    organizerName: varchar("organizer_name", { length: 100 }).notNull(),
+    periodFrom: utc("period_from").notNull(),
+    periodTo: utc("period_to").notNull(),
+    work: text("work").notNull(),
+    evidence: mediumtext("evidence").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    /** Ответ на запрос пришёл после срока. */
+    late: boolean("late").notNull().default(false),
+    takenBy: discordId("taken_by"),
+    takenAt: utc("taken_at"),
+    decidedBy: discordId("decided_by"),
+    decidedAt: utc("decided_at"),
+    decisionComment: varchar("decision_comment", { length: 1000 }),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    unique("uq_ems_work_reports_request").on(t.requestId),
+    index("ix_ems_work_reports_status").on(t.kind, t.status, t.createdAt),
+    index("ix_ems_work_reports_author").on(t.authorId, t.createdAt),
+    index("ix_ems_work_reports_organizer").on(t.organizerId, t.status),
+  ],
+);
