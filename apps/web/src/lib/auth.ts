@@ -7,6 +7,10 @@ import { nextCookies } from "better-auth/next-js";
 import { getDb } from "./db";
 import { readEnv } from "./env";
 
+/** Заглушка email из Discord ID — по ней же хук находит ID при создании пользователя. */
+const PLACEHOLDER_EMAIL = /^(\d{17,20})@discord\.invalid$/;
+const placeholderEmail = (discordId: string) => `${discordId}@discord.invalid`;
+
 /**
  * Вход через Discord (Better Auth). Берём только Discord ID, имя и аватар (scope identify, без email).
  * Кто человек на сервере EMS, сайт узнаёт из кэша бота EMS (ems_members), а не из Discord: viewer.ts.
@@ -25,7 +29,9 @@ function create() {
     }),
     user: {
       additionalFields: {
-        discordId: { type: "string", required: true, input: false },
+        // input: false — пользователь не может сменить себе Discord ID через API Better Auth. Поэтому из
+        // mapProfileToUser поле отбрасывается, и required тут нельзя: заполняет хук ниже, колонка NOT NULL.
+        discordId: { type: "string", required: false, input: false },
       },
     },
     account: { encryptOAuthTokens: true },
@@ -37,11 +43,23 @@ function create() {
         scope: ["identify"],
         // Better Auth требует email; настоящий не спрашиваем — подставляем заведомо несуществующий адрес.
         mapProfileToUser: (profile) => ({
-          discordId: profile.id,
-          email: `${profile.id}@discord.invalid`,
+          email: placeholderEmail(profile.id),
           emailVerified: false,
           name: profile.global_name || profile.username,
         }),
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // Discord ID — из заглушки email, которую ставит mapProfileToUser: Better Auth отдаёт хуку только
+          // поля пользователя, без профиля Discord.
+          before: async (user) => {
+            const match = PLACEHOLDER_EMAIL.exec(user.email);
+            if (!match) throw new Error("Пользователь сайта создаётся только через вход Discord");
+            return { data: { ...user, discordId: match[1] } };
+          },
+        },
       },
     },
     plugins: [nextCookies()],

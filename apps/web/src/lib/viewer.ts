@@ -55,7 +55,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   await connection();
   if (missingEnv().length) return GUEST_VIEWER;
   const session = await getAuth().api.getSession({ headers: await headers() });
-  if (!session) return GUEST_VIEWER;
+  if (!session?.user.discordId) return GUEST_VIEWER;
 
   const discordId = String(session.user.discordId);
   const db = getDb();
