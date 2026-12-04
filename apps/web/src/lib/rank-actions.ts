@@ -1,7 +1,7 @@
 "use server";
 
 import { checkAuditUrl, EMS_RANK, isEmsRank } from "@shelby/core/site";
-import { notify, setEmsRank } from "@shelby/db/site";
+import { getEmsMember, notify, setEmsRank } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { actorOf } from "./forms";
@@ -44,7 +44,25 @@ export async function setRank(
   if (expectedFrom !== null && !url)
     return { ok: false, message: "Укажите ссылку на сообщение кадрового аудита о повышении." };
 
-  const r = await setEmsRank(getDb(), { discordId, rank: to, expectedFrom, auditUrl: url }, viewer.discordId);
+  const member = await getEmsMember(getDb(), discordId);
+  const subjectName =
+    [member?.firstName, member?.lastName].filter(Boolean).join(" ") ||
+    member?.serverNick ||
+    member?.globalName ||
+    member?.username ||
+    null;
+  const r = await setEmsRank(
+    getDb(),
+    {
+      discordId,
+      rank: to,
+      expectedFrom,
+      auditUrl: url,
+      subjectName,
+      department: [...subject.departments][0] ?? "",
+    },
+    viewer.discordId,
+  );
   if (!r.ok)
     return {
       ok: false,
@@ -64,5 +82,6 @@ export async function setRank(
   revalidatePath("/ems/work/personnel");
   revalidatePath("/ems/me/rank");
   revalidatePath("/profile");
+  revalidatePath("/ems/work/actions");
   return { ok: true, message: expectedFrom === null ? `Выдан ранг ${to}.` : `Ранг ${expectedFrom} → ${to}.` };
 }

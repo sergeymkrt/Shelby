@@ -349,6 +349,16 @@ export const PAGES: SitePage[] = [
     stage: 8,
   },
   {
+    path: "/ems/work/actions",
+    code: "Д2а",
+    title: "Мои служебные действия",
+    nav: "Мои действия",
+    lead: "Журнал служебных действий для недельника.",
+    audience: "ems-staff",
+    section: "ems",
+    stage: 8,
+  },
+  {
     path: "/ems/work/personnel",
     code: "Д5",
     title: "Кадровые действия",

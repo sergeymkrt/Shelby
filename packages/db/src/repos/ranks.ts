@@ -2,9 +2,11 @@
  * Ранги EMS: текущий ранг и история. Смена ранга — одна транзакция: проверка, что ранг не поменял
  * кто-то другой (expectedFrom), запись, история и журнал действий.
  */
+import { rankActionKey, rankActionKind } from "@shelby/core/site";
 import { desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../client";
 import { emsRankHistory, emsRanks } from "../schema";
+import { recordEmsAction } from "./actions";
 import { writeEmsAudit } from "./ems";
 
 export async function getEmsRank(db: Db, discordId: string): Promise<number | null> {
@@ -68,7 +70,15 @@ export type SetRankResult = { ok: true } | { ok: false; reason: "conflict" | "sa
  */
 export async function setEmsRank(
   db: Db,
-  input: { discordId: string; rank: number; expectedFrom: number | null; auditUrl: string | null },
+  input: {
+    discordId: string;
+    rank: number;
+    expectedFrom: number | null;
+    auditUrl: string | null;
+    /** Для журнала служебных действий (§9.6): имя сотрудника и его отдел. */
+    subjectName?: string | null;
+    department?: string;
+  },
   by: string,
   now = new Date(),
 ): Promise<SetRankResult> {
@@ -90,7 +100,7 @@ export async function setEmsRank(
       await tx
         .insert(emsRanks)
         .values({ discordId: input.discordId, rank: input.rank, updatedAt: now, updatedBy: by });
-    await tx.insert(emsRankHistory).values({
+    const [hist] = await tx.insert(emsRankHistory).values({
       discordId: input.discordId,
       rankFrom: from,
       rankTo: input.rank,
@@ -98,6 +108,21 @@ export async function setEmsRank(
       at: now,
       by,
     });
+    const act = rankActionKind(from, input.rank);
+    await recordEmsAction(
+      tx,
+      {
+        actorId: by,
+        kind: act.kind,
+        objectKey: rankActionKey(hist.insertId),
+        result: act.result,
+        subjectId: input.discordId,
+        department: input.department ?? "",
+        summary: `${input.subjectName ? `${input.subjectName}: ` : ""}${from === null ? `выдан ранг ${input.rank}` : `ранг ${from} → ${input.rank}`}`,
+        link: input.auditUrl,
+      },
+      now,
+    );
     await writeEmsAudit(
       tx,
       {

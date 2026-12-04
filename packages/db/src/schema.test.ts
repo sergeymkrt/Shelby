@@ -17,6 +17,7 @@ describe("schema", () => {
       "auth_session",
       "auth_user",
       "auth_verification",
+      "ems_actions",
       "ems_audit_log",
       "ems_channels",
       "ems_charter_article_versions",

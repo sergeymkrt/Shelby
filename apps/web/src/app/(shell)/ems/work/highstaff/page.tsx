@@ -27,9 +27,14 @@ export default async function HighStaffPage() {
         title={page.title}
         lead="Отчёты на повышение и недельники, которые вы вправе рассмотреть."
         actions={
-          <Link href="/ems/work/reports" className="text-sm text-amber-300 no-underline hover:underline">
-            Реестр отчётов
-          </Link>
+          <span className="flex flex-wrap gap-4">
+            <Link href="/ems/work/actions" className="text-sm text-amber-300 no-underline hover:underline">
+              Мои служебные действия
+            </Link>
+            <Link href="/ems/work/reports" className="text-sm text-amber-300 no-underline hover:underline">
+              Реестр отчётов
+            </Link>
+          </span>
         }
       />
       <section className="grid gap-4">

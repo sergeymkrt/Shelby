@@ -28,12 +28,17 @@ export default async function InstructorPage() {
         title={page.title}
         lead="Отчёты на повышение, которые вы вправе рассмотреть."
         actions={
-          <Link
-            href="/ems/work/reports?kind=promotion"
-            className="text-sm text-amber-300 no-underline hover:underline"
-          >
-            Реестр отчётов
-          </Link>
+          <span className="flex flex-wrap gap-4">
+            <Link href="/ems/work/actions" className="text-sm text-amber-300 no-underline hover:underline">
+              Мои служебные действия
+            </Link>
+            <Link
+              href="/ems/work/reports?kind=promotion"
+              className="text-sm text-amber-300 no-underline hover:underline"
+            >
+              Реестр отчётов
+            </Link>
+          </span>
         }
       />
       <WorkBoard rows={rows} registry="&kind=promotion" />

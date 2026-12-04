@@ -253,6 +253,15 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
     dedupeKey: `submission:${s.id}:${to}:${Date.now()}`,
   });
 
+  // Решение — служебное действие проверяющего (§9.6).
+  const log = {
+    kind: form.rightsObject === "reports" ? "report_review" : "form_review",
+    summary: `${title} №${s.id}${s.authorName ? ` — ${s.authorName}` : ""}`,
+    link: form.rightsObject === "reports" ? `/ems/work/reports/${s.id}` : link,
+    department: form.department,
+    subjectId: s.authorId,
+  };
+
   let ok = false;
   switch (cmd.action) {
     case "take": {
@@ -317,6 +326,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
         reviewerId: me,
         comment: comment || null,
         notify: decisionNotice(to, comment || null),
+        log,
       });
       break;
     }
@@ -334,6 +344,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
         to,
         comment,
         notify: decisionNotice(to, comment),
+        log,
       });
       if (ok)
         await writeEmsAudit(db, {
@@ -385,6 +396,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
   revalidatePath(link);
   revalidatePath("/ems/me/applications");
   revalidatePath("/ems/work/reports", "layout");
+  revalidatePath("/ems/work/actions");
   return { ok: true, message: DONE[cmd.action] };
 }
 

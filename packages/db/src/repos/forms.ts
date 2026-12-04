@@ -7,7 +7,13 @@
  * транзакции, что и статус: статус в базе меняется первым.
  */
 import { randomBytes } from "node:crypto";
-import type { FormAnswers, OutboxMessage, SubmissionAction, SubmissionStatus } from "@shelby/core/site";
+import {
+  type FormAnswers,
+  type OutboxMessage,
+  type SubmissionAction,
+  type SubmissionStatus,
+  submissionActionKey,
+} from "@shelby/core/site";
 import {
   and,
   asc,
@@ -35,6 +41,7 @@ import {
   emsSubmissions,
   siteNotifications,
 } from "../schema";
+import { cancelEmsActions, recordEmsAction, submissionRound } from "./actions";
 import { writeEmsAudit } from "./ems";
 import { enqueueOutbox, type NotifyInput, notify } from "./site";
 
@@ -763,6 +770,8 @@ export interface SubmissionChange {
   mediaKeys?: readonly string[];
   /** Уведомить (автора о решении): на сайте и в ЛС, в той же транзакции. */
   notify?: NotifyInput;
+  /** Решение — служебное действие проверяющего (§9.6): вид и описание для журнала. */
+  log?: { kind: string; summary: string; link: string | null; department: string; subjectId: string };
 }
 
 /**
@@ -825,6 +834,35 @@ export async function changeEmsSubmission(
       comment: change.comment?.slice(0, 1000) ?? null,
       previous: before?.answers ?? null,
     });
+    if (change.log && ["approve", "reject", "return", "override"].includes(change.action)) {
+      const objectKey = submissionActionKey(change.id, await submissionRound(tx, change.id));
+      const kind = change.action === "override" ? "decision_override" : change.log.kind;
+      if (change.action === "override")
+        await cancelEmsActions(
+          tx,
+          {
+            objectKey,
+            by: change.actorId,
+            reason: change.comment ?? "Решение изменено",
+            keep: { actorId: change.actorId, kind },
+          },
+          now,
+        );
+      await recordEmsAction(
+        tx,
+        {
+          actorId: change.actorId,
+          kind,
+          objectKey,
+          result: change.to,
+          subjectId: change.log.subjectId,
+          department: change.log.department,
+          summary: change.log.summary,
+          link: change.log.link,
+        },
+        now,
+      );
+    }
     if (change.notify) await notify(tx, change.notify, now);
     return true;
   });

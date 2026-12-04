@@ -12,3 +12,4 @@ export * from "./repos/docs";
 export * from "./repos/kb";
 export * from "./repos/reports";
 export * from "./repos/norms";
+export * from "./repos/actions";

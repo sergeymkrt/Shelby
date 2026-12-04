@@ -1438,3 +1438,33 @@ export const emsNorms = mysqlTable(
   },
   (t) => [unique("uq_ems_norms_version").on(t.scope, t.version)],
 );
+
+/**
+ * §9.6 «Журнал служебных действий» (`performed_action`): проверки отчётов и заявок, смены ранга и т. д.
+ * Одно действие — один уникальный объект (`object_key`): повторный клик или исправление своего решения
+ * нового действия не дают; решение по доработанной заявке — новый круг, новое действие. Отменённое
+ * (решение изменил старший) не удаляется, а помечается.
+ */
+export const emsActions = mysqlTable(
+  "ems_actions",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    actorId: discordId("actor_id").notNull(),
+    kind: varchar("kind", { length: 32 }).notNull(),
+    objectKey: varchar("object_key", { length: 64 }).notNull(),
+    result: varchar("result", { length: 16 }).notNull(),
+    subjectId: discordId("subject_id"),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    summary: varchar("summary", { length: 300 }).notNull(),
+    link: varchar("link", { length: 300 }),
+    at: utc("at").notNull(),
+    cancelledAt: utc("cancelled_at"),
+    cancelledBy: discordId("cancelled_by"),
+    cancelReason: varchar("cancel_reason", { length: 1000 }),
+  },
+  (t) => [
+    unique("uq_ems_actions_object").on(t.actorId, t.kind, t.objectKey),
+    index("ix_ems_actions_actor_at").on(t.actorId, t.at),
+    index("ix_ems_actions_object").on(t.objectKey),
+  ],
+);

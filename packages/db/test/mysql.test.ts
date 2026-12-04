@@ -38,6 +38,7 @@ import {
   getEmsNorms,
   getEmsNormsVersion,
   listEmsNormsVersions,
+  listEmsActions,
   saveEmsNorms,
   listEmsRatingEvents,
   getEmsSubmissionRatings,
@@ -580,6 +581,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_submission_ratings",
       "ems_submission_rating_events",
       "ems_norms",
+      "ems_actions",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1194,6 +1196,85 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "take",
         "takeover",
         "release",
+      ]);
+    });
+
+    it("журнал служебных действий (§9.6): решение, новый круг, изменение решения, смена ранга", async () => {
+      const formId = await publishedForm();
+      const { id } = await createEmsSubmission(
+        db(),
+        {
+          formId,
+          formVersion: 1,
+          authorId: BIG,
+          authorName: "Автор",
+          staticId: null,
+          answers: { a: "x" },
+          mediaKeys: [],
+          submitKey: "act1",
+          parentId: null,
+          channelId: null,
+          embed: () => ({}),
+        },
+        T0,
+      );
+      const log = { kind: "report_review", summary: "Отчёт", link: "/x", department: "PM", subjectId: BIG };
+      const step = (
+        actorId: string,
+        action: "take" | "return" | "resubmit" | "reject" | "override",
+        from: string,
+        to: string,
+        extra = {},
+      ) => changeEmsSubmission(db(), { id, actorId, action, from, to, log, ...extra } as never, T1);
+      expect(await step(BIG2, "take", "pending", "taken")).toBe(true);
+      expect(
+        await step(BIG2, "return", "taken", "revision", { reviewerId: BIG2, comment: "доработай" }),
+      ).toBe(true);
+      expect(await step(BIG, "resubmit", "revision", "taken", { authorId: BIG })).toBe(true);
+      expect(await step(BIG2, "reject", "taken", "rejected", { reviewerId: BIG2, comment: "нет" })).toBe(
+        true,
+      );
+      const period = { from: T0, to: new Date(T1.getTime() + 1000) };
+      let mine = await listEmsActions(db(), BIG2, period);
+      // Возврат и отказ — разные круги: два действия; взятие и доработка автора — не действия.
+      expect(mine.map((a) => [a.kind, a.objectKey, a.result]).sort()).toEqual([
+        ["report_review", `submission:${id}:0`, "revision"],
+        ["report_review", `submission:${id}:1`, "rejected"],
+      ]);
+      expect(await listEmsActions(db(), BIG, period)).toEqual([]);
+
+      // Старший меняет решение: отказ проверяющего отменён, у старшего — своё действие; повтор не дублирует.
+      const boss = "111111111111111111";
+      expect(await step(boss, "override", "rejected", "approved", { comment: "ошибка" })).toBe(true);
+      expect(await step(boss, "override", "approved", "rejected", { comment: "всё же нет" })).toBe(true);
+      mine = await listEmsActions(db(), BIG2, period);
+      const rejected = mine.find((a) => a.result === "rejected")!;
+      expect([rejected.cancelledBy, rejected.cancelReason]).toEqual([boss, "ошибка"]);
+      expect(mine.find((a) => a.result === "revision")!.cancelledAt).toBeNull();
+      const bossActs = await listEmsActions(db(), boss, period);
+      expect(bossActs.map((a) => [a.kind, a.result, a.cancelledAt])).toEqual([
+        ["decision_override", "approved", null],
+      ]);
+
+      // Смена ранга: выдача — назначение, повышение — исполнение повышения.
+      await setEmsRank(db(), { discordId: BIG, rank: 3, expectedFrom: null, auditUrl: null }, BIG2, T1);
+      await setEmsRank(
+        db(),
+        {
+          discordId: BIG,
+          rank: 4,
+          expectedFrom: 3,
+          auditUrl: "https://discord.com/x",
+          subjectName: "Автор",
+          department: "PM",
+        },
+        BIG2,
+        T1,
+      );
+      const ranks = (await listEmsActions(db(), BIG2, period)).filter((a) => a.objectKey.startsWith("rank:"));
+      expect(ranks.map((a) => [a.kind, a.result, a.summary, a.department]).sort()).toEqual([
+        ["rank_assign", "grant", "выдан ранг 3", ""],
+        ["rank_promote", "up", "Автор: ранг 3 → 4", "PM"],
       ]);
     });
 

@@ -8,6 +8,7 @@ import {
   type SubmissionAction,
   type SubmissionStatus,
   tallyEvidence,
+  weeklyReportWeek,
 } from "@shelby/core/site";
 import {
   getEmsForm,
@@ -30,12 +31,14 @@ import { EvidenceAlbum } from "@/components/reports/evidence-album";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { readEnv } from "@/lib/env";
-import { formatMsk } from "@/lib/format";
+import { formatMsk, formatMskDay } from "@/lib/format";
 import { normsAt } from "@/lib/norms";
 import { answersOf, submissionAccess, submissionSchema } from "@/lib/forms";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 import { LateBadge } from "@/components/reports/late-badge";
+import { ActionCounts, ActionList } from "@/components/actions/action-list";
+import { actionsOfWeek } from "@/lib/ems-actions";
 
 export const metadata: Metadata = { title: "Проверка отчёта", robots: { index: false, follow: false } };
 
@@ -88,6 +91,9 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
         : s.rankTo !== null
           ? (rankNorm(norms.norms, s.rankTo)?.minPoints ?? null)
           : null;
+  // Недельник: служебные действия автора за неделю отчёта (§9.6) — переносятся сами.
+  const week = form.reportKind === "weekly" ? weeklyReportWeek(s.createdAt) : null;
+  const weekActions = week ? await actionsOfWeek(s.authorId, week) : null;
   const names = await getEmsMemberNames(
     db,
     [s.reviewerId, ...events.map((e) => e.actorId), ...ratingEvents.map((e) => e.actorId)].filter(
@@ -208,6 +214,26 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
           canRate={access.rate}
         />
       </section>
+
+      {week && weekActions ? (
+        <section className="grid gap-4 rounded-xl border bg-card p-5">
+          <div className="grid gap-1">
+            <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">
+              Служебные действия автора
+            </h2>
+            <p className="m-0 text-sm text-muted-foreground">
+              {formatMskDay(week.start)} — {formatMskDay(new Date(week.end.getTime() - 1))}: записаны сайтом
+              автоматически, отменённые старшим не засчитываются.
+            </p>
+          </div>
+          <ActionCounts rows={weekActions.rows} />
+          <ActionList
+            rows={weekActions.rows}
+            names={weekActions.names}
+            empty="За эту неделю сайт не записал служебных действий автора."
+          />
+        </section>
+      ) : null}
 
       <section className="grid gap-4 rounded-xl border bg-card p-5">
         <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Ответы</h2>
