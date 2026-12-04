@@ -3,6 +3,7 @@
 import {
   FORM_AUDIENCE_TITLE,
   FORM_AUDIENCES,
+  FORM_LIMITS,
   FORM_MEDIA,
   FORM_QUESTION_TYPE_TITLE,
   FORM_QUESTION_TYPES,
@@ -64,6 +65,7 @@ function blank(type: FormQuestionType, n: number): Draft {
     mode: "datetime",
     maxFiles: type === "video" ? FORM_MEDIA.video.maxFiles : FORM_MEDIA.photo.maxFiles,
     links: true,
+    weight: null,
   } as Draft;
 }
 
@@ -560,6 +562,18 @@ function QuestionEditor({
               max={FORM_MEDIA[q.type].maxFiles}
               value={Number(q.maxFiles) || 1}
               onChange={(e) => onChange({ maxFiles: Number(e.target.value) })}
+              className={cn(control, "w-32 font-mono")}
+            />
+          </Field>
+          <Field label="Вес" hint="Баллов за засчитанное; пусто — без баллов">
+            <input
+              type="number"
+              min={0}
+              max={FORM_LIMITS.weight}
+              step="any"
+              value={typeof q.weight === "number" ? q.weight : ""}
+              onChange={(e) => onChange({ weight: e.target.value === "" ? null : Number(e.target.value) })}
+              placeholder="—"
               className={cn(control, "w-32 font-mono")}
             />
           </Field>

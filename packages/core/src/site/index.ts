@@ -13,3 +13,4 @@ export * from "./docs";
 export * from "./kb";
 export * from "./home";
 export * from "./reports";
+export * from "./norms";

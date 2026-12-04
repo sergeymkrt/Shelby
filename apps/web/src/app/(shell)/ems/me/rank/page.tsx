@@ -1,4 +1,4 @@
-import { canOpen } from "@shelby/core/site";
+import { canOpen, daysSince, isWeeklyLate, weeklyWindow } from "@shelby/core/site";
 import { getEmsMemberNames, listEmsRankHistory } from "@shelby/db/site";
 import { Button } from "@shelby/ui/button";
 import { ArrowRightIcon, ExternalLinkIcon } from "lucide-react";
@@ -9,7 +9,7 @@ import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
-import { myPromotion, type PromotionChoice } from "@/lib/ranks";
+import { myPromotion, type PromotionChoice, type WeeklyChoice } from "@/lib/ranks";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Отчётность и мой ранг" };
@@ -17,7 +17,45 @@ export const metadata: Metadata = { title: "Отчётность и мой ра�
 const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
 const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
-function Choice({ c }: { c: PromotionChoice }) {
+function NormLine({ c, days }: { c: PromotionChoice; days: number | null }) {
+  const n = c.norm;
+  if (!n) return null;
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+      {n.minPoints !== null ? <span>норматив: {n.minPoints} баллов</span> : null}
+      {n.minDays !== null ? (
+        <span className={days !== null && days >= n.minDays ? "text-success" : undefined}>
+          на ранге не меньше {n.minDays} дн.{days !== null ? ` (сейчас ${days})` : ""}
+        </span>
+      ) : null}
+      {n.note ? <span className="basis-full">{n.note}</span> : null}
+    </span>
+  );
+}
+
+function Weekly({ w, late }: { w: WeeklyChoice; late: boolean }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted px-4 py-3">
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <span className="text-[15px] font-semibold">{w.title}</span>
+        <span className="text-sm text-muted-foreground">
+          {w.minPoints !== null ? `Минимум ${w.minPoints} баллов` : "Минимум баллов не задан"}
+        </span>
+      </div>
+      {w.form ? (
+        <Button asChild variant={late ? "secondary" : "default"}>
+          <Link href={`/ems/forms/${w.form.slug}`}>
+            {late ? "Подать с отметкой «Поздно»" : "Подать недельник"}
+          </Link>
+        </Button>
+      ) : (
+        <span className="text-sm text-muted-foreground">Форму ещё не создали.</span>
+      )}
+    </li>
+  );
+}
+
+function Choice({ c, days }: { c: PromotionChoice; days: number | null }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted px-4 py-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
@@ -29,6 +67,7 @@ function Choice({ c }: { c: PromotionChoice }) {
         ) : (
           <span className="text-sm text-muted-foreground">{c.blocked}</span>
         )}
+        <NormLine c={c} days={days} />
       </div>
       {c.to === null ? null : c.form ? (
         <Button asChild>
@@ -45,7 +84,7 @@ function Choice({ c }: { c: PromotionChoice }) {
 
 /**
  * В4 «Отчётность и мой ранг»: текущий ранг, свой отчёт на повышение (по рангу, отделу и должности) и
- * история ранга. Нормативы и недельник — этап 8.
+ * история ранга; нормативы (Ж4) на следующий ранг и недельники с окном Чт–Сб МСК.
  */
 export default async function MyRankPage() {
   const viewer = await getViewer();
@@ -54,10 +93,14 @@ export default async function MyRankPage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
 
   const db = getDb();
-  const [{ rank, choices }, history] = await Promise.all([
+  const [{ rank, choices, weekly, delayDays }, history] = await Promise.all([
     myPromotion(viewer),
     listEmsRankHistory(db, viewer.discordId),
   ]);
+  const since = history.find((h) => h.rankTo === rank)?.at ?? null;
+  const days = since ? daysSince(since) : null;
+  const win = weeklyWindow();
+  const late = isWeeklyLate();
   const names = await getEmsMemberNames(
     db,
     history.map((h) => h.by).filter((id): id is string => id !== null),
@@ -83,6 +126,14 @@ export default async function MyRankPage() {
           ) : (
             <p className="m-0 font-display text-5xl font-semibold tracking-[-0.03em] text-primary">{rank}</p>
           )}
+          {since ? (
+            <p className="m-0 text-sm text-muted-foreground">
+              С {formatMsk(since)} МСК · {days} дн.
+            </p>
+          ) : null}
+          {delayDays !== null ? (
+            <p className="m-0 text-sm text-muted-foreground">По уставу между повышениями — {delayDays} дн.</p>
+          ) : null}
         </section>
 
         <section className={card}>
@@ -90,7 +141,7 @@ export default async function MyRankPage() {
           {choices.length ? (
             <ul className="m-0 grid list-none gap-2 p-0">
               {choices.map((c) => (
-                <Choice key={c.title} c={c} />
+                <Choice key={c.title} c={c} days={days} />
               ))}
             </ul>
           ) : (
@@ -100,9 +151,23 @@ export default async function MyRankPage() {
                 : "Нет отдела: отчёт на повышение подаёт сотрудник отдела."}
             </p>
           )}
-          <p className="m-0 text-xs text-muted-foreground">Нормативы и недельник появятся на этапе 8.</p>
         </section>
       </div>
+
+      {weekly.length ? (
+        <section className={card}>
+          <h2 className={cardTitle}>Мой недельник</h2>
+          <p className="m-0 text-sm text-muted-foreground">
+            Подаётся с {formatMsk(win.start)} по {formatMsk(new Date(win.end.getTime() - 60_000))} МСК
+            {late ? " — сейчас вне окна, отчёт будет с отметкой «Поздно»." : "."}
+          </p>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {weekly.map((w) => (
+              <Weekly key={w.department} w={w} late={late} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className={card}>
         <h2 className={cardTitle}>История ранга</h2>

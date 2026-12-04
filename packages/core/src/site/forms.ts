@@ -59,7 +59,13 @@ export type FormQuestion =
   | (QuestionBase & { type: "select"; options: string[] })
   | (QuestionBase & { type: "checkboxes"; options: string[] })
   | (QuestionBase & { type: "datetime"; mode: "date" | "time" | "datetime" })
-  | (QuestionBase & { type: "photo" | "video"; maxFiles: number; links: boolean })
+  | (QuestionBase & {
+      type: "photo" | "video";
+      maxFiles: number;
+      links: boolean;
+      /** Баллы за одно засчитанное доказательство (файл или ссылку); null — не считается (Ж4). */
+      weight: number | null;
+    })
   | (QuestionBase & { type: "url" });
 
 export interface FormSchema {
@@ -76,6 +82,7 @@ export const FORM_LIMITS = {
   textDefault: 1000,
   links: 20,
   url: 1000,
+  weight: 1000,
 } as const;
 
 // ---------------- Файлы ----------------
@@ -224,11 +231,18 @@ export function parseFormSchema(value: unknown): { schema: FormSchema; errors: s
         const limit = FORM_MEDIA[type].maxFiles;
         const maxFiles = Math.round(num(q.maxFiles) ?? limit);
         if (maxFiles < 1 || maxFiles > limit) errors.push(`${n}: файлов от 1 до ${limit}.`);
+        const rawWeight = q.weight === "" || q.weight === undefined ? null : q.weight;
+        let weight = rawWeight === null ? null : num(rawWeight);
+        if (weight !== null && !(weight >= 0 && weight <= FORM_LIMITS.weight)) {
+          errors.push(`${n}: вес от 0 до ${FORM_LIMITS.weight}.`);
+          weight = null;
+        } else if (rawWeight !== null && weight === null) errors.push(`${n}: вес — число.`);
         question = {
           ...base,
           type,
           maxFiles: Math.min(Math.max(maxFiles, 1), limit),
           links: q.links === true,
+          weight: weight === null ? null : Math.round(weight * 100) / 100,
         };
         break;
       }

@@ -29,6 +29,7 @@ import {
   foreignEmsMedia,
   getEmsForm,
   getEmsFormVersion,
+  getEmsNorms,
   getEmsSubmission,
   getEmsSubmissionByToken,
   getEmsSubmissionRatings,
@@ -175,6 +176,10 @@ export async function submitForm(
     rankFrom: allowed.rank?.from ?? null,
     rankTo: allowed.rank?.to ?? null,
     late: form.rightsObject === "reports" && form.reportKind === "weekly" && isWeeklyLate(),
+    normsVersion:
+      form.rightsObject === "reports"
+        ? ((await getEmsNorms(getDb(), form.department))?.version ?? null)
+        : null,
     channelId: form.channelId,
     embed: (number, token) =>
       submissionEmbed({

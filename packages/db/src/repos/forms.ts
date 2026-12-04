@@ -227,7 +227,14 @@ export async function createPublishedEmsForm(
  * Отчёт на повышение для отдела ("" — High Staff): опубликованный и не в архиве; если таких несколько —
  * самый ранний.
  */
-export async function findPromotionForm(db: Db, department: string): Promise<EmsFormRow | null> {
+export const findPromotionForm = (db: Db, department: string) => findReportForm(db, department, "promotion");
+
+/** Опубликованная форма отчёта отдела ("" — High Staff) нужного вида; первая по номеру. */
+export async function findReportForm(
+  db: Db,
+  department: string,
+  kind: "promotion" | "weekly",
+): Promise<EmsFormRow | null> {
   const [row] = await db
     .select()
     .from(emsForms)
@@ -235,7 +242,7 @@ export async function findPromotionForm(db: Db, department: string): Promise<Ems
       and(
         eq(emsForms.department, department),
         eq(emsForms.rightsObject, "reports"),
-        eq(emsForms.reportKind, "promotion"),
+        eq(emsForms.reportKind, kind),
         isNotNull(emsForms.publishedVersion),
         isNull(emsForms.archivedAt),
       ),
@@ -600,6 +607,7 @@ export interface NewSubmission {
   rankTo?: number | null;
   /** Недельник вне окна подачи. */
   late?: boolean;
+  normsVersion?: number | null;
   /** Канал формы: туда уйдёт копия. */
   channelId: string | null;
   /** Копия в канал по номеру и ссылке заявки. */
@@ -637,6 +645,7 @@ export async function createEmsSubmission(
         rankFrom: input.rankFrom ?? null,
         rankTo: input.rankTo ?? null,
         late: input.late ?? false,
+        normsVersion: input.normsVersion ?? null,
         createdAt: now,
         updatedAt: now,
       });

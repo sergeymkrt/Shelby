@@ -38,6 +38,7 @@ describe("schema", () => {
       "ems_media",
       "ems_member_roles",
       "ems_members",
+      "ems_norms",
       "ems_outbox",
       "ems_price_categories",
       "ems_prices",

@@ -4,15 +4,26 @@ import {
   type EmsActor,
   type EmsDepartment,
   emsCan,
+  hasWeekly,
+  isEmptyNorm,
   type PromotionOption,
   promotionOptions,
+  type RankNorm,
+  rankNorm,
   resolveEmsActor,
   trackDepartment,
   trackTitle,
 } from "@shelby/core/site";
-import { findPromotionForm, getEmsRank, listEmsMembersWithRoles, listEmsRanks } from "@shelby/db/site";
+import {
+  findPromotionForm,
+  findReportForm,
+  getEmsRank,
+  listEmsMembersWithRoles,
+  listEmsRanks,
+} from "@shelby/db/site";
 import { getDb } from "./db";
 import { readEnv } from "./env";
+import { currentNorms } from "./norms";
 import { listMemberDetails } from "./public-ems";
 import { getGrants } from "./rights";
 import { getRoleMap, type Viewer } from "./viewer";
@@ -50,22 +61,65 @@ export interface PromotionChoice extends PromotionOption {
   title: string;
   /** Форма отчёта; null — её ещё не создали в конструкторе. */
   form: { slug: string; title: string } | null;
+  /** Норматив на целевой ранг (Ж4); null — не задан. */
+  norm: RankNorm | null;
 }
 
-/** В4: мой ранг и какой отчёт на повышение мне подавать. */
-export async function myPromotion(
-  viewer: Viewer,
-): Promise<{ rank: number | null; choices: PromotionChoice[] }> {
-  if (!viewer.discordId || !viewer.actor) return { rank: null, choices: [] };
+export interface WeeklyChoice {
+  /** Отдел; "" — High Staff. */
+  department: string;
+  title: string;
+  form: { slug: string; title: string } | null;
+  minPoints: number | null;
+}
+
+/** В4: мой ранг, какой отчёт на повышение мне подавать, нормативы и недельники. */
+export async function myPromotion(viewer: Viewer): Promise<{
+  rank: number | null;
+  choices: PromotionChoice[];
+  weekly: WeeklyChoice[];
+  delayDays: number | null;
+}> {
+  if (!viewer.discordId || !viewer.actor) return { rank: null, choices: [], weekly: [], delayDays: null };
   const db = getDb();
+  const actor = viewer.actor;
   const rank = await getEmsRank(db, viewer.discordId);
   const choices = await Promise.all(
-    promotionOptions(viewer.actor, rank).map(async (o) => {
-      const form = await findPromotionForm(db, trackDepartment(o.track));
-      return { ...o, title: trackTitle(o.track), form: form ? { slug: form.slug, title: form.title } : null };
+    promotionOptions(actor, rank).map(async (o) => {
+      const department = trackDepartment(o.track);
+      const [form, { norms }] = await Promise.all([
+        findPromotionForm(db, department),
+        currentNorms(department as "" | EmsDepartment),
+      ]);
+      const norm = o.to === null ? null : rankNorm(norms, o.to);
+      return {
+        ...o,
+        title: trackTitle(o.track),
+        form: form ? { slug: form.slug, title: form.title } : null,
+        norm: isEmptyNorm(norm) ? null : norm,
+      };
     }),
   );
-  return { rank, choices };
+  const weeklyScopes: ("" | EmsDepartment)[] = [
+    ...[...actor.departments].filter(hasWeekly),
+    ...(actor.highStaff ? ["" as const] : []),
+  ];
+  const weekly = await Promise.all(
+    weeklyScopes.map(async (department) => {
+      const [form, { norms }] = await Promise.all([
+        findReportForm(db, department, "weekly"),
+        currentNorms(department),
+      ]);
+      return {
+        department,
+        title: department ? `Недельник ${department}` : "Недельник High Staff",
+        form: form ? { slug: form.slug, title: form.title } : null,
+        minPoints: norms.weeklyMinPoints,
+      };
+    }),
+  );
+  const delayDays = (await currentNorms("")).norms.promotionDelayDays;
+  return { rank, choices, weekly, delayDays };
 }
 
 export interface RosterRow {

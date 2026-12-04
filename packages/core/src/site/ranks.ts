@@ -104,6 +104,7 @@ const evidence = (id: string, title: string, required: boolean, hint = ""): Form
   type: "photo",
   maxFiles: 50,
   links: true,
+  weight: null,
 });
 
 const line = (id: string, title: string, required: boolean): FormQuestion => ({

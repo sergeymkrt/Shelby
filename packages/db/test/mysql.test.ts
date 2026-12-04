@@ -35,6 +35,10 @@ import {
   warnDepartmentConflicts,
   changeEmsSubmission,
   listEmsReports,
+  getEmsNorms,
+  getEmsNormsVersion,
+  listEmsNormsVersions,
+  saveEmsNorms,
   listEmsRatingEvents,
   getEmsSubmissionRatings,
   rateEmsSubmissionItem,
@@ -575,6 +579,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_submission_events",
       "ems_submission_ratings",
       "ems_submission_rating_events",
+      "ems_norms",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1190,6 +1195,42 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "takeover",
         "release",
       ]);
+    });
+
+    it("нормативы (Ж4): версии, конфликт правок, версия в заявке", async () => {
+      expect(await getEmsNorms(db(), "PM")).toBeNull();
+      expect(await saveEmsNorms(db(), { scope: "PM", base: 0, data: '{"v":1}', authorId: BIG }, T0)).toBe(1);
+      expect(
+        await saveEmsNorms(db(), { scope: "PM", base: 0, data: '{"v":2}', authorId: BIG2 }, T1),
+      ).toBeNull();
+      expect(await saveEmsNorms(db(), { scope: "PM", base: 1, data: '{"v":2}', authorId: BIG2 }, T1)).toBe(2);
+      expect(await saveEmsNorms(db(), { scope: "", base: 0, data: "{}", authorId: BIG }, T1)).toBe(1);
+      expect((await getEmsNorms(db(), "PM"))!.data).toBe('{"v":2}');
+      expect((await getEmsNormsVersion(db(), "PM", 1))!.data).toBe('{"v":1}');
+      expect((await listEmsNormsVersions(db(), "PM")).map((v) => [v.version, v.authorId])).toEqual([
+        [2, BIG2],
+        [1, BIG],
+      ]);
+      const formId = await publishedForm();
+      const { id } = await createEmsSubmission(
+        db(),
+        {
+          formId,
+          formVersion: 1,
+          authorId: BIG,
+          authorName: null,
+          staticId: null,
+          answers: { a: "x" },
+          mediaKeys: [],
+          submitKey: "n1",
+          parentId: null,
+          channelId: null,
+          embed: () => ({}),
+          normsVersion: 2,
+        },
+        T1,
+      );
+      expect((await getEmsSubmission(db(), id))!.normsVersion).toBe(2);
     });
   });
   describe("публичный EMS (этап 6)", () => {

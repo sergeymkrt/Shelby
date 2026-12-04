@@ -1069,6 +1069,8 @@ export const emsSubmissions = mysqlTable(
     rankTo: int("rank_to"),
     /** Недельник подан вне окна Чт 00:00 — Сб 23:59 МСК. */
     late: boolean("late").notNull().default(false),
+    /** Версия нормативов отдела формы на момент подачи (Ж4); null — нормативов не было. */
+    normsVersion: int("norms_version"),
     createdAt: utc("created_at").notNull(),
     updatedAt: utc("updated_at").notNull(),
   },
@@ -1418,4 +1420,21 @@ export const emsSubmissionRatingEvents = mysqlTable(
     at: utc("at").notNull(),
   },
   (t) => [index("ix_ems_submission_rating_events_submission").on(t.submissionId, t.id)],
+);
+
+/**
+ * Ж4 «Нормативы»: каждая правка — новая версия набора. scope — отдел или "" (общие и High Staff);
+ * data — JSON `Norms` из `@shelby/core/site` (`norms.ts`).
+ */
+export const emsNorms = mysqlTable(
+  "ems_norms",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    scope: varchar("scope", { length: 8 }).notNull(),
+    version: int("version").notNull(),
+    data: mediumtext("data").notNull(),
+    authorId: discordId("author_id").notNull(),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [unique("uq_ems_norms_version").on(t.scope, t.version)],
 );

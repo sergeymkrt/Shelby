@@ -64,6 +64,39 @@ export function tallyEvidence(
   return t;
 }
 
+export interface EvidencePoints {
+  /** Есть ли у формы веса: без них баллы не считаются. */
+  weighted: boolean;
+  /** Все доказательства × вес — до проверки. */
+  preliminary: number;
+  /** Засчитанные × вес. */
+  confirmed: number;
+}
+
+/**
+ * Баллы отчёта (§9.1): действия × вес вопроса. Предварительно — по всем файлам и ссылкам, итог — только
+ * по засчитанным; отклонённые из баллов исключаются, но остаются в отчёте.
+ */
+export function evidencePoints(
+  schema: FormSchema,
+  items: EvidenceItem[],
+  ratings: ReadonlyMap<string, EvidenceVerdict>,
+): EvidencePoints {
+  const weights = new Map<string, number>();
+  for (const q of schema.questions)
+    if ((q.type === "photo" || q.type === "video") && q.weight !== null && q.weight !== undefined)
+      weights.set(q.id, q.weight);
+  let preliminary = 0;
+  let confirmed = 0;
+  for (const it of items) {
+    const w = weights.get(it.questionId) ?? 0;
+    preliminary += w;
+    if (ratings.get(it.id) === "up") confirmed += w;
+  }
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return { weighted: weights.size > 0, preliminary: round(preliminary), confirmed: round(confirmed) };
+}
+
 export const EVIDENCE_REASON_MAX = 300;
 
 // ---------------- Команда кадрового бота ----------------

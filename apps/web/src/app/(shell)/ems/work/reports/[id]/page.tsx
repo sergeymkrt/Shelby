@@ -1,5 +1,8 @@
 import {
   evidenceItems,
+  evidencePoints,
+  isNormScope,
+  rankNorm,
   promotionCommand,
   SUBMISSION_ACTION_TITLE,
   type SubmissionAction,
@@ -28,6 +31,7 @@ import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { readEnv } from "@/lib/env";
 import { formatMsk } from "@/lib/format";
+import { normsAt } from "@/lib/norms";
 import { answersOf, submissionAccess, submissionSchema } from "@/lib/forms";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
@@ -73,6 +77,17 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
   ]);
   const items = evidenceItems(schema, answers);
   const tally = tallyEvidence(items, ratings);
+  const points = evidencePoints(schema, items, ratings);
+  const scope = isNormScope(form.department) ? form.department : null;
+  const norms = scope !== null ? await normsAt(scope, s.normsVersion) : null;
+  const minPoints =
+    norms === null
+      ? null
+      : form.reportKind === "weekly"
+        ? norms.norms.weeklyMinPoints
+        : s.rankTo !== null
+          ? (rankNorm(norms.norms, s.rankTo)?.minPoints ?? null)
+          : null;
   const names = await getEmsMemberNames(
     db,
     [s.reviewerId, ...events.map((e) => e.actorId), ...ratingEvents.map((e) => e.actorId)].filter(
@@ -133,6 +148,23 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
             <Row label="Тип">{form.reportKind === "weekly" ? "Недельник" : "Отчёт"}</Row>
           )}
           {s.reviewerId ? <Row label="Проверяющий">{nameOf(s.reviewerId)}</Row> : null}
+          {points.weighted || minPoints !== null ? (
+            <Row label="Баллы">
+              <span className="font-mono">{points.confirmed}</span>
+              {tally.unrated ? (
+                <span className="text-muted-foreground"> · до проверки {points.preliminary}</span>
+              ) : null}
+              {minPoints !== null ? (
+                <span className={points.confirmed >= minPoints ? "text-success" : "text-ems-foreground"}>
+                  {" "}
+                  · норматив {minPoints}
+                </span>
+              ) : null}
+              {norms?.version ? (
+                <span className="text-xs text-muted-foreground"> (нормативы v{norms.version})</span>
+              ) : null}
+            </Row>
+          ) : null}
           {items.length ? (
             <Row label="Доказательства">
               {tally.up} из {tally.total} засчитано
