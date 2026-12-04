@@ -1,4 +1,4 @@
-import type { EmsMemberSnapshot, EmsRoleSnapshot } from "@shelby/db";
+import type { EmsChannelSnapshot, EmsMemberSnapshot, EmsRoleSnapshot } from "@shelby/db";
 
 /** Нужное от discord.js GuildMember: так снимок можно проверить тестом без Discord. */
 export interface MemberLike {
@@ -39,3 +39,26 @@ export function roleSnapshot(r: RoleLike): EmsRoleSnapshot {
 
 /** @everyone в списке ролей не нужна. */
 export const isEveryone = (r: RoleLike) => r.id === r.guild.id;
+
+/** Нужное от канала discord.js. */
+export interface ChannelLike {
+  id: string;
+  name: string;
+  type: number;
+  position?: number;
+  rawPosition?: number;
+  parent?: { name: string } | null;
+}
+
+/** Каналы, в которые сайт может отправить копию формы: текстовые (0) и объявлений (5). */
+export const isFormChannel = (c: { type: number }) => c.type === 0 || c.type === 5;
+
+export function channelSnapshot(c: ChannelLike): EmsChannelSnapshot {
+  return {
+    channelId: c.id,
+    name: c.name,
+    type: c.type,
+    position: c.rawPosition ?? c.position ?? 0,
+    parentName: c.parent?.name ?? null,
+  };
+}

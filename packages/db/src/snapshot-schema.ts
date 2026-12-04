@@ -31,7 +31,7 @@ export const SNAPSHOT_FORMAT = 2;
 
 /**
  * Таблицы schema.ts, которых нет в снимке: сессии и токены входа на сайт (их не храним в копиях,
- * после восстановления люди входят заново), кэш сервера EMS, который бот EMS заполняет сам, и очередь
+ * после восстановления люди входят заново), кэш сервера EMS (участники, роли, каналы), который бот EMS заполняет сам, и очередь
  * доставки в Discord (транзитная: старые сообщения после восстановления слать не нужно).
  */
 export const NOT_IN_SNAPSHOT: ReadonlySet<string> = new Set([
@@ -42,6 +42,7 @@ export const NOT_IN_SNAPSHOT: ReadonlySet<string> = new Set([
   "ems_members",
   "ems_member_roles",
   "ems_roles",
+  "ems_channels",
   "ems_outbox",
 ]);
 

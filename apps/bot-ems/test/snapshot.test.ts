@@ -60,3 +60,15 @@ describe("loadConfig", () => {
     expect(loadConfig({ ...ok, SYNC_MINUTES: "0" }).syncMinutes).toBe(15);
   });
 });
+
+describe("каналы сервера EMS", () => {
+  it("текстовые и объявлений — для форм, с категорией", async () => {
+    const { channelSnapshot, isFormChannel } = await import("../src/snapshot");
+    expect(isFormChannel({ type: 0 })).toBe(true);
+    expect(isFormChannel({ type: 5 })).toBe(true);
+    expect(isFormChannel({ type: 2 })).toBe(false);
+    expect(
+      channelSnapshot({ id: "1", name: "отчёты-pm", type: 0, rawPosition: 4, parent: { name: "PM" } }),
+    ).toEqual({ channelId: "1", name: "отчёты-pm", type: 0, position: 4, parentName: "PM" });
+  });
+});

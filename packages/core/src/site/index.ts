@@ -5,3 +5,4 @@ export * from "./ems-roles";
 export * from "./ems-rights";
 export * from "./content";
 export * from "./notifications";
+export * from "./forms";

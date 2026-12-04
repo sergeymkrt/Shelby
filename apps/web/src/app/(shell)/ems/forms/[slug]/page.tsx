@@ -1,0 +1,115 @@
+import { randomBytes } from "node:crypto";
+import type { FormAnswers } from "@shelby/core/site";
+import {
+  getEmsFillDraft,
+  getEmsFormBySlug,
+  getEmsFormVersion,
+  getEmsSubmissionByToken,
+} from "@shelby/db/site";
+import { Button } from "@shelby/ui/button";
+import { EmptyState } from "@shelby/ui/empty-state";
+import { FilePenLineIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FormFill } from "@/components/forms/form-fill";
+import { PageHead } from "@/components/shell/page-head";
+import { getDb } from "@/lib/db";
+import { answersOf, authorIdentity, canSubmit, schemaOf } from "@/lib/forms";
+import { loginHref } from "@/lib/next-path";
+import { getViewer } from "@/lib/viewer";
+
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ retry?: string | string[] }>;
+};
+
+async function load(slug: string) {
+  const form = await getEmsFormBySlug(getDb(), slug);
+  if (!form?.publishedVersion) return null;
+  const version = await getEmsFormVersion(getDb(), form.id, form.publishedVersion);
+  return version ? { form, version } : null;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const found = await load((await params).slug);
+  return { title: found?.version.title ?? "Форма" };
+}
+
+/**
+ * Заполнение формы (§8.1). Последняя опубликованная версия; черновик сохраняется сам. `?retry=<ссылка>` —
+ * новая попытка после отказа: ответы берутся из прошлой заявки, заявки связываются (§8.2).
+ */
+export default async function FillPage({ params, searchParams }: Props) {
+  const { slug } = await params;
+  const found = await load(slug);
+  if (!found) notFound();
+  const { form, version } = found;
+  const viewer = await getViewer();
+  const path = `/ems/forms/${slug}`;
+  const crumbs = [{ href: "/ems/forms", label: "Заявления и услуги" }, { label: version.title }];
+  const head = (
+    <PageHead
+      crumbs={crumbs}
+      overline={form.department ? `Форма · ${form.department}` : "Форма"}
+      title={version.title}
+      lead={form.description || undefined}
+    />
+  );
+
+  const allowed = await canSubmit(viewer, form);
+  if (!allowed.ok) {
+    return (
+      <>
+        {head}
+        <EmptyState
+          icon={<FilePenLineIcon strokeWidth={1.75} />}
+          title={viewer.discordId ? "Подать нельзя" : "Нужно войти"}
+          actions={
+            viewer.discordId ? null : (
+              <Button asChild>
+                <Link href={loginHref(path)}>Войти через Discord</Link>
+              </Button>
+            )
+          }
+        >
+          {allowed.reason}
+        </EmptyState>
+      </>
+    );
+  }
+
+  const me = viewer.discordId!;
+  const draft = await getEmsFillDraft(getDb(), form.id, me);
+  let initial: FormAnswers = draft ? answersOf(draft.answers) : {};
+  let parentId = draft?.parentId ?? null;
+  const retry = (await searchParams).retry;
+  if (typeof retry === "string") {
+    const parent = await getEmsSubmissionByToken(getDb(), retry);
+    if (parent && parent.authorId === me && parent.formId === form.id && parent.status === "rejected") {
+      parentId = parent.id;
+      if (!draft || draft.parentId !== parent.id) initial = answersOf(parent.answers);
+    }
+  }
+
+  return (
+    <>
+      {head}
+      {parentId ? (
+        <p
+          role="note"
+          className="m-0 max-w-[760px] rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm"
+        >
+          Новая попытка после отказа по заявлению №{parentId}: ответы перенесены, поправьте и отправьте.
+        </p>
+      ) : null}
+      <FormFill
+        formId={form.id}
+        schema={schemaOf(version.schema)}
+        initial={initial}
+        identity={authorIdentity(viewer)}
+        mode={{ kind: "new", parentId, submitKey: randomBytes(18).toString("base64url") }}
+      />
+    </>
+  );
+}

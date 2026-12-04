@@ -18,6 +18,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   ListObjectsV2Command,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -135,6 +136,40 @@ export class Storage {
     return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
       expiresIn: Math.min(Math.floor(expires), MAX_PRESIGN_SECONDS),
     });
+  }
+
+  /**
+   * Подписанная ссылка на загрузку файла из браузера (PUT). Тип и размер входят в подпись: другой файл
+   * по этой ссылке не загрузить. Бакету нужен CORS для адреса сайта (docs/deploy.md).
+   */
+  async uploadUrl(key: string, contentType: string, size: number, expires = 900): Promise<string> {
+    return getSignedUrl(
+      this.client,
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType, ContentLength: size }),
+      { expiresIn: expires, signableHeaders: new Set(["content-type", "content-length"]) },
+    );
+  }
+
+  /**
+   * Разрешить браузеру с этих адресов грузить файлы по подписанным ссылкам (PUT) и показывать их (GET).
+   * Одна настройка на бакет; заменяет прежнюю CORS-настройку.
+   */
+  async allowBrowserUploads(origins: readonly string[]): Promise<void> {
+    await this.client.send(
+      new PutBucketCorsCommand({
+        Bucket: this.bucket,
+        CORSConfiguration: {
+          CORSRules: [
+            {
+              AllowedOrigins: [...origins],
+              AllowedMethods: ["PUT", "GET"],
+              AllowedHeaders: ["content-type"],
+              MaxAgeSeconds: 3600,
+            },
+          ],
+        },
+      }),
+    );
   }
 
   /** Проверка доступа к бакету (для /бот). Бросает исключение, если бакет недоступен. */

@@ -25,6 +25,7 @@ import {
   foreignKey,
   index,
   int,
+  mediumtext,
   mysqlTable,
   primaryKey,
   text,
@@ -961,5 +962,154 @@ export const emsOutbox = mysqlTable(
   (t) => [
     index("ix_ems_outbox_due").on(t.status, t.nextAttemptAt),
     unique("uq_ems_outbox_dedupe").on(t.dedupeKey),
+  ],
+);
+
+// ---------------- Формы EMS (этап 5, §8, Ж3) ----------------
+
+/**
+ * Текстовые каналы сервера EMS (бот EMS сверяет вместе с ролями): из них выбирают канал формы (Ж3, Ж5).
+ * type — тип канала Discord: 0 текстовый, 5 объявлений.
+ */
+export const emsChannels = mysqlTable("ems_channels", {
+  channelId: discordId("channel_id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  type: int("type").notNull().default(0),
+  position: int("position").notNull().default(0),
+  /** Название категории, если канал в ней. */
+  parentName: varchar("parent_name", { length: 100 }),
+  deletedAt: utc("deleted_at"),
+  updatedAt: utc("updated_at").notNull(),
+});
+
+/**
+ * Форма (Ж3). draft — схема в работе (JSON `FormSchema`), published_version — номер последней опубликованной
+ * версии (NULL — не опубликована). department — отдел формы, пустая строка — общая.
+ * rights_object и report_kind — чем форма является для прав (§7.5): от них зависит, кто рассматривает.
+ */
+export const emsForms = mysqlTable(
+  "ems_forms",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    slug: varchar("slug", { length: 64 }).notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description").notNull(),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    audience: varchar("audience", { length: 16 }).notNull().default("ems"),
+    rightsObject: varchar("rights_object", { length: 16 }).notNull().default("forms"),
+    reportKind: varchar("report_kind", { length: 16 }),
+    anonymous: boolean("anonymous").notNull().default(false),
+    channelId: discordId("channel_id"),
+    draft: text("draft").notNull(),
+    /** Счётчик правок черновика конструктора: два редактора не затирают друг друга. */
+    draftRevision: int("draft_revision").notNull().default(1),
+    publishedVersion: int("published_version"),
+    archivedAt: utc("archived_at"),
+    createdAt: utc("created_at").notNull(),
+    createdBy: discordId("created_by"),
+    updatedAt: utc("updated_at").notNull(),
+    updatedBy: discordId("updated_by"),
+  },
+  (t) => [unique("uq_ems_forms_slug").on(t.slug)],
+);
+
+/** Опубликованные версии формы: заявка показывается по своей версии (приёмка 22). Не меняются. */
+export const emsFormVersions = mysqlTable(
+  "ems_form_versions",
+  {
+    formId: int("form_id").notNull(),
+    version: int("version").notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    schema: text("schema").notNull(),
+    publishedAt: utc("published_at").notNull(),
+    publishedBy: discordId("published_by"),
+  },
+  (t) => [primaryKey({ name: "ems_form_versions_pk", columns: [t.formId, t.version] })],
+);
+
+/** Черновик заполнения формы: один на человека и форму, автосохранение (§8.1 п. 4). */
+export const emsFormDrafts = mysqlTable(
+  "ems_form_drafts",
+  {
+    formId: int("form_id").notNull(),
+    authorId: discordId("author_id").notNull(),
+    answers: mediumtext("answers").notNull(),
+    /** Новая попытка после отказа: номер прошлой заявки. */
+    parentId: bigint("parent_id", { mode: "number" }),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ name: "ems_form_drafts_pk", columns: [t.formId, t.authorId] })],
+);
+
+/**
+ * Заявка (поданная форма). id — номер заявки, token — непредсказуемая часть публичной ссылки /r/<token>.
+ * submit_key — ключ отправки из браузера: повторное нажатие не создаёт вторую заявку.
+ * author_name и static_id — из ника на сервере EMS в момент подачи.
+ */
+export const emsSubmissions = mysqlTable(
+  "ems_submissions",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    formId: int("form_id").notNull(),
+    formVersion: int("form_version").notNull(),
+    authorId: discordId("author_id").notNull(),
+    authorName: varchar("author_name", { length: 100 }),
+    staticId: varchar("static_id", { length: 16 }),
+    answers: mediumtext("answers").notNull(),
+    status: varchar("status", { length: 12 }).notNull(),
+    token: varchar("token", { length: 32 }).notNull(),
+    submitKey: varchar("submit_key", { length: 64 }).notNull(),
+    parentId: bigint("parent_id", { mode: "number" }),
+    reviewerId: discordId("reviewer_id"),
+    takenAt: utc("taken_at"),
+    decidedAt: utc("decided_at"),
+    decisionComment: varchar("decision_comment", { length: 1000 }),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    unique("uq_ems_submissions_token").on(t.token),
+    unique("uq_ems_submissions_submit_key").on(t.submitKey),
+    index("ix_ems_submissions_author").on(t.authorId, t.id),
+    index("ix_ems_submissions_form_status").on(t.formId, t.status),
+  ],
+);
+
+/** История заявки: каждое действие и решение (§8.2), с прежними ответами при правке. */
+export const emsSubmissionEvents = mysqlTable(
+  "ems_submission_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    submissionId: bigint("submission_id", { mode: "number" }).notNull(),
+    at: utc("at").notNull(),
+    actorId: discordId("actor_id"),
+    action: varchar("action", { length: 16 }).notNull(),
+    fromStatus: varchar("from_status", { length: 12 }),
+    toStatus: varchar("to_status", { length: 12 }).notNull(),
+    comment: varchar("comment", { length: 1000 }),
+    /** Ответы до правки автором (JSON) — история не теряется. */
+    previous: mediumtext("previous"),
+  },
+  (t) => [index("ix_ems_submission_events_submission").on(t.submissionId, t.id)],
+);
+
+/**
+ * Файлы форм в бакете (`forms/…`): чей, какой, к какой заявке прикреплён. Ссылку на загрузку сайт выдаёт
+ * только с записью здесь; при отправке файлы проверяются по этой таблице.
+ */
+export const emsMedia = mysqlTable(
+  "ems_media",
+  {
+    key: varchar("key", { length: 64 }).primaryKey(),
+    ownerId: discordId("owner_id").notNull(),
+    kind: varchar("kind", { length: 8 }).notNull(),
+    mime: varchar("mime", { length: 32 }).notNull(),
+    size: int("size").notNull(),
+    submissionId: bigint("submission_id", { mode: "number" }),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [
+    index("ix_ems_media_owner").on(t.ownerId, t.createdAt),
+    index("ix_ems_media_submission").on(t.submissionId),
   ],
 );

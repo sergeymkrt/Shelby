@@ -1,0 +1,594 @@
+/**
+ * Формы EMS (этап 5): конструктор и версии (Ж3), черновики заполнения, заявки и их история (§8),
+ * файлы в бакете, каналы сервера EMS для отправки копий.
+ *
+ * Переходы статусов — атомарным UPDATE с условием на текущий статус: два проверяющих не возьмут одну
+ * заявку, повторное нажатие ничего не сломает (§14.2). Сообщения в Discord — через ems_outbox в той же
+ * транзакции, что и статус: статус в базе меняется первым.
+ */
+import { randomBytes } from "node:crypto";
+import type { FormAnswers, OutboxMessage, SubmissionAction, SubmissionStatus } from "@shelby/core/site";
+import { and, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import type { Db } from "../client";
+import {
+  emsChannels,
+  emsFormDrafts,
+  emsForms,
+  emsFormVersions,
+  emsMedia,
+  emsSubmissionEvents,
+  emsSubmissions,
+} from "../schema";
+import { writeEmsAudit } from "./ems";
+import { enqueueOutbox, type NotifyInput, notify } from "./site";
+
+// ---------------- Каналы сервера EMS ----------------
+
+export interface EmsChannelSnapshot {
+  channelId: string;
+  name: string;
+  type: number;
+  position: number;
+  parentName: string | null;
+}
+
+const CHANNEL_UPDATE = {
+  name: sql`values(${emsChannels.name})`,
+  type: sql`values(${emsChannels.type})`,
+  position: sql`values(${emsChannels.position})`,
+  parentName: sql`values(${emsChannels.parentName})`,
+  deletedAt: sql`null`,
+  updatedAt: sql`values(${emsChannels.updatedAt})`,
+};
+const channelRow = (c: EmsChannelSnapshot, now: Date) => ({
+  ...c,
+  name: c.name.slice(0, 100),
+  parentName: c.parentName?.slice(0, 100) ?? null,
+  deletedAt: null,
+  updatedAt: now,
+});
+
+export async function upsertEmsChannel(db: Db, channel: EmsChannelSnapshot, now = new Date()): Promise<void> {
+  await db.insert(emsChannels).values(channelRow(channel, now)).onDuplicateKeyUpdate({ set: CHANNEL_UPDATE });
+}
+
+export async function markEmsChannelDeleted(db: Db, channelId: string, now = new Date()): Promise<void> {
+  await db
+    .update(emsChannels)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(and(eq(emsChannels.channelId, channelId), isNull(emsChannels.deletedAt)));
+}
+
+/** Полная сверка текстовых каналов: на сервере ровно эти, остальные помечаются удалёнными. */
+export async function syncEmsChannels(
+  db: Db,
+  channels: readonly EmsChannelSnapshot[],
+  now = new Date(),
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    if (channels.length)
+      await tx
+        .insert(emsChannels)
+        .values(channels.map((c) => channelRow(c, now)))
+        .onDuplicateKeyUpdate({ set: CHANNEL_UPDATE });
+    await tx
+      .update(emsChannels)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(
+        channels.length
+          ? and(
+              isNull(emsChannels.deletedAt),
+              notInArray(
+                emsChannels.channelId,
+                channels.map((c) => c.channelId),
+              ),
+            )
+          : isNull(emsChannels.deletedAt),
+      );
+  });
+}
+
+/** Каналы сервера, кроме удалённых: по категории, потом по порядку в Discord. */
+export async function listEmsChannels(db: Db) {
+  return db
+    .select()
+    .from(emsChannels)
+    .where(isNull(emsChannels.deletedAt))
+    .orderBy(sql`coalesce(${emsChannels.parentName}, '')`, emsChannels.position);
+}
+
+// ---------------- Формы (Ж3) ----------------
+
+export type EmsFormRow = typeof emsForms.$inferSelect;
+
+export interface EmsFormSettings {
+  title: string;
+  description: string;
+  department: string;
+  audience: string;
+  rightsObject: string;
+  reportKind: string | null;
+  anonymous: boolean;
+  channelId: string | null;
+}
+
+export async function listEmsForms(db: Db): Promise<EmsFormRow[]> {
+  return db.select().from(emsForms).orderBy(emsForms.department, emsForms.title);
+}
+
+export async function getEmsForm(db: Db, id: number): Promise<EmsFormRow | null> {
+  const [row] = await db.select().from(emsForms).where(eq(emsForms.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function getEmsFormBySlug(db: Db, slug: string): Promise<EmsFormRow | null> {
+  const [row] = await db.select().from(emsForms).where(eq(emsForms.slug, slug)).limit(1);
+  return row ?? null;
+}
+
+/** Новая форма с пустым черновиком схемы. false — адрес (slug) занят. */
+export async function createEmsForm(
+  db: Db,
+  input: EmsFormSettings & { slug: string },
+  by: string,
+  now = new Date(),
+): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    const [res] = await tx
+      .insert(emsForms)
+      .ignore()
+      .values({
+        ...input,
+        draft: JSON.stringify({ questions: [] }),
+        createdAt: now,
+        createdBy: by,
+        updatedAt: now,
+        updatedBy: by,
+      });
+    if (!res.affectedRows) return null;
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "form.create",
+        objectType: "form",
+        objectId: String(res.insertId),
+        newValue: input,
+        summary: `Создана форма «${input.title}»`,
+      },
+      now,
+    );
+    return res.insertId;
+  });
+}
+
+/**
+ * Сохранить настройки и черновик схемы. revision — номер правки, которую видел редактор: если форму
+ * за это время сохранил другой, вернётся конфликт и ничего не перезапишется.
+ */
+export async function saveEmsFormDraft(
+  db: Db,
+  id: number,
+  input: EmsFormSettings & { draft: string },
+  revision: number,
+  by: string,
+  now = new Date(),
+): Promise<{ ok: true; revision: number } | { ok: false }> {
+  const [res] = await db
+    .update(emsForms)
+    .set({ ...input, draftRevision: revision + 1, updatedAt: now, updatedBy: by })
+    .where(and(eq(emsForms.id, id), eq(emsForms.draftRevision, revision)));
+  return res.affectedRows ? { ok: true, revision: revision + 1 } : { ok: false };
+}
+
+/** Опубликовать черновик как новую версию. Возвращает номер версии или null (форму изменили). */
+export async function publishEmsForm(
+  db: Db,
+  id: number,
+  revision: number,
+  schema: string,
+  by: string,
+  now = new Date(),
+): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    const [form] = await tx.select().from(emsForms).where(eq(emsForms.id, id)).for("update");
+    if (!form || form.draftRevision !== revision) return null;
+    const version = (form.publishedVersion ?? 0) + 1;
+    await tx
+      .insert(emsFormVersions)
+      .values({ formId: id, version, title: form.title, schema, publishedAt: now, publishedBy: by });
+    await tx
+      .update(emsForms)
+      .set({ publishedVersion: version, archivedAt: null, updatedAt: now, updatedBy: by })
+      .where(eq(emsForms.id, id));
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "form.publish",
+        objectType: "form",
+        objectId: String(id),
+        newValue: { version },
+        summary: `Форма «${form.title}»: опубликована версия ${version}`,
+      },
+      now,
+    );
+    return version;
+  });
+}
+
+/** Снять форму с подачи (архив) или вернуть. Поданные заявки остаются. */
+export async function setEmsFormArchived(
+  db: Db,
+  id: number,
+  archived: boolean,
+  by: string,
+  now = new Date(),
+): Promise<boolean> {
+  const [res] = await db
+    .update(emsForms)
+    .set({ archivedAt: archived ? now : null, updatedAt: now, updatedBy: by })
+    .where(eq(emsForms.id, id));
+  if (res.affectedRows)
+    await writeEmsAudit(
+      db,
+      {
+        actorId: by,
+        action: archived ? "form.archive" : "form.restore",
+        objectType: "form",
+        objectId: String(id),
+        summary: archived ? `Форма №${id} снята с подачи` : `Форма №${id} снова принимает заявки`,
+      },
+      now,
+    );
+  return res.affectedRows > 0;
+}
+
+export async function getEmsFormVersion(db: Db, formId: number, version: number) {
+  const [row] = await db
+    .select()
+    .from(emsFormVersions)
+    .where(and(eq(emsFormVersions.formId, formId), eq(emsFormVersions.version, version)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Опубликованные и не снятые формы с их последней версией: каталог для подачи. */
+export async function listPublishedEmsForms(db: Db) {
+  return db
+    .select({ form: emsForms, version: emsFormVersions })
+    .from(emsForms)
+    .innerJoin(
+      emsFormVersions,
+      and(eq(emsFormVersions.formId, emsForms.id), eq(emsFormVersions.version, emsForms.publishedVersion)),
+    )
+    .where(isNull(emsForms.archivedAt))
+    .orderBy(emsForms.department, emsForms.title);
+}
+
+// ---------------- Черновики заполнения ----------------
+
+export async function getEmsFillDraft(db: Db, formId: number, authorId: string) {
+  const [row] = await db
+    .select()
+    .from(emsFormDrafts)
+    .where(and(eq(emsFormDrafts.formId, formId), eq(emsFormDrafts.authorId, authorId)))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function saveEmsFillDraft(
+  db: Db,
+  formId: number,
+  authorId: string,
+  answers: FormAnswers,
+  parentId: number | null,
+  now = new Date(),
+): Promise<void> {
+  await db
+    .insert(emsFormDrafts)
+    .values({ formId, authorId, answers: JSON.stringify(answers), parentId, updatedAt: now })
+    .onDuplicateKeyUpdate({
+      set: {
+        answers: sql`values(${emsFormDrafts.answers})`,
+        parentId: sql`values(${emsFormDrafts.parentId})`,
+        updatedAt: sql`values(${emsFormDrafts.updatedAt})`,
+      },
+    });
+}
+
+export async function deleteEmsFillDraft(db: Db, formId: number, authorId: string): Promise<void> {
+  await db
+    .delete(emsFormDrafts)
+    .where(and(eq(emsFormDrafts.formId, formId), eq(emsFormDrafts.authorId, authorId)));
+}
+
+/** Черновики человека с названием формы (В3). */
+export async function listEmsFillDrafts(db: Db, authorId: string) {
+  return db
+    .select({ draft: emsFormDrafts, form: emsForms })
+    .from(emsFormDrafts)
+    .innerJoin(emsForms, eq(emsForms.id, emsFormDrafts.formId))
+    .where(eq(emsFormDrafts.authorId, authorId))
+    .orderBy(desc(emsFormDrafts.updatedAt));
+}
+
+// ---------------- Файлы ----------------
+
+export async function registerEmsMedia(
+  db: Db,
+  input: { key: string; ownerId: string; kind: string; mime: string; size: number },
+  now = new Date(),
+): Promise<void> {
+  await db.insert(emsMedia).values({ ...input, createdAt: now });
+}
+
+/** Сколько файлов человек загрузил за последние сутки (защита бакета от бесконечной загрузки). */
+export async function countRecentEmsMedia(db: Db, ownerId: string, now = new Date()): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(emsMedia)
+    .where(
+      and(
+        eq(emsMedia.ownerId, ownerId),
+        sql`${emsMedia.createdAt} > ${new Date(now.getTime() - 86_400_000)}`,
+      ),
+    );
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Файлы, которые нельзя прикрепить к заявке: не загружены этим человеком или уже прикреплены к другой.
+ * `submissionId` — своя заявка при правке: её файлы можно оставить.
+ */
+export async function foreignEmsMedia(
+  db: Db,
+  ownerId: string,
+  keys: readonly string[],
+  submissionId: number | null = null,
+): Promise<string[]> {
+  if (!keys.length) return [];
+  const rows = await db
+    .select()
+    .from(emsMedia)
+    .where(inArray(emsMedia.key, [...keys]));
+  const ok = new Set(
+    rows
+      .filter((r) => r.ownerId === ownerId && (r.submissionId === null || r.submissionId === submissionId))
+      .map((r) => r.key),
+  );
+  return keys.filter((k) => !ok.has(k));
+}
+
+/** Файлы, прикреплённые к заявке (для показа: вид файла). */
+export async function listEmsMediaOf(db: Db, submissionId: number) {
+  return db.select().from(emsMedia).where(eq(emsMedia.submissionId, submissionId));
+}
+
+// ---------------- Заявки ----------------
+
+export type EmsSubmissionRow = typeof emsSubmissions.$inferSelect;
+export type EmsSubmissionEventRow = typeof emsSubmissionEvents.$inferSelect;
+
+export interface NewSubmission {
+  formId: number;
+  formVersion: number;
+  authorId: string;
+  authorName: string | null;
+  staticId: string | null;
+  answers: FormAnswers;
+  mediaKeys: readonly string[];
+  submitKey: string;
+  parentId: number | null;
+  /** Канал формы: туда уйдёт копия. */
+  channelId: string | null;
+  /** Копия в канал по номеру и ссылке заявки. */
+  embed: (number: number, token: string) => OutboxMessage;
+}
+
+/** Непредсказуемая часть публичной ссылки: 128 бит. */
+const newToken = () => randomBytes(16).toString("base64url");
+
+/**
+ * Подать заявку (§8.1): запись, файлы, история, копия в канал — одной транзакцией; черновик удаляется.
+ * Тот же submitKey второй раз не создаёт заявку — вернётся первая (duplicate: true).
+ */
+export async function createEmsSubmission(
+  db: Db,
+  input: NewSubmission,
+  now = new Date(),
+): Promise<{ id: number; token: string; duplicate: boolean }> {
+  return db.transaction(async (tx) => {
+    const token = newToken();
+    const [res] = await tx
+      .insert(emsSubmissions)
+      .ignore()
+      .values({
+        formId: input.formId,
+        formVersion: input.formVersion,
+        authorId: input.authorId,
+        authorName: input.authorName?.slice(0, 100) ?? null,
+        staticId: input.staticId?.slice(0, 16) ?? null,
+        answers: JSON.stringify(input.answers),
+        status: "pending",
+        token,
+        submitKey: input.submitKey,
+        parentId: input.parentId,
+        createdAt: now,
+        updatedAt: now,
+      });
+    if (!res.affectedRows) {
+      const [existing] = await tx
+        .select({ id: emsSubmissions.id, token: emsSubmissions.token })
+        .from(emsSubmissions)
+        .where(eq(emsSubmissions.submitKey, input.submitKey));
+      if (!existing) throw new Error("Заявка не записалась");
+      return { ...existing, duplicate: true };
+    }
+    const id = res.insertId;
+    if (input.mediaKeys.length)
+      await tx
+        .update(emsMedia)
+        .set({ submissionId: id })
+        .where(
+          and(
+            inArray(emsMedia.key, [...input.mediaKeys]),
+            eq(emsMedia.ownerId, input.authorId),
+            isNull(emsMedia.submissionId),
+          ),
+        );
+    await tx
+      .insert(emsSubmissionEvents)
+      .values({ submissionId: id, at: now, actorId: input.authorId, action: "submit", toStatus: "pending" });
+    await tx
+      .delete(emsFormDrafts)
+      .where(and(eq(emsFormDrafts.formId, input.formId), eq(emsFormDrafts.authorId, input.authorId)));
+    if (input.channelId)
+      await enqueueOutbox(
+        tx,
+        {
+          kind: "channel",
+          target: input.channelId,
+          message: input.embed(id, token),
+          dedupeKey: `submission:${id}`,
+        },
+        now,
+      );
+    return { id, token, duplicate: false };
+  });
+}
+
+export async function getEmsSubmissionByToken(db: Db, token: string): Promise<EmsSubmissionRow | null> {
+  const [row] = await db.select().from(emsSubmissions).where(eq(emsSubmissions.token, token)).limit(1);
+  return row ?? null;
+}
+
+export async function getEmsSubmission(db: Db, id: number): Promise<EmsSubmissionRow | null> {
+  const [row] = await db.select().from(emsSubmissions).where(eq(emsSubmissions.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function listEmsSubmissionEvents(
+  db: Db,
+  submissionId: number,
+): Promise<EmsSubmissionEventRow[]> {
+  return db
+    .select()
+    .from(emsSubmissionEvents)
+    .where(eq(emsSubmissionEvents.submissionId, submissionId))
+    .orderBy(emsSubmissionEvents.id);
+}
+
+/** Заявки человека с названием формы (В3); statuses — фильтр. */
+export async function listMyEmsSubmissions(
+  db: Db,
+  authorId: string,
+  opts: { statuses?: readonly SubmissionStatus[]; before?: number; limit?: number } = {},
+) {
+  return db
+    .select({ submission: emsSubmissions, form: emsForms })
+    .from(emsSubmissions)
+    .innerJoin(emsForms, eq(emsForms.id, emsSubmissions.formId))
+    .where(
+      and(
+        eq(emsSubmissions.authorId, authorId),
+        opts.statuses?.length ? inArray(emsSubmissions.status, [...opts.statuses]) : undefined,
+        opts.before ? lt(emsSubmissions.id, opts.before) : undefined,
+      ),
+    )
+    .orderBy(desc(emsSubmissions.id))
+    .limit(opts.limit ?? 50);
+}
+
+/** Заявки формы для страницы формы в Ж3: сначала ждущие и на рассмотрении. */
+export async function listEmsFormSubmissions(db: Db, formId: number, limit = 100) {
+  return db
+    .select()
+    .from(emsSubmissions)
+    .where(eq(emsSubmissions.formId, formId))
+    .orderBy(
+      sql`case ${emsSubmissions.status} when 'pending' then 0 when 'taken' then 1 when 'revision' then 2 else 3 end`,
+      desc(emsSubmissions.id),
+    )
+    .limit(limit);
+}
+
+export interface SubmissionChange {
+  id: number;
+  actorId: string;
+  action: Exclude<SubmissionAction, "submit">;
+  from: SubmissionStatus;
+  to: SubmissionStatus;
+  /** Действие только своего проверяющего (решение по взятой заявке). */
+  reviewerId?: string;
+  /** Действие только автора. */
+  authorId?: string;
+  comment?: string | null;
+  /** Новые ответы (правка автором) и файлы, которые к ним прикрепить. */
+  answers?: FormAnswers;
+  mediaKeys?: readonly string[];
+  /** Уведомить (автора о решении): на сайте и в ЛС, в той же транзакции. */
+  notify?: NotifyInput;
+}
+
+/**
+ * Перевести заявку из статуса в статус, если она всё ещё в нём (и у того же проверяющего/автора).
+ * false — кто-то успел раньше: статус уже другой. История и сообщения — в той же транзакции.
+ */
+export async function changeEmsSubmission(
+  db: Db,
+  change: SubmissionChange,
+  now = new Date(),
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [before] = change.answers
+      ? await tx
+          .select({ answers: emsSubmissions.answers })
+          .from(emsSubmissions)
+          .where(eq(emsSubmissions.id, change.id))
+      : [];
+    const patch: Partial<typeof emsSubmissions.$inferInsert> = { status: change.to, updatedAt: now };
+    if (change.action === "take") Object.assign(patch, { reviewerId: change.actorId, takenAt: now });
+    if (["approve", "reject", "return", "override"].includes(change.action))
+      Object.assign(patch, { decidedAt: now, decisionComment: change.comment ?? null });
+    if (change.action === "override") patch.reviewerId = change.actorId;
+    if (change.answers) patch.answers = JSON.stringify(change.answers);
+
+    const [res] = await tx
+      .update(emsSubmissions)
+      .set(patch)
+      .where(
+        and(
+          eq(emsSubmissions.id, change.id),
+          eq(emsSubmissions.status, change.from),
+          change.reviewerId ? eq(emsSubmissions.reviewerId, change.reviewerId) : undefined,
+          change.authorId ? eq(emsSubmissions.authorId, change.authorId) : undefined,
+        ),
+      );
+    if (!res.affectedRows) return false;
+
+    if (change.mediaKeys?.length && change.authorId)
+      await tx
+        .update(emsMedia)
+        .set({ submissionId: change.id })
+        .where(
+          and(
+            inArray(emsMedia.key, [...change.mediaKeys]),
+            eq(emsMedia.ownerId, change.authorId),
+            or(isNull(emsMedia.submissionId), eq(emsMedia.submissionId, change.id)),
+          ),
+        );
+    await tx.insert(emsSubmissionEvents).values({
+      submissionId: change.id,
+      at: now,
+      actorId: change.actorId,
+      action: change.action,
+      fromStatus: change.from,
+      toStatus: change.to,
+      comment: change.comment?.slice(0, 1000) ?? null,
+      previous: before?.answers ?? null,
+    });
+    if (change.notify) await notify(tx, change.notify, now);
+    return true;
+  });
+}

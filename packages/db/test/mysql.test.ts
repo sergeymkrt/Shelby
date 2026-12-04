@@ -33,6 +33,23 @@ import {
   savePageContent,
   setReminderPref,
   warnDepartmentConflicts,
+  changeEmsSubmission,
+  createEmsForm,
+  createEmsSubmission,
+  foreignEmsMedia,
+  getEmsFillDraft,
+  getEmsForm,
+  getEmsFormVersion,
+  listEmsChannels,
+  listEmsSubmissionEvents,
+  listMyEmsSubmissions,
+  listPublishedEmsForms,
+  publishEmsForm,
+  registerEmsMedia,
+  saveEmsFillDraft,
+  saveEmsFormDraft,
+  syncEmsChannels,
+  getEmsSubmission,
   countEmsMembers,
   addEmsGrant,
   addEmsRoleMapping,
@@ -493,6 +510,13 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "site_notifications",
       "site_notification_prefs",
       "ems_outbox",
+      "ems_channels",
+      "ems_forms",
+      "ems_form_versions",
+      "ems_form_drafts",
+      "ems_submissions",
+      "ems_submission_events",
+      "ems_media",
     ]) {
       await database.pool.query(`TRUNCATE TABLE \`${t}\``);
     }
@@ -775,5 +799,144 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await warnDepartmentConflicts(db(), [{ discordId: BIG, added: ["111"], removed: [] }], T1)).toBe(
       0,
     );
+  });
+  describe("формы (этап 5)", () => {
+    const settings = {
+      title: "Тест",
+      description: "",
+      department: "PM",
+      audience: "ems",
+      rightsObject: "reports",
+      reportKind: "promotion",
+      anonymous: false,
+      channelId: "900000000000000001",
+    };
+    const draft = JSON.stringify({ questions: [{ id: "a", type: "text", title: "A", required: true }] });
+    const KEY = "forms/0123456789abcdef01234567.jpg";
+
+    async function publishedForm() {
+      const id = (await createEmsForm(db(), { ...settings, slug: "test" }, BIG, T0))!;
+      const saved = await saveEmsFormDraft(db(), id, { ...settings, draft }, 1, BIG, T0);
+      expect(saved).toEqual({ ok: true, revision: 2 });
+      expect(await saveEmsFormDraft(db(), id, { ...settings, draft }, 1, BIG, T0)).toEqual({ ok: false });
+      expect(await publishEmsForm(db(), id, 2, draft, BIG, T0)).toBe(1);
+      return id;
+    }
+
+    it("форма: адрес уникален, черновик с номером правки, публикация версий", async () => {
+      const id = await publishedForm();
+      expect(await createEmsForm(db(), { ...settings, slug: "test" }, BIG, T0)).toBeNull();
+      expect(await publishEmsForm(db(), id, 1, draft, BIG, T0)).toBeNull();
+      expect(await publishEmsForm(db(), id, 2, draft, BIG, T1)).toBe(2);
+      expect((await getEmsForm(db(), id))!.publishedVersion).toBe(2);
+      expect((await getEmsFormVersion(db(), id, 1))!.schema).toBe(draft);
+      expect((await listPublishedEmsForms(db())).map((r) => r.version.version)).toEqual([2]);
+    });
+
+    it("подача: файлы, история, копия в канал, черновик удаляется, повтор не создаёт вторую", async () => {
+      const formId = await publishedForm();
+      await saveEmsFillDraft(db(), formId, BIG, { a: "x" }, null, T0);
+      expect((await getEmsFillDraft(db(), formId, BIG))!.answers).toBe('{"a":"x"}');
+      await registerEmsMedia(
+        db(),
+        { key: KEY, ownerId: BIG, kind: "photo", mime: "image/jpeg", size: 10 },
+        T0,
+      );
+      expect(await foreignEmsMedia(db(), BIG2, [KEY])).toEqual([KEY]);
+      expect(await foreignEmsMedia(db(), BIG, [KEY])).toEqual([]);
+      const input = {
+        formId,
+        formVersion: 1,
+        authorId: BIG,
+        authorName: "Томас Шелби",
+        staticId: "104233",
+        answers: { a: "x", p: { files: [KEY], links: [] } },
+        mediaKeys: [KEY],
+        submitKey: "k1",
+        parentId: null,
+        channelId: settings.channelId,
+        embed: (n: number) => ({ content: `№${n}` }),
+      };
+      const first = await createEmsSubmission(db(), input, T0);
+      expect(first.duplicate).toBe(false);
+      expect(first.token).toMatch(/^[\w-]{22}$/);
+      expect(await createEmsSubmission(db(), input, T0)).toEqual({ ...first, duplicate: true });
+      expect(await getEmsFillDraft(db(), formId, BIG)).toBeNull();
+      expect(await foreignEmsMedia(db(), BIG, [KEY])).toEqual([KEY]);
+      expect(await foreignEmsMedia(db(), BIG, [KEY], first.id)).toEqual([]);
+      expect(await outboxStats(db())).toMatchObject({ pending: 1 });
+      expect((await listMyEmsSubmissions(db(), BIG)).map((r) => r.submission.id)).toEqual([first.id]);
+    });
+
+    it("взять может только один; решает только взявший; уведомление автору", async () => {
+      const formId = await publishedForm();
+      const { id } = await createEmsSubmission(
+        db(),
+        {
+          formId,
+          formVersion: 1,
+          authorId: BIG,
+          authorName: null,
+          staticId: null,
+          answers: { a: "x" },
+          mediaKeys: [],
+          submitKey: "k2",
+          parentId: null,
+          channelId: null,
+          embed: () => ({}),
+        },
+        T0,
+      );
+      const take = (actorId: string) =>
+        changeEmsSubmission(db(), { id, actorId, action: "take", from: "pending", to: "taken" }, T1);
+      const [r1, r2] = await Promise.all([take(BIG2), take("777")]);
+      expect([r1, r2].filter(Boolean)).toHaveLength(1);
+      const reviewer = (await getEmsSubmission(db(), id))!.reviewerId!;
+      const other = reviewer === BIG2 ? "777" : BIG2;
+      const reject = (actorId: string) =>
+        changeEmsSubmission(
+          db(),
+          {
+            id,
+            actorId,
+            action: "reject",
+            from: "taken",
+            to: "rejected",
+            reviewerId: actorId,
+            comment: "Нет доказательств",
+            notify: {
+              recipients: [BIG],
+              category: "applications",
+              title: "Отклонено",
+              body: "",
+              link: "/r/x",
+            },
+          },
+          T1,
+        );
+      expect(await reject(other)).toBe(false);
+      expect(await reject(reviewer)).toBe(true);
+      const row = (await getEmsSubmission(db(), id))!;
+      expect(row).toMatchObject({ status: "rejected", decisionComment: "Нет доказательств" });
+      expect((await listEmsSubmissionEvents(db(), id)).map((e) => e.action)).toEqual([
+        "submit",
+        "take",
+        "reject",
+      ]);
+      expect(await listNotifications(db(), BIG)).toHaveLength(1);
+    });
+
+    it("каналы: сверка помечает удалённые", async () => {
+      const ch = (channelId: string, name: string) => ({
+        channelId,
+        name,
+        type: 0,
+        position: 1,
+        parentName: null,
+      });
+      await syncEmsChannels(db(), [ch("1", "заявки"), ch("2", "отчёты")], T0);
+      await syncEmsChannels(db(), [ch("2", "отчёты-pm")], T1);
+      expect((await listEmsChannels(db())).map((c) => c.name)).toEqual(["отчёты-pm"]);
+    });
   });
 });

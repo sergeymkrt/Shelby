@@ -1,0 +1,651 @@
+"use client";
+
+import {
+  checkAnswers,
+  FORM_MEDIA,
+  type FormAnswers,
+  type FormMediaAnswer,
+  type FormQuestion,
+  type FormSchema,
+  isQuestionVisible,
+} from "@shelby/core/site";
+import { Button } from "@shelby/ui/button";
+import { cn } from "@shelby/ui/utils";
+import { FilmIcon, LinkIcon, RotateCwIcon, UploadIcon, XIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type * as React from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
+import { requestUpload, saveFillDraft, submissionCommand, submitForm } from "@/lib/form-actions";
+
+/** Ответы в форме: как в FormAnswers, но число — строкой, пока его набирают. */
+type Draft = Record<string, unknown>;
+
+export type FillMode =
+  | { kind: "new"; parentId: number | null; submitKey: string }
+  | { kind: "edit" | "resubmit"; token: string }
+  /** Предпросмотр в конструкторе: без черновика и отправки. */
+  | { kind: "preview" };
+
+const control =
+  "w-full rounded-md border border-input bg-card px-3 text-[15px] text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-ems-foreground";
+const timeFmt = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Заполнение формы (§8.1): вопросы по схеме, ветки по условиям, файлы прямо в бакет, автосохранение
+ * черновика. Проверка в браузере — та же функция, что на сервере; решает всё равно сервер.
+ */
+export function FormFill({
+  formId,
+  schema,
+  initial,
+  identity,
+  mode,
+}: {
+  formId: number;
+  schema: FormSchema;
+  initial: FormAnswers;
+  identity: { name: string | null; staticId: string | null };
+  mode: FillMode;
+}) {
+  const router = useRouter();
+  const [answers, setAnswers] = useState<Draft>(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [uploading, setUploading] = useState(0);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const changed = useRef(false);
+
+  /** value — новое значение или функция от прежнего (файлы приходят из нескольких загрузок сразу). */
+  const set = useCallback((id: string, value: unknown) => {
+    changed.current = true;
+    setAnswers((a) => ({
+      ...a,
+      [id]: typeof value === "function" ? (value as (prev: unknown) => unknown)(a[id]) : value,
+    }));
+    setErrors((e) => {
+      if (!e[id]) return e;
+      const { [id]: _, ...rest } = e;
+      return rest;
+    });
+  }, []);
+
+  // Автосохранение черновика через 1,5 с после правки (только новая заявка).
+  useEffect(() => {
+    if (mode.kind !== "new" || !changed.current) return;
+    const t = setTimeout(async () => {
+      const r = await saveFillDraft(formId, answers, mode.parentId);
+      setSaved(r.ok ? `Черновик сохранён в ${timeFmt.format(new Date(r.savedAt))}` : r.message);
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [answers, formId, mode]);
+
+  const visible = schema.questions.filter((q) => isQuestionVisible(schema, q, answers as FormAnswers));
+
+  const send = () => {
+    const local = checkAnswers(schema, answers, true);
+    if (Object.keys(local.errors).length) {
+      setErrors(local.errors);
+      setMessage("Проверьте отмеченные вопросы.");
+      document.getElementById(`q-${Object.keys(local.errors)[0]}`)?.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (mode.kind === "preview") {
+      setErrors({});
+      setMessage(null);
+      setSaved("Проверка пройдена. В предпросмотре заявка не отправляется.");
+      return;
+    }
+    startTransition(async () => {
+      if (mode.kind === "new") {
+        const r = await submitForm(formId, answers, mode.submitKey, mode.parentId);
+        if (r.ok) {
+          changed.current = false;
+          router.push(`/r/${r.token}?new=1`);
+          return;
+        }
+        setErrors(r.errors ?? {});
+        setMessage(r.message);
+      } else {
+        const r = await submissionCommand(mode.token, { action: mode.kind, answers });
+        if (r.ok) {
+          router.push(`/r/${mode.token}`);
+          router.refresh();
+          return;
+        }
+        setErrors("errors" in r ? (r.errors ?? {}) : {});
+        setMessage(r.message);
+      }
+    });
+  };
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+      className="grid max-w-[760px] gap-5"
+    >
+      <section className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2" aria-label="Кто подаёт">
+        <ReadOnly label="Имя и фамилия" value={identity.name} />
+        <ReadOnly label="Static ID" value={identity.staticId} mono />
+        <p className="m-0 text-xs text-muted-foreground sm:col-span-2">
+          Из вашего ника на сервере EMS. Неверно — поменяйте ник в Discord.
+        </p>
+      </section>
+
+      {visible.map((q, i) => (
+        <Question
+          key={q.id}
+          n={i + 1}
+          q={q}
+          value={answers[q.id]}
+          error={errors[q.id]}
+          onChange={(v) => set(q.id, v)}
+          formId={formId}
+          onUploading={(d) => setUploading((n) => n + d)}
+        />
+      ))}
+
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+        <Button type="submit" disabled={pending || uploading > 0}>
+          {pending
+            ? "Отправляем"
+            : uploading
+              ? "Ждём загрузки файлов"
+              : mode.kind === "new" || mode.kind === "preview"
+                ? "Отправить"
+                : mode.kind === "resubmit"
+                  ? "Вернуть проверяющему"
+                  : "Сохранить изменения"}
+        </Button>
+        {message ? (
+          <span role="alert" className="text-sm text-ems-foreground">
+            {message}
+          </span>
+        ) : saved ? (
+          <span role="status" className="text-sm text-muted-foreground">
+            {saved}
+          </span>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function ReadOnly({ label, value, mono }: { label: string; value: string | null; mono?: boolean }) {
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      <div
+        aria-readonly="true"
+        className={cn(
+          "flex min-h-10 items-center rounded-md border border-input bg-muted px-3 text-[15px]",
+          mono && "font-mono",
+          !value && "text-muted-foreground",
+        )}
+      >
+        {value ?? "нет в нике"}
+      </div>
+    </div>
+  );
+}
+
+function Question({
+  n,
+  q,
+  value,
+  error,
+  onChange,
+  formId,
+  onUploading,
+}: {
+  n: number;
+  q: FormQuestion;
+  value: unknown;
+  error?: string;
+  onChange: (v: unknown) => void;
+  formId: number;
+  onUploading: (delta: number) => void;
+}) {
+  const id = `q-${q.id}`;
+  const hintId = `${id}-hint`;
+  const errId = `${id}-err`;
+  const described = [q.hint ? hintId : null, error ? errId : null].filter(Boolean).join(" ") || undefined;
+  const common = { id: `${id}-input`, "aria-invalid": !!error, "aria-describedby": described };
+  const str = typeof value === "string" || typeof value === "number" ? String(value) : "";
+  const group = q.type === "select" || q.type === "checkboxes";
+
+  let input: React.ReactNode;
+  switch (q.type) {
+    case "text":
+      input = q.multiline ? (
+        <textarea
+          {...common}
+          rows={4}
+          maxLength={q.maxLength}
+          value={str}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(control, "resize-y py-2 leading-relaxed")}
+        />
+      ) : (
+        <input
+          {...common}
+          maxLength={q.maxLength}
+          value={str}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(control, "h-10")}
+        />
+      );
+      break;
+    case "number":
+      input = (
+        <input
+          {...common}
+          inputMode={q.integer ? "numeric" : "decimal"}
+          value={str}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(control, "h-10 max-w-[200px] font-mono")}
+        />
+      );
+      break;
+    case "datetime":
+      input = (
+        <input
+          {...common}
+          type={q.mode === "date" ? "date" : q.mode === "time" ? "time" : "datetime-local"}
+          value={str}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(control, "h-10 max-w-[260px] font-mono")}
+        />
+      );
+      break;
+    case "url":
+      input = (
+        <input
+          {...common}
+          type="url"
+          inputMode="url"
+          placeholder="https://…"
+          value={str}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(control, "h-10 font-mono text-sm")}
+        />
+      );
+      break;
+    case "select":
+      input = (
+        <div className="grid gap-2" role="radiogroup" aria-describedby={described}>
+          {q.options.map((o) => (
+            <label key={o} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md border px-3">
+              <input
+                type="radio"
+                name={id}
+                checked={value === o}
+                onChange={() => onChange(o)}
+                className="size-4 accent-[var(--color-primary)]"
+              />
+              <span className="text-[15px]">{o}</span>
+            </label>
+          ))}
+          {value && !q.required ? (
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              className="justify-self-start text-sm text-muted-foreground hover:text-foreground"
+            >
+              Снять выбор
+            </button>
+          ) : null}
+        </div>
+      );
+      break;
+    case "checkboxes": {
+      const picked = Array.isArray(value) ? (value as string[]) : [];
+      input = (
+        <div className="grid gap-2" aria-describedby={described}>
+          {q.options.map((o) => (
+            <label key={o} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-md border px-3">
+              <input
+                type="checkbox"
+                checked={picked.includes(o)}
+                onChange={(e) => onChange(e.target.checked ? [...picked, o] : picked.filter((p) => p !== o))}
+                className="size-4 accent-[var(--color-primary)]"
+              />
+              <span className="text-[15px]">{o}</span>
+            </label>
+          ))}
+        </div>
+      );
+      break;
+    }
+    case "photo":
+    case "video":
+      input = (
+        <FileField
+          q={q}
+          value={media(value)}
+          update={(fn) => onChange((prev: unknown) => fn(media(prev)))}
+          formId={formId}
+          invalid={!!error}
+          describedBy={described}
+          onUploading={onUploading}
+        />
+      );
+      break;
+  }
+
+  const Label = group || q.type === "photo" || q.type === "video" ? "p" : "label";
+  return (
+    <section id={id} className="grid gap-2 rounded-xl border bg-card p-5 scroll-mt-20">
+      <Label
+        {...(Label === "label" ? { htmlFor: `${id}-input` } : {})}
+        className="m-0 flex gap-2 text-[15px] font-medium"
+      >
+        <span className="font-mono text-muted-foreground">{n}.</span>
+        <span>
+          {q.title}
+          {q.required ? (
+            <span className="text-primary" aria-label="обязательный">
+              {" "}
+              *
+            </span>
+          ) : null}
+        </span>
+      </Label>
+      {q.hint ? (
+        <p id={hintId} className="m-0 text-sm whitespace-pre-line text-muted-foreground">
+          {q.hint}
+        </p>
+      ) : null}
+      {input}
+      {error ? (
+        <p id={errId} className="m-0 text-sm text-ems-foreground">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+// ---------------- Файлы ----------------
+
+const media = (v: unknown): FormMediaAnswer =>
+  typeof v === "object" && v !== null && !Array.isArray(v)
+    ? { files: (v as FormMediaAnswer).files ?? [], links: (v as FormMediaAnswer).links ?? [] }
+    : { files: [], links: [] };
+
+interface Upload {
+  id: string;
+  name: string;
+  file: File;
+  progress: number;
+  error: string | null;
+  preview: string | null;
+}
+
+/** Загрузить файл по подписанной ссылке с прогрессом (fetch прогресса отправки не даёт). */
+function put(url: string, file: File, type: string, onProgress: (p: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Content-Type", type);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(String(xhr.status)));
+    xhr.onerror = () => reject(new Error("network"));
+    xhr.send(file);
+  });
+}
+
+/** FileField (дизайн-система): фото или видео в бакет, ссылки, превью, прогресс, повтор. */
+function FileField({
+  q,
+  value,
+  update,
+  formId,
+  invalid,
+  describedBy,
+  onUploading,
+}: {
+  q: Extract<FormQuestion, { type: "photo" | "video" }>;
+  value: FormMediaAnswer;
+  update: (fn: (prev: FormMediaAnswer) => FormMediaAnswer) => void;
+  formId: number;
+  invalid: boolean;
+  describedBy?: string;
+  onUploading: (delta: number) => void;
+}) {
+  const rules = FORM_MEDIA[q.type];
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [over, setOver] = useState(false);
+  const [link, setLink] = useState("");
+  const inputId = useId();
+  const files = value.files;
+  const left = q.maxFiles - files.length - uploads.filter((u) => !u.error).length;
+
+  const patch = (id: string, p: Partial<Upload>) =>
+    setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...p } : u)));
+
+  const run = async (u: Upload) => {
+    onUploading(1);
+    patch(u.id, { error: null, progress: 0 });
+    try {
+      const ticket = await requestUpload(formId, q.id, { type: u.file.type, size: u.file.size });
+      if (!ticket.ok) throw new Error(ticket.message);
+      await put(ticket.url, u.file, ticket.contentType, (p) => patch(u.id, { progress: p }));
+      if (u.preview) setPreviews((m) => ({ ...m, [ticket.key]: u.preview! }));
+      update((v) => ({ ...v, files: [...v.files, ticket.key] }));
+      setUploads((list) => list.filter((x) => x.id !== u.id));
+    } catch (e) {
+      const msg = e instanceof Error && e.message.length > 12 ? e.message : "Не загрузилось";
+      patch(u.id, { error: msg });
+    } finally {
+      onUploading(-1);
+    }
+  };
+
+  const add = (list: FileList | null) => {
+    if (!list) return;
+    const picked = [...list].slice(0, Math.max(left, 0));
+    const fresh = picked.map((file) => ({
+      id: `${Date.now()}-${Math.random()}`,
+      name: file.name,
+      file,
+      progress: 0,
+      error: rules.types[file.type] ? (file.size > rules.maxBytes ? "Больше лимита" : null) : "Не тот формат",
+      preview: q.type === "photo" && rules.types[file.type] ? URL.createObjectURL(file) : null,
+    }));
+    setUploads((u) => [...u, ...fresh]);
+    // Не больше трёх загрузок сразу.
+    const queue = fresh.filter((u) => !u.error);
+    const worker = async () => {
+      for (let u = queue.shift(); u; u = queue.shift()) await run(u);
+    };
+    void Promise.all([worker(), worker(), worker()]);
+  };
+
+  const addLink = () => {
+    const l = link.trim();
+    if (!/^https:\/\/\S+$/i.test(l)) return;
+    update((v) => ({ ...v, links: [...new Set([...v.links, l])] }));
+    setLink("");
+  };
+
+  const Icon = q.type === "video" ? FilmIcon : UploadIcon;
+  return (
+    <div className="grid gap-3" aria-describedby={describedBy}>
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          add(e.dataTransfer.files);
+        }}
+        className={cn(
+          "grid justify-items-center gap-2 rounded-lg border border-dashed border-input bg-ink-900 px-4 py-6 text-center",
+          over && "border-solid border-primary",
+          invalid && "border-ems-foreground",
+        )}
+      >
+        <Icon className="size-6 text-muted-foreground" strokeWidth={1.5} />
+        <span className="text-sm">
+          {over
+            ? "Отпустите, чтобы добавить"
+            : q.type === "video"
+              ? "Перетащите видео сюда"
+              : "Перетащите фото сюда"}
+        </span>
+        <span className="text-xs text-muted-foreground">{rules.label}</span>
+        <div className="flex flex-wrap justify-center gap-2">
+          <label
+            htmlFor={inputId}
+            aria-disabled={left <= 0}
+            className={cn(
+              "inline-flex h-8 cursor-pointer items-center rounded-sm bg-secondary px-3 text-sm text-secondary-foreground hover:bg-ink-700",
+              left <= 0 && "pointer-events-none opacity-50",
+            )}
+          >
+            {left <= 0 ? `Уже ${q.maxFiles} — больше нельзя` : "Выбрать файлы"}
+          </label>
+          <input
+            id={inputId}
+            type="file"
+            multiple
+            accept={Object.keys(rules.types).join(",")}
+            className="sr-only"
+            disabled={left <= 0}
+            onChange={(e) => {
+              add(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </div>
+      </div>
+
+      <p className="m-0 font-mono text-xs text-muted-foreground">
+        {q.type === "video" ? "Видео" : "Фото"} {files.length} / {q.maxFiles}
+        {q.links ? ` · Ссылок ${value.links.length}` : ""}
+      </p>
+
+      {files.length || uploads.length ? (
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2 p-0">
+          {files.map((key) => (
+            <li key={key} className="relative aspect-square overflow-hidden rounded-md border bg-muted">
+              {q.type === "photo" ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={previews[key] ?? `/media/${key}`} alt="" className="size-full object-cover" />
+              ) : (
+                <span className="grid size-full place-items-center text-muted-foreground">
+                  <FilmIcon className="size-6" strokeWidth={1.5} />
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label="Убрать файл"
+                onClick={() => update((v) => ({ ...v, files: v.files.filter((f) => f !== key) }))}
+                className="absolute top-1 right-1 grid size-7 place-items-center rounded-full bg-ink-900/80 text-foreground hover:bg-ink-900"
+              >
+                <XIcon className="size-4" />
+              </button>
+            </li>
+          ))}
+          {uploads.map((u) => (
+            <li
+              key={u.id}
+              className={cn(
+                "relative grid aspect-square place-items-center overflow-hidden rounded-md border bg-muted text-center",
+                u.error && "border-ems-foreground",
+              )}
+            >
+              {u.preview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={u.preview} alt="" className="absolute inset-0 size-full object-cover opacity-40" />
+              ) : null}
+              <span className="relative line-clamp-2 px-2 text-[11px] break-all">{u.error ?? u.name}</span>
+              {u.error ? (
+                <span className="absolute right-1 bottom-1 flex gap-1">
+                  {rules.types[u.file.type] && u.file.size <= rules.maxBytes ? (
+                    <button
+                      type="button"
+                      aria-label="Повторить"
+                      onClick={() => void run(u)}
+                      className="grid size-7 place-items-center rounded-full bg-ink-900/80"
+                    >
+                      <RotateCwIcon className="size-4" />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label="Убрать"
+                    onClick={() => setUploads((l) => l.filter((x) => x.id !== u.id))}
+                    className="grid size-7 place-items-center rounded-full bg-ink-900/80"
+                  >
+                    <XIcon className="size-4" />
+                  </button>
+                </span>
+              ) : (
+                <span className="absolute inset-x-0 bottom-0 h-1 bg-ink-700">
+                  <span
+                    className="block h-full bg-primary"
+                    style={{ width: `${Math.round(u.progress * 100)}%` }}
+                  />
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {q.links ? (
+        <div className="grid gap-2">
+          {value.links.map((l) => (
+            <div key={l} className="flex items-center gap-2 rounded-md border px-3 py-1.5">
+              <LinkIcon className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">{l}</span>
+              <button
+                type="button"
+                aria-label="Убрать ссылку"
+                onClick={() => update((v) => ({ ...v, links: v.links.filter((x) => x !== l) }))}
+                className="grid size-7 place-items-center text-muted-foreground hover:text-foreground"
+              >
+                <XIcon className="size-4" />
+              </button>
+            </div>
+          ))}
+          <div className="flex gap-2">
+            <input
+              aria-label="Ссылка на доказательство"
+              placeholder="https://…"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addLink();
+                }
+              }}
+              className={cn(control, "h-9 font-mono text-sm")}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={addLink}
+              disabled={!/^https:\/\/\S+$/i.test(link.trim())}
+            >
+              Добавить ссылку
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

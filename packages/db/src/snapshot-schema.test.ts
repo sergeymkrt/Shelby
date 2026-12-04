@@ -4,9 +4,9 @@ import { NOT_IN_SNAPSHOT, SNAPSHOT_TABLES, snapshotDdl } from "./snapshot-schema
 const table = (name: string) => SNAPSHOT_TABLES.find((t) => t.name === name)!;
 
 describe("схема снимка бэкапа из schema.ts", () => {
-  it("31 таблица бота семьи и настройки, права и журнал EMS, родители раньше дочерних", () => {
+  it("31 таблица бота семьи, настройки, права, журнал и формы EMS, родители раньше дочерних", () => {
     const names = SNAPSHOT_TABLES.map((t) => t.name);
-    expect(names).toHaveLength(38);
+    expect(names).toHaveLength(44);
     for (const t of [
       "ems_settings",
       "ems_role_map",
@@ -14,8 +14,12 @@ describe("схема снимка бэкапа из schema.ts", () => {
       "ems_audit_log",
       "site_content",
       "site_notifications",
+      "ems_forms",
+      "ems_submissions",
+      "ems_media",
     ])
       expect(names).toContain(t);
+    expect(names).not.toContain("ems_channels");
     const before = (a: string, b: string) => expect(names.indexOf(a)).toBeLessThan(names.indexOf(b));
     before("contract_categories", "contract_options");
     before("contract_options", "contract_reports");

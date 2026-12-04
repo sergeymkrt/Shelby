@@ -1,10 +1,11 @@
 /**
- * Бот EMS, этап 2: держит в базе кэш участников и ролей сервера EMS (ems_members, ems_member_roles, ems_roles).
+ * Бот EMS: держит в базе кэш участников, ролей и текстовых каналов сервера EMS (ems_members, ems_member_roles,
+ * ems_roles, ems_channels) и доставляет очередь сообщений сайта (ems_outbox).
  * Сайт по этому кэшу решает, кто сотрудник: снятие роли в Discord закрывает доступ на следующем запросе.
  *
  * Как не потерять изменения: события Discord пишем сразу; при старте и каждые SYNC_MINUTES минут — полная
  * сверка (участники и роли целиком), она чинит всё, что пропущено, пока бот лежал или база была недоступна.
- * Ботов сервера в кэш не пишем. В Discord бот пока ничего не отправляет.
+ * Ботов сервера в кэш не пишем.
  */
 import type { ConsoleLog } from "@shelby/core";
 import {
@@ -12,11 +13,14 @@ import {
   createDatabase,
   type Database,
   LATEST_MIGRATION,
+  markEmsChannelDeleted,
   markEmsMemberLeft,
   markEmsRoleDeleted,
   schemaRevision,
+  syncEmsChannels,
   syncEmsMembers,
   syncEmsRoles,
+  upsertEmsChannel,
   upsertEmsMember,
   upsertEmsRole,
   warnDepartmentConflicts,
@@ -24,7 +28,7 @@ import {
 import { Client, Events, GatewayIntentBits, type Guild, type GuildMember, Partials } from "discord.js";
 import type { EmsBotConfig } from "./config";
 import { createOutboxWorker } from "./outbox";
-import { isEveryone, memberSnapshot, roleSnapshot } from "./snapshot";
+import { channelSnapshot, isEveryone, isFormChannel, memberSnapshot, roleSnapshot } from "./snapshot";
 
 export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
   const database: Database = createDatabase(config.databaseUrl);
@@ -57,6 +61,10 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     try {
       const roles = await guild.roles.fetch();
       await syncEmsRoles(db, [...roles.values()].filter((r) => !isEveryone(r)).map(roleSnapshot));
+      const channels = [...(await guild.channels.fetch()).values()].filter(
+        (c): c is NonNullable<typeof c> => !!c && isFormChannel(c),
+      );
+      await syncEmsChannels(db, channels.map(channelSnapshot));
       const members = await guild.members.fetch();
       const people = [...members.values()].filter((m) => !m.user.bot);
       const { written, left, changes } = await syncEmsMembers(db, people.map(memberSnapshot));
@@ -65,7 +73,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       await warnDepartmentConflicts(db, changes);
       const sec = ((performance.now() - started) / 1000).toFixed(1);
       log.info(
-        `Сверка (${reason}): участников ${written}, ушли ${left}, ролей ${roles.size - 1}, в журнал ${audited}, ${sec} с`,
+        `Сверка (${reason}): участников ${written}, ушли ${left}, ролей ${roles.size - 1}, каналов ${channels.length}, в журнал ${audited}, ${sec} с`,
       );
     } finally {
       syncing = false;
@@ -119,6 +127,28 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     Events.GuildRoleDelete,
     guarded("Роль удалена", async (r) => {
       if (ours(r.guild.id)) await markEmsRoleDeleted(db, r.id);
+    }),
+  );
+
+  // Текстовые каналы — для выбора канала формы на сайте (Ж3).
+  const writeChannel = async (
+    c: { guildId?: string | null; id: string; type: number } & Parameters<typeof channelSnapshot>[0],
+  ) => {
+    if (c.guildId !== config.serverId) return;
+    if (isFormChannel(c)) await upsertEmsChannel(db, channelSnapshot(c));
+    else await markEmsChannelDeleted(db, c.id);
+  };
+  client.on(Events.ChannelCreate, guarded("Канал создан", writeChannel));
+  client.on(
+    Events.ChannelUpdate,
+    guarded("Канал изменён", async (_old, c) => {
+      if (!c.isDMBased()) await writeChannel(c);
+    }),
+  );
+  client.on(
+    Events.ChannelDelete,
+    guarded("Канал удалён", async (c) => {
+      if (!c.isDMBased() && c.guildId === config.serverId) await markEmsChannelDeleted(db, c.id);
     }),
   );
 

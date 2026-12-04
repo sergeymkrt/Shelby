@@ -369,3 +369,49 @@ describe("§7.5 точечные права", () => {
     expect(can(a, promo("PM", a), [allow])).toBe(false);
   });
 });
+
+describe("изменение чужого решения (§8.2, решено 2026-12-04)", () => {
+  const override = (reviewer: EmsActor, department: EmsDepartment = "PM") => ({
+    permission: "override_decision" as const,
+    object: "reports" as const,
+    department,
+    authorId: "author",
+    reviewer,
+  });
+
+  it("CD/DCD меняют любое решение, в том числе куратора", () => {
+    expect(can(who("cd"), override(who("pm", "curator")))).toBe(true);
+    expect(can(who("dcd"), override(who("pm", "hs")))).toBe(true);
+  });
+
+  it("куратор отдела — решения своего отдела, кроме CD/DCD; чужой отдел — нет", () => {
+    const curator = who("pm", "curator");
+    expect(can(curator, override(who("pm", "hs")))).toBe(true);
+    expect(can(curator, override(who("pm", "instr")))).toBe(true);
+    expect(can(curator, override(who("cd")))).toBe(false);
+    expect(can(curator, override(who("psid", "hs"), "PSID"))).toBe(false);
+  });
+
+  it("HighStaff отдела — решения не-HighStaff; решение HighStaff или куратора — нет", () => {
+    const hs = who("pm", "hs");
+    expect(can(hs, override(who("pm", "instr")))).toBe(true);
+    expect(can(hs, override(who("pm", "hs")))).toBe(false);
+    expect(can(hs, override(who("pm", "curator")))).toBe(false);
+    expect(can(who("di", "hs"), override(who("pm", "instr")))).toBe(false);
+  });
+
+  it("без проверявшего и своё — нельзя", () => {
+    const curator = who("pm", "curator");
+    expect(can(curator, { ...override(who("pm")), reviewer: null })).toBe(false);
+    expect(can(curator, { ...override(who("pm", "instr")), authorId: curator.discordId })).toBe(false);
+    expect(can(who("pm", "instr"), override(who("pm")))).toBe(false);
+  });
+
+  it("заявления (forms): подаёт любой сотрудник, своё видит и правит автор", () => {
+    const a = who("pm");
+    expect(can(a, { permission: "create", object: "forms", department: "PM" })).toBe(true);
+    expect(can(a, { permission: "view", object: "forms", authorId: a.discordId })).toBe(true);
+    expect(can(a, { permission: "view", object: "forms", authorId: "other" })).toBe(false);
+    expect(can(a, { permission: "approve", object: "forms", authorId: "other" })).toBe(false);
+  });
+});

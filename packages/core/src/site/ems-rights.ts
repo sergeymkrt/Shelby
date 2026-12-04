@@ -117,6 +117,8 @@ export interface EmsRightsRequest {
   reportKind?: "promotion" | "weekly";
   /** Должность, которую назначают или снимают (§7.3). */
   position?: EmsPosition;
+  /** Кто принял решение, которое хотят изменить (override_decision, §8.2). */
+  reviewer?: EmsActor | null;
   /** Когда объект создан: ACD рассматривает не раньше 30 минут. */
   createdAt?: Date | null;
   now?: Date;
@@ -240,19 +242,19 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "own",
     source: "§7.2, §7.4",
-    text: "Своё: смотреть свои отчёты, взыскания и отпуска; править то, что подал сам.",
+    text: "Своё: смотреть свои отчёты, взыскания, отпуска и заявления; править то, что подал сам.",
     allows: (a, r) =>
-      ["reports", "punishments", "absences"].includes(r.object) &&
+      ["reports", "punishments", "absences", "forms"].includes(r.object) &&
       ((r.permission === "view" && isOwn(a, r)) ||
         (r.permission === "modify_own" && r.authorId === a.discordId)),
   },
   {
     id: "create-own",
     source: "§7.2, §7.4",
-    text: "Любой сотрудник подаёт свои отчёты и заявки на отпуск или перерыв.",
+    text: "Любой сотрудник подаёт свои отчёты, заявления и заявки на отпуск или перерыв.",
     allows: (a, r) =>
       r.permission === "create" &&
-      (r.object === "reports" || r.object === "absences") &&
+      (r.object === "reports" || r.object === "absences" || r.object === "forms") &&
       (r.subjectId == null || r.subjectId === a.discordId),
   },
   {
@@ -383,6 +385,18 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
         !!d &&
         holds(a, "curator", d)
       );
+    },
+  },
+  {
+    id: "override-senior",
+    source: "§8.2",
+    text: "Чужое решение меняет старший: CD/DCD — любое; куратор отдела — решения всех в отделе, кроме CD/DCD; HighStaff отдела — решения тех, кто не HighStaff.",
+    allows: (a, r) => {
+      if (r.permission !== "override_decision" || !r.reviewer) return false;
+      const d = dept(r);
+      if (!d || isChief(r.reviewer)) return false;
+      if (holds(a, "curator", d)) return true;
+      return isHighStaffOf(a, d) && !r.reviewer.highStaff && !holds(r.reviewer, "curator", d);
     },
   },
   {

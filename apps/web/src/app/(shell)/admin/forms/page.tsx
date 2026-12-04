@@ -1,0 +1,80 @@
+import { listEmsForms } from "@shelby/db/site";
+import { EmptyState } from "@shelby/ui/empty-state";
+import { FilePenLineIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Denied } from "@/components/denied";
+import { PageHead } from "@/components/shell/page-head";
+import { getDb } from "@/lib/db";
+import { configurableDepartments } from "@/lib/form-builder";
+import { formatMsk } from "@/lib/format";
+import { pageByPath } from "@/lib/pages";
+import { getViewer } from "@/lib/viewer";
+import { CreateForm } from "./create-form";
+
+export const metadata: Metadata = { title: "Конструктор форм" };
+
+/**
+ * Ж3 «Конструктор форм»: список форм и создание. Техадминистратор видит все формы; куратор — формы
+ * своего отдела (публикует сразу, §13); общие — CD/DCD.
+ */
+export default async function FormsAdminPage() {
+  const viewer = await getViewer();
+  const page = pageByPath("/admin/forms");
+  const departments = await configurableDepartments(viewer);
+  if (!departments.length) return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+
+  const forms = (await listEmsForms(getDb())).filter((f) => departments.includes(f.department));
+  return (
+    <>
+      <PageHead
+        crumbs={[{ label: "Администрирование" }, { label: page.title }]}
+        overline="Ж3"
+        title={page.title}
+        lead="Вопросы формы, кто подаёт и кто рассматривает, канал Discord. Новая версия не меняет поданные заявки."
+      />
+      <CreateForm departments={departments} />
+      {forms.length ? (
+        <section className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th className="h-10 px-4 font-medium">Форма</th>
+                <th className="h-10 px-4 font-medium">Отдел</th>
+                <th className="h-10 px-4 font-medium">Состояние</th>
+                <th className="h-10 px-4 font-medium">Изменена</th>
+              </tr>
+            </thead>
+            <tbody>
+              {forms.map((f) => (
+                <tr key={f.id} className="border-b last:border-0">
+                  <td className="px-4 py-3">
+                    <Link href={`/admin/forms/${f.id}`} className="font-medium text-foreground">
+                      {f.title}
+                    </Link>
+                    <span className="block font-mono text-xs text-muted-foreground">/ems/forms/{f.slug}</span>
+                  </td>
+                  <td className="px-4 py-3">{f.department || "Общая"}</td>
+                  <td className="px-4 py-3">
+                    {f.archivedAt
+                      ? "Снята с подачи"
+                      : f.publishedVersion
+                        ? `Опубликована, версия ${f.publishedVersion}`
+                        : "Черновик"}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
+                    {formatMsk(f.updatedAt)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : (
+        <EmptyState icon={<FilePenLineIcon strokeWidth={1.75} />} title="Форм пока нет">
+          Создайте форму: тексты вопросов берём из оригинальных Google Форм.
+        </EmptyState>
+      )}
+    </>
+  );
+}
