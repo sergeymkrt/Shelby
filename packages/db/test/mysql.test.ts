@@ -68,6 +68,7 @@ import {
   listEmsAbsenceEvents,
   listEmsAbsences,
   listEmsPunishmentEvents,
+  listEmsPunishments,
   punishmentDashboard,
   saveEmsNorms,
   listEmsRatingEvents,
@@ -1610,6 +1611,80 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "slot",
         "approve",
       ]);
+    });
+
+    it("приёмка 16–18: проект не действует до одобрения, просрочка без автовыдачи, чужие отпуска не видны", async () => {
+      const H = 3_600_000;
+      const issue = { rules: DEFAULT_PUNISHMENT_RULES, rulesVersion: null };
+      const base = {
+        subjectId: BIG,
+        subjectName: "Иван",
+        staticId: "123",
+        department: "PM",
+        track: "ordinary" as const,
+        kind: "strict" as const,
+        articleId: null,
+        articleNumber: "3.1",
+        reason: "Опоздание",
+        evidence: '{"files":[],"links":[]}',
+        kindTitle: "Строгий выговор",
+      };
+      const mine = () => listEmsPunishments(db(), { subjectId: BIG, statuses: ["active"] });
+      // 16: проект среднего HAD у сотрудника не действует и не в счёте; HighStaff HAD — действует сразу.
+      const draft = (await createEmsPunishment(db(), { ...base, authorId: BIG2, issue: null }, T0))!;
+      expect(draft.status).toBe("pending");
+      expect(await mine()).toHaveLength(0);
+      const direct = (await createEmsPunishment(
+        db(),
+        { ...base, authorId: "111111111111111111", issue },
+        T0,
+      ))!;
+      expect([direct.status, direct.step]).toEqual(["active", 1]);
+      expect((await mine()).map((p) => p.id)).toEqual([direct.id]);
+      const approved = (await decideEmsPunishment(
+        db(),
+        {
+          id: draft.id,
+          actorId: "111111111111111111",
+          approve: true,
+          comment: null,
+          rules: DEFAULT_PUNISHMENT_RULES,
+          rulesVersion: null,
+          kindTitle: "x",
+        },
+        T1,
+      ))!;
+      expect([approved.status, approved.step]).toEqual(["active", 2]);
+      // 17: на каждое — своя отработка; просрочка помечает оба, новых взысканий не появляется.
+      for (const p of [direct, approved])
+        expect(
+          await createEmsPunishmentRequest(
+            db(),
+            { punishmentId: p.id, kind: "workoff", authorId: BIG, body: "Выплатил", evidence: "{}" },
+            T1,
+          ),
+        ).not.toBeNull();
+      const late = new Date(T1.getTime() + 49 * H);
+      expect(await flagOverduePunishments(db(), late)).toBe(2);
+      expect(await listEmsPunishments(db(), { subjectId: BIG })).toHaveLength(2);
+      // 18: в личном кабинете — только свои периоды.
+      const absence = {
+        staticId: "1",
+        department: "PM",
+        rank: 3,
+        highStaff: false,
+        kind: "ic",
+        reason: "Дела",
+        evidence: '{"files":[],"links":[]}',
+        reviewers: [],
+        kindTitle: "x",
+        startsAt: new Date(T0.getTime() + H),
+        endsAt: new Date(T0.getTime() + 24 * H),
+        immediate: false,
+      };
+      await createEmsAbsence(db(), { ...absence, subjectId: BIG, subjectName: "Иван" }, T0);
+      await createEmsAbsence(db(), { ...absence, subjectId: BIG2, subjectName: "Пётр" }, T0);
+      expect((await listEmsAbsences(db(), { subjectId: BIG }, T0)).map((a) => a.subjectId)).toEqual([BIG]);
     });
 
     it("контроль работы (Д6): брифинг, запрос со сроком, ответ, бронь, решение, просрочка", async () => {
