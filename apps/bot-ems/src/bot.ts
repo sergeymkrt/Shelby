@@ -1,6 +1,7 @@
 /**
  * Бот EMS: держит в базе кэш участников, ролей и текстовых каналов сервера EMS (ems_members, ems_member_roles,
- * ems_roles, ems_channels) и доставляет очередь сообщений сайта (ems_outbox).
+ * ems_roles, ems_channels), доставляет очередь сообщений сайта (ems_outbox) и раз в 5 минут помечает
+ * просроченную отработку взысканий.
  * Сайт по этому кэшу решает, кто сотрудник: снятие роли в Discord закрывает доступ на следующем запросе.
  *
  * Как не потерять изменения: события Discord пишем сразу; при старте и каждые SYNC_MINUTES минут — полная
@@ -11,6 +12,7 @@ import type { ConsoleLog } from "@shelby/core";
 import {
   auditEmsRoleChanges,
   createDatabase,
+  flagOverduePunishments,
   type Database,
   LATEST_MIGRATION,
   markEmsChannelDeleted,
@@ -39,6 +41,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     partials: [Partials.GuildMember, Partials.User],
   });
   let timer: NodeJS.Timeout | null = null;
+  let overdueTimer: NodeJS.Timeout | null = null;
   const outbox = createOutboxWorker(
     client,
     db,
@@ -173,6 +176,13 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
         }),
         config.syncMinutes * 60_000,
       );
+      // Просроченная отработка взысканий: пометка и уведомления (сайт сам по времени не срабатывает).
+      const overdue = guarded("Просрочка взысканий", async () => {
+        const n = await flagOverduePunishments(db);
+        if (n) log.info(`Просрочена отработка взысканий: ${n}`);
+      });
+      void overdue();
+      overdueTimer = setInterval(overdue, 5 * 60_000);
     }),
   );
 
@@ -192,6 +202,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     },
     async stop() {
       if (timer) clearInterval(timer);
+      if (overdueTimer) clearInterval(overdueTimer);
       outbox.stop();
       await client.destroy();
       await database.close();

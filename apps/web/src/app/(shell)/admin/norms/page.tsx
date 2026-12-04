@@ -1,15 +1,17 @@
-import { NORM_SCOPE_TITLE, type NormScope } from "@shelby/core/site";
+import { NORM_SCOPE_TITLE, type NormScope, PUNISHMENT_RULES_SCOPE } from "@shelby/core/site";
 import { getEmsMemberNames, listEmsNormsVersions } from "@shelby/db/site";
 import { cn } from "@shelby/ui/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { NormsEditor } from "@/components/norms/norms-editor";
+import { PunishmentRulesEditor } from "@/components/norms/punishment-rules-editor";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { currentNorms, editableNormScopes } from "@/lib/norms";
 import { pageByPath } from "@/lib/pages";
+import { currentPunishmentRules, disciplineRights } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Нормативы и правила" };
@@ -24,14 +26,20 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
   const viewer = await getViewer();
   const page = pageByPath("/admin/norms");
   const scopes = await editableNormScopes(viewer);
-  if (!scopes.length) return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+  const discipline = (await disciplineRights(viewer)).configure;
+  if (!scopes.length && !discipline)
+    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const asked = (await searchParams).scope;
-  const scope = scopes.find((s) => scopeParam(s) === asked) ?? scopes[0]!;
+  const tabs = [...scopes.map(scopeParam), ...(discipline ? ["discipline"] : [])];
+  const tab = tabs.includes(asked ?? "") ? asked! : tabs[0]!;
+  const scope = tab === "discipline" ? null : (scopes.find((s) => scopeParam(s) === tab) ?? null);
   const db = getDb();
-  const [{ version, norms }, versions] = await Promise.all([
-    currentNorms(scope),
-    listEmsNormsVersions(db, scope),
+  const [current, punishment, versions] = await Promise.all([
+    scope !== null ? currentNorms(scope) : null,
+    scope === null ? currentPunishmentRules() : null,
+    listEmsNormsVersions(db, scope ?? PUNISHMENT_RULES_SCOPE),
   ]);
+  const version = current?.version ?? punishment?.version ?? 0;
   const names = await getEmsMemberNames(
     db,
     versions.map((v) => v.authorId),
@@ -45,21 +53,23 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
         title={page.title}
         lead="Требования к повышению и недельнику по отделам. Каждое сохранение — новая версия; отчёт помнит версию, по которой подан."
       />
-      {scopes.length > 1 ? (
+      {tabs.length > 1 ? (
         <nav aria-label="Наборы нормативов" className="flex flex-wrap gap-1 border-b">
-          {scopes.map((s) => (
+          {tabs.map((t) => (
             <Link
-              key={scopeParam(s)}
-              href={`/admin/norms?scope=${scopeParam(s)}`}
-              aria-current={s === scope ? "page" : undefined}
+              key={t}
+              href={`/admin/norms?scope=${t}`}
+              aria-current={t === tab ? "page" : undefined}
               className={cn(
                 "-mb-px border-b-2 px-3 py-2 text-sm no-underline",
-                s === scope
+                t === tab
                   ? "border-primary text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              {NORM_SCOPE_TITLE(s)}
+              {t === "discipline"
+                ? "Взыскания"
+                : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
             </Link>
           ))}
         </nav>
@@ -67,9 +77,15 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
       <p className="m-0 text-sm text-muted-foreground">
         {version
           ? `Действует версия ${version}.`
-          : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
+          : scope === null
+            ? "Настройки не меняли: действуют значения по умолчанию (3/3, IN и старший состав 2/2, 48/72 ч)."
+            : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
       </p>
-      <NormsEditor key={`${scope}:${version}`} scope={scope} version={version} initial={norms} />
+      {scope !== null && current ? (
+        <NormsEditor key={`${scope}:${version}`} scope={scope} version={version} initial={current.norms} />
+      ) : punishment ? (
+        <PunishmentRulesEditor key={`disc:${version}`} version={version} initial={punishment.rules} />
+      ) : null}
       {versions.length ? (
         <section className="grid gap-2">
           <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">История версий</h2>

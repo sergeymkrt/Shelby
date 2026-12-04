@@ -336,11 +336,11 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "punishments-had",
     source: "§7.4",
-    text: "HighStaff HAD выдаёт взыскание сразу, одобряет и отклоняет проекты, рассматривает отработку и обжалование.",
+    text: "HighStaff HAD выдаёт взыскание сразу, одобряет и отклоняет проекты, рассматривает отработку и обжалование, отменяет действующее.",
     allows: (a, r) =>
       r.object === "punishments" &&
       isHighStaffOf(a, "HAD") &&
-      ["assign", "approve", "reject", "review", "return_for_revision"].includes(r.permission),
+      ["assign", "approve", "reject", "review", "return_for_revision", "revoke"].includes(r.permission),
   },
   {
     id: "absences-view",

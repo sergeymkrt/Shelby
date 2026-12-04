@@ -1,7 +1,7 @@
 /**
  * §9.6 «Учёт действий HighStaff и инструкторов»: журнал служебных действий (`performed_action`).
  * Сайт пишет действие сам, в той же транзакции, что и решение: проверка отчёта или заявки, изменение
- * решения старшим, выдача и смена ранга. Остальные типы (экзамены, взыскания, отсутствия, брифинги)
+ * решения старшим, выдача и смена ранга, взыскания. Остальные типы (экзамены, отсутствия, брифинги)
  * добавятся со своими этапами. Недельник показывает действия автора за свою неделю (ПН–ВС МСК).
  */
 import { weeklyWindow } from "./reports";
@@ -12,6 +12,9 @@ export const EMS_ACTION_KINDS = [
   "decision_override",
   "rank_promote",
   "rank_assign",
+  "punishment_draft",
+  "punishment_decision",
+  "punishment_request",
 ] as const;
 export type EmsActionKind = (typeof EMS_ACTION_KINDS)[number];
 
@@ -21,6 +24,9 @@ export const EMS_ACTION_KIND_TITLE: Record<EmsActionKind, string> = {
   decision_override: "Изменение решения",
   rank_promote: "Исполнение повышения",
   rank_assign: "Кадровое назначение",
+  punishment_draft: "Заявка на взыскание",
+  punishment_decision: "Решение по взысканию",
+  punishment_request: "Отработка или обжалование",
 };
 
 export const isEmsActionKind = (v: unknown): v is EmsActionKind =>
@@ -34,6 +40,10 @@ export const EMS_ACTION_RESULT_TITLE: Record<string, string> = {
   grant: "выдан ранг",
   up: "повышение",
   down: "понижение",
+  pending: "на одобрении",
+  issued: "выдано",
+  annulled: "аннулировано",
+  worked_off: "отработано",
 };
 
 /**
@@ -44,6 +54,8 @@ export const submissionActionKey = (submissionId: number, round: number): string
   `submission:${submissionId}:${round}`;
 
 export const rankActionKey = (historyId: number): string => `rank:${historyId}`;
+export const punishmentActionKey = (id: number): string => `punishment:${id}`;
+export const punishmentRequestActionKey = (id: number): string => `punishment-request:${id}`;
 
 /** Вид действия по смене ранга: повышение уже выданного ранга — исполнение, иначе назначение. */
 export function rankActionKind(from: number | null, to: number): { kind: EmsActionKind; result: string } {

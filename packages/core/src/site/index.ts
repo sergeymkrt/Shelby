@@ -15,3 +15,4 @@ export * from "./home";
 export * from "./reports";
 export * from "./norms";
 export * from "./actions";
+export * from "./punishments";

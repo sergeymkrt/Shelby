@@ -17,6 +17,7 @@ import type * as React from "react";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { requestUpload, saveFillDraft, submissionCommand, submitForm } from "@/lib/form-actions";
 import { putFile } from "@/lib/put-file";
+import type { UploadTicket } from "@/lib/uploads";
 
 /** Ответы в форме: как в FormAnswers, но число — строкой, пока его набирают. */
 type Draft = Record<string, unknown>;
@@ -329,7 +330,7 @@ function Question({
           q={q}
           value={media(value)}
           update={(fn) => onChange((prev: unknown) => fn(media(prev)))}
-          formId={formId}
+          request={(file) => requestUpload(formId, q.id, file)}
           invalid={!!error}
           describedBy={described}
           onUploading={onUploading}
@@ -387,13 +388,15 @@ interface Upload {
   preview: string | null;
 }
 
-/** Загрузить файл по подписанной ссылке с прогрессом (fetch прогресса отправки не даёт). */
-/** FileField (дизайн-система): фото или видео в бакет, ссылки, превью, прогресс, повтор. */
-function FileField({
+/**
+ * FileField (дизайн-система): фото или видео в бакет, ссылки, превью, прогресс, повтор. request — где
+ * взять ссылку на загрузку (вопрос формы, доказательства взыскания).
+ */
+export function FileField({
   q,
   value,
   update,
-  formId,
+  request,
   invalid,
   describedBy,
   onUploading,
@@ -401,7 +404,7 @@ function FileField({
   q: Extract<FormQuestion, { type: "photo" | "video" }>;
   value: FormMediaAnswer;
   update: (fn: (prev: FormMediaAnswer) => FormMediaAnswer) => void;
-  formId: number;
+  request: (file: { type: string; size: number }) => Promise<UploadTicket>;
   invalid: boolean;
   describedBy?: string;
   onUploading: (delta: number) => void;
@@ -422,7 +425,7 @@ function FileField({
     onUploading(1);
     patch(u.id, { error: null, progress: 0 });
     try {
-      const ticket = await requestUpload(formId, q.id, { type: u.file.type, size: u.file.size });
+      const ticket = await request({ type: u.file.type, size: u.file.size });
       if (!ticket.ok) throw new Error(ticket.message);
       await putFile(ticket.url, u.file, ticket.contentType, (p) => patch(u.id, { progress: p }));
       if (u.preview) setPreviews((m) => ({ ...m, [ticket.key]: u.preview! }));

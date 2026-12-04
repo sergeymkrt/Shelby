@@ -1,14 +1,11 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import {
   answerMediaKeys,
   checkAnswers,
   DECISION_COMMENT_MAX,
   DECISION_COMMENT_REQUIRED,
-  FORM_MEDIA,
   type FormAnswers,
-  type FormMediaKind,
   type NotificationCategory,
   nextStatus,
   SUBMISSION_STATUS_TITLE,
@@ -23,7 +20,6 @@ import {
 } from "@shelby/core/site";
 import {
   changeEmsSubmission,
-  countRecentEmsMedia,
   createEmsSubmission,
   type EmsFormRow,
   foreignEmsMedia,
@@ -34,7 +30,6 @@ import {
   getEmsSubmissionByToken,
   getEmsSubmissionRatings,
   rateEmsSubmissionItem,
-  registerEmsMedia,
   saveEmsFillDraft,
   writeEmsAudit,
 } from "@shelby/db/site";
@@ -48,11 +43,8 @@ import {
   submissionLink,
   submissionSchema,
 } from "./forms";
-import { getStorage } from "./media";
+import { issueMediaUpload, type UploadTicket } from "./uploads";
 import { getViewer } from "./viewer";
-
-/** Сколько файлов человек может загрузить за сутки: защита бакета, не норма формы. */
-const DAILY_UPLOADS = 2000;
 
 async function publishedForm(formId: number) {
   const form = await getEmsForm(getDb(), formId);
@@ -95,9 +87,6 @@ export async function saveFillDraft(
   return { ok: true, savedAt: new Date().toISOString() };
 }
 
-export type UploadTicket =
-  { ok: true; key: string; url: string; contentType: string } | { ok: false; message: string };
-
 /**
  * Ссылка на загрузку файла в бакет (§8.1 п. 3): проверяются форма, вопрос, тип и размер. Браузер грузит
  * файл прямо в бакет; в заявку файл попадёт, только если его загрузил этот же человек (ems_media).
@@ -115,23 +104,7 @@ export async function requestUpload(
   const q = found.schema.questions.find((x) => x.id === questionId);
   if (!q || (q.type !== "photo" && q.type !== "video"))
     return { ok: false, message: "В этом вопросе нет файлов." };
-  const kind: FormMediaKind = q.type;
-  const rules = FORM_MEDIA[kind];
-  const ext = rules.types[file.type];
-  if (!ext) return { ok: false, message: `Формат не подходит: ${rules.label}.` };
-  if (!Number.isInteger(file.size) || file.size <= 0 || file.size > rules.maxBytes)
-    return { ok: false, message: `Файл слишком большой: ${rules.label}.` };
-  const storage = getStorage();
-  if (!storage) return { ok: false, message: "Хранилище файлов не настроено (S3_* в apps/web/.env)." };
-  if ((await countRecentEmsMedia(getDb(), viewer.discordId)) >= DAILY_UPLOADS)
-    return {
-      ok: false,
-      message: "Слишком много файлов за сутки. Попробуйте завтра или напишите в поддержку.",
-    };
-
-  const key = `forms/${randomBytes(12).toString("hex")}.${ext}`;
-  await registerEmsMedia(getDb(), { key, ownerId: viewer.discordId, kind, mime: file.type, size: file.size });
-  return { ok: true, key, url: await storage.uploadUrl(key, file.type, file.size), contentType: file.type };
+  return issueMediaUpload(viewer.discordId, q.type, file);
 }
 
 export type SubmitResult =

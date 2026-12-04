@@ -12,6 +12,7 @@ import {
   approve,
   type ContractsNotifier,
 } from "@shelby/core";
+import { DEFAULT_PUNISHMENT_RULES } from "@shelby/core/site";
 import { sql } from "drizzle-orm";
 import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -39,6 +40,15 @@ import {
   getEmsNormsVersion,
   listEmsNormsVersions,
   listEmsActions,
+  createEmsPunishment,
+  decideEmsPunishment,
+  resubmitEmsPunishment,
+  cancelEmsPunishment,
+  createEmsPunishmentRequest,
+  decideEmsPunishmentRequest,
+  flagOverduePunishments,
+  listEmsPunishmentEvents,
+  punishmentDashboard,
   saveEmsNorms,
   listEmsRatingEvents,
   getEmsSubmissionRatings,
@@ -582,6 +592,9 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_submission_rating_events",
       "ems_norms",
       "ems_actions",
+      "ems_punishments",
+      "ems_punishment_events",
+      "ems_punishment_requests",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1197,6 +1210,191 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "takeover",
         "release",
       ]);
+    });
+
+    it("взыскания (Г5а): ступени, предел, одобрение, отработка, обжалование, просрочка, массовое", async () => {
+      const rules = DEFAULT_PUNISHMENT_RULES;
+      const base = {
+        subjectId: BIG,
+        subjectName: "Иван",
+        staticId: "123",
+        department: "PM",
+        track: "ordinary" as const,
+        kind: "strict" as const,
+        articleId: null,
+        articleNumber: "3.1",
+        reason: "Опоздание",
+        evidence: '{"files":[],"links":[]}',
+        authorId: BIG2,
+        kindTitle: "Строгий выговор",
+      };
+      const issue = { rules, rulesVersion: null };
+      const p1 = (await createEmsPunishment(db(), { ...base, issue }, T0))!;
+      expect([p1.status, p1.step, p1.stepLimit, p1.final]).toEqual(["active", 1, 3, false]);
+      expect(p1.dueAt).toEqual(new Date(T0.getTime() + 48 * 3_600_000));
+      // Проект: отклонён, исправлен, одобрен — вступает в силу 2/3.
+      const boss = "111111111111111111";
+      const draft = (await createEmsPunishment(db(), { ...base, issue: null }, T0))!;
+      expect(draft.status).toBe("pending");
+      expect(
+        await decideEmsPunishment(
+          db(),
+          {
+            id: draft.id,
+            actorId: boss,
+            approve: false,
+            comment: "нет фото",
+            rules,
+            rulesVersion: null,
+            kindTitle: "x",
+          },
+          T0,
+        ),
+      ).toMatchObject({ status: "rejected" });
+      expect(await resubmitEmsPunishment(db(), { id: draft.id, authorId: BIG, patch: { ...base } }, T0)).toBe(
+        false,
+      );
+      expect(
+        await resubmitEmsPunishment(
+          db(),
+          { id: draft.id, authorId: BIG2, patch: { ...base, reason: "С фото" } },
+          T0,
+        ),
+      ).toBe(true);
+      const p2 = (await decideEmsPunishment(
+        db(),
+        {
+          id: draft.id,
+          actorId: boss,
+          approve: true,
+          comment: null,
+          rules,
+          rulesVersion: null,
+          kindTitle: "x",
+        },
+        T1,
+      ))!;
+      expect([p2.status, p2.step, p2.reason]).toEqual(["active", 2, "С фото"]);
+      expect(
+        await decideEmsPunishment(
+          db(),
+          {
+            id: draft.id,
+            actorId: boss,
+            approve: true,
+            comment: null,
+            rules,
+            rulesVersion: null,
+            kindTitle: "x",
+          },
+          T1,
+        ),
+      ).toBeNull();
+      // Отказ и одобрение исправленного — два действия проверяющего.
+      const acts = await listEmsActions(db(), boss, { from: T0, to: new Date(T1.getTime() + 1) });
+      expect(acts.map((a) => a.result).sort()).toEqual(["approved", "rejected"]);
+      // Переаттестация не в счёте; третий строгий — предел, без срока.
+      const recert = (await createEmsPunishment(db(), { ...base, kind: "recert", issue }, T1))!;
+      expect([recert.step, recert.dueAt]).toEqual([null, null]);
+      const p3 = (await createEmsPunishment(db(), { ...base, issue }, T1))!;
+      expect([p3.step, p3.final, p3.dueAt]).toEqual([3, true, null]);
+
+      // Отработка p1: вторая такая же не подаётся; принята — отработано, ступени у новых снова считаются.
+      const w = (await createEmsPunishmentRequest(
+        db(),
+        { punishmentId: p1.id, kind: "workoff", authorId: BIG, body: "Выплатил", evidence: "{}" },
+        T1,
+      ))!;
+      expect(
+        await createEmsPunishmentRequest(
+          db(),
+          { punishmentId: p1.id, kind: "workoff", authorId: BIG, body: "ещё", evidence: "{}" },
+          T1,
+        ),
+      ).toBeNull();
+      const done = (await decideEmsPunishmentRequest(
+        db(),
+        { requestId: w, actorId: boss, approve: true, comment: null, kindTitle: "x" },
+        T1,
+      ))!;
+      expect(done.punishment.status).toBe("worked_off");
+      expect(
+        await decideEmsPunishmentRequest(
+          db(),
+          { requestId: w, actorId: boss, approve: false, comment: "x", kindTitle: "x" },
+          T1,
+        ),
+      ).toBeNull();
+      // Обжалование p2 отклонено, затем подано снова и принято — аннулировано.
+      const a1 = (await createEmsPunishmentRequest(
+        db(),
+        { punishmentId: p2.id, kind: "appeal", authorId: BIG, body: "не я", evidence: "{}" },
+        T1,
+      ))!;
+      await decideEmsPunishmentRequest(
+        db(),
+        { requestId: a1, actorId: boss, approve: false, comment: "видно на фото", kindTitle: "x" },
+        T1,
+      );
+      const a2 = (await createEmsPunishmentRequest(
+        db(),
+        { punishmentId: p2.id, kind: "appeal", authorId: BIG, body: "точно не я", evidence: "{}" },
+        T1,
+      ))!;
+      expect(
+        (await decideEmsPunishmentRequest(
+          db(),
+          { requestId: a2, actorId: boss, approve: true, comment: "ошибка", kindTitle: "x" },
+          T1,
+        ))!.punishment.status,
+      ).toBe("annulled");
+
+      // Отмена p3 закрывает его заявки.
+      await createEmsPunishmentRequest(
+        db(),
+        { punishmentId: p3.id, kind: "appeal", authorId: BIG, body: "?", evidence: "{}" },
+        T1,
+      );
+      expect(
+        (await cancelEmsPunishment(
+          db(),
+          { id: p3.id, actorId: boss, comment: "по ошибке", kindTitle: "x" },
+          T1,
+        ))!.status,
+      ).toBe("annulled");
+      expect(
+        await cancelEmsPunishment(db(), { id: p3.id, actorId: boss, comment: "ещё раз", kindTitle: "x" }, T1),
+      ).toBeNull();
+
+      // Просрочка: новый выговор (снова 1/3) после срока помечается один раз.
+      const p4 = (await createEmsPunishment(db(), { ...base, issue }, T1))!;
+      expect(p4.step).toBe(1);
+      const later = new Date(T1.getTime() + 49 * 3_600_000);
+      expect(await flagOverduePunishments(db(), new Date(T1.getTime() + 3_600_000))).toBe(0);
+      expect(await flagOverduePunishments(db(), later)).toBe(1);
+      expect(await flagOverduePunishments(db(), later)).toBe(0);
+      expect((await listEmsPunishmentEvents(db(), p4.id)).map((e) => e.action)).toEqual(["issue", "overdue"]);
+      expect(await punishmentDashboard(db(), ["PM"], later)).toMatchObject({
+        active: 2,
+        overdue: 1,
+        pending: 0,
+        requests: 0,
+      });
+      expect(await punishmentDashboard(db(), ["DI"], later)).toMatchObject({ active: 0 });
+
+      // Массовое: та же операция тому же сотруднику — один раз.
+      const m1 = await createEmsPunishment(
+        db(),
+        { ...base, subjectId: BIG2, authorId: boss, issue, batchKey: "batch-0001" },
+        T1,
+      );
+      const m2 = await createEmsPunishment(
+        db(),
+        { ...base, subjectId: BIG2, authorId: boss, issue, batchKey: "batch-0001" },
+        T1,
+      );
+      expect(m1).not.toBeNull();
+      expect(m2).toBeNull();
     });
 
     it("журнал служебных действий (§9.6): решение, новый круг, изменение решения, смена ранга", async () => {

@@ -1468,3 +1468,94 @@ export const emsActions = mysqlTable(
     index("ix_ems_actions_object").on(t.objectKey),
   ],
 );
+
+/**
+ * Г5а «Взыскания» (§10.2): проект на одобрении, действующее, отработанное, аннулированное — одна запись,
+ * переходы — UPDATE с условием на статус. Ступень (step/step_limit), итог на пределе (final) и срок
+ * отработки (due_at) считаются при вступлении в силу. subject_id — null, если сотрудника ввели вручную.
+ */
+export const emsPunishments = mysqlTable(
+  "ems_punishments",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    subjectId: discordId("subject_id"),
+    subjectName: varchar("subject_name", { length: 100 }).notNull(),
+    staticId: varchar("static_id", { length: 16 }),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    track: varchar("track", { length: 8 }).notNull(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    articleId: int("article_id"),
+    articleNumber: varchar("article_number", { length: 16 }).notNull().default(""),
+    reason: text("reason").notNull(),
+    evidence: mediumtext("evidence").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    authorId: discordId("author_id").notNull(),
+    decidedBy: discordId("decided_by"),
+    decidedAt: utc("decided_at"),
+    decisionComment: varchar("decision_comment", { length: 1000 }),
+    activatedAt: utc("activated_at"),
+    step: int("step"),
+    stepLimit: int("step_limit"),
+    final: boolean("final").notNull().default(false),
+    dueAt: utc("due_at"),
+    overdueAt: utc("overdue_at"),
+    closedAt: utc("closed_at"),
+    closedBy: discordId("closed_by"),
+    closeComment: varchar("close_comment", { length: 1000 }),
+    rulesVersion: int("rules_version"),
+    /** Массовое взыскание: один ключ на операцию, сотрудник в ней — один раз. */
+    batchKey: varchar("batch_key", { length: 32 }),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    index("ix_ems_punishments_subject").on(t.subjectId, t.status),
+    index("ix_ems_punishments_status").on(t.status, t.id),
+    index("ix_ems_punishments_due").on(t.status, t.dueAt),
+    unique("uq_ems_punishments_batch").on(t.batchKey, t.subjectId),
+  ],
+);
+
+/** История взыскания: каждый переход, кто, когда, комментарий; data — прежние поля при исправлении. */
+export const emsPunishmentEvents = mysqlTable(
+  "ems_punishment_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    punishmentId: bigint("punishment_id", { mode: "number" }).notNull(),
+    at: utc("at").notNull(),
+    actorId: discordId("actor_id"),
+    action: varchar("action", { length: 32 }).notNull(),
+    fromStatus: varchar("from_status", { length: 16 }),
+    toStatus: varchar("to_status", { length: 16 }),
+    comment: varchar("comment", { length: 1000 }),
+    data: mediumtext("data"),
+  },
+  (t) => [index("ix_ems_punishment_events_punishment").on(t.punishmentId, t.id)],
+);
+
+/**
+ * Отработка и обжалование (В7): подаёт сам сотрудник, рассматривает HighStaff HAD (обжалование — не автор
+ * взыскания). pending_key = «<взыскание>:<вид>» пока на рассмотрении: второе такое же не подать.
+ */
+export const emsPunishmentRequests = mysqlTable(
+  "ems_punishment_requests",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    punishmentId: bigint("punishment_id", { mode: "number" }).notNull(),
+    kind: varchar("kind", { length: 8 }).notNull(),
+    authorId: discordId("author_id").notNull(),
+    body: text("body").notNull(),
+    evidence: mediumtext("evidence").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    pendingKey: varchar("pending_key", { length: 32 }),
+    reviewerId: discordId("reviewer_id"),
+    decidedAt: utc("decided_at"),
+    comment: varchar("comment", { length: 1000 }),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [
+    index("ix_ems_punishment_requests_punishment").on(t.punishmentId, t.id),
+    index("ix_ems_punishment_requests_status").on(t.status, t.id),
+    unique("uq_ems_punishment_requests_pending").on(t.pendingKey),
+  ],
+);
