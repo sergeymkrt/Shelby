@@ -15,6 +15,7 @@ export const EMS_ACTION_KINDS = [
   "punishment_draft",
   "punishment_decision",
   "punishment_request",
+  "absence_review",
 ] as const;
 export type EmsActionKind = (typeof EMS_ACTION_KINDS)[number];
 
@@ -27,6 +28,7 @@ export const EMS_ACTION_KIND_TITLE: Record<EmsActionKind, string> = {
   punishment_draft: "Заявка на взыскание",
   punishment_decision: "Решение по взысканию",
   punishment_request: "Отработка или обжалование",
+  absence_review: "Решение по отсутствию",
 };
 
 export const isEmsActionKind = (v: unknown): v is EmsActionKind =>
@@ -44,6 +46,7 @@ export const EMS_ACTION_RESULT_TITLE: Record<string, string> = {
   issued: "выдано",
   annulled: "аннулировано",
   worked_off: "отработано",
+  agreed: "согласовано",
 };
 
 /**
@@ -55,6 +58,8 @@ export const submissionActionKey = (submissionId: number, round: number): string
 
 export const rankActionKey = (historyId: number): string => `rank:${historyId}`;
 export const punishmentActionKey = (id: number): string => `punishment:${id}`;
+/** Решение по отсутствию; продление — отдельный объект. */
+export const absenceActionKey = (id: number, part = ""): string => `absence:${id}${part ? `:${part}` : ""}`;
 export const punishmentRequestActionKey = (id: number): string => `punishment-request:${id}`;
 
 /** Вид действия по смене ранга: повышение уже выданного ранга — исполнение, иначе назначение. */

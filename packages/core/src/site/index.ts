@@ -16,3 +16,4 @@ export * from "./reports";
 export * from "./norms";
 export * from "./actions";
 export * from "./punishments";
+export * from "./absences";

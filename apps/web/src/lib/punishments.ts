@@ -113,7 +113,7 @@ export interface EmployeeOption {
 }
 
 /** Сотрудники EMS (роль «Сотрудник EMS») с их правами — один раз на запрос. */
-const staffActors = cache(async () => {
+export const staffActors = cache(async () => {
   const [members, mappings] = await Promise.all([listEmsMembersWithRoles(getDb()), getRoleMap()]);
   const admins = readEnv().adminIds;
   return members

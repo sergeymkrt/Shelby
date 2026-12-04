@@ -47,6 +47,16 @@ import {
   createEmsPunishmentRequest,
   decideEmsPunishmentRequest,
   flagOverduePunishments,
+  absenceDashboard,
+  cancelEmsAbsence,
+  createEmsAbsence,
+  decideEmsAbsence,
+  decideEmsExtension,
+  endEmsAbsence,
+  extendEmsAbsence,
+  listEmsAbsenceApprovals,
+  listEmsAbsenceEvents,
+  listEmsAbsences,
   listEmsPunishmentEvents,
   punishmentDashboard,
   saveEmsNorms,
@@ -595,6 +605,9 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_punishments",
       "ems_punishment_events",
       "ems_punishment_requests",
+      "ems_absences",
+      "ems_absence_approvals",
+      "ems_absence_events",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1395,6 +1408,196 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       );
       expect(m1).not.toBeNull();
       expect(m2).toBeNull();
+    });
+
+    it("отсутствия (Г5б): перерыв сразу, пересечения, отпуск HighStaff — три согласования, продление", async () => {
+      const H = 3_600_000;
+      const base = {
+        subjectId: BIG,
+        subjectName: "Иван",
+        staticId: "123",
+        department: "PM",
+        rank: 3,
+        highStaff: false,
+        reason: "",
+        evidence: '{"files":[],"links":[]}',
+        reviewers: [BIG2],
+        kindTitle: "x",
+      };
+      const brk = await createEmsAbsence(
+        db(),
+        { ...base, kind: "break", startsAt: T0, endsAt: new Date(T0.getTime() + H), immediate: true },
+        T0,
+      );
+      if (brk === "overlap") throw new Error("overlap");
+      expect(brk.status).toBe("approved");
+      // Пересечение со своим перерывом — нельзя; встык — можно.
+      expect(
+        await createEmsAbsence(
+          db(),
+          {
+            ...base,
+            kind: "ic",
+            startsAt: new Date(T0.getTime() + H / 2),
+            endsAt: new Date(T0.getTime() + 5 * H),
+            immediate: false,
+          },
+          T0,
+        ),
+      ).toBe("overlap");
+      const leave = await createEmsAbsence(
+        db(),
+        {
+          ...base,
+          kind: "ic",
+          reason: "Дела",
+          startsAt: new Date(T0.getTime() + H),
+          endsAt: new Date(T0.getTime() + 24 * H),
+          immediate: false,
+        },
+        T0,
+      );
+      if (leave === "overlap") throw new Error("overlap");
+      expect(leave.status).toBe("pending");
+      // HAD отклоняет уже начатый перерыв; отклонённый больше не мешает.
+      expect(
+        await decideEmsAbsence(
+          db(),
+          { id: brk.id, actorId: BIG2, approve: false, comment: "нет скрина", slot: null, kindTitle: "x" },
+          T0,
+        ),
+      ).toMatchObject({ ok: true, done: true, row: { status: "rejected" } });
+      expect(
+        await decideEmsAbsence(
+          db(),
+          { id: leave.id, actorId: BIG2, approve: true, comment: null, slot: null, kindTitle: "x" },
+          T0,
+        ),
+      ).toMatchObject({ ok: true, row: { status: "approved", decidedBy: BIG2 } });
+      expect(await listEmsAbsences(db(), { phase: "upcoming" }, T0)).toHaveLength(1);
+      expect(await listEmsAbsences(db(), { phase: "active" }, new Date(T0.getTime() + 2 * H))).toHaveLength(
+        1,
+      );
+      // Продление отпуска — запрос, решает рассматривающий.
+      const ext = await extendEmsAbsence(
+        db(),
+        {
+          id: leave.id,
+          subjectId: BIG,
+          endsAt: new Date(T0.getTime() + 30 * H),
+          reviewers: [BIG2],
+          kindTitle: "x",
+        },
+        T0,
+      );
+      expect(ext).toMatchObject({ pendingEndsAt: new Date(T0.getTime() + 30 * H) });
+      expect(await absenceDashboard(db(), ["PM"], T0)).toMatchObject({
+        pending: 0,
+        extensions: 1,
+        active: 0,
+      });
+      expect(
+        await decideEmsExtension(
+          db(),
+          { id: leave.id, actorId: BIG2, approve: true, comment: null, kindTitle: "x" },
+          T0,
+        ),
+      ).toMatchObject({
+        endsAt: new Date(T0.getTime() + 30 * H),
+        originalEndsAt: new Date(T0.getTime() + 24 * H),
+        pendingEndsAt: null,
+      });
+      // Досрочно — только идёт сейчас; отменить начавшееся нельзя.
+      expect(await endEmsAbsence(db(), { id: leave.id, subjectId: BIG }, T0)).toBe("status");
+      const mid = new Date(T0.getTime() + 3 * H);
+      expect(await cancelEmsAbsence(db(), { id: leave.id, subjectId: BIG }, mid)).toBe("status");
+      expect(await endEmsAbsence(db(), { id: leave.id, subjectId: BIG }, mid)).toMatchObject({ endsAt: mid });
+      expect(await listEmsAbsences(db(), { phase: "archive" }, mid)).toHaveLength(2);
+
+      // Отпуск HighStaff: три согласования, человек — одно; отказ любого — отказ.
+      const hs = {
+        ...base,
+        subjectId: "222222222222222222",
+        highStaff: true,
+        kind: "ooc",
+        reason: "Отъезд",
+        immediate: false,
+      };
+      const day = 24 * H;
+      const a1 = await createEmsAbsence(
+        db(),
+        { ...hs, startsAt: new Date(T0.getTime() + day), endsAt: new Date(T0.getTime() + 3 * day) },
+        T0,
+      );
+      if (a1 === "overlap") throw new Error("overlap");
+      const vote = (actorId: string, slot: "had" | "curator" | "chief") =>
+        decideEmsAbsence(
+          db(),
+          { id: a1.id, actorId, approve: true, comment: null, slot, kindTitle: "x" },
+          T0,
+        );
+      expect(await vote("333333333333333333", "had")).toMatchObject({
+        ok: true,
+        done: false,
+        row: { status: "pending" },
+      });
+      expect(await vote("333333333333333333", "curator")).toEqual({ ok: false, error: "slot" });
+      expect(await vote("444444444444444444", "had")).toEqual({ ok: false, error: "slot" });
+      expect(await vote("444444444444444444", "curator")).toMatchObject({ ok: true, done: false });
+      expect(await vote("555555555555555555", "chief")).toMatchObject({
+        ok: true,
+        done: true,
+        row: { status: "approved" },
+      });
+      expect(await listEmsAbsenceApprovals(db(), [a1.id])).toHaveLength(3);
+      const a2 = await createEmsAbsence(
+        db(),
+        { ...hs, startsAt: new Date(T0.getTime() + 5 * day), endsAt: new Date(T0.getTime() + 6 * day) },
+        T0,
+      );
+      if (a2 === "overlap") throw new Error("overlap");
+      await decideEmsAbsence(
+        db(),
+        {
+          id: a2.id,
+          actorId: "333333333333333333",
+          approve: true,
+          comment: null,
+          slot: "had",
+          kindTitle: "x",
+        },
+        T0,
+      );
+      expect(
+        await decideEmsAbsence(
+          db(),
+          {
+            id: a2.id,
+            actorId: "444444444444444444",
+            approve: false,
+            comment: "нет",
+            slot: null,
+            kindTitle: "x",
+          },
+          T0,
+        ),
+      ).toMatchObject({ ok: true, row: { status: "rejected" } });
+      // Журнал: каждое решение — действие; согласование — «согласовано».
+      const acts = await database.pool.query<RowDataPacket[]>(
+        "SELECT result, COUNT(*) n FROM ems_actions WHERE kind = 'absence_review' GROUP BY result ORDER BY result",
+      );
+      expect(acts[0].map((r) => [r.result, Number(r.n)])).toEqual([
+        ["agreed", 3],
+        ["approved", 3],
+        ["rejected", 2],
+      ]);
+      expect((await listEmsAbsenceEvents(db(), a1.id)).map((e) => e.action)).toEqual([
+        "create",
+        "slot",
+        "slot",
+        "slot",
+        "approve",
+      ]);
     });
 
     it("журнал служебных действий (§9.6): решение, новый круг, изменение решения, смена ранга", async () => {

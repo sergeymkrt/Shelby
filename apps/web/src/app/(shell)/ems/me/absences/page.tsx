@@ -1,0 +1,105 @@
+import { absencePhase, canOpen, toMskLocal } from "@shelby/core/site";
+import { type EmsAbsenceRow, listEmsAbsences } from "@shelby/db/site";
+import type { Metadata } from "next";
+import { AbsenceForm } from "@/components/absences/absence-form";
+import { AbsenceBadge, absenceKind, absencePeriod } from "@/components/absences/absence-table";
+import { AbsenceOwnActions } from "@/components/absences/own-actions";
+import { Denied } from "@/components/denied";
+import { PageHead } from "@/components/shell/page-head";
+import { cancelAbsence, endAbsence, extendAbsence } from "@/lib/absence-actions";
+import { currentAbsenceRules } from "@/lib/absences";
+import { getDb } from "@/lib/db";
+import { formatMsk } from "@/lib/format";
+import { pageByPath } from "@/lib/pages";
+import { getViewer } from "@/lib/viewer";
+
+export const metadata: Metadata = { title: "Мои отпуска и перерывы" };
+
+/**
+ * В8 «Мои отпуска и перерывы»: подать перерыв или отпуск, свои текущие (отменить, завершить досрочно,
+ * продлить) и архив. Время — МСК.
+ */
+export default async function MyAbsencesPage() {
+  const viewer = await getViewer();
+  const page = pageByPath("/ems/me/absences");
+  if (!canOpen(viewer.access, page.audience) || !viewer.discordId)
+    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+  const db = getDb();
+  const [open, archive, { rules }] = await Promise.all([
+    listEmsAbsences(db, { subjectId: viewer.discordId, phase: "open" }),
+    listEmsAbsences(db, { subjectId: viewer.discordId, phase: "archive", limit: 50 }),
+    currentAbsenceRules(),
+  ]);
+  const now = new Date();
+
+  const card = (a: EmsAbsenceRow) => {
+    const phase = absencePhase(a, now);
+    return (
+      <article key={a.id} className="grid gap-3 rounded-xl border bg-card p-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 className="m-0 font-display text-lg font-semibold">
+            №{a.id} · {absenceKind(a.kind)}
+          </h3>
+          <AbsenceBadge a={a} now={now} />
+          <span className="ml-auto font-mono text-xs text-muted-foreground">{absencePeriod(a)} МСК</span>
+        </div>
+        {a.reason ? <p className="m-0 text-[15px] whitespace-pre-line">{a.reason}</p> : null}
+        {a.pendingEndsAt ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            Запрошено продление до {formatMsk(a.pendingEndsAt)} МСК — ждёт решения.
+          </p>
+        ) : null}
+        <AbsenceOwnActions
+          cancel={phase === "pending" || phase === "upcoming" ? cancelAbsence.bind(null, a.id) : undefined}
+          end={phase === "active" ? endAbsence.bind(null, a.id) : undefined}
+          extend={
+            (phase === "active" || phase === "upcoming") && !a.pendingEndsAt
+              ? extendAbsence.bind(null, a.id)
+              : undefined
+          }
+          extendFrom={toMskLocal(a.endsAt)}
+          extendLabel={a.kind === "break" ? "Продлить" : "Запросить продление"}
+        />
+      </article>
+    );
+  };
+
+  return (
+    <>
+      <PageHead
+        overline={page.code}
+        title={page.title}
+        lead="Перерыв действует сразу после отправки. IC- и OOC-отпуск — после одобрения HAD; отпуск HighStaff одобряют HighStaff HAD, куратор отдела и CD/DCD."
+      />
+      {viewer.actor?.employee ? (
+        <section className="grid gap-3">
+          <h2 className="m-0 font-display text-xl font-semibold tracking-[-0.015em]">Подать</h2>
+          <AbsenceForm presets={rules.breakPresets} note={rules.note} highStaff={viewer.actor.highStaff} />
+        </section>
+      ) : null}
+      <section className="grid gap-3">
+        <h2 className="m-0 font-display text-xl font-semibold tracking-[-0.015em]">Текущие и будущие</h2>
+        {open.length ? open.map(card) : <p className="m-0 text-[15px]">Сейчас отсутствий нет.</p>}
+      </section>
+      {archive.length ? (
+        <section className="grid gap-3">
+          <h2 className="m-0 font-display text-xl font-semibold tracking-[-0.015em]">Архив</h2>
+          <ul className="m-0 grid list-none gap-0 divide-y rounded-lg border p-0">
+            {archive.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm">
+                <span className="font-medium">
+                  №{a.id} · {absenceKind(a.kind)}
+                </span>
+                <AbsenceBadge a={a} now={now} />
+                {a.decisionComment ? (
+                  <span className="text-muted-foreground">{a.decisionComment}</span>
+                ) : null}
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{absencePeriod(a)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}

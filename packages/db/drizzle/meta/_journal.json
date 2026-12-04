@@ -99,6 +99,13 @@
       "when": 1796405053648,
       "tag": "0013_ems_punishments",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1796411164274,
+      "tag": "0014_ems_absences",
+      "breakpoints": true
     }
   ]
 }

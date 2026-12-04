@@ -1559,3 +1559,72 @@ export const emsPunishmentRequests = mysqlTable(
     unique("uq_ems_punishment_requests_pending").on(t.pendingKey),
   ],
 );
+
+/**
+ * Г5б/В8 «Отсутствия» (§10.3): перерыв, IC- и OOC-отпуск — одна запись. Перерыв одобрен сразу (HAD может
+ * отклонить), отпуск — через рассмотрение; отпуск HighStaff — три согласования (ems_absence_approvals).
+ * «Завершено» не хранится: одобренное, у которого прошло ends_at. pending_ends_at — запрошенное продление
+ * отпуска до решения; original_ends_at — окончание до досрочного завершения или продления.
+ */
+export const emsAbsences = mysqlTable(
+  "ems_absences",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    subjectId: discordId("subject_id").notNull(),
+    subjectName: varchar("subject_name", { length: 100 }).notNull(),
+    staticId: varchar("static_id", { length: 16 }),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    rank: int("rank"),
+    highStaff: boolean("high_staff").notNull().default(false),
+    kind: varchar("kind", { length: 8 }).notNull(),
+    startsAt: utc("starts_at").notNull(),
+    endsAt: utc("ends_at").notNull(),
+    originalEndsAt: utc("original_ends_at"),
+    pendingEndsAt: utc("pending_ends_at"),
+    reason: text("reason").notNull(),
+    evidence: mediumtext("evidence").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    decidedBy: discordId("decided_by"),
+    decidedAt: utc("decided_at"),
+    decisionComment: varchar("decision_comment", { length: 1000 }),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    index("ix_ems_absences_subject").on(t.subjectId, t.status, t.startsAt),
+    index("ix_ems_absences_status").on(t.status, t.endsAt),
+    index("ix_ems_absences_starts").on(t.startsAt),
+  ],
+);
+
+/** Согласования отпуска HighStaff: слот (had/curator/chief) — один раз, человек — один раз. */
+export const emsAbsenceApprovals = mysqlTable(
+  "ems_absence_approvals",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    absenceId: bigint("absence_id", { mode: "number" }).notNull(),
+    slot: varchar("slot", { length: 8 }).notNull(),
+    actorId: discordId("actor_id").notNull(),
+    at: utc("at").notNull(),
+  },
+  (t) => [
+    unique("uq_ems_absence_approvals_slot").on(t.absenceId, t.slot),
+    unique("uq_ems_absence_approvals_actor").on(t.absenceId, t.actorId),
+  ],
+);
+
+/** История отсутствия: подача, решения, согласования, отмена, досрочное завершение, продление. */
+export const emsAbsenceEvents = mysqlTable(
+  "ems_absence_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    absenceId: bigint("absence_id", { mode: "number" }).notNull(),
+    at: utc("at").notNull(),
+    actorId: discordId("actor_id"),
+    action: varchar("action", { length: 32 }).notNull(),
+    fromStatus: varchar("from_status", { length: 16 }),
+    toStatus: varchar("to_status", { length: 16 }),
+    comment: varchar("comment", { length: 1000 }),
+  },
+  (t) => [index("ix_ems_absence_events_absence").on(t.absenceId, t.id)],
+);

@@ -1,0 +1,219 @@
+"use client";
+
+import {
+  ABSENCE_KIND_TITLE,
+  ABSENCE_KINDS,
+  ABSENCE_LIMITS,
+  type AbsenceKind,
+  type FormMediaAnswer,
+  type FormQuestion,
+  toMskLocal,
+} from "@shelby/core/site";
+import { Button } from "@shelby/ui/button";
+import { cn } from "@shelby/ui/utils";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { FileField } from "@/components/forms/form-fill";
+import { createAbsence } from "@/lib/absence-actions";
+import { requestEvidenceUpload } from "@/lib/punishment-actions";
+
+const control =
+  "h-9 w-full rounded-md border border-input bg-card px-3 text-[15px] text-foreground placeholder:text-muted-foreground";
+
+const SCREEN_Q = {
+  id: "screen",
+  title: "Скриншот планшета",
+  hint: "",
+  required: true,
+  showIf: null,
+  type: "photo",
+  maxFiles: 5,
+  links: false,
+  weight: null,
+} satisfies FormQuestion;
+
+const minutesLabel = (m: number) =>
+  m % 60 === 0 ? `${m / 60} ч` : m > 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
+
+/**
+ * В8: подать перерыв (начало + длительность из готовых вариантов или «от–до» + скриншот планшета —
+ * действует сразу) или IC/OOC-отпуск (причина, начало, конец — на рассмотрение). Время — МСК.
+ */
+export function AbsenceForm({
+  presets,
+  note,
+  highStaff,
+}: {
+  presets: number[];
+  note: string;
+  highStaff: boolean;
+}) {
+  const router = useRouter();
+  const [kind, setKind] = useState<AbsenceKind>("break");
+  const [startsAt, setStartsAt] = useState(() => toMskLocal(new Date()));
+  const [endsAt, setEndsAt] = useState("");
+  const [minutes, setMinutes] = useState<number | null>(presets[0] ?? null);
+  const [range, setRange] = useState(presets.length === 0);
+  const [reason, setReason] = useState("");
+  const [files, setFiles] = useState<FormMediaAnswer>({ files: [], links: [] });
+  const [uploading, setUploading] = useState(0);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, start] = useTransition();
+
+  const isBreak = kind === "break";
+  const submit = () =>
+    start(async () => {
+      const r = await createAbsence({
+        kind,
+        startsAt,
+        endsAt: isBreak && !range ? null : endsAt,
+        minutes: isBreak && !range ? minutes : null,
+        reason,
+        files: files.files,
+      });
+      setResult(r);
+      if (r.ok) {
+        setReason("");
+        setEndsAt("");
+        setFiles({ files: [], links: [] });
+        setStartsAt(toMskLocal(new Date()));
+        router.refresh();
+      }
+    });
+
+  return (
+    <div className="grid gap-4 rounded-xl border bg-card p-5">
+      <div role="tablist" aria-label="Вид" className="flex flex-wrap gap-1">
+        {ABSENCE_KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={k === kind}
+            onClick={() => {
+              setKind(k);
+              setResult(null);
+            }}
+            className={cn(
+              "h-8 rounded-full px-3 text-sm",
+              k === kind
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-secondary-foreground hover:bg-ink-700",
+            )}
+          >
+            {ABSENCE_KIND_TITLE[k]}
+          </button>
+        ))}
+      </div>
+      <p className="m-0 text-sm text-muted-foreground">
+        {isBreak
+          ? "Перерыв начинается сразу после отправки; HAD может его отклонить."
+          : highStaff
+            ? "Отпуск HighStaff одобряют трое: HighStaff HAD, куратор отдела и CD/DCD."
+            : "Отпуск начнётся после одобрения HAD."}
+        {note ? ` ${note}` : ""}
+      </p>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1.5">
+          <span className="text-sm font-medium">Начало, МСК</span>
+          <input
+            type="datetime-local"
+            value={startsAt}
+            onChange={(e) => setStartsAt(e.target.value)}
+            className={control}
+          />
+        </label>
+        {!isBreak || range ? (
+          <label className="grid gap-1.5">
+            <span className="text-sm font-medium">Окончание, МСК</span>
+            <input
+              type="datetime-local"
+              value={endsAt}
+              onChange={(e) => setEndsAt(e.target.value)}
+              className={control}
+            />
+          </label>
+        ) : null}
+      </div>
+
+      {isBreak ? (
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">Длительность</span>
+          <div className="flex flex-wrap gap-1">
+            {presets.map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={!range && minutes === m}
+                onClick={() => {
+                  setRange(false);
+                  setMinutes(m);
+                }}
+                className={cn(
+                  "h-8 rounded-md border px-3 text-sm",
+                  !range && minutes === m
+                    ? "border-primary bg-primary/15 text-foreground"
+                    : "border-input bg-muted",
+                )}
+              >
+                {minutesLabel(m)}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={range}
+              onClick={() => setRange(true)}
+              className={cn(
+                "h-8 rounded-md border px-3 text-sm",
+                range ? "border-primary bg-primary/15 text-foreground" : "border-input bg-muted",
+              )}
+            >
+              От–до
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <label className="grid gap-1.5">
+        <span className="text-sm font-medium">{isBreak ? "Комментарий (необязательно)" : "Причина"}</span>
+        <textarea
+          rows={3}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          maxLength={ABSENCE_LIMITS.reason}
+          className={cn(control, "h-auto resize-y py-2")}
+        />
+      </label>
+
+      {isBreak ? (
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">Скриншот игрового планшета</span>
+          <FileField
+            q={SCREEN_Q}
+            value={files}
+            update={(fn) => setFiles((v) => fn(v))}
+            request={(file) => requestEvidenceUpload("photo", file)}
+            invalid={false}
+            onUploading={(d) => setUploading((n) => n + d)}
+          />
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" onClick={submit} disabled={pending || uploading > 0}>
+          {isBreak ? "Начать перерыв" : "Отправить заявку"}
+        </Button>
+        {uploading > 0 ? <span className="text-sm text-muted-foreground">Загружаются файлы…</span> : null}
+      </div>
+      {result ? (
+        <p
+          role={result.ok ? "status" : "alert"}
+          className={`m-0 text-sm ${result.ok ? "text-success" : "text-ems-foreground"}`}
+        >
+          {result.message}
+        </p>
+      ) : null}
+    </div>
+  );
+}
