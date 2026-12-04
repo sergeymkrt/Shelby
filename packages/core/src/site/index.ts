@@ -7,3 +7,6 @@ export * from "./content";
 export * from "./notifications";
 export * from "./forms";
 export * from "./public-ems";
+export * from "./ranks";
+export * from "./licenses";
+export * from "./docs";

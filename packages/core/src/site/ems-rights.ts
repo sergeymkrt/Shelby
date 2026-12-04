@@ -17,6 +17,7 @@ import {
   isEmsDepartment,
   isHighStaffOf,
   isInstructorOf,
+  isLeadership,
 } from "./ems-roles";
 
 /** Справочник разрешений §7.5. */
@@ -54,6 +55,7 @@ export const EMS_OBJECTS = [
   "family",
   "charter",
   "prices",
+  "ranks",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -94,6 +96,7 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   family: "семья",
   charter: "устав",
   prices: "прейскурант",
+  ranks: "ранги",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -401,6 +404,27 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       if (!d || isChief(r.reviewer)) return false;
       if (holds(a, "curator", d)) return true;
       return isHighStaffOf(a, d) && !r.reviewer.highStaff && !holds(r.reviewer, "curator", d);
+    },
+  },
+  {
+    id: "licenses",
+    source: "Б5",
+    text: "Лицензии парамедика выдают и продлевают старший состав (HighStaff, кураторы, Head, Dep Head, инструкторы) и руководство; отзывает только руководство.",
+    allows: (a, r) => {
+      if (r.object !== "licenses") return false;
+      if (r.permission === "revoke") return isLeadership(a);
+      if (r.permission === "assign") return a.highStaff || a.positions.size > 0 || isLeadership(a);
+      return false;
+    },
+  },
+  {
+    id: "ranks",
+    source: "§9.2",
+    text: "Ранг выдают и меняют (после кадрового аудита): ACD — всем, HighStaff — сотрудникам своего отдела.",
+    allows: (a, r) => {
+      if (r.object !== "ranks" || r.permission !== "assign") return false;
+      const d = dept(r);
+      return a.acd || (!!d && isHighStaffOf(a, d));
     },
   },
   {

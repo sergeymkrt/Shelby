@@ -131,11 +131,19 @@ export class Storage {
     return items.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   }
 
-  /** Подписанная ссылка на файл (не дольше 7 дней). Считается локально, без запроса к хранилищу. */
-  async url(key: string, expires = MAX_PRESIGN_SECONDS): Promise<string> {
-    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
-      expiresIn: Math.min(Math.floor(expires), MAX_PRESIGN_SECONDS),
-    });
+  /**
+   * Подписанная ссылка на файл (не дольше 7 дней). Считается локально, без запроса к хранилищу.
+   * downloadName — браузер скачает файл под этим именем, а не откроет.
+   */
+  async url(key: string, expires = MAX_PRESIGN_SECONDS, downloadName?: string): Promise<string> {
+    const disposition = downloadName
+      ? `attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}`
+      : undefined;
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key, ResponseContentDisposition: disposition }),
+      { expiresIn: Math.min(Math.floor(expires), MAX_PRESIGN_SECONDS) },
+    );
   }
 
   /**

@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { requestUpload, saveFillDraft, submissionCommand, submitForm } from "@/lib/form-actions";
+import { putFile } from "@/lib/put-file";
 
 /** Ответы в форме: как в FormAnswers, но число — строкой, пока его набирают. */
 type Draft = Record<string, unknown>;
@@ -387,19 +388,6 @@ interface Upload {
 }
 
 /** Загрузить файл по подписанной ссылке с прогрессом (fetch прогресса отправки не даёт). */
-function put(url: string, file: File, type: string, onProgress: (p: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Type", type);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(String(xhr.status)));
-    xhr.onerror = () => reject(new Error("network"));
-    xhr.send(file);
-  });
-}
-
 /** FileField (дизайн-система): фото или видео в бакет, ссылки, превью, прогресс, повтор. */
 function FileField({
   q,
@@ -436,7 +424,7 @@ function FileField({
     try {
       const ticket = await requestUpload(formId, q.id, { type: u.file.type, size: u.file.size });
       if (!ticket.ok) throw new Error(ticket.message);
-      await put(ticket.url, u.file, ticket.contentType, (p) => patch(u.id, { progress: p }));
+      await putFile(ticket.url, u.file, ticket.contentType, (p) => patch(u.id, { progress: p }));
       if (u.preview) setPreviews((m) => ({ ...m, [ticket.key]: u.preview! }));
       update((v) => ({ ...v, files: [...v.files, ticket.key] }));
       setUploads((list) => list.filter((x) => x.id !== u.id));

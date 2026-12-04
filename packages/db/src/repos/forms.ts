@@ -8,7 +8,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { FormAnswers, OutboxMessage, SubmissionAction, SubmissionStatus } from "@shelby/core/site";
-import { and, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   emsChannels,
@@ -162,6 +162,73 @@ export async function createEmsForm(
     );
     return res.insertId;
   });
+}
+
+/**
+ * Готовая форма сразу с первой опубликованной версией (стандартные формы повышения). null — адрес занят:
+ * повторное создание ничего не дублирует.
+ */
+export async function createPublishedEmsForm(
+  db: Db,
+  input: EmsFormSettings & { slug: string },
+  schema: string,
+  by: string,
+  now = new Date(),
+): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    const [res] = await tx
+      .insert(emsForms)
+      .ignore()
+      .values({
+        ...input,
+        draft: schema,
+        publishedVersion: 1,
+        createdAt: now,
+        createdBy: by,
+        updatedAt: now,
+        updatedBy: by,
+      });
+    if (!res.affectedRows) return null;
+    const id = res.insertId;
+    await tx
+      .insert(emsFormVersions)
+      .values({ formId: id, version: 1, title: input.title, schema, publishedAt: now, publishedBy: by });
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "form.create",
+        objectType: "form",
+        objectId: String(id),
+        newValue: input,
+        summary: `Создана и опубликована стандартная форма «${input.title}»`,
+      },
+      now,
+    );
+    return id;
+  });
+}
+
+/**
+ * Отчёт на повышение для отдела ("" — High Staff): опубликованный и не в архиве; если таких несколько —
+ * самый ранний.
+ */
+export async function findPromotionForm(db: Db, department: string): Promise<EmsFormRow | null> {
+  const [row] = await db
+    .select()
+    .from(emsForms)
+    .where(
+      and(
+        eq(emsForms.department, department),
+        eq(emsForms.rightsObject, "reports"),
+        eq(emsForms.reportKind, "promotion"),
+        isNotNull(emsForms.publishedVersion),
+        isNull(emsForms.archivedAt),
+      ),
+    )
+    .orderBy(asc(emsForms.id))
+    .limit(1);
+  return row ?? null;
 }
 
 /**
@@ -514,6 +581,9 @@ export interface NewSubmission {
   mediaKeys: readonly string[];
   submitKey: string;
   parentId: number | null;
+  /** Отчёт на повышение: ранг автора и целевой. */
+  rankFrom?: number | null;
+  rankTo?: number | null;
   /** Канал формы: туда уйдёт копия. */
   channelId: string | null;
   /** Копия в канал по номеру и ссылке заявки. */
@@ -548,6 +618,8 @@ export async function createEmsSubmission(
         token,
         submitKey: input.submitKey,
         parentId: input.parentId,
+        rankFrom: input.rankFrom ?? null,
+        rankTo: input.rankTo ?? null,
         createdAt: now,
         updatedAt: now,
       });

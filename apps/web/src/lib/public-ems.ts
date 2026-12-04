@@ -84,7 +84,7 @@ export async function listLeadership(): Promise<LeaderCard[]> {
 }
 
 /** Имя «Имя Фамилия» из ника, аватар и Static по участникам. */
-async function listMemberDetails(ids: string[]) {
+export async function listMemberDetails(ids: string[]) {
   const rows = await getEmsMembersByIds(getDb(), ids);
   return new Map(
     rows.map((m) => [

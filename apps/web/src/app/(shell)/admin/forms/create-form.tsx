@@ -2,7 +2,7 @@
 
 import { Button } from "@shelby/ui/button";
 import { useActionState } from "react";
-import { type CreateState, createForm } from "./actions";
+import { type CreateState, createForm, createPromotionForms, type PresetState } from "./actions";
 
 const control = "h-10 w-full rounded-md border border-input bg-muted px-3 text-[15px] text-foreground";
 
@@ -53,6 +53,37 @@ export function CreateForm({ departments }: { departments: string[] }) {
           </span>
         ) : null}
       </div>
+    </form>
+  );
+}
+
+/**
+ * Стандартные формы повышения (Приложение А ТЗ): сразу опубликованы, дальше правятся как обычные.
+ * Показывается, пока хоть одной из них нет среди форм, которые человек вправе править.
+ */
+export function PromotionPresets({ missing }: { missing: string[] }) {
+  const [state, action, pending] = useActionState<PresetState, FormData>(createPromotionForms, null);
+  return (
+    <form
+      action={action}
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-dashed bg-card p-5"
+    >
+      <div className="grid min-w-0 flex-1 gap-1">
+        <span className="font-display text-[17px] font-semibold tracking-[-0.015em]">
+          Стандартные формы повышения
+        </span>
+        <span className="text-sm text-muted-foreground">
+          Ещё нет: {missing.join(", ")}. Вопросы — из каталога форм ТЗ; ранг подставит сайт.
+        </span>
+        {state ? (
+          <span role="status" className={state.ok ? "text-sm text-foreground" : "text-sm text-destructive"}>
+            {state.message}
+          </span>
+        ) : null}
+      </div>
+      <Button type="submit" variant="secondary" disabled={pending}>
+        Создать стандартные формы
+      </Button>
     </form>
   );
 }

@@ -95,6 +95,19 @@ export const EMS_INFO: PageContentDef = {
 };
 
 /** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
+/** Б5 «Лицензии парамедика»: о лицензии и ссылка на заявление; реестр — живые данные. */
+export const EMS_LICENSES: PageContentDef = {
+  page: "/ems/licenses",
+  blocks: {
+    "about.title": text("О лицензии"),
+    "about.image": image("Образец лицензии"),
+    "about.body": rich(
+      "Кому нужна лицензия, что для неё нужно и сколько она действует. Текст добавит редактор.",
+    ),
+    apply: link("Заявление на лицензию", ""),
+  },
+};
+
 export const CONTENT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  [HOME, HELP, EMS_INFO].map((p) => [p.page, p]),
+  [HOME, HELP, EMS_INFO, EMS_LICENSES].map((p) => [p.page, p]),
 );

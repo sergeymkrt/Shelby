@@ -1,0 +1,250 @@
+/**
+ * Ранги EMS и отчёты на повышение (§7.1, §9; решено 2026-12-04).
+ *
+ * - Ранг хранится на сайте. Ранги 1–9 — обычные повышения отдела, 10–16 — старший состав.
+ * - 9 → 10 — назначение, не отчёт: отдел повышает до 9. IN — с 1 по 3 ранг; на 3 ранге человек
+ *   переводится в PM отдельным переводом, отдел сам не меняется.
+ * - Инструкторы, должности отдела, HighStaff, руководство и ранги 10+ подают отчёт High Staff.
+ * - Ранг меняют вручную после кадрового аудита (ссылка обязательна); одобрение отчёта ранг не меняет.
+ */
+import type { FormQuestion, FormSchema } from "./forms";
+import { type EmsActor, type EmsDepartment, isLeadership } from "./ems-roles";
+
+export const EMS_RANK = { min: 1, max: 16, ordinaryMax: 9, internMax: 3 } as const;
+
+export const isEmsRank = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= EMS_RANK.min && v <= EMS_RANK.max;
+
+/** Чей отчёт на повышение: отдела или общий High Staff. */
+export type PromotionTrack = { kind: "department"; department: EmsDepartment } | { kind: "high_staff" };
+
+export interface PromotionOption {
+  track: PromotionTrack;
+  from: number;
+  /** Целевой ранг; null — повышаться этим отчётом дальше некуда (причина в `blocked`). */
+  to: number | null;
+  blocked: string | null;
+}
+
+/** Старший состав по должности на сайте: им — отчёт High Staff, даже если ранг ещё ниже 10. */
+export const usesHighStaffPromotion = (actor: EmsActor, rank: number): boolean =>
+  rank > EMS_RANK.ordinaryMax || actor.highStaff || actor.positions.size > 0 || isLeadership(actor);
+
+/**
+ * Какой отчёт на повышение человек видит. Пусто — ранг не выдан или нет отдела.
+ * Несколько отделов — по варианту на каждый (выбирает сам).
+ */
+export function promotionOptions(actor: EmsActor, rank: number | null): PromotionOption[] {
+  if (rank === null || !isEmsRank(rank)) return [];
+  if (usesHighStaffPromotion(actor, rank))
+    return [
+      {
+        track: { kind: "high_staff" },
+        from: rank,
+        to: rank < EMS_RANK.max ? rank + 1 : null,
+        blocked: rank < EMS_RANK.max ? null : `${EMS_RANK.max} ранг — высший.`,
+      },
+    ];
+  return [...actor.departments].map((department) => {
+    const top = department === "IN" ? EMS_RANK.internMax : EMS_RANK.ordinaryMax;
+    if (rank < top)
+      return { track: { kind: "department", department }, from: rank, to: rank + 1, blocked: null };
+    return {
+      track: { kind: "department", department },
+      from: rank,
+      to: null,
+      blocked:
+        department === "IN"
+          ? `IN повышается до ${EMS_RANK.internMax} ранга, дальше — перевод в PM через кадровый аудит.`
+          : `${EMS_RANK.ordinaryMax + 1} ранг — назначение старшим составом, не отчёт на повышение.`,
+    };
+  });
+}
+
+/** Отдел формы для трека: у отчёта High Staff отдела нет (пустая строка, как у общих форм). */
+export const trackDepartment = (t: PromotionTrack): string => (t.kind === "department" ? t.department : "");
+
+export const trackTitle = (t: PromotionTrack): string =>
+  t.kind === "department" ? `Отчёт на повышение ${t.department}` : "Отчёт на повышение High Staff";
+
+/** Ссылка на кадровый аудит: обязательна при смене уже выданного ранга. */
+export function checkAuditUrl(v: unknown): string | null {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s || s.length > 500) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------- Стандартные формы повышения ----------------
+
+/**
+ * Вопросы — из Приложения А ТЗ (формы CASTA и Google). Убраны: имя, Static, Discord ID (берутся из
+ * профиля и ника) и «С какого на какой ранг» (текущий и целевой ранг подставляет сайт). Каждый пункт
+ * с «текстом + вложениями и ссылками» — фото со ссылками: количество проверяющий считает по
+ * доказательствам (§9.1). Обязательность — как в источнике. Дальше формы правят в конструкторе.
+ */
+export interface PromotionFormPreset {
+  slug: string;
+  title: string;
+  description: string;
+  track: PromotionTrack;
+  schema: FormSchema;
+}
+
+const evidence = (id: string, title: string, required: boolean, hint = ""): FormQuestion => ({
+  id,
+  title,
+  hint,
+  required,
+  showIf: null,
+  type: "photo",
+  maxFiles: 50,
+  links: true,
+});
+
+const line = (id: string, title: string, required: boolean): FormQuestion => ({
+  id,
+  title,
+  hint: "",
+  required,
+  showIf: null,
+  type: "text",
+  multiline: false,
+  maxLength: 200,
+});
+
+const DESCRIPTION =
+  "Текущий и целевой ранг сайт подставит сам. Прикрепите доказательства к каждому пункту — фото или ссылки.";
+
+export const PROMOTION_FORM_PRESETS: readonly PromotionFormPreset[] = [
+  {
+    slug: "pm-promotion",
+    title: "Отчёт на повышение | PM",
+    description: DESCRIPTION,
+    track: { kind: "department", department: "PM" },
+    schema: {
+      questions: [
+        evidence("pills_elsh", "Выданные таблетки | ELSH", false),
+        evidence("pills_sandy_paleto", "Выданные таблетки | Sandy Shores / Paleto Bay", false),
+        evidence("vaccines_elsh", "Сделанные вакцины | ELSH", false),
+        evidence("vaccines_sandy_paleto", "Сделанные вакцины | Sandy Shores / Paleto Bay", false),
+        evidence("fa_day", "Оказание ПМП | День", false),
+        evidence("fa_night", "Оказание ПМП | Ночь", false),
+        evidence("fa_golden_day", "Оказание ПМП Золотой час | День", false),
+        evidence("fa_golden_night", "Оказание ПМП Золотой час | Ночь", false),
+        evidence("tablet_profile", "Фото профиля с планшета", false),
+      ],
+    },
+  },
+  {
+    slug: "in-promotion",
+    title: "Отчёт на повышение | IN",
+    description: DESCRIPTION,
+    track: { kind: "department", department: "IN" },
+    schema: {
+      questions: [
+        evidence("pills_elsh", "Таблетки | ELSH", false),
+        evidence("pills_sandy_paleto", "Таблетки | Sandy Shores / Paleto Bay", false),
+        {
+          id: "exam",
+          title: "Экзамен",
+          hint: "Ссылка на сданный устный экзамен.",
+          required: false,
+          showIf: null,
+          type: "url",
+        },
+        evidence("duty", "Дежурства", false),
+        evidence("fa_day", "ПМП | День", false),
+        evidence("fa_night", "ПМП | Ночь", false),
+        evidence("vaccines_elsh", "Вакцины | ELSH", false),
+        evidence("vaccines_sandy_paleto", "Вакцины | Sandy Shores / Paleto Bay", false),
+      ],
+    },
+  },
+  {
+    slug: "di-promotion",
+    title: "Отчёт на повышение | DI",
+    description: DESCRIPTION,
+    track: { kind: "department", department: "DI" },
+    schema: {
+      questions: [
+        evidence("interviews_day", "Собеседования | День", true),
+        evidence("interviews_night", "Собеседования | Ночь", true),
+        evidence("oral_exams_day", "Устные экзамены интернам | День", true),
+        evidence("oral_exams_night", "Устные экзамены интернам | Ночь", true),
+        evidence("gov_wave", "Гос. волны", true),
+        evidence("intern_reports", "Проверка отчётов интернов", true),
+        evidence("pills_elsh", "Таблетки | ELSH", true),
+        evidence("pills_sandy_paleto", "Таблетки | Sandy Shores / Paleto Bay", true),
+        evidence("vaccines_elsh", "Вакцинация | ELSH", true),
+        evidence("vaccines_sandy_paleto", "Вакцинация | Sandy Shores / Paleto Bay", true),
+        evidence("fa_day", "ПМП | День", true),
+        evidence("fa_night", "ПМП | Ночь", true),
+        line("bonus_points", "Дополнительные баллы (бонусы)", true),
+        line("total_points", "Общее количество баллов", true),
+      ],
+    },
+  },
+  {
+    slug: "psid-promotion",
+    title: "Отчёт на повышение | PSID",
+    description: DESCRIPTION,
+    track: { kind: "department", department: "PSID" },
+    schema: {
+      questions: [
+        evidence("certificates_elsh", "Мед. справки | ELSH", true),
+        evidence("certificates_sandy_paleto", "Мед. справки | Sandy Shores / Paleto Bay", true),
+        evidence("duty", "Дежурства", true),
+        evidence("checks", "Проверки", true),
+        evidence("pills_elsh", "Таблетки | ELSH", true),
+        evidence("pills_sandy_paleto", "Таблетки | Sandy Shores / Paleto Bay", true),
+        evidence("vaccines_elsh", "Вакцины | ELSH", true),
+        evidence("vaccines_sandy_paleto", "Вакцины | Sandy Shores / Paleto Bay", true),
+        evidence("fa_day", "ПМП | День", true),
+        evidence("fa_night", "ПМП | Ночь", true),
+        evidence("gov_wave", "Гос. волна", true),
+        evidence("mental_help", "Психическая помощь", true),
+        evidence("medical_exam", "Мед. освидетельствование", true),
+      ],
+    },
+  },
+  {
+    slug: "had-promotion",
+    title: "Отчёт на повышение | HAD",
+    description: DESCRIPTION,
+    track: { kind: "department", department: "HAD" },
+    schema: {
+      questions: [
+        evidence("absences_reviewed", "Отсмотренные перерывы / отпуска", false),
+        evidence("reprimands", "Выданные выговоры", false),
+        evidence("radio_checks", "Проверка рации / прогулов", false),
+        evidence("duty", "Дежурства ELSH / SH / PB", false),
+        evidence("briefing_help", "Помощь в проведении брифинга", false),
+        {
+          id: "other",
+          title: "Прочее",
+          hint: "",
+          required: false,
+          showIf: null,
+          type: "text",
+          multiline: true,
+          maxLength: 2000,
+        },
+        evidence("other_evidence", "Прочее — доказательства", false),
+      ],
+    },
+  },
+  {
+    slug: "high-staff-promotion",
+    title: "Отчёт на повышение | High Staff",
+    description: DESCRIPTION,
+    track: { kind: "high_staff" },
+    schema: {
+      questions: [evidence("work_evidence", "Доказательства проделанной работы", true)],
+    },
+  },
+];

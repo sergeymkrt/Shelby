@@ -90,6 +90,8 @@ export function CharterView({
       </nav>
 
       <div className="grid min-w-0 content-start gap-6">
+        <Cheatsheets sheets={sheets} />
+
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative min-w-[240px] flex-1">
             <span className="sr-only">Поиск по уставу</span>
@@ -117,8 +119,6 @@ export function CharterView({
             {found.length ? `Найдено статей: ${found.length}` : "Ничего не найдено."}
           </p>
         ) : null}
-
-        <Cheatsheets sheets={sheets} />
 
         {chapters.length === 0 && !editing ? (
           <div className="grid place-items-center gap-2 rounded-xl border border-dashed p-10 text-center">

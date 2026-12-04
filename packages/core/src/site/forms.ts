@@ -519,6 +519,8 @@ export function submissionEmbed(input: {
   link: string;
   anonymous: boolean;
   author: { name: string | null; staticId: string | null; discordId: string } | null;
+  /** Отчёт на повышение: ранги подставил сайт. */
+  rank?: { from: number; to: number } | null;
   schema: FormSchema;
   answers: FormAnswers;
 }): OutboxMessage {
@@ -528,6 +530,7 @@ export function submissionEmbed(input: {
       .filter(Boolean)
       .join(" · ");
     fields.push({ name: "Автор", value: `${who ? `${who}\n` : ""}<@${input.author.discordId}>` });
+    if (input.rank) fields.push({ name: "Ранг", value: `${input.rank.from} → ${input.rank.to}` });
     for (const q of input.schema.questions) {
       const a = input.answers[q.id];
       if (isEmptyAnswer(a) || !isQuestionVisible(input.schema, q, input.answers)) continue;

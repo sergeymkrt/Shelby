@@ -1,3 +1,4 @@
+import { PROMOTION_FORM_PRESETS, trackDepartment } from "@shelby/core/site";
 import { listEmsForms } from "@shelby/db/site";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { FilePenLineIcon } from "lucide-react";
@@ -10,7 +11,7 @@ import { configurableDepartments } from "@/lib/form-builder";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
-import { CreateForm } from "./create-form";
+import { CreateForm, PromotionPresets } from "./create-form";
 
 export const metadata: Metadata = { title: "Конструктор форм" };
 
@@ -24,7 +25,12 @@ export default async function FormsAdminPage() {
   const departments = await configurableDepartments(viewer);
   if (!departments.length) return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
 
-  const forms = (await listEmsForms(getDb())).filter((f) => departments.includes(f.department));
+  const all = await listEmsForms(getDb());
+  const forms = all.filter((f) => departments.includes(f.department));
+  const slugs = new Set(all.map((f) => f.slug));
+  const missingPresets = PROMOTION_FORM_PRESETS.filter(
+    (p) => departments.includes(trackDepartment(p.track)) && !slugs.has(p.slug),
+  ).map((p) => p.title.replace("Отчёт на повышение | ", ""));
   return (
     <>
       <PageHead
@@ -34,6 +40,7 @@ export default async function FormsAdminPage() {
         lead="Вопросы формы, кто подаёт и кто рассматривает, канал Discord. Новая версия не меняет поданные заявки."
       />
       <CreateForm departments={departments} />
+      {missingPresets.length ? <PromotionPresets missing={missingPresets} /> : null}
       {forms.length ? (
         <section className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full border-collapse text-sm">

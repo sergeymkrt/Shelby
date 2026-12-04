@@ -1,5 +1,5 @@
 import { formatPrice } from "@shelby/core/site";
-import { listCharter, listPrices } from "@shelby/db/site";
+import { listCharter, listPrices, listPublishedEmsDocs } from "@shelby/db/site";
 import { Avatar } from "@shelby/ui/avatar";
 import { Button } from "@shelby/ui/button";
 import {
@@ -64,11 +64,12 @@ function InfoCard({
  */
 export default async function EmsInfoPage() {
   const db = getDb();
-  const [content, charter, prices, leaders] = await Promise.all([
+  const [content, charter, prices, leaders, docs] = await Promise.all([
     loadPageContent(EMS_INFO),
     listCharter(db),
     listPrices(db),
     listLeadership(),
+    listPublishedEmsDocs(db, 6),
   ]);
   const chief = leaders.find((p) => p.positions.includes("Chief Doctor")) ?? null;
   const featured = prices.items.filter((i) => i.featured);
@@ -159,7 +160,23 @@ export default async function EmsInfoPage() {
           )}
         </InfoCard>
         <InfoCard title="docs.title" href="/ems/documents" hrefLabel="Все документы">
-          <p className="m-0 text-sm text-muted-foreground">Опубликованных документов пока нет.</p>
+          {docs.length ? (
+            <ul className="m-0 grid list-none gap-0.5 p-0">
+              {docs.map((d) => (
+                <li key={d.id}>
+                  <Link
+                    href={`/ems/documents/${d.id}`}
+                    className="flex gap-3 rounded-md px-2 py-1.5 text-[15px] text-foreground no-underline hover:bg-accent"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{d.title}</span>
+                    {d.category ? <span className="text-sm text-muted-foreground">{d.category}</span> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">Опубликованных документов пока нет.</p>
+          )}
         </InfoCard>
       </div>
 

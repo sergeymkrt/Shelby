@@ -95,6 +95,18 @@ export default async function FillPage({ params, searchParams }: Props) {
   return (
     <>
       {head}
+      {allowed.rank ? (
+        <p
+          role="note"
+          className="m-0 flex max-w-[760px] flex-wrap items-baseline gap-x-3 rounded-md border bg-card px-4 py-3 text-sm"
+        >
+          <span className="overline text-[11px] text-primary">Повышение</span>
+          <span className="font-mono text-[15px] font-semibold">
+            {allowed.rank.from} → {allowed.rank.to} ранг
+          </span>
+          <span className="text-muted-foreground">Ранги подставлены по вашему профилю.</span>
+        </p>
+      ) : null}
       {parentId ? (
         <p
           role="note"

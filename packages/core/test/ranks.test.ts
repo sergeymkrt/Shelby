@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import {
+  checkAuditUrl,
+  type EmsActor,
+  type EmsRoleMapping,
+  emsCan,
+  isEmsRank,
+  PROMOTION_FORM_PRESETS,
+  parseFormSchema,
+  promotionOptions,
+  resolveEmsActor,
+  submissionEmbed,
+  trackDepartment,
+} from "../src/site";
+
+const MAP: EmsRoleMapping[] = [
+  { discordRoleId: "ems", siteRole: "employee", department: null },
+  { discordRoleId: "pm", siteRole: "department", department: "PM" },
+  { discordRoleId: "in", siteRole: "department", department: "IN" },
+  { discordRoleId: "di", siteRole: "department", department: "DI" },
+  { discordRoleId: "hs", siteRole: "high_staff", department: null },
+  { discordRoleId: "instr", siteRole: "instructor", department: null },
+  { discordRoleId: "acd", siteRole: "acd", department: null },
+  { discordRoleId: "cd", siteRole: "cd", department: null },
+];
+
+let seq = 0;
+const who = (...roles: string[]): EmsActor =>
+  resolveEmsActor({ discordId: `u${++seq}`, roleIds: ["ems", ...roles], mappings: MAP });
+
+describe("ранги", () => {
+  it("ранг — целое от 1 до 16", () => {
+    expect(isEmsRank(1)).toBe(true);
+    expect(isEmsRank(16)).toBe(true);
+    expect(isEmsRank(0)).toBe(false);
+    expect(isEmsRank(17)).toBe(false);
+    expect(isEmsRank(2.5)).toBe(false);
+    expect(isEmsRank("3")).toBe(false);
+  });
+
+  it("без ранга отчёта на повышение нет", () => {
+    expect(promotionOptions(who("pm"), null)).toEqual([]);
+  });
+
+  it("обычный состав: отчёт своего отдела на следующий ранг", () => {
+    expect(promotionOptions(who("pm"), 5)).toEqual([
+      { track: { kind: "department", department: "PM" }, from: 5, to: 6, blocked: null },
+    ]);
+  });
+
+  it("9 → 10 — назначение, не отчёт", () => {
+    const [o] = promotionOptions(who("pm"), 9);
+    expect(o!.to).toBeNull();
+    expect(o!.blocked).toMatch(/назначение/);
+  });
+
+  it("IN повышается до 3, дальше — перевод", () => {
+    expect(promotionOptions(who("in"), 2)[0]!.to).toBe(3);
+    const [o] = promotionOptions(who("in"), 3);
+    expect(o!.to).toBeNull();
+    expect(o!.blocked).toMatch(/перевод в PM/);
+  });
+
+  it("два отдела — два варианта", () => {
+    expect(
+      promotionOptions(who("pm", "di"), 4)
+        .map((o) => trackDepartment(o.track))
+        .sort(),
+    ).toEqual(["DI", "PM"]);
+  });
+
+  it("инструктор, HighStaff, руководство и ранги 10+ — отчёт High Staff", () => {
+    for (const [actor, rank] of [
+      [who("pm", "instr"), 5],
+      [who("pm", "hs"), 7],
+      [who("acd"), 12],
+      [who("pm"), 11],
+    ] as const) {
+      const options = promotionOptions(actor, rank);
+      expect(options).toHaveLength(1);
+      expect(options[0]!.track).toEqual({ kind: "high_staff" });
+      expect(options[0]!.to).toBe(rank + 1);
+    }
+    expect(promotionOptions(who("hs", "pm"), 16)[0]!.to).toBeNull();
+  });
+
+  it("ссылка на кадровый аудит — только http(s)", () => {
+    expect(checkAuditUrl(" https://discord.com/channels/1/2/3 ")).toBe("https://discord.com/channels/1/2/3");
+    expect(checkAuditUrl("javascript:alert(1)")).toBeNull();
+    expect(checkAuditUrl("не ссылка")).toBeNull();
+    expect(checkAuditUrl("")).toBeNull();
+    expect(checkAuditUrl(`https://x.ru/${"a".repeat(600)}`)).toBeNull();
+  });
+});
+
+describe("права на ранги", () => {
+  const subject = (d: "PM" | "IN" | null) => ({
+    permission: "assign" as const,
+    object: "ranks" as const,
+    department: d,
+    subjectId: "someone",
+  });
+
+  it("HighStaff — только своего отдела", () => {
+    const hs = who("pm", "hs");
+    expect(emsCan(hs, subject("PM")).allowed).toBe(true);
+    expect(emsCan(hs, subject("IN")).allowed).toBe(false);
+  });
+
+  it("ACD и CD — всем, обычный сотрудник и инструктор — никому", () => {
+    expect(emsCan(who("acd"), subject("IN")).allowed).toBe(true);
+    expect(emsCan(who("cd"), subject(null)).allowed).toBe(true);
+    expect(emsCan(who("pm"), subject("PM")).allowed).toBe(false);
+    expect(emsCan(who("pm", "instr"), subject("PM")).allowed).toBe(false);
+  });
+
+  it("себе ранг не меняет никто, даже CD", () => {
+    const cd = who("cd");
+    expect(emsCan(cd, { ...subject("PM"), subjectId: cd.discordId }).allowed).toBe(false);
+  });
+});
+
+describe("стандартные формы повышения", () => {
+  it("шесть форм: пять отделов и High Staff, адреса не повторяются", () => {
+    expect(PROMOTION_FORM_PRESETS.map((p) => trackDepartment(p.track)).sort()).toEqual(
+      ["", "DI", "HAD", "IN", "PM", "PSID"].sort(),
+    );
+    expect(new Set(PROMOTION_FORM_PRESETS.map((p) => p.slug)).size).toBe(PROMOTION_FORM_PRESETS.length);
+  });
+
+  it("каждая схема проходит проверку конструктора без изменений", () => {
+    for (const p of PROMOTION_FORM_PRESETS) {
+      const { schema, errors } = parseFormSchema(JSON.parse(JSON.stringify(p.schema)));
+      expect(errors, p.slug).toEqual([]);
+      expect(schema, p.slug).toEqual(p.schema);
+    }
+  });
+
+  it("в формах нет вопросов про имя, Static и ранг — их подставляет сайт", () => {
+    for (const p of PROMOTION_FORM_PRESETS)
+      for (const q of p.schema.questions) expect(q.title).not.toMatch(/ранг|Static|Имя|Discord ID/i);
+  });
+
+  it("ранг попадает в копию для Discord", () => {
+    const msg = submissionEmbed({
+      formTitle: "Отчёт",
+      number: 1,
+      link: "/r/x",
+      anonymous: false,
+      author: { name: "Имя", staticId: "1", discordId: "2" },
+      rank: { from: 5, to: 6 },
+      schema: { questions: [] },
+      answers: {},
+    });
+    expect(msg.embeds?.[0]?.fields).toContainEqual({ name: "Ранг", value: "5 → 6" });
+  });
+});

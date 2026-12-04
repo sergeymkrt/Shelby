@@ -6,7 +6,7 @@ import {
   hasDepartmentConflict,
   REMINDERS,
 } from "@shelby/core/site";
-import { getReminderPrefs, listEmsRoles } from "@shelby/db/site";
+import { getReminderPrefs, listEmsRoles, getEmsRank } from "@shelby/db/site";
 import { Avatar } from "@shelby/ui/avatar";
 import type { Metadata } from "next";
 import type * as React from "react";
@@ -85,7 +85,10 @@ export default async function ProfilePage() {
     : [];
   const issues = onServer && member.nickIssues ? (member.nickIssues.split(",") as EmsNickIssue[]) : [];
   const hint = "Меняется в нике на сервере EMS";
-  const stored = await getReminderPrefs(getDb(), viewer.discordId!);
+  const [stored, rank] = await Promise.all([
+    getReminderPrefs(getDb(), viewer.discordId!),
+    getEmsRank(getDb(), viewer.discordId!),
+  ]);
   const prefs = Object.fromEntries(
     REMINDERS.map((r) => [r, stored.get(r) ?? { site: true, discord: true }]),
   ) as React.ComponentProps<typeof ReminderPrefs>["prefs"];
@@ -147,6 +150,12 @@ export default async function ProfilePage() {
                   label="Отдел в нике"
                   value={member.nickPrefix}
                   hint="Отдел и права определяют роли, не ник"
+                />
+                <Field
+                  label="Ранг"
+                  value={rank === null ? null : String(rank)}
+                  hint="Выставляет старший состав после кадрового аудита"
+                  mono
                 />
               </div>
             </>

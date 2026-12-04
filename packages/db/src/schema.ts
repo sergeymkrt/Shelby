@@ -1064,6 +1064,9 @@ export const emsSubmissions = mysqlTable(
     takenAt: utc("taken_at"),
     decidedAt: utc("decided_at"),
     decisionComment: varchar("decision_comment", { length: 1000 }),
+    /** Отчёт на повышение: ранг автора при подаче и целевой (подставляет сайт, §9.1). */
+    rankFrom: int("rank_from"),
+    rankTo: int("rank_to"),
     createdAt: utc("created_at").notNull(),
     updatedAt: utc("updated_at").notNull(),
   },
@@ -1103,7 +1106,7 @@ export const emsMedia = mysqlTable(
     key: varchar("key", { length: 64 }).primaryKey(),
     ownerId: discordId("owner_id").notNull(),
     kind: varchar("kind", { length: 8 }).notNull(),
-    mime: varchar("mime", { length: 32 }).notNull(),
+    mime: varchar("mime", { length: 128 }).notNull(),
     size: int("size").notNull(),
     submissionId: bigint("submission_id", { mode: "number" }),
     createdAt: utc("created_at").notNull(),
@@ -1219,4 +1222,110 @@ export const emsPrices = mysqlTable(
     updatedBy: discordId("updated_by"),
   },
   (t) => [index("ix_ems_prices_category").on(t.categoryId, t.sort)],
+);
+
+/**
+ * Ранг сотрудника EMS (1–16) — хранится на сайте: в нике и ролях Discord его нет. Нет строки — ранг
+ * не выдан. Меняют вручную после кадрового аудита, одобрение отчёта ранг не меняет.
+ */
+export const emsRanks = mysqlTable("ems_ranks", {
+  discordId: discordId("discord_id").primaryKey(),
+  rank: int("rank").notNull(),
+  updatedAt: utc("updated_at").notNull(),
+  updatedBy: discordId("updated_by"),
+});
+
+/** История рангов: кто, когда, с какого на какой, ссылка на кадровый аудит (при первой выдаче — пусто). */
+export const emsRankHistory = mysqlTable(
+  "ems_rank_history",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    discordId: discordId("discord_id").notNull(),
+    rankFrom: int("rank_from"),
+    rankTo: int("rank_to").notNull(),
+    auditUrl: varchar("audit_url", { length: 500 }),
+    at: utc("at").notNull(),
+    by: discordId("by"),
+  },
+  (t) => [index("ix_ems_rank_history_member").on(t.discordId, t.id)],
+);
+
+/**
+ * Лицензия парамедика (Б5). id — номер по порядку выдачи. Продление меняет expires_at этой же лицензии;
+ * отзыв — revoked_*. Статус (действительна / истекла / отозвана) считается по датам.
+ */
+export const emsLicenses = mysqlTable(
+  "ems_licenses",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    holderName: varchar("holder_name", { length: 64 }).notNull(),
+    staticId: varchar("static_id", { length: 16 }).notNull(),
+    /** Discord ID владельца, если известен: он сам скачивает лицензию. */
+    holderId: discordId("holder_id"),
+    note: varchar("note", { length: 500 }).notNull().default(""),
+    issuedAt: utc("issued_at").notNull(),
+    issuedBy: discordId("issued_by").notNull(),
+    expiresAt: utc("expires_at").notNull(),
+    revokedAt: utc("revoked_at"),
+    revokedBy: discordId("revoked_by"),
+    revokeReason: varchar("revoke_reason", { length: 500 }),
+  },
+  (t) => [index("ix_ems_licenses_static").on(t.staticId), index("ix_ems_licenses_holder").on(t.holderId)],
+);
+
+/** История лицензии: выдача, продления, отзыв — кто и когда, до какого срока. */
+export const emsLicenseEvents = mysqlTable(
+  "ems_license_events",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    licenseId: int("license_id").notNull(),
+    action: varchar("action", { length: 8 }).notNull(),
+    at: utc("at").notNull(),
+    by: discordId("by").notNull(),
+    expiresAt: utc("expires_at"),
+    comment: varchar("comment", { length: 500 }),
+  },
+  (t) => [index("ix_ems_license_events_license").on(t.licenseId, t.id)],
+);
+
+/**
+ * Документ EMS (Б3). status: draft — видит только автор; published — в реестре. version — номер текущей
+ * версии файла; прежние версии остаются (ветка редакций). deleted_at — удалён руководством.
+ */
+export const emsDocs = mysqlTable(
+  "ems_docs",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description").notNull(),
+    category: varchar("category", { length: 64 }).notNull().default(""),
+    authorId: discordId("author_id").notNull(),
+    status: varchar("status", { length: 12 }).notNull(),
+    version: int("version").notNull().default(0),
+    publishedAt: utc("published_at"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+    deletedAt: utc("deleted_at"),
+  },
+  (t) => [
+    index("ix_ems_docs_status").on(t.status, t.publishedAt),
+    index("ix_ems_docs_author").on(t.authorId, t.updatedAt),
+  ],
+);
+
+/** Версии файла документа: каждая загрузка — новая строка, старые не меняются. */
+export const emsDocVersions = mysqlTable(
+  "ems_doc_versions",
+  {
+    docId: int("doc_id").notNull(),
+    version: int("version").notNull(),
+    fileKey: varchar("file_key", { length: 64 }).notNull(),
+    fileName: varchar("file_name", { length: 200 }).notNull(),
+    mime: varchar("mime", { length: 128 }).notNull(),
+    size: int("size").notNull(),
+    note: varchar("note", { length: 500 }).notNull().default(""),
+    createdAt: utc("created_at").notNull(),
+    createdBy: discordId("created_by").notNull(),
+  },
+  (t) => [primaryKey({ name: "ems_doc_versions_pk", columns: [t.docId, t.version] })],
 );

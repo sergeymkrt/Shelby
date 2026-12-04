@@ -36,6 +36,27 @@ import {
   changeEmsSubmission,
   addCheatsheetItem,
   cloneEmsForm,
+  createPublishedEmsForm,
+  findPromotionForm,
+  getEmsRank,
+  issueEmsLicense,
+  renewEmsLicense,
+  revokeEmsLicense,
+  getEmsLicense,
+  listEmsLicenseEvents,
+  listMyEmsLicenses,
+  createEmsDoc,
+  addEmsDocVersion,
+  publishEmsDoc,
+  deleteEmsDoc,
+  getEmsDoc,
+  listPublishedEmsDocs,
+  listMyEmsDocDrafts,
+  listEmsDocVersions,
+  updateEmsDocMeta,
+  getEmsRanks,
+  listEmsRankHistory,
+  setEmsRank,
   createCharterArticle,
   createCharterChapter,
   createCheatsheet,
@@ -547,6 +568,12 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_cheatsheet_items",
       "ems_price_categories",
       "ems_prices",
+      "ems_ranks",
+      "ems_rank_history",
+      "ems_licenses",
+      "ems_license_events",
+      "ems_docs",
+      "ems_doc_versions",
     ]) {
       await database.pool.query(`TRUNCATE TABLE \`${t}\``);
     }
@@ -1172,6 +1199,158 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         ok: false,
         reason: "missing",
       });
+    });
+  });
+  describe("ранги", () => {
+    it("выдать, сменить, конфликт и повтор; история и журнал", async () => {
+      expect(await getEmsRank(db(), BIG2)).toBeNull();
+      expect(
+        await setEmsRank(db(), { discordId: BIG2, rank: 2, expectedFrom: null, auditUrl: null }, BIG, T0),
+      ).toEqual({ ok: true });
+      expect(
+        await setEmsRank(db(), { discordId: BIG2, rank: 3, expectedFrom: null, auditUrl: null }, BIG, T1),
+      ).toEqual({ ok: false, reason: "conflict" });
+      expect(
+        await setEmsRank(
+          db(),
+          { discordId: BIG2, rank: 2, expectedFrom: 2, auditUrl: "https://a/1" },
+          BIG,
+          T1,
+        ),
+      ).toEqual({ ok: false, reason: "same" });
+      expect(
+        await setEmsRank(
+          db(),
+          { discordId: BIG2, rank: 3, expectedFrom: 2, auditUrl: "https://a/1" },
+          BIG,
+          T1,
+        ),
+      ).toEqual({ ok: true });
+      expect(await getEmsRank(db(), BIG2)).toBe(3);
+      expect(await getEmsRanks(db(), [BIG, BIG2])).toEqual(new Map([[BIG2, 3]]));
+      const history = await listEmsRankHistory(db(), BIG2);
+      expect(history.map((h) => [h.rankFrom, h.rankTo, h.auditUrl, h.by])).toEqual([
+        [2, 3, "https://a/1", BIG],
+        [null, 2, null, BIG],
+      ]);
+      const audit = await listEmsAudit(db(), { objectTypes: ["rank"] });
+      expect(audit.map((r) => r.action)).toEqual(["rank.change", "rank.grant"]);
+    });
+
+    it("стандартная форма создаётся опубликованной, повтор ничего не дублирует; поиск отчёта отдела", async () => {
+      const settings = {
+        slug: "pm-promotion",
+        title: "Отчёт на повышение | PM",
+        description: "",
+        department: "PM",
+        audience: "ems",
+        rightsObject: "reports",
+        reportKind: "promotion",
+        anonymous: false,
+        channelId: null,
+      };
+      const schema = JSON.stringify({ questions: [] });
+      const id = await createPublishedEmsForm(db(), settings, schema, BIG, T0);
+      expect(id).not.toBeNull();
+      expect(await createPublishedEmsForm(db(), settings, schema, BIG, T1)).toBeNull();
+      expect((await getEmsFormVersion(db(), id!, 1))?.title).toBe("Отчёт на повышение | PM");
+      expect((await findPromotionForm(db(), "PM"))?.id).toBe(id);
+      expect(await findPromotionForm(db(), "")).toBeNull();
+      expect(await findPromotionForm(db(), "IN")).toBeNull();
+    });
+  });
+
+  describe("лицензии", () => {
+    it("выдача, продление от конца срока, отзыв; мои — по Discord ID и static", async () => {
+      const DAY = 24 * 60 * 60 * 1000;
+      const holder = { name: "Иван Петров", staticId: "555", discordId: BIG2, note: "экзамен" };
+      const id = await issueEmsLicense(db(), holder, 30, BIG, T0);
+      const issued = await getEmsLicense(db(), id);
+      expect(issued).toMatchObject({
+        holderName: "Иван Петров",
+        staticId: "555",
+        holderId: BIG2,
+        issuedBy: BIG,
+      });
+      expect(issued!.expiresAt.getTime()).toBe(T0.getTime() + 30 * DAY);
+      const renewed = await renewEmsLicense(db(), id, 10, BIG, T1);
+      expect(renewed).toEqual({ ok: true, expiresAt: new Date(T0.getTime() + 40 * DAY) });
+      expect(await revokeEmsLicense(db(), id, "нарушение", BIG, T1)).toEqual({ ok: true });
+      expect(await renewEmsLicense(db(), id, 10, BIG, T1)).toEqual({ ok: false, reason: "revoked" });
+      expect(await revokeEmsLicense(db(), 999, "x", BIG, T1)).toEqual({ ok: false, reason: "missing" });
+      expect((await getEmsLicense(db(), id))!.revokeReason).toBe("нарушение");
+      expect((await listEmsLicenseEvents(db(), id)).map((e) => e.action)).toEqual([
+        "issue",
+        "renew",
+        "revoke",
+      ]);
+      const other = await issueEmsLicense(db(), { ...holder, discordId: null }, 30, BIG, T1);
+      expect((await listMyEmsLicenses(db(), BIG2, null)).map((l) => l.id)).toEqual([id]);
+      expect((await listMyEmsLicenses(db(), BIG2, "555")).map((l) => l.id)).toEqual([other, id]);
+      const audit = await listEmsAudit(db(), { objectTypes: ["license"] });
+      expect(audit.map((r) => r.action)).toEqual([
+        "license.issue",
+        "license.revoke",
+        "license.renew",
+        "license.issue",
+      ]);
+    });
+  });
+
+  describe("документы", () => {
+    const docKey = (n: number) => `docs/${String(n).padStart(24, "0")}.pdf`;
+    const file = (n: number) => ({
+      key: docKey(n),
+      fileName: `f${n}.pdf`,
+      mime: "application/pdf",
+      size: 100,
+    });
+    const upload = (n: number, owner = BIG, kind = "doc") =>
+      registerEmsMedia(
+        db(),
+        { key: docKey(n), ownerId: owner, kind, mime: "application/pdf", size: 100 },
+        T0,
+      );
+    const meta = { title: "Приказ №1", description: "", category: "Приказ" };
+
+    it("черновик → версия → публикация; чужой или занятый файл не подходит", async () => {
+      await upload(1);
+      await upload(2, BIG2);
+      await upload(3, BIG, "photo");
+      expect(await createEmsDoc(db(), meta, file(2), BIG, T0)).toBeNull();
+      expect(await createEmsDoc(db(), meta, file(3), BIG, T0)).toBeNull();
+      const id = (await createEmsDoc(db(), meta, file(1), BIG, T0))!;
+      expect(id).toBeGreaterThan(0);
+      expect(await createEmsDoc(db(), meta, file(1), BIG, T0)).toBeNull();
+      expect(await listPublishedEmsDocs(db())).toEqual([]);
+      expect((await listMyEmsDocDrafts(db(), BIG)).map((d) => [d.id, d.file?.fileKey])).toEqual([
+        [id, docKey(1)],
+      ]);
+
+      await upload(4);
+      expect(await addEmsDocVersion(db(), id, file(4), "правка", BIG, T1)).toBe(2);
+      await updateEmsDocMeta(db(), id, { ...meta, title: "Приказ №1 (ред.)" }, BIG, T1);
+      expect(await publishEmsDoc(db(), id, BIG, T1)).toBe(true);
+      expect(await publishEmsDoc(db(), id, BIG, T1)).toBe(false);
+      const [pub] = await listPublishedEmsDocs(db());
+      expect(pub).toMatchObject({ id, title: "Приказ №1 (ред.)", status: "published", version: 2 });
+      expect(pub!.file).toMatchObject({ fileKey: docKey(4), note: "правка" });
+      expect((await listEmsDocVersions(db(), id)).map((v) => v.version)).toEqual([2, 1]);
+      expect(await listMyEmsDocDrafts(db(), BIG)).toEqual([]);
+    });
+
+    it("удаление: черновик — целиком с ключами файлов, опубликованный — мягко", async () => {
+      await upload(5);
+      await upload(6);
+      const draft = (await createEmsDoc(db(), meta, file(5), BIG, T0))!;
+      expect(await deleteEmsDoc(db(), draft, BIG, T1)).toEqual({ fileKeys: [docKey(5)] });
+      expect(await getEmsDoc(db(), draft)).toBeNull();
+      const pub = (await createEmsDoc(db(), meta, file(6), BIG, T0))!;
+      await publishEmsDoc(db(), pub, BIG, T0);
+      expect(await deleteEmsDoc(db(), pub, BIG, T1)).toEqual({ fileKeys: [] });
+      expect((await getEmsDoc(db(), pub))!.deletedAt).toEqual(T1);
+      expect(await deleteEmsDoc(db(), pub, BIG, T1)).toBeNull();
+      expect(await listPublishedEmsDocs(db())).toEqual([]);
     });
   });
 });

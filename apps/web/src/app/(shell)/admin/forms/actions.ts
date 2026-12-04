@@ -6,12 +6,15 @@ import {
   FORM_RIGHTS_OBJECTS,
   FORM_SLUG,
   isEmsDepartment,
+  PROMOTION_FORM_PRESETS,
   parseFormSchema,
+  trackDepartment,
 } from "@shelby/core/site";
 import {
   cloneEmsForm,
   countEmsFormSubmissions,
   createEmsForm,
+  createPublishedEmsForm,
   deleteEmsForm,
   type EmsFormSettings,
   getEmsForm,
@@ -62,6 +65,51 @@ export async function createForm(_prev: CreateState, data: FormData): Promise<Cr
   if (!id) return { ok: false, message: "Такой адрес уже занят." };
   revalidatePath("/admin/forms");
   redirect(`/admin/forms/${id}`);
+}
+
+export type PresetState = { ok: boolean; message: string } | null;
+
+/**
+ * Стандартные формы повышения (PM, IN, DI, PSID, HAD, High Staff) — сразу опубликованные. Создаются
+ * только те, которых ещё нет (по адресу), и только отделов, чьи формы человек вправе править.
+ */
+export async function createPromotionForms(_prev: PresetState, _data: FormData): Promise<PresetState> {
+  const viewer = await getViewer();
+  if (!viewer.discordId) return { ok: false, message: "Войдите через Discord." };
+  const created: string[] = [];
+  let skipped = 0;
+  for (const p of PROMOTION_FORM_PRESETS) {
+    const department = trackDepartment(p.track);
+    if (!(await canConfigureForms(viewer, department))) continue;
+    const id = await createPublishedEmsForm(
+      getDb(),
+      {
+        slug: p.slug,
+        title: p.title,
+        description: p.description,
+        department,
+        audience: "ems",
+        rightsObject: "reports",
+        reportKind: "promotion",
+        anonymous: false,
+        channelId: null,
+      },
+      JSON.stringify(p.schema),
+      viewer.discordId,
+    );
+    if (id) created.push(p.title);
+    else skipped++;
+  }
+  revalidatePath("/admin/forms");
+  if (!created.length)
+    return {
+      ok: false,
+      message: skipped ? "Все стандартные формы уже созданы." : "Формы этих отделов вам править нельзя.",
+    };
+  return {
+    ok: true,
+    message: `Созданы и опубликованы: ${created.join(", ")}.${skipped ? ` Уже были: ${skipped}.` : ""} Канал Discord выберите в каждой форме.`,
+  };
 }
 
 export interface BuilderSettings {

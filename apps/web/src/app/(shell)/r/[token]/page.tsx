@@ -158,6 +158,13 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
               ) : (
                 <Row label="Заявитель">Анонимно</Row>
               )}
+              {s.rankFrom !== null && s.rankTo !== null ? (
+                <Row label="Ранг">
+                  <span className="font-mono">
+                    {s.rankFrom} → {s.rankTo}
+                  </span>
+                </Row>
+              ) : null}
               {access.internal && s.reviewerId ? <Row label="Проверяющий">{nameOf(s.reviewerId)}</Row> : null}
               {parent ? (
                 <Row label="Прошлая попытка">

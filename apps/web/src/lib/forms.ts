@@ -11,10 +11,19 @@ import {
   type FormSchema,
   isEmsDepartment,
   parseFormSchema,
+  promotionOptions,
   resolveEmsActor,
   type SubmissionStatus,
+  trackDepartment,
+  trackTitle,
 } from "@shelby/core/site";
-import { type EmsFormRow, type EmsSubmissionRow, getEmsFormVersion, getEmsMember } from "@shelby/db/site";
+import {
+  type EmsFormRow,
+  type EmsSubmissionRow,
+  getEmsFormVersion,
+  getEmsMember,
+  getEmsRank,
+} from "@shelby/db/site";
 import { getDb } from "./db";
 import { readEnv } from "./env";
 import { getGrants } from "./rights";
@@ -71,8 +80,45 @@ export function formRequest(
   };
 }
 
+export const isPromotionForm = (form: EmsFormRow) =>
+  form.rightsObject === "reports" && form.reportKind === "promotion";
+
+export interface SubmitCheck {
+  ok: boolean;
+  reason: string;
+  /** Отчёт на повышение: текущий и целевой ранг — их подставляет сайт. */
+  rank?: { from: number; to: number };
+}
+
+/**
+ * Отчёт на повышение (§9.1): подаёт только тот, чей это отчёт — по рангу, отделу и должности
+ * (`promotionOptions`); ранги в заявку пишет сайт.
+ */
+async function promotionCheck(viewer: Viewer, form: EmsFormRow): Promise<SubmitCheck> {
+  const rank = await getEmsRank(getDb(), viewer.discordId!);
+  if (rank === null)
+    return {
+      ok: false,
+      reason: "Ранг на сайте ещё не выдан: попросите старший состав отдела его поставить.",
+    };
+  const options = promotionOptions(viewer.actor!, rank);
+  const mine = options.find((o) => trackDepartment(o.track) === form.department);
+  if (!mine) {
+    const other = options[0];
+    return {
+      ok: false,
+      reason: other
+        ? `Это не ваш отчёт на повышение. Ваш — «${trackTitle(other.track)}».`
+        : "Отчёт на повышение подаёт сотрудник отдела.",
+    };
+  }
+  if (mine.to === null)
+    return { ok: false, reason: mine.blocked ?? "Повышаться дальше этим отчётом нельзя." };
+  return { ok: true, reason: "", rank: { from: mine.from, to: mine.to } };
+}
+
 /** Можно ли подать форму: войти нужно всегда; форма сотрудников — по правам на создание. */
-export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<{ ok: boolean; reason: string }> {
+export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<SubmitCheck> {
   if (!viewer.discordId || !viewer.actor)
     return { ok: false, reason: "Войдите через Discord, чтобы подать." };
   if (form.archivedAt || !form.publishedVersion)
@@ -85,7 +131,8 @@ export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<{ ok:
     formRequest(form, "create", { subjectId: viewer.discordId }),
     await getGrants(),
   );
-  return { ok: d.allowed, reason: d.allowed ? "" : d.reason };
+  if (!d.allowed) return { ok: false, reason: d.reason };
+  return isPromotionForm(form) ? promotionCheck(viewer, form) : { ok: true, reason: "" };
 }
 
 /** Что тот, кто открыл заявку, может с ней сделать и что видеть. Всё решает сервер (§8.3). */

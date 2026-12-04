@@ -164,6 +164,8 @@ export async function submitForm(
     mediaKeys: keys,
     submitKey,
     parentId: await parentFor(parentId, form, viewer.discordId),
+    rankFrom: allowed.rank?.from ?? null,
+    rankTo: allowed.rank?.to ?? null,
     channelId: form.channelId,
     embed: (number, token) =>
       submissionEmbed({
@@ -172,6 +174,7 @@ export async function submitForm(
         link: submissionLink(token),
         anonymous: form.anonymous,
         author: { ...identity, discordId: viewer.discordId! },
+        rank: allowed.rank ?? null,
         schema,
         answers,
       }),
