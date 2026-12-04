@@ -1,19 +1,23 @@
 import { countUnreadNotifications } from "@shelby/db/site";
+import { cookies } from "next/headers";
 import type * as React from "react";
 import { getDb } from "@/lib/db";
 import { getViewer } from "@/lib/viewer";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
+import { SIDEBAR_COOKIE } from "./sidebar-cookie";
+import { ShellFrame } from "./sidebar-state";
 
 /**
  * AppShell (design-system/components/AppShell): Header во всю ширину, левая панель, область страницы.
- * Плотность «кабинета». На телефоне панель уезжает в меню Header.
+ * Плотность «кабинета». На компьютере панель сворачивается в полосу иконок (выбор в cookie),
+ * на телефоне уезжает в меню Header.
  */
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const { access, profile, discordId } = await getViewer();
+  const [{ access, profile, discordId }, jar] = await Promise.all([getViewer(), cookies()]);
   const unread = discordId ? await countUnreadNotifications(getDb(), discordId) : 0;
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[264px_minmax(0,1fr)]">
+    <ShellFrame initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}>
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -21,8 +25,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         Перейти к содержимому
       </a>
       <Header viewer={access} profile={profile} unread={unread} />
-      <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 py-4 md:flex">
-        <Sidebar viewer={access} />
+      <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 py-4 group-data-collapsed/shell:px-2 md:flex">
+        <Sidebar viewer={access} collapsible />
       </aside>
       <main
         id="main"
@@ -30,6 +34,6 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
-    </div>
+    </ShellFrame>
   );
 }

@@ -56,7 +56,45 @@ export const HELP: PageContentDef = {
   },
 };
 
+/**
+ * Б1 «Информация EMS». Порядок блоков закреплён ТЗ и в коде страницы. Карточки форм — ссылки: адрес
+ * формы техадминистратор вписывает, когда форма готова; пока адреса нет, карточка без перехода.
+ * Устав, документы, главные цены и Chief Doctor берутся из живых данных, не из блоков.
+ */
+export const EMS_INFO: PageContentDef = {
+  page: "/ems/info",
+  blocks: {
+    "banner.image": image("Баннер EMS"),
+    "about.title": text("О фракции EMS"),
+    "about.image": image("Фото EMS"),
+    "about.body": rich("Описание EMS. Текст добавит редактор."),
+    "hr.title": text("Кадровые заявления"),
+    "hr.blacklist": link("Вынесение из ЧС", ""),
+    "hr.blacklist.hint": text("Заявление на вынесение из чёрного списка"),
+    "hr.restore": link("Восстановление", ""),
+    "hr.restore.hint": text("Заявление на восстановление"),
+    "hr.transfer": link("Перевод в EMS", ""),
+    "hr.transfer.hint": text("Из другой фракции"),
+    "hr.join": link("Трудоустройство", ""),
+    "hr.join.hint": text("Заявление на трудоустройство"),
+    "services.title": text("Публичные сервисы"),
+    "services.feedback": link("Жалобы и предложения", ""),
+    "services.feedback.hint": text("Жалоба или идея"),
+    "services.appointment": link("Запись на приём", ""),
+    "services.appointment.hint": text("К специалистам EMS"),
+    "services.pass": link("Пропуск EMS", ""),
+    "services.pass.hint": text("На территорию EMS"),
+    "charter.title": text("Устав EMS"),
+    "docs.title": text("Официальные документы"),
+    "licenses.title": text("Лицензии парамедика"),
+    "licenses.image": image("Лицензия парамедика"),
+    "licenses.body": rich("Что даёт лицензия и как её получить. Текст добавит редактор."),
+    "licenses.apply": link("Заявление на лицензию", ""),
+    "prices.title": text("Прейскурант"),
+  },
+};
+
 /** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
 export const CONTENT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  [HOME, HELP].map((p) => [p.page, p]),
+  [HOME, HELP, EMS_INFO].map((p) => [p.page, p]),
 );

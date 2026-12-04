@@ -9,7 +9,10 @@ import {
   parseFormSchema,
 } from "@shelby/core/site";
 import {
+  cloneEmsForm,
+  countEmsFormSubmissions,
   createEmsForm,
+  deleteEmsForm,
   type EmsFormSettings,
   getEmsForm,
   listEmsChannels,
@@ -21,6 +24,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { canConfigureForms } from "@/lib/form-builder";
+import { getStorage } from "@/lib/media";
 import { getViewer } from "@/lib/viewer";
 
 export type CreateState = { ok: false; message: string } | null;
@@ -164,4 +168,64 @@ export async function archiveForm(id: number, archived: boolean): Promise<SaveRe
     errors: [],
     message: archived ? "Форма снята с подачи." : "Форма снова принимает заявки.",
   };
+}
+
+export type FormActionState = { ok: false; message: string } | null;
+
+/** Копия формы (Ж3): новые название, адрес и отдел; править нужно уметь и исходную, и отдел копии. */
+export async function cloneForm(
+  sourceId: number,
+  _prev: FormActionState,
+  data: FormData,
+): Promise<FormActionState> {
+  const viewer = await getViewer();
+  const source = await getEmsForm(getDb(), sourceId);
+  if (!source || !viewer.discordId) return { ok: false, message: "Форма не найдена." };
+  const title = String(data.get("title") ?? "")
+    .trim()
+    .slice(0, 200);
+  const slug = String(data.get("slug") ?? "")
+    .trim()
+    .toLowerCase();
+  const department = String(data.get("department") ?? "");
+  if (!title) return { ok: false, message: "Напишите название копии." };
+  if (!FORM_SLUG.test(slug)) return { ok: false, message: "Адрес — латиница, цифры и дефис, от 2 символов." };
+  if (department && !isEmsDepartment(department)) return { ok: false, message: "Нет такого отдела." };
+  if (!(await canConfigureForms(viewer, source.department)) || !(await canConfigureForms(viewer, department)))
+    return { ok: false, message: "Формы этого отдела вам править нельзя." };
+  const id = await cloneEmsForm(getDb(), sourceId, { slug, title, department }, viewer.discordId);
+  if (!id) return { ok: false, message: "Такой адрес уже занят." };
+  revalidatePath("/admin/forms");
+  redirect(`/admin/forms/${id}`);
+}
+
+/**
+ * Удалить форму. Без заявок — тот, кто правит формы её отдела. С заявками — только техадминистратор и
+ * только с названием формы для подтверждения: удаляются заявки, история, файлы и уведомления по ним.
+ */
+export async function deleteForm(
+  id: number,
+  _prev: FormActionState,
+  data: FormData,
+): Promise<FormActionState> {
+  const viewer = await getViewer();
+  const db = getDb();
+  const form = await getEmsForm(db, id);
+  if (!form || !viewer.discordId) return { ok: false, message: "Форма не найдена." };
+  if (!(await canConfigureForms(viewer, form.department)))
+    return { ok: false, message: "Формы этого отдела вам править нельзя." };
+  const submissions = await countEmsFormSubmissions(db, id);
+  if (submissions > 0) {
+    if (!viewer.access.admin)
+      return { ok: false, message: "По форме есть заявки: удалить её может только техадминистратор." };
+    if (String(data.get("confirm") ?? "").trim() !== form.title.trim())
+      return { ok: false, message: "Название для подтверждения не совпадает." };
+  }
+  const result = await deleteEmsForm(db, id, viewer.discordId);
+  if (!result) return { ok: false, message: "Форма уже удалена." };
+  const storage = getStorage();
+  if (storage) await Promise.allSettled(result.mediaKeys.map((key) => storage.delete(key)));
+  revalidatePath("/admin/forms");
+  revalidatePath("/ems/forms");
+  redirect("/admin/forms");
 }

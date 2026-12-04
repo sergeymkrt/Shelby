@@ -12,7 +12,16 @@ import {
 } from "@shelby/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@shelby/ui/sheet";
 import { cn } from "@shelby/ui/utils";
-import { BellIcon, ChevronDownIcon, LifeBuoyIcon, LogOutIcon, MenuIcon, UserIcon } from "lucide-react";
+import {
+  BellIcon,
+  ChevronDownIcon,
+  LifeBuoyIcon,
+  LogOutIcon,
+  MenuIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  UserIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -20,6 +29,7 @@ import { authClient } from "@/lib/auth-client";
 import { loginHref } from "@/lib/next-path";
 import type { ViewerProfile } from "@/lib/viewer";
 import { Sidebar } from "./sidebar";
+import { useSidebar } from "./sidebar-state";
 
 /** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
 const NAV = [
@@ -48,6 +58,7 @@ export function Header({
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const sidebar = useSidebar();
   const [scrolled, setScrolled] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -93,6 +104,20 @@ export function Header({
           </div>
         </SheetContent>
       </Sheet>
+      <button
+        type="button"
+        onClick={sidebar.toggle}
+        className={cn(iconBtn, "-ml-1 hidden md:inline-grid")}
+        aria-expanded={!sidebar.collapsed}
+        aria-label={sidebar.collapsed ? "Развернуть панель" : "Свернуть панель"}
+        title={sidebar.collapsed ? "Развернуть панель" : "Свернуть панель"}
+      >
+        {sidebar.collapsed ? (
+          <PanelLeftOpenIcon strokeWidth={1.75} />
+        ) : (
+          <PanelLeftCloseIcon strokeWidth={1.75} />
+        )}
+      </button>
 
       <Link
         href="/"

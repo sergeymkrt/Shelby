@@ -16,8 +16,10 @@ import {
   emsForms,
   emsFormVersions,
   emsMedia,
+  emsOutbox,
   emsSubmissionEvents,
   emsSubmissions,
+  siteNotifications,
 } from "../schema";
 import { writeEmsAudit } from "./ems";
 import { enqueueOutbox, type NotifyInput, notify } from "./site";
@@ -242,6 +244,138 @@ export async function setEmsFormArchived(
       now,
     );
   return res.affectedRows > 0;
+}
+
+/** Сколько заявок подано по форме: от этого зависит, кто может её удалить. */
+export async function countEmsFormSubmissions(db: Db, formId: number): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(emsSubmissions)
+    .where(eq(emsSubmissions.formId, formId));
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Копия формы (Ж3): настройки и черновик схемы исходной, новые название, адрес и отдел. Копия не
+ * опубликована и не снята с подачи, заявки и версии не копируются. null — адрес занят или исходной нет.
+ */
+export async function cloneEmsForm(
+  db: Db,
+  sourceId: number,
+  input: { slug: string; title: string; department: string },
+  by: string,
+  now = new Date(),
+): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    const [src] = await tx.select().from(emsForms).where(eq(emsForms.id, sourceId)).limit(1);
+    if (!src) return null;
+    const [res] = await tx
+      .insert(emsForms)
+      .ignore()
+      .values({
+        ...input,
+        description: src.description,
+        audience: src.audience,
+        rightsObject: src.rightsObject,
+        reportKind: src.reportKind,
+        anonymous: src.anonymous,
+        channelId: src.channelId,
+        draft: src.draft,
+        createdAt: now,
+        createdBy: by,
+        updatedAt: now,
+        updatedBy: by,
+      });
+    if (!res.affectedRows) return null;
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "form.clone",
+        objectType: "form",
+        objectId: String(res.insertId),
+        newValue: { ...input, sourceId },
+        summary: `Форма «${input.title}» создана копией «${src.title}»`,
+      },
+      now,
+    );
+    return res.insertId;
+  });
+}
+
+/**
+ * Удалить форму целиком: версии, черновики, заявки с историей, их уведомления и сообщения очереди
+ * Discord. Отправленное в Discord остаётся там. Возвращает ключи файлов заявок — их удаляет из бакета
+ * вызывающий после транзакции; null — формы нет.
+ */
+export async function deleteEmsForm(
+  db: Db,
+  id: number,
+  by: string,
+  now = new Date(),
+): Promise<{ submissions: number; mediaKeys: string[] } | null> {
+  return db.transaction(async (tx) => {
+    const [form] = await tx.select().from(emsForms).where(eq(emsForms.id, id)).for("update");
+    if (!form) return null;
+    const subs = await tx
+      .select({ id: emsSubmissions.id, token: emsSubmissions.token })
+      .from(emsSubmissions)
+      .where(eq(emsSubmissions.formId, id));
+    const ids = subs.map((x) => x.id);
+    let mediaKeys: string[] = [];
+    if (ids.length) {
+      mediaKeys = (
+        await tx.select({ key: emsMedia.key }).from(emsMedia).where(inArray(emsMedia.submissionId, ids))
+      ).map((m) => m.key);
+      const notes = (
+        await tx
+          .select({ id: siteNotifications.id })
+          .from(siteNotifications)
+          .where(
+            inArray(
+              siteNotifications.link,
+              subs.map((x) => `/r/${x.token}`),
+            ),
+          )
+      ).map((n) => n.id);
+      await tx.delete(emsOutbox).where(
+        or(
+          inArray(
+            emsOutbox.dedupeKey,
+            ids.map((x) => `submission:${x}`),
+          ),
+          notes.length ? inArray(emsOutbox.notificationId, notes) : sql`false`,
+        ),
+      );
+      if (notes.length) await tx.delete(siteNotifications).where(inArray(siteNotifications.id, notes));
+      await tx.delete(emsMedia).where(inArray(emsMedia.submissionId, ids));
+      await tx.delete(emsSubmissionEvents).where(inArray(emsSubmissionEvents.submissionId, ids));
+      await tx.delete(emsSubmissions).where(eq(emsSubmissions.formId, id));
+    }
+    await tx.delete(emsFormDrafts).where(eq(emsFormDrafts.formId, id));
+    await tx.delete(emsFormVersions).where(eq(emsFormVersions.formId, id));
+    await tx.delete(emsForms).where(eq(emsForms.id, id));
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "form.delete",
+        objectType: "form",
+        objectId: String(id),
+        oldValue: {
+          slug: form.slug,
+          title: form.title,
+          department: form.department,
+          submissions: ids.length,
+        },
+        summary: ids.length
+          ? `Удалена форма «${form.title}» вместе с заявками (${ids.length})`
+          : `Удалена форма «${form.title}»`,
+      },
+      now,
+    );
+    return { submissions: ids.length, mediaKeys };
+  });
 }
 
 export async function getEmsFormVersion(db: Db, formId: number, version: number) {

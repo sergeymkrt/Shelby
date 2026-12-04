@@ -52,6 +52,8 @@ export const EMS_OBJECTS = [
   "staff",
   "events",
   "family",
+  "charter",
+  "prices",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -90,6 +92,8 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   staff: "кадры",
   events: "события",
   family: "семья",
+  charter: "устав",
+  prices: "прейскурант",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */

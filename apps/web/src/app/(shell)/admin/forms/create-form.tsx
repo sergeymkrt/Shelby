@@ -11,7 +11,7 @@ export function CreateForm({ departments }: { departments: string[] }) {
   const [state, action, pending] = useActionState<CreateState, FormData>(createForm, null);
   return (
     <form action={action} className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-3">
-      <label className="grid gap-1.5">
+      <label className="grid content-start gap-1.5">
         <span className="text-sm font-medium">Название</span>
         <input
           name="title"
@@ -21,7 +21,7 @@ export function CreateForm({ departments }: { departments: string[] }) {
           className={control}
         />
       </label>
-      <label className="grid gap-1.5">
+      <label className="grid content-start gap-1.5">
         <span className="text-sm font-medium">Адрес</span>
         <input
           name="slug"
@@ -33,7 +33,7 @@ export function CreateForm({ departments }: { departments: string[] }) {
         />
         <span className="text-xs text-muted-foreground">Латиница, цифры, дефис: /ems/forms/адрес</span>
       </label>
-      <label className="grid gap-1.5">
+      <label className="grid content-start gap-1.5">
         <span className="text-sm font-medium">Отдел</span>
         <select name="department" defaultValue={departments[0]} className={control}>
           {departments.map((d) => (

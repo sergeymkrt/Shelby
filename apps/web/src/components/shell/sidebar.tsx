@@ -1,14 +1,24 @@
 "use client";
 
 import { canOpen, type SiteViewer } from "@shelby/core/site";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@shelby/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@shelby/ui/tooltip";
 import { cn } from "@shelby/ui/utils";
 import { ChevronRightIcon, LinkIcon, PinIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type * as React from "react";
 import { useMemo } from "react";
 import { findPage, navLabel, sectionOf, type SiteSection } from "@/lib/pages";
-import { flatItems, isActive, isGroup, navTree, type NavItem } from "./nav";
+import { flatItems, isActive, isGroup, type NavGroup, navTree, type NavItem } from "./nav";
 import { usePins } from "./pins";
+import { useSidebar } from "./sidebar-state";
 
 const ALL_SECTIONS: SiteSection[] = ["general", "ems", "famq", "admin"];
 const ADMIN: SiteViewer = { signedIn: true, ems: true, emsStaff: true, family: true, admin: true };
@@ -26,11 +36,35 @@ const itemClass =
 const labelClass =
   "px-2.5 pb-1 font-mono text-[11px] font-medium tracking-[0.12em] uppercase text-muted-foreground";
 
+/** Пункт полосы иконок: квадрат по центру, подпись — во всплывающей подсказке. */
+const stripClass = "size-10 justify-center self-center px-0 md:min-h-10";
+
+/** Значок пункта без своей иконки в полосе — первая буква названия. */
+function Letter({ label }: { label: string }) {
+  return (
+    <span aria-hidden className="grid size-5 place-items-center font-display text-sm font-semibold">
+      {label.slice(0, 1)}
+    </span>
+  );
+}
+
 /**
  * Левая панель (design-system/components/Sidebar): контекст по разделу, группы, закрепление.
  * Пункты фильтруются по доступу; сервер всё равно проверяет каждую страницу.
+ * `collapsible` — панель AppShell на компьютере: сворачивается в полосу иконок, группы открываются меню
+ * справа. В меню телефона панель всегда развёрнута.
  */
-export function Sidebar({ viewer, onNavigate }: { viewer: SiteViewer; onNavigate?: () => void }) {
+export function Sidebar({
+  viewer,
+  onNavigate,
+  collapsible = false,
+}: {
+  viewer: SiteViewer;
+  onNavigate?: () => void;
+  collapsible?: boolean;
+}) {
+  const { collapsed: strip } = useSidebar();
+  const collapsed = collapsible && strip;
   const pathname = usePathname();
   const tree = useMemo(() => navTree(sectionOf(pathname), viewer), [pathname, viewer]);
   const items = flatItems(tree);
@@ -78,6 +112,86 @@ export function Sidebar({ viewer, onNavigate }: { viewer: SiteViewer; onNavigate
       </li>
     );
   };
+
+  if (collapsed) {
+    const tip = (label: string, trigger: React.ReactElement) => (
+      <Tooltip>
+        <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+        <TooltipContent side="right">{label}</TooltipContent>
+      </Tooltip>
+    );
+    const iconRow = (i: NavItem) => (
+      <li key={i.href} className="grid list-none">
+        {tip(
+          i.label,
+          <Link
+            href={i.href}
+            aria-label={i.label}
+            aria-current={active === i.href ? "page" : undefined}
+            className={cn(itemClass, stripClass)}
+          >
+            {i.icon ? <i.icon strokeWidth={1.75} /> : <Letter label={i.label} />}
+          </Link>,
+        )}
+      </li>
+    );
+    const blocks = [
+      ...(pinned.length ? [{ key: "pins", items: pinned as (NavItem | NavGroup)[] }] : []),
+      ...tree.sections.map((sec, si) => ({ key: sec.label ?? String(si), items: sec.items })),
+    ];
+    return (
+      <TooltipProvider delayDuration={200}>
+        <nav aria-label="Разделы" className="flex min-h-0 flex-1 flex-col gap-2">
+          {blocks.map((b, bi) => (
+            <div key={b.key} className="grid gap-0.5">
+              {bi > 0 ? <hr aria-hidden className="mx-2 mt-0 mb-1.5 border-0 border-t" /> : null}
+              <ul className="m-0 grid gap-0.5 p-0">
+                {b.items.map((x) => {
+                  if (!isGroup(x)) return iconRow(x);
+                  const open = x.items.some((i) => i.href === active);
+                  return (
+                    <li key={x.label} className="grid list-none">
+                      <DropdownMenu>
+                        {tip(
+                          x.label,
+                          <DropdownMenuTrigger
+                            aria-label={x.label}
+                            className={cn(
+                              itemClass,
+                              stripClass,
+                              "cursor-pointer border-0 bg-transparent data-[state=open]:bg-accent data-[state=open]:text-foreground",
+                              open &&
+                                "bg-secondary text-foreground [&>svg]:text-primary before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-sm before:bg-primary",
+                            )}
+                          >
+                            <x.icon strokeWidth={1.75} />
+                          </DropdownMenuTrigger>,
+                        )}
+                        <DropdownMenuContent side="right" align="start" sideOffset={10}>
+                          <DropdownMenuLabel>{x.label}</DropdownMenuLabel>
+                          {x.items.map((i) => (
+                            <DropdownMenuItem
+                              key={i.href}
+                              asChild
+                              className={cn(active === i.href && "bg-secondary font-medium")}
+                            >
+                              <Link href={i.href} aria-current={active === i.href ? "page" : undefined}>
+                                {i.label}
+                              </Link>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </TooltipProvider>
+    );
+  }
 
   return (
     <nav aria-label="Разделы" className="flex min-h-0 flex-1 flex-col gap-4">

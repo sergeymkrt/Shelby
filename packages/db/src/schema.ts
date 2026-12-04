@@ -1113,3 +1113,110 @@ export const emsMedia = mysqlTable(
     index("ix_ems_media_submission").on(t.submissionId),
   ],
 );
+
+// ---------------- Публичный EMS (этап 6) ----------------
+
+/** Главы устава (Б2). Порядок — по номеру. */
+export const emsCharterChapters = mysqlTable(
+  "ems_charter_chapters",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    number: int("number").notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    updatedAt: utc("updated_at").notNull(),
+    updatedBy: discordId("updated_by"),
+  },
+  (t) => [unique("uq_ems_charter_chapters_number").on(t.number)],
+);
+
+/**
+ * Статьи устава. version растёт при каждой правке текста, прошлое — в ems_charter_article_versions:
+ * шпаргалка видит, что статья изменилась, и может показать, что было. deleted_at — статья убрана, но
+ * шпаргалки на неё ещё ссылаются.
+ */
+export const emsCharterArticles = mysqlTable(
+  "ems_charter_articles",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    chapterId: int("chapter_id").notNull(),
+    number: varchar("number", { length: 16 }).notNull(),
+    title: varchar("title", { length: 300 }).notNull().default(""),
+    body: mediumtext("body").notNull(),
+    version: int("version").notNull().default(1),
+    updatedAt: utc("updated_at").notNull(),
+    updatedBy: discordId("updated_by"),
+    deletedAt: utc("deleted_at"),
+  },
+  (t) => [index("ix_ems_charter_articles_chapter").on(t.chapterId)],
+);
+
+/** Прошлые редакции статьи: строка — как статья выглядела в версии version, до правки. */
+export const emsCharterArticleVersions = mysqlTable(
+  "ems_charter_article_versions",
+  {
+    articleId: int("article_id").notNull(),
+    version: int("version").notNull(),
+    number: varchar("number", { length: 16 }).notNull(),
+    title: varchar("title", { length: 300 }).notNull(),
+    body: mediumtext("body").notNull(),
+    savedAt: utc("saved_at").notNull(),
+    savedBy: discordId("saved_by"),
+  },
+  (t) => [primaryKey({ name: "ems_charter_article_versions_pk", columns: [t.articleId, t.version] })],
+);
+
+/** Личные шпаргалки по уставу: у человека несколько, со своим порядком. Оригинал не меняют. */
+export const emsCheatsheets = mysqlTable(
+  "ems_cheatsheets",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    ownerId: discordId("owner_id").notNull(),
+    title: varchar("title", { length: 100 }).notNull(),
+    sort: int("sort").notNull().default(0),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [index("ix_ems_cheatsheets_owner").on(t.ownerId, t.sort)],
+);
+
+/** Пункт шпаргалки: статья, своя заметка, порядок. seen_version — какую редакцию статьи человек видел. */
+export const emsCheatsheetItems = mysqlTable(
+  "ems_cheatsheet_items",
+  {
+    sheetId: int("sheet_id").notNull(),
+    articleId: int("article_id").notNull(),
+    note: text("note").notNull(),
+    sort: int("sort").notNull().default(0),
+    seenVersion: int("seen_version").notNull(),
+    addedAt: utc("added_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "ems_cheatsheet_items_pk", columns: [t.sheetId, t.articleId] }),
+    index("ix_ems_cheatsheet_items_article").on(t.articleId),
+  ],
+);
+
+/** Категории прейскуранта (Б4). */
+export const emsPriceCategories = mysqlTable("ems_price_categories", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 100 }).notNull(),
+  sort: int("sort").notNull().default(0),
+});
+
+/** Позиции прейскуранта. featured — одна из главных цен на Б1 (не больше пяти). Цена в долларах. */
+export const emsPrices = mysqlTable(
+  "ems_prices",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    categoryId: int("category_id").notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description").notNull(),
+    price: int("price").notNull(),
+    featured: boolean("featured").notNull().default(false),
+    imageKey: varchar("image_key", { length: 64 }),
+    sort: int("sort").notNull().default(0),
+    updatedAt: utc("updated_at").notNull(),
+    updatedBy: discordId("updated_by"),
+  },
+  (t) => [index("ix_ems_prices_category").on(t.categoryId, t.sort)],
+);

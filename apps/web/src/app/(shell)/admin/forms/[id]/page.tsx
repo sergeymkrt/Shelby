@@ -1,5 +1,11 @@
 import { type FormAudience, type SubmissionStatus } from "@shelby/core/site";
-import { getEmsForm, getEmsMemberNames, listEmsChannels, listEmsFormSubmissions } from "@shelby/db/site";
+import {
+  countEmsFormSubmissions,
+  getEmsForm,
+  getEmsMemberNames,
+  listEmsChannels,
+  listEmsFormSubmissions,
+} from "@shelby/db/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,6 +19,7 @@ import { formatMsk } from "@/lib/format";
 import { schemaOf } from "@/lib/forms";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { CloneForm, DeleteForm } from "./form-manage";
 
 export const metadata: Metadata = { title: "Форма" };
 
@@ -28,10 +35,11 @@ export default async function FormAdminPage({ params }: { params: Promise<{ id: 
   if (!(await canEditForm(viewer, form)))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={`/admin/forms/${id}`} />;
 
-  const [departments, channels, submissions] = await Promise.all([
+  const [departments, channels, submissions, submissionCount] = await Promise.all([
     configurableDepartments(viewer),
     listEmsChannels(db),
     listEmsFormSubmissions(db, id),
+    countEmsFormSubmissions(db, id),
   ]);
   const names = form.anonymous
     ? new Map<string, string>()
@@ -113,6 +121,22 @@ export default async function FormAdminPage({ params }: { params: Promise<{ id: 
           <p className="m-0 text-sm text-muted-foreground">Заявок пока нет.</p>
         )}
       </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <CloneForm
+          formId={form.id}
+          title={form.title}
+          slug={form.slug}
+          department={form.department}
+          departments={departments}
+        />
+        <DeleteForm
+          formId={form.id}
+          title={form.title}
+          submissions={submissionCount}
+          admin={viewer.access.admin}
+        />
+      </div>
     </>
   );
 }

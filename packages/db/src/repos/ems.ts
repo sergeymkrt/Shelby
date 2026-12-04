@@ -224,6 +224,15 @@ export async function listEmsNickIssues(db: Db) {
     .orderBy(asc(emsMembers.serverNick), asc(emsMembers.username));
 }
 
+/** Участники по Discord ID, кто сейчас на сервере, без ролей: имена, аватары, Static для списков. */
+export async function getEmsMembersByIds(db: Db, ids: readonly string[]) {
+  if (!ids.length) return [];
+  return db
+    .select()
+    .from(emsMembers)
+    .where(and(inArray(emsMembers.discordId, [...ids]), isNull(emsMembers.leftAt)));
+}
+
 /** Участники на сервере с ролями: для проверки ролей всех сразу (два отдела, Ж2). */
 export async function listEmsMembersWithRoles(
   db: Db,

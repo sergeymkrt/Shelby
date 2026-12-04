@@ -34,7 +34,30 @@ import {
   setReminderPref,
   warnDepartmentConflicts,
   changeEmsSubmission,
+  addCheatsheetItem,
+  cloneEmsForm,
+  createCharterArticle,
+  createCharterChapter,
+  createCheatsheet,
+  createPriceCategory,
+  deleteCharterArticle,
+  deleteCharterChapter,
+  deleteCheatsheet,
+  deletePrice,
+  deletePriceCategory,
+  getCharterArticleVersion,
+  importCharter,
+  listCharter,
+  listCheatsheets,
+  listFeaturedPrices,
+  markCheatsheetItemSeen,
+  reorderCheatsheetItems,
+  saveCheatsheetNote,
+  savePrice,
+  updateCharterArticle,
+  countEmsFormSubmissions,
   createEmsForm,
+  deleteEmsForm,
   createEmsSubmission,
   foreignEmsMedia,
   getEmsFillDraft,
@@ -517,6 +540,13 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_submissions",
       "ems_submission_events",
       "ems_media",
+      "ems_charter_chapters",
+      "ems_charter_articles",
+      "ems_charter_article_versions",
+      "ems_cheatsheets",
+      "ems_cheatsheet_items",
+      "ems_price_categories",
+      "ems_prices",
     ]) {
       await database.pool.query(`TRUNCATE TABLE \`${t}\``);
     }
@@ -926,6 +956,99 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect(await listNotifications(db(), BIG)).toHaveLength(1);
     });
 
+    it("копия формы: настройки и черновик, без версий; адрес уникален", async () => {
+      const src = await publishedForm();
+      const copy = (await cloneEmsForm(
+        db(),
+        src,
+        { slug: "copy", title: "Копия", department: "PSID" },
+        BIG,
+        T1,
+      ))!;
+      expect(
+        await cloneEmsForm(db(), src, { slug: "copy", title: "Ещё", department: "" }, BIG, T1),
+      ).toBeNull();
+      expect(
+        await cloneEmsForm(db(), 999, { slug: "other", title: "Нет", department: "" }, BIG, T1),
+      ).toBeNull();
+      const row = (await getEmsForm(db(), copy))!;
+      expect(row).toMatchObject({
+        slug: "copy",
+        title: "Копия",
+        department: "PSID",
+        rightsObject: "reports",
+        reportKind: "promotion",
+        channelId: settings.channelId,
+        draft,
+        publishedVersion: null,
+      });
+    });
+
+    it("удаление формы: заявки, история, файлы, уведомления и очередь", async () => {
+      const formId = await publishedForm();
+      const keep = (await cloneEmsForm(
+        db(),
+        formId,
+        { slug: "keep", title: "Другая", department: "PM" },
+        BIG,
+        T0,
+      ))!;
+      await registerEmsMedia(
+        db(),
+        { key: KEY, ownerId: BIG, kind: "photo", mime: "image/jpeg", size: 10 },
+        T0,
+      );
+      const { id, token } = await createEmsSubmission(
+        db(),
+        {
+          formId,
+          formVersion: 1,
+          authorId: BIG,
+          authorName: null,
+          staticId: null,
+          answers: { p: { files: [KEY], links: [] } },
+          mediaKeys: [KEY],
+          submitKey: "k3",
+          parentId: null,
+          channelId: settings.channelId,
+          embed: () => ({}),
+        },
+        T0,
+      );
+      await changeEmsSubmission(
+        db(),
+        {
+          id,
+          actorId: BIG,
+          action: "withdraw",
+          from: "pending",
+          to: "withdrawn",
+          notify: {
+            recipients: [BIG2],
+            category: "applications",
+            title: "Отозвано",
+            body: "",
+            link: `/r/${token}`,
+          },
+        },
+        T1,
+      );
+      await saveEmsFillDraft(db(), formId, BIG2, { a: "y" }, null, T1);
+      expect(await countEmsFormSubmissions(db(), formId)).toBe(1);
+      expect(await listNotifications(db(), BIG2)).toHaveLength(1);
+
+      expect(await deleteEmsForm(db(), formId, BIG, T1)).toEqual({ submissions: 1, mediaKeys: [KEY] });
+      expect(await getEmsForm(db(), formId)).toBeNull();
+      expect(await getEmsFormVersion(db(), formId, 1)).toBeNull();
+      expect(await getEmsSubmission(db(), id)).toBeNull();
+      expect(await listEmsSubmissionEvents(db(), id)).toEqual([]);
+      expect(await getEmsFillDraft(db(), formId, BIG2)).toBeNull();
+      expect(await listNotifications(db(), BIG2)).toEqual([]);
+      expect(await outboxStats(db())).toMatchObject({ pending: 0 });
+      expect(await getEmsForm(db(), keep)).not.toBeNull();
+      expect(await deleteEmsForm(db(), formId, BIG, T1)).toBeNull();
+    });
+
     it("каналы: сверка помечает удалённые", async () => {
       const ch = (channelId: string, name: string) => ({
         channelId,
@@ -937,6 +1060,118 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       await syncEmsChannels(db(), [ch("1", "заявки"), ch("2", "отчёты")], T0);
       await syncEmsChannels(db(), [ch("2", "отчёты-pm")], T1);
       expect((await listEmsChannels(db())).map((c) => c.name)).toEqual(["отчёты-pm"]);
+    });
+  });
+  describe("публичный EMS (этап 6)", () => {
+    const art = (number: string, body = "Текст") => ({ number, title: "", body });
+
+    it("устав: главы, статьи, номера уникальны, правка с прошлой редакцией и защитой от затирания", async () => {
+      const ch1 = (await createCharterChapter(db(), { number: 1, title: "Общее" }, BIG, T0))!;
+      expect(await createCharterChapter(db(), { number: 1, title: "Ещё" }, BIG, T0)).toBeNull();
+      const a = await createCharterArticle(db(), ch1, art("1.2"), BIG, T0);
+      const b = await createCharterArticle(db(), ch1, art("1.10"), BIG, T0);
+      await createCharterArticle(db(), ch1, art("1.1"), BIG, T0);
+      expect(await createCharterArticle(db(), ch1, art("1.2"), BIG, T0)).toEqual({
+        ok: false,
+        reason: "duplicate",
+      });
+      expect(a.ok && b.ok).toBe(true);
+      if (!a.ok) return;
+      expect((await listCharter(db())).articles.map((x) => x.number)).toEqual(["1.1", "1.2", "1.10"]);
+
+      expect(await updateCharterArticle(db(), a.id, art("1.2", "Новый"), 1, BIG2, T1)).toEqual({
+        ok: true,
+        id: a.id,
+        version: 2,
+      });
+      expect(await updateCharterArticle(db(), a.id, art("1.2", "Чужой"), 1, BIG, T1)).toEqual({
+        ok: false,
+        reason: "conflict",
+      });
+      expect(await updateCharterArticle(db(), a.id, art("1.1", "Новый"), 2, BIG, T1)).toEqual({
+        ok: false,
+        reason: "duplicate",
+      });
+      expect(await updateCharterArticle(db(), a.id, art("1.2", "Новый"), 2, BIG, T1)).toMatchObject({
+        version: 2,
+      });
+      expect((await getCharterArticleVersion(db(), a.id, 1))!.body).toBe("Текст");
+      expect((await getCharterArticleVersion(db(), a.id, 2))!.body).toBe("Новый");
+
+      expect(await deleteCharterArticle(db(), a.id, BIG, T1)).toBe(true);
+      expect((await listCharter(db())).articles.map((x) => x.number)).toEqual(["1.1", "1.10"]);
+      expect((await createCharterArticle(db(), ch1, art("1.2"), BIG, T1)).ok).toBe(true);
+      expect(await deleteCharterChapter(db(), ch1, BIG, T1)).toBe(true);
+      expect(await listCharter(db())).toEqual({ chapters: [], articles: [] });
+    });
+
+    it("устав: импорт только в пустой", async () => {
+      const parsed = {
+        chapters: [{ number: 1, title: "Общее", articles: [art("1.1"), art("1.2")] }],
+        skipped: [],
+      };
+      expect(await importCharter(db(), parsed, BIG, T0)).toBe(true);
+      expect(await importCharter(db(), parsed, BIG, T0)).toBe(false);
+      expect((await listCharter(db())).articles).toHaveLength(2);
+    });
+
+    it("шпаргалки: только свои, пометка изменённой статьи, заметки и порядок", async () => {
+      const ch = (await createCharterChapter(db(), { number: 2, title: "Права" }, BIG, T0))!;
+      const a1 = await createCharterArticle(db(), ch, art("2.1"), BIG, T0);
+      const a2 = await createCharterArticle(db(), ch, art("2.2"), BIG, T0);
+      if (!a1.ok || !a2.ok) throw new Error("статьи");
+      const sheet = (await createCheatsheet(db(), BIG, "Смена", T0))!;
+      expect(await addCheatsheetItem(db(), BIG2, sheet, a1.id, T0)).toBe("missing");
+      expect(await addCheatsheetItem(db(), BIG, sheet, a1.id, T0)).toBe("ok");
+      expect(await addCheatsheetItem(db(), BIG, sheet, a1.id, T0)).toBe("ok");
+      expect(await addCheatsheetItem(db(), BIG, sheet, a2.id, T0)).toBe("ok");
+      expect(await saveCheatsheetNote(db(), BIG2, sheet, a1.id, "чужая")).toBe(false);
+      expect(await saveCheatsheetNote(db(), BIG, sheet, a1.id, "важно")).toBe(true);
+      expect(await reorderCheatsheetItems(db(), BIG, sheet, [a2.id, a1.id])).toBe(true);
+
+      await updateCharterArticle(db(), a1.id, art("2.1", "Изменено"), 1, BIG, T1);
+      await deleteCharterArticle(db(), a2.id, BIG, T1);
+      let [s] = await listCheatsheets(db(), BIG);
+      expect(s!.items.map((i) => [i.number, i.note, i.seenVersion, i.version, i.deleted])).toEqual([
+        ["2.2", "", 1, 1, true],
+        ["2.1", "важно", 1, 2, false],
+      ]);
+      expect(await markCheatsheetItemSeen(db(), BIG, sheet, a1.id)).toBe(true);
+      [s] = await listCheatsheets(db(), BIG);
+      expect(s!.items[1]!.seenVersion).toBe(2);
+      expect(await listCheatsheets(db(), BIG2)).toEqual([]);
+      expect(await deleteCheatsheet(db(), BIG2, sheet)).toBe(false);
+      expect(await deleteCheatsheet(db(), BIG, sheet)).toBe(true);
+      expect(await listCheatsheets(db(), BIG)).toEqual([]);
+    });
+
+    it("прейскурант: не больше пяти главных цен, пустую категорию можно удалить", async () => {
+      const cat = await createPriceCategory(db(), "Лечение", BIG, T0);
+      const item = (n: number, featured = true) => ({
+        categoryId: cat,
+        title: `Услуга ${n}`,
+        description: "",
+        price: n * 100,
+        featured,
+        imageKey: n === 1 ? "site/0123456789abcdef01234567.png" : null,
+      });
+      const ids: number[] = [];
+      for (let n = 1; n <= 5; n++) {
+        const r = await savePrice(db(), null, item(n), BIG, T0);
+        if (r.ok) ids.push(r.id);
+      }
+      expect(await savePrice(db(), null, item(6), BIG, T0)).toEqual({ ok: false, reason: "featured-full" });
+      expect((await savePrice(db(), ids[0]!, { ...item(1), price: 150 }, BIG, T1)).ok).toBe(true);
+      expect((await savePrice(db(), null, item(6, false), BIG, T0)).ok).toBe(true);
+      expect((await listFeaturedPrices(db())).map((p) => p.price)).toEqual([150, 200, 300, 400, 500]);
+      expect(await deletePriceCategory(db(), cat, BIG, T1)).toBe("not-empty");
+      expect(await deletePrice(db(), ids[0]!, BIG, T1)).toEqual({
+        imageKey: "site/0123456789abcdef01234567.png",
+      });
+      expect(await savePrice(db(), null, { ...item(7), categoryId: 999 }, BIG, T1)).toEqual({
+        ok: false,
+        reason: "missing",
+      });
     });
   });
 });
