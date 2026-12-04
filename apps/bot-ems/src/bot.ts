@@ -1,7 +1,7 @@
 /**
- * Бот EMS: держит в базе кэш участников, ролей и текстовых каналов сервера EMS (ems_members, ems_member_roles,
- * ems_roles, ems_channels), доставляет очередь сообщений сайта (ems_outbox) и раз в 5 минут помечает
- * просроченную отработку взысканий.
+ * Бот EMS: держит в базе кэш участников, ролей, текстовых и голосовых каналов сервера EMS (ems_members,
+ * ems_member_roles, ems_roles, ems_channels), доставляет очередь сообщений сайта (ems_outbox), раз в 5 минут
+ * помечает просроченную отработку взысканий и запросы работы, раз в минуту напоминает об экзаменах.
  * Сайт по этому кэшу решает, кто сотрудник: снятие роли в Discord закрывает доступ на следующем запросе.
  *
  * Как не потерять изменения: события Discord пишем сразу; при старте и каждые SYNC_MINUTES минут — полная
@@ -14,6 +14,7 @@ import {
   createDatabase,
   flagOverduePunishments,
   flagOverdueWorkRequests,
+  remindEmsExams,
   type Database,
   LATEST_MIGRATION,
   markEmsChannelDeleted,
@@ -31,7 +32,7 @@ import {
 import { Client, Events, GatewayIntentBits, type Guild, type GuildMember, Partials } from "discord.js";
 import type { EmsBotConfig } from "./config";
 import { createOutboxWorker } from "./outbox";
-import { channelSnapshot, isEveryone, isFormChannel, memberSnapshot, roleSnapshot } from "./snapshot";
+import { channelSnapshot, isCachedChannel, isEveryone, memberSnapshot, roleSnapshot } from "./snapshot";
 
 export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
   const database: Database = createDatabase(config.databaseUrl);
@@ -43,6 +44,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
   });
   let timer: NodeJS.Timeout | null = null;
   let overdueTimer: NodeJS.Timeout | null = null;
+  let remindTimer: NodeJS.Timeout | null = null;
   const outbox = createOutboxWorker(
     client,
     db,
@@ -66,7 +68,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       const roles = await guild.roles.fetch();
       await syncEmsRoles(db, [...roles.values()].filter((r) => !isEveryone(r)).map(roleSnapshot));
       const channels = [...(await guild.channels.fetch()).values()].filter(
-        (c): c is NonNullable<typeof c> => !!c && isFormChannel(c),
+        (c): c is NonNullable<typeof c> => !!c && isCachedChannel(c),
       );
       await syncEmsChannels(db, channels.map(channelSnapshot));
       const members = await guild.members.fetch();
@@ -134,12 +136,12 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     }),
   );
 
-  // Текстовые каналы — для выбора канала формы на сайте (Ж3).
+  // Текстовые каналы — для выбора канала формы на сайте (Ж3), голосовые — для экзаменов.
   const writeChannel = async (
     c: { guildId?: string | null; id: string; type: number } & Parameters<typeof channelSnapshot>[0],
   ) => {
     if (c.guildId !== config.serverId) return;
-    if (isFormChannel(c)) await upsertEmsChannel(db, channelSnapshot(c));
+    if (isCachedChannel(c)) await upsertEmsChannel(db, channelSnapshot(c));
     else await markEmsChannelDeleted(db, c.id);
   };
   client.on(Events.ChannelCreate, guarded("Канал создан", writeChannel));
@@ -187,6 +189,13 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       });
       void overdue();
       overdueTimer = setInterval(overdue, 5 * 60_000);
+      // Экзамены и лекции: напоминание за 15 минут сотруднику и экзаменатору.
+      const remind = guarded("Напоминания об экзаменах", async () => {
+        const n = await remindEmsExams(db);
+        if (n) log.info(`Напоминаний об экзаменах: ${n}`);
+      });
+      void remind();
+      remindTimer = setInterval(remind, 60_000);
     }),
   );
 
@@ -207,6 +216,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     async stop() {
       if (timer) clearInterval(timer);
       if (overdueTimer) clearInterval(overdueTimer);
+      if (remindTimer) clearInterval(remindTimer);
       outbox.stop();
       await client.destroy();
       await database.close();

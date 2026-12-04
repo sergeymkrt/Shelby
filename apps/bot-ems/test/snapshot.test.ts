@@ -63,10 +63,23 @@ describe("loadConfig", () => {
 
 describe("каналы сервера EMS", () => {
   it("текстовые и объявлений — для форм, с категорией", async () => {
-    const { channelSnapshot, isFormChannel } = await import("../src/snapshot");
+    const { isFormChannel } = await import("../src/snapshot");
     expect(isFormChannel({ type: 0 })).toBe(true);
     expect(isFormChannel({ type: 5 })).toBe(true);
     expect(isFormChannel({ type: 2 })).toBe(false);
+  });
+
+  it("голосовые и трибуны — в кэше для экзаменов, остальное — нет", async () => {
+    const { isCachedChannel, isVoiceChannel } = await import("../src/snapshot");
+    expect(isVoiceChannel({ type: 2 })).toBe(true);
+    expect(isVoiceChannel({ type: 13 })).toBe(true);
+    expect(isVoiceChannel({ type: 0 })).toBe(false);
+    expect(isCachedChannel({ type: 2 })).toBe(true);
+    expect(isCachedChannel({ type: 4 })).toBe(false);
+  });
+
+  it("снимок канала", async () => {
+    const { channelSnapshot } = await import("../src/snapshot");
     expect(
       channelSnapshot({ id: "1", name: "отчёты-pm", type: 0, rawPosition: 4, parent: { name: "PM" } }),
     ).toEqual({ channelId: "1", name: "отчёты-pm", type: 0, position: 4, parentName: "PM" });

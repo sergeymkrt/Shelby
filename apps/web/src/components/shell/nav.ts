@@ -31,6 +31,7 @@ import {
   LifeBuoyIcon,
   type LucideIcon,
   MessagesSquareIcon,
+  NotebookPenIcon,
   PartyPopperIcon,
   ReceiptIcon,
   RulerIcon,
@@ -157,6 +158,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/ems/me/discipline", ScaleIcon],
             ["/ems/me/absences", CalendarOffIcon],
             ["/ems/me/work", ClipboardListIcon],
+            ["/ems/me/exams", NotebookPenIcon],
           ],
         },
         {

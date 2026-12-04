@@ -1701,3 +1701,46 @@ export const emsWorkReports = mysqlTable(
     index("ix_ems_work_reports_organizer").on(t.organizerId, t.status),
   ],
 );
+
+/**
+ * Экзамены и лекции (Г1–Г4, этап 10). Отдел — чей экзамен (PM, PSID, IN; IN ведёт DI); экзамен — ключ
+ * из настройки отдела и название на момент записи. Экзаменатор закрепляется, когда берёт в работу;
+ * назначение — время и голосовой канал; результат — сдан / не сдан (у лекции — был / не был).
+ * reminded_at — напоминание за 15 минут уже отправлено (его отправляет бот EMS).
+ */
+export const emsExams = mysqlTable(
+  "ems_exams",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    department: varchar("department", { length: 8 }).notNull(),
+    examKey: varchar("exam_key", { length: 16 }).notNull(),
+    examTitle: varchar("exam_title", { length: 100 }).notNull(),
+    subjectId: discordId("subject_id").notNull(),
+    subjectName: varchar("subject_name", { length: 100 }).notNull(),
+    staticId: varchar("static_id", { length: 16 }),
+    subjectDepartment: varchar("subject_department", { length: 8 }).notNull().default(""),
+    rank: int("rank"),
+    note: varchar("note", { length: 500 }).notNull().default(""),
+    status: varchar("status", { length: 16 }).notNull(),
+    examinerId: discordId("examiner_id"),
+    examinerName: varchar("examiner_name", { length: 100 }),
+    takenAt: utc("taken_at"),
+    scheduledAt: utc("scheduled_at"),
+    channelId: discordId("channel_id"),
+    channelName: varchar("channel_name", { length: 100 }),
+    remindedAt: utc("reminded_at"),
+    resultAt: utc("result_at"),
+    resultComment: varchar("result_comment", { length: 1000 }),
+    evidence: mediumtext("evidence"),
+    cancelledBy: discordId("cancelled_by"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    index("ix_ems_exams_status").on(t.department, t.status, t.createdAt),
+    index("ix_ems_exams_subject").on(t.subjectId, t.createdAt),
+    index("ix_ems_exams_examiner").on(t.examinerId, t.status),
+    index("ix_ems_exams_scheduled").on(t.status, t.scheduledAt),
+  ],
+);

@@ -6,7 +6,7 @@ const table = (name: string) => SNAPSHOT_TABLES.find((t) => t.name === name)!;
 describe("схема снимка бэкапа из schema.ts", () => {
   it("31 таблица бота семьи, настройки, права, журнал, формы, устав, цены, ранги, лицензии, документы и база знаний EMS, личные настройки, родители раньше дочерних", () => {
     const names = SNAPSHOT_TABLES.map((t) => t.name);
-    expect(names).toHaveLength(73);
+    expect(names).toHaveLength(74);
     for (const t of [
       "ems_settings",
       "ems_role_map",
@@ -28,6 +28,7 @@ describe("схема снимка бэкапа из schema.ts", () => {
       "ems_absence_events",
       "ems_work_requests",
       "ems_work_reports",
+      "ems_exams",
       "ems_media",
       "ems_charter_articles",
       "ems_cheatsheets",

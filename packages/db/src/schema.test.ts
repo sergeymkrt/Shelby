@@ -30,6 +30,7 @@ describe("schema", () => {
       "ems_cheatsheets",
       "ems_doc_versions",
       "ems_docs",
+      "ems_exams",
       "ems_form_drafts",
       "ems_form_versions",
       "ems_forms",

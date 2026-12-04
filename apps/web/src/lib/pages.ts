@@ -289,6 +289,34 @@ export const PAGES: SitePage[] = [
     section: "ems",
     stage: 9,
   },
+  {
+    path: "/ems/me/exams",
+    code: "Г2",
+    title: "Мои экзамены",
+    nav: "Экзамены",
+    lead: "Запись на экзамены PM, PSID, IN и лекции IN, назначенное время и результаты.",
+    audience: "ems",
+    section: "ems",
+    stage: 10,
+  },
+  {
+    path: "/ems/exams/[id]",
+    code: "Г3",
+    title: "Экзамен",
+    lead: "Карточка экзамена или лекции: время, канал, результат.",
+    audience: "ems",
+    section: "ems",
+    stage: 10,
+  },
+  {
+    path: "/ems/work/exams",
+    code: "Г3",
+    title: "Экзамены и лекции",
+    lead: "Сервис экзаменаторов: записи, назначение, результаты.",
+    audience: "ems",
+    section: "ems",
+    stage: 10,
+  },
 
   // Г. Отделы
   ...(

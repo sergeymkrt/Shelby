@@ -53,6 +53,12 @@ export interface ChannelLike {
 /** Каналы, в которые сайт может отправить копию формы: текстовые (0) и объявлений (5). */
 export const isFormChannel = (c: { type: number }) => c.type === 0 || c.type === 5;
 
+/** Голосовые (2) и трибуны (13): в них назначают экзамены и лекции. */
+export const isVoiceChannel = (c: { type: number }) => c.type === 2 || c.type === 13;
+
+/** Какие каналы бот держит в кэше (ems_channels): для форм и для экзаменов. */
+export const isCachedChannel = (c: { type: number }) => isFormChannel(c) || isVoiceChannel(c);
+
 export function channelSnapshot(c: ChannelLike): EmsChannelSnapshot {
   return {
     channelId: c.id,

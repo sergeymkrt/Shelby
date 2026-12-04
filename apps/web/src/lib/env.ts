@@ -50,3 +50,12 @@ export function parseAdminIds(value: string | undefined): ReadonlySet<string> {
       .filter((s) => /^\d{17,20}$/.test(s)),
   );
 }
+
+/**
+ * ID сервера EMS в Discord (необязательно): из него сайт строит ссылку на голосовой канал экзамена.
+ * Без него показывается только название канала.
+ */
+export function emsServerId(): string | null {
+  const v = process.env.EMS_SERVER_ID?.trim() ?? "";
+  return /^\d{17,20}$/.test(v) ? v : null;
+}

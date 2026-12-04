@@ -111,12 +111,15 @@ export async function syncEmsChannels(
   });
 }
 
-/** Каналы сервера, кроме удалённых: по категории, потом по порядку в Discord. */
-export async function listEmsChannels(db: Db) {
+/** Текстовые (0) и объявлений (5) — для копии формы; голосовые (2) и трибуны (13) — для экзаменов. */
+const CHANNEL_TYPES = { text: [0, 5], voice: [2, 13] } as const;
+
+/** Каналы сервера, кроме удалённых: по категории, потом по порядку в Discord. По умолчанию — текстовые. */
+export async function listEmsChannels(db: Db, kind: keyof typeof CHANNEL_TYPES = "text") {
   return db
     .select()
     .from(emsChannels)
-    .where(isNull(emsChannels.deletedAt))
+    .where(and(isNull(emsChannels.deletedAt), inArray(emsChannels.type, [...CHANNEL_TYPES[kind]])))
     .orderBy(sql`coalesce(${emsChannels.parentName}, '')`, emsChannels.position);
 }
 

@@ -1,0 +1,160 @@
+import { EXAM_DEPARTMENTS, type ExamDepartment, isExamDepartment } from "@shelby/core/site";
+import { examDashboard, listEmsExams } from "@shelby/db/site";
+import { cn } from "@shelby/ui/utils";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Denied } from "@/components/denied";
+import { ExamList } from "@/components/exams/exam-status";
+import { PageHead } from "@/components/shell/page-head";
+import { getDb } from "@/lib/db";
+import { examRights } from "@/lib/exams";
+import { pageByPath } from "@/lib/pages";
+import { getViewer } from "@/lib/viewer";
+
+export const metadata: Metadata = { title: "Экзамены и лекции" };
+
+type Search = { dept?: string; tab?: string; q?: string };
+
+const TABS = {
+  free: "Ожидают",
+  mine: "Мои в работе",
+  taken: "Взяты",
+  scheduled: "Назначенные",
+  done: "Сданные / не сданные",
+  cancelled: "Отменённые",
+} as const;
+type Tab = keyof typeof TABS;
+
+const field =
+  "h-9 rounded-md border border-input bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground";
+
+function Counter({ label, value, href }: { label: string; value: number; href: string }) {
+  return (
+    <Link
+      href={href}
+      className="grid gap-1 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
+    >
+      <span className="overline text-[11px] text-muted-foreground">{label}</span>
+      <span className="font-display text-2xl font-semibold">{value}</span>
+    </Link>
+  );
+}
+
+/**
+ * Сервис экзаменов (Г1, Г3, Г4): записи отдела по вкладкам — ждут экзаменатора, мои в работе, взяты,
+ * назначенные, сданные / не сданные, отменённые. Экзамены и лекции IN ведёт DI. Открыт тем, кто
+ * принимает экзамены хотя бы одного отдела.
+ */
+export default async function ExamsServicePage({ searchParams }: { searchParams: Promise<Search> }) {
+  const viewer = await getViewer();
+  const page = pageByPath("/ems/work/exams");
+  const me = viewer.discordId;
+  const rights = await examRights(viewer);
+  if (!me || !rights.conduct.length)
+    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+  const sp = await searchParams;
+  const dept: ExamDepartment =
+    isExamDepartment(sp.dept) && rights.conduct.includes(sp.dept) ? sp.dept : rights.conduct[0]!;
+  const tab: Tab = sp.tab && sp.tab in TABS ? (sp.tab as Tab) : "free";
+  const db = getDb();
+  const filters = {
+    departments: [dept],
+    q: sp.q,
+    limit: 200,
+    ...(tab === "mine" ? { tab: "open", examinerId: me } : { tab }),
+  };
+  const [rows, dash] = await Promise.all([listEmsExams(db, filters), examDashboard(db, [dept], me)]);
+  const href = (patch: Partial<Search>) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ dept, tab, q: sp.q, ...patch })) if (v) q.set(k, v);
+    return `?${q.toString()}`;
+  };
+
+  return (
+    <>
+      <PageHead
+        overline={page.code}
+        title={page.title}
+        lead="Запись → экзаменатор берёт в работу → назначает время и голосовой канал → «Сдан» или «Не сдан». Экзамены и лекции IN ведёт DI."
+        actions={
+          rights.configure.length ? (
+            <Link
+              href={`/admin/norms?scope=exam-${rights.configure[0]}`}
+              className="text-sm text-amber-300 no-underline hover:underline"
+            >
+              Список экзаменов
+            </Link>
+          ) : null
+        }
+      />
+      {rights.conduct.length > 1 ? (
+        <div role="tablist" aria-label="Отдел" className="flex flex-wrap gap-1">
+          {EXAM_DEPARTMENTS.filter((d) => rights.conduct.includes(d)).map((d) => (
+            <Link
+              key={d}
+              role="tab"
+              aria-selected={d === dept}
+              href={`?dept=${d}`}
+              className={cn(
+                "inline-flex h-8 items-center rounded-full px-3 text-sm no-underline",
+                d === dept
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-secondary-foreground hover:bg-ink-700",
+              )}
+            >
+              {d === "IN" ? "IN (ведёт DI)" : d}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Counter label="Ждут экзаменатора" value={dash.free} href={href({ tab: "free" })} />
+        <Counter label="Мои без времени" value={dash.mine} href={href({ tab: "mine" })} />
+        <Counter label="Мои назначенные" value={dash.mineScheduled} href={href({ tab: "mine" })} />
+        <Counter label="Назначено всего" value={dash.scheduled} href={href({ tab: "scheduled" })} />
+      </div>
+      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+        {(Object.keys(TABS) as Tab[]).map((t) => (
+          <Link
+            key={t}
+            href={href({ tab: t, q: undefined })}
+            aria-current={t === tab ? "page" : undefined}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2 text-sm no-underline",
+              t === tab
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {TABS[t]}
+          </Link>
+        ))}
+      </nav>
+      <form method="get" className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="dept" value={dept} />
+        <input type="hidden" name="tab" value={tab} />
+        <label className="grid gap-1 text-xs text-muted-foreground">
+          Поиск
+          <input
+            name="q"
+            defaultValue={sp.q ?? ""}
+            placeholder="Имя, Static, экзамен, экзаменатор"
+            className={cn(field, "w-64")}
+          />
+        </label>
+        <button
+          type="submit"
+          className="h-9 rounded-md bg-secondary px-4 text-sm text-secondary-foreground hover:bg-ink-700"
+        >
+          Найти
+        </button>
+        {sp.q ? (
+          <Link href={href({ q: undefined })} className="h-9 px-2 text-sm leading-9 text-muted-foreground">
+            Сбросить
+          </Link>
+        ) : null}
+      </form>
+      <ExamList rows={rows} empty="Записей нет." />
+    </>
+  );
+}

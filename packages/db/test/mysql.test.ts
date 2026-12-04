@@ -55,6 +55,14 @@ import {
   flagOverdueWorkRequests,
   listEmsWorkReports,
   listEmsWorkRequests,
+  cancelEmsExam,
+  createEmsExam,
+  examDashboard,
+  listEmsExams,
+  remindEmsExams,
+  resultEmsExam,
+  scheduleEmsExam,
+  takeEmsExam,
   takeEmsWorkReport,
   workDashboard,
   absenceDashboard,
@@ -621,6 +629,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_absence_events",
       "ems_work_requests",
       "ems_work_reports",
+      "ems_exams",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1810,6 +1819,123 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         ["work_request", "requested", 3],
         ["work_review", "approved", 1],
         ["work_review", "rejected", 1],
+      ]);
+    });
+
+    it("экзамены (этап 10): запись, повтор, взять, назначить, напоминание, результат, предел попыток", async () => {
+      const M = 60_000;
+      const rules = { exams: [{ id: "pmp", title: "ПМП" }], attempts: 1, note: "" };
+      const who = { subjectName: "Иван", staticId: "123", subjectDepartment: "PM", rank: 3 };
+      const signup = (subjectId: string, at = T0) =>
+        createEmsExam(
+          db(),
+          {
+            ...who,
+            subjectId,
+            kind: "exam",
+            department: "PM",
+            examKey: "pmp",
+            examTitle: "ПМП",
+            note: "",
+            rules,
+          },
+          at,
+        );
+      const e1 = await signup(BIG);
+      if (typeof e1 === "string") throw new Error(e1);
+      expect(e1.status).toBe("pending");
+      // Вторая запись на тот же открытый экзамен — нельзя.
+      expect(await signup(BIG)).toMatch(/уже записаны/);
+      const examiner = "333333333333333333";
+      const other = "444444444444444444";
+      expect(
+        await takeEmsExam(db(), { id: e1.id, actorId: examiner, actorName: "Экз", release: false }, T0),
+      ).toMatchObject({
+        examinerId: examiner,
+        status: "pending",
+      });
+      expect(
+        await takeEmsExam(db(), { id: e1.id, actorId: other, actorName: "Др", release: false }, T0),
+      ).toBe("taken");
+      const at = new Date(T0.getTime() + 60 * M);
+      const sched = (actorId: string) =>
+        scheduleEmsExam(
+          db(),
+          {
+            id: e1.id,
+            actorId,
+            actorName: "Экз",
+            scheduledAt: at,
+            channelId: "555555555555555555",
+            channelName: "Экзамены",
+            whenText: "x",
+            whereText: "y",
+          },
+          T0,
+        );
+      expect(await sched(other)).toBe("taken");
+      expect(await sched(examiner)).toMatchObject({ status: "scheduled", channelName: "Экзамены" });
+      expect(await examDashboard(db(), ["PM"], examiner)).toEqual({
+        free: 0,
+        mine: 0,
+        mineScheduled: 1,
+        scheduled: 1,
+      });
+      // Напоминание — за 15 минут и один раз.
+      expect(await remindEmsExams(db(), new Date(at.getTime() - 20 * M))).toBe(0);
+      expect(await remindEmsExams(db(), new Date(at.getTime() - 10 * M))).toBe(1);
+      expect(await remindEmsExams(db(), new Date(at.getTime() - 5 * M))).toBe(0);
+      // Старший снимает экзаменатора: назначение сбрасывается.
+      expect(
+        await takeEmsExam(
+          db(),
+          { id: e1.id, actorId: other, actorName: "Др", release: true, force: true },
+          T0,
+        ),
+      ).toMatchObject({ status: "pending", examinerId: null, scheduledAt: null });
+      // Результат без «взять» — экзаменатор закрепляется сам; повторно — нельзя.
+      const failed = await resultEmsExam(
+        db(),
+        { id: e1.id, actorId: examiner, actorName: "Экз", passed: false, comment: "Не знал", evidence: "{}" },
+        T1,
+      );
+      expect(failed).toMatchObject({ status: "failed", examinerId: examiner, resultComment: "Не знал" });
+      expect(
+        await resultEmsExam(
+          db(),
+          { id: e1.id, actorId: examiner, actorName: "Экз", passed: true, comment: "", evidence: "{}" },
+          T1,
+        ),
+      ).toBe("status");
+      // Предел попыток (1): снова записаться нельзя. Отменённая запись попыткой не считается.
+      expect(await signup(BIG, T1)).toMatch(/Попытки закончились/);
+      const e2 = await signup(BIG2, T1);
+      if (typeof e2 === "string") throw new Error(e2);
+      expect(await cancelEmsExam(db(), { id: e2.id, actorId: BIG2, comment: null }, T1)).toMatchObject({
+        status: "cancelled",
+      });
+      expect(await cancelEmsExam(db(), { id: e2.id, actorId: BIG2, comment: null }, T1)).toBe("status");
+      expect(typeof (await signup(BIG2, T1))).not.toBe("string");
+      // Вкладки и журнал: результат — действие экзаменатора.
+      expect((await listEmsExams(db(), { departments: ["PM"], tab: "done" })).map((e) => e.id)).toEqual([
+        e1.id,
+      ]);
+      expect(await listEmsExams(db(), { departments: ["PSID"], tab: "done" })).toHaveLength(0);
+      expect(
+        (await listEmsActions(db(), examiner, { from: T0, to: new Date(T1.getTime() + 1) })).map((a) => [
+          a.kind,
+          a.result,
+        ]),
+      ).toEqual([["exam_result", "failed"]]);
+      const notes = await database.pool.query<RowDataPacket[]>(
+        "SELECT recipient_id, reminder FROM site_notifications WHERE title LIKE 'Экзамен «ПМП»%' ORDER BY id",
+      );
+      expect(notes[0].map((r) => [String(r.recipient_id), r.reminder])).toEqual([
+        [BIG, null], // назначено время
+        [BIG, "calendar"], // напоминание
+        [examiner, "calendar"],
+        [BIG, null], // время отменено
+        [BIG, null], // не сдан
       ]);
     });
 

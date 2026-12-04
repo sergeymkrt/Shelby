@@ -258,17 +258,17 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     source: "§7.2, §7.4",
     text: "Своё: смотреть свои отчёты, взыскания, отпуска и заявления; править то, что подал сам.",
     allows: (a, r) =>
-      ["reports", "punishments", "absences", "forms", "work"].includes(r.object) &&
+      ["reports", "punishments", "absences", "forms", "work", "exams"].includes(r.object) &&
       ((r.permission === "view" && isOwn(a, r)) ||
         (r.permission === "modify_own" && r.authorId === a.discordId)),
   },
   {
     id: "create-own",
     source: "§7.2, §7.4",
-    text: "Любой сотрудник подаёт свои отчёты, заявления и заявки на отпуск или перерыв.",
+    text: "Любой сотрудник подаёт свои отчёты, заявления, заявки на отпуск или перерыв и записывается на экзамен.",
     allows: (a, r) =>
       r.permission === "create" &&
-      (r.object === "reports" || r.object === "absences" || r.object === "forms" || r.object === "work") &&
+      ["reports", "absences", "forms", "work", "exams"].includes(r.object) &&
       (r.subjectId == null || r.subjectId === a.discordId),
   },
   {
@@ -367,6 +367,42 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       if (!r.author.highStaff) return inHad(a);
       const d = dept(r);
       return isHighStaffOf(a, "HAD") || (!!d && holds(a, "curator", d));
+    },
+  },
+  {
+    id: "exams-view",
+    source: "Г3",
+    text: "Карточку экзамена или лекции (результат по постоянной ссылке) открывает любой сотрудник EMS.",
+    allows: (a, r) => r.object === "exams" && r.permission === "view" && a.employee,
+  },
+  {
+    id: "exams-conduct",
+    source: "Г1, Г3, Г4",
+    text: "Экзамены отдела принимают инструкторы и HighStaff отдела и ACD; экзамены и лекции IN — DI, инструкторы и HighStaff DI и ACD. Своё — нельзя. Снять экзамен с другого экзаменатора — HighStaff отдела-владельца и ACD.",
+    allows: (a, r) => {
+      if (r.object !== "exams" || !["view_all", "review", "assign", "revoke"].includes(r.permission))
+        return false;
+      const d = dept(r);
+      if (!d) return a.acd;
+      const owner: EmsDepartment = d === "IN" ? "DI" : d;
+      // Снять экзамен с другого экзаменатора — старший: HighStaff отдела-владельца и ACD.
+      if (r.permission === "revoke") return a.acd || isHighStaffOf(a, owner);
+      return (
+        a.acd ||
+        isInstructorOf(a, owner) ||
+        isHighStaffOf(a, owner) ||
+        (d === "IN" && a.departments.has("DI"))
+      );
+    },
+  },
+  {
+    id: "exams-configure",
+    source: "Г3",
+    text: "Список экзаменов и предел попыток правит куратор отдела; экзамены IN — куратор DI.",
+    allows: (a, r) => {
+      const d = dept(r);
+      if (r.object !== "exams" || r.permission !== "configure" || !d) return false;
+      return holds(a, "curator", d === "IN" ? "DI" : d);
     },
   },
   {

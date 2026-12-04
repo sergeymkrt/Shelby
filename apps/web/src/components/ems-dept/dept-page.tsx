@@ -12,6 +12,7 @@ import { EMS_DEPT_PAGES } from "@/content/pages";
 import { loadPageContent } from "@/lib/content";
 import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
+import { examRights } from "@/lib/exams";
 import { canReadKb } from "@/lib/kb";
 import { pageByPath } from "@/lib/pages";
 import { myPromotion } from "@/lib/ranks";
@@ -22,12 +23,9 @@ const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
 /** Сервисы отделов из ТЗ, которые появятся на следующих этапах. */
 const SERVICES: Record<EmsDepartment, { title: string; stage: number }[]> = {
-  PM: [{ title: "Экзамены PM: запись, назначение, результаты", stage: 10 }],
-  IN: [{ title: "Мои экзамены IN", stage: 10 }],
-  DI: [
-    { title: "Экзамены IN: запись, назначение, результат", stage: 10 },
-    { title: "Отчёты IN и DI по разрешениям", stage: 8 },
-  ],
+  PM: [],
+  IN: [],
+  DI: [{ title: "Отчёты IN и DI по разрешениям", stage: 8 }],
   PSID: [{ title: "Недельный график проверок", stage: 10 }],
   HAD: [
     { title: "Дисциплина: взыскания, отработка, обжалование", stage: 9 },
@@ -35,6 +33,36 @@ const SERVICES: Record<EmsDepartment, { title: string; stage: number }[]> = {
     { title: "Контроль работы", stage: 9 },
   ],
 };
+
+/** Экзамены отдела: запись — сотруднику, сервис — тем, кто принимает (экзамены IN ведёт DI). */
+function examLinks(
+  dept: EmsDepartment,
+  conduct: readonly string[],
+): { href: string; label: string; hint?: string }[] {
+  const out: { href: string; label: string; hint?: string }[] = [];
+  if (dept === "PM" || dept === "PSID")
+    out.push({
+      href: `/ems/me/exams?dept=${dept}`,
+      label: `Запись на экзамен ${dept}`,
+      hint: "Мои экзамены",
+    });
+  if (dept === "IN") {
+    out.push({ href: "/ems/me/exams?dept=IN&kind=lecture", label: "Запись на лекцию IN" });
+    out.push({
+      href: "/ems/me/exams?dept=IN",
+      label: "Мои экзамены",
+      hint: "Запись на экзамен IN и результаты",
+    });
+  }
+  const served = dept === "DI" ? "IN" : dept;
+  if (conduct.includes(served))
+    out.push({
+      href: `/ems/work/exams?dept=${served}`,
+      label: dept === "DI" ? "Экзамены IN" : `Экзамены ${dept}`,
+      hint: "Записи, назначение, результаты",
+    });
+  return out;
+}
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -64,13 +92,15 @@ export async function DeptPage({ dept, code, name }: { dept: EmsDepartment; code
     isLeadership(a) ||
     a.admin;
   const db = getDb();
-  const [content, promotion, promoForm, forms, articles] = await Promise.all([
+  const [content, promotion, promoForm, forms, articles, exams] = await Promise.all([
     loadPageContent(EMS_DEPT_PAGES[dept]!),
     member ? myPromotion(viewer) : null,
     findPromotionForm(db, dept),
     own ? listPublishedEmsForms(db) : [],
     listEmsKbArticles(db, dept),
+    examRights(viewer),
   ]);
+  const examTools = examLinks(dept, exams.conduct);
   const choice = promotion?.choices.find((c) => c.track.kind === "department" && c.track.department === dept);
   const deptForms = forms.filter(
     (f) => f.form.department === dept && f.form.id !== promoForm?.id && f.form.reportKind !== "promotion",
@@ -157,6 +187,13 @@ export async function DeptPage({ dept, code, name }: { dept: EmsDepartment; code
         </Card>
 
         <Card title="Сервисы отдела">
+          {examTools.length ? (
+            <div className="grid gap-2">
+              {examTools.map((t) => (
+                <ToolPage key={t.href} href={t.href} label={t.label} hint={t.hint} />
+              ))}
+            </div>
+          ) : null}
           <ul className="m-0 grid list-none gap-2 p-0">
             {SERVICES[dept].map((s) => (
               <li
