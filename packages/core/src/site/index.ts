@@ -10,3 +10,5 @@ export * from "./public-ems";
 export * from "./ranks";
 export * from "./licenses";
 export * from "./docs";
+export * from "./kb";
+export * from "./home";

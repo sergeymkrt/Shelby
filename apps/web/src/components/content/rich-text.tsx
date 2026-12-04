@@ -15,7 +15,7 @@ export function RichText({ text, className }: { text: string; className?: string
             <Inline nodes={n.children} />
           </p>
         ) : (
-          <ul key={i} className="m-0 grid gap-1.5 pl-5">
+          <ul key={i} className="m-0 grid list-disc gap-1.5 pl-5 marker:text-primary">
             {n.items.map((item, j) => (
               <li key={j}>
                 <Inline nodes={item} />

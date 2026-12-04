@@ -30,6 +30,9 @@ describe("schema", () => {
       "ems_form_versions",
       "ems_forms",
       "ems_grants",
+      "ems_kb_articles",
+      "ems_kb_related",
+      "ems_kb_sections",
       "ems_license_events",
       "ems_licenses",
       "ems_media",
@@ -48,6 +51,7 @@ describe("schema", () => {
       "site_content",
       "site_notification_prefs",
       "site_notifications",
+      "site_user_prefs",
     ]);
   });
 

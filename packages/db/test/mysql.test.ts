@@ -39,6 +39,15 @@ import {
   createPublishedEmsForm,
   findPromotionForm,
   getEmsRank,
+  createEmsKbArticle,
+  updateEmsKbArticle,
+  deleteEmsKbArticle,
+  getEmsKbArticle,
+  listEmsKbArticles,
+  listEmsKbTitles,
+  getUserPref,
+  setUserPref,
+  countMyEmsSubmissions,
   issueEmsLicense,
   renewEmsLicense,
   revokeEmsLicense,
@@ -574,6 +583,10 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_license_events",
       "ems_docs",
       "ems_doc_versions",
+      "ems_kb_articles",
+      "ems_kb_sections",
+      "ems_kb_related",
+      "site_user_prefs",
     ]) {
       await database.pool.query(`TRUNCATE TABLE \`${t}\``);
     }
@@ -1351,6 +1364,69 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect((await getEmsDoc(db(), pub))!.deletedAt).toEqual(T1);
       expect(await deleteEmsDoc(db(), pub, BIG, T1)).toBeNull();
       expect(await listPublishedEmsDocs(db())).toEqual([]);
+    });
+  });
+
+  describe("база знаний", () => {
+    const input = (title: string, sections: ("ems" | "PM" | "IN")[], related: number[] = []) => ({
+      title,
+      summary: "",
+      category: "Отделы",
+      body: "## Шаг\nТекст",
+      coverKey: null,
+      sections,
+      related,
+    });
+
+    it("статья в нескольких разделах, связанные, правка с конфликтом версии, удаление", async () => {
+      const a = await createEmsKbArticle(db(), input("Общая и PM", ["ems", "PM"]), BIG, T0);
+      const b = await createEmsKbArticle(db(), input("Только IN", ["IN"], [a, 999]), BIG, T1);
+      expect((await listEmsKbArticles(db(), "PM")).map((x) => x.id)).toEqual([a]);
+      expect((await listEmsKbArticles(db(), "ems")).map((x) => x.sections)).toEqual([["ems", "PM"]]);
+      expect((await listEmsKbArticles(db())).map((x) => x.id)).toEqual([b, a]);
+      expect((await getEmsKbArticle(db(), b))!.related).toEqual([{ id: a, title: "Общая и PM" }]);
+
+      expect(await updateEmsKbArticle(db(), a, input("Правка", ["PM"], [b, a]), 1, BIG2, T1)).toEqual({
+        ok: true,
+        version: 2,
+      });
+      expect(await updateEmsKbArticle(db(), a, input("Старая", ["PM"]), 1, BIG2, T1)).toEqual({
+        ok: false,
+        reason: "conflict",
+      });
+      const edited = (await getEmsKbArticle(db(), a))!;
+      expect(edited).toMatchObject({
+        title: "Правка",
+        version: 2,
+        updatedBy: BIG2,
+        authorId: BIG,
+        sections: ["PM"],
+      });
+      expect(edited.related).toEqual([{ id: b, title: "Только IN" }]);
+      expect(await listEmsKbArticles(db(), "ems")).toEqual([]);
+
+      expect(await deleteEmsKbArticle(db(), a, BIG, T1)).toBe(true);
+      expect(await deleteEmsKbArticle(db(), a, BIG, T1)).toBe(false);
+      expect(await getEmsKbArticle(db(), a)).toBeNull();
+      expect((await getEmsKbArticle(db(), b))!.related).toEqual([]);
+      expect(await listEmsKbTitles(db())).toEqual([{ id: b, title: "Только IN" }]);
+      expect(await updateEmsKbArticle(db(), a, input("x", ["PM"]), 2, BIG, T1)).toEqual({
+        ok: false,
+        reason: "missing",
+      });
+      const audit = await listEmsAudit(db(), { objectTypes: ["kb"] });
+      expect(audit.map((r) => r.action).sort()).toEqual(["kb.create", "kb.create", "kb.delete", "kb.update"]);
+    });
+  });
+
+  describe("личные настройки", () => {
+    it("пусто — null, запись и перезапись", async () => {
+      expect(await getUserPref(db(), BIG, "ems.home.layout")).toBeNull();
+      await setUserPref(db(), BIG, "ems.home.layout", { order: ["ems"] }, T0);
+      await setUserPref(db(), BIG, "ems.home.layout", { order: ["widgets"] }, T1);
+      expect(await getUserPref(db(), BIG, "ems.home.layout")).toEqual({ order: ["widgets"] });
+      expect(await getUserPref(db(), BIG2, "ems.home.layout")).toBeNull();
+      expect(await countMyEmsSubmissions(db(), BIG2)).toEqual(new Map());
     });
   });
 });

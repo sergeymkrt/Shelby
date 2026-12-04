@@ -9,3 +9,13 @@ const msk = new Intl.DateTimeFormat("ru-RU", {
 });
 
 export const formatMsk = (date: Date): string => msk.format(date).replace(",", "");
+
+const mskDay = new Intl.DateTimeFormat("ru-RU", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "Europe/Moscow",
+});
+
+/** Только дата по Москве. */
+export const formatMskDay = (date: Date): string => mskDay.format(date);

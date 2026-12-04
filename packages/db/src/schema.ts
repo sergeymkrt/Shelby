@@ -1329,3 +1329,62 @@ export const emsDocVersions = mysqlTable(
   },
   (t) => [primaryKey({ name: "ems_doc_versions_pk", columns: [t.docId, t.version] })],
 );
+
+/**
+ * Статья базы знаний (В5, Г6). Текст — разметка `parseKbBody` (@shelby/core/site). version растёт с каждой
+ * правкой: сохранение с устаревшей версией — конфликт. deleted_at — удалена.
+ */
+export const emsKbArticles = mysqlTable(
+  "ems_kb_articles",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    title: varchar("title", { length: 200 }).notNull(),
+    summary: varchar("summary", { length: 500 }).notNull().default(""),
+    category: varchar("category", { length: 64 }).notNull().default(""),
+    body: mediumtext("body").notNull(),
+    coverKey: varchar("cover_key", { length: 128 }),
+    version: int("version").notNull().default(1),
+    authorId: discordId("author_id").notNull(),
+    updatedBy: discordId("updated_by").notNull(),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+    deletedAt: utc("deleted_at"),
+  },
+  (t) => [index("ix_ems_kb_articles_updated").on(t.deletedAt, t.updatedAt)],
+);
+
+/** Разделы статьи: `ems` — общая база, PM/IN/DI/PSID/HAD — базы отделов. Одна статья — несколько разделов. */
+export const emsKbSections = mysqlTable(
+  "ems_kb_sections",
+  {
+    articleId: int("article_id").notNull(),
+    section: varchar("section", { length: 8 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "ems_kb_sections_pk", columns: [t.articleId, t.section] }),
+    index("ix_ems_kb_sections_section").on(t.section),
+  ],
+);
+
+/** Связанные статьи: в порядке, который выбрал автор. */
+export const emsKbRelated = mysqlTable(
+  "ems_kb_related",
+  {
+    articleId: int("article_id").notNull(),
+    relatedId: int("related_id").notNull(),
+    position: int("position").notNull(),
+  },
+  (t) => [primaryKey({ name: "ems_kb_related_pk", columns: [t.articleId, t.relatedId] })],
+);
+
+/** Личные настройки интерфейса сайта: значение — JSON (без Discord ID внутри). */
+export const siteUserPrefs = mysqlTable(
+  "site_user_prefs",
+  {
+    discordId: discordId("discord_id").notNull(),
+    key: varchar("key", { length: 64 }).notNull(),
+    value: text("value").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ name: "site_user_prefs_pk", columns: [t.discordId, t.key] })],
+);

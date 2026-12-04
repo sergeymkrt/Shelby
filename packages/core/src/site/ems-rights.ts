@@ -56,6 +56,7 @@ export const EMS_OBJECTS = [
   "charter",
   "prices",
   "ranks",
+  "kb",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -97,6 +98,7 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   charter: "устав",
   prices: "прейскурант",
   ranks: "ранги",
+  kb: "база знаний",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -415,6 +417,16 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       if (r.permission === "revoke") return isLeadership(a);
       if (r.permission === "assign") return a.highStaff || a.positions.size > 0 || isLeadership(a);
       return false;
+    },
+  },
+  {
+    id: "kb",
+    source: "В5, Г6",
+    text: "Статьи общей базы знаний пишут и правят руководство (CD/DCD/ACD); базы отдела — куратор этого отдела.",
+    allows: (a, r) => {
+      if (r.object !== "kb" || r.permission !== "publish") return false;
+      const d = dept(r);
+      return d ? holds(a, "curator", d) : isLeadership(a);
     },
   },
   {

@@ -94,7 +94,57 @@ export const EMS_INFO: PageContentDef = {
   },
 };
 
-/** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
+/**
+ * В2 «Инструменты EMS»: группы из ТЗ. Формы — ссылки ✎: адрес вписывает техадминистратор, когда форма
+ * готова (как на Б1); пока адреса нет — «Форма появится позже». Страницы сайта — постоянные ссылки в коде.
+ */
+export const EMS_TOOLS: PageContentDef = {
+  page: "/ems/tools",
+  blocks: {
+    "info.ideas": link("Идеи и предложения", ""),
+    "hr.position": link("Заявление на должность", ""),
+    "hr.transfer": link("Перевод в другой отдел", ""),
+    "hr.leave": link("Одобрение перевода из EMS", ""),
+    "hr.qualification": link("Квалификация «Терапевт»", ""),
+    "hr.reattestation": link("Запись на переаттестацию", ""),
+    "hr.blat": link("Запрос на блат", ""),
+    "time.break": link("Перерыв / обед", ""),
+    "time.ic": link("IC-отпуск", ""),
+    "time.ooc": link("OOC-отпуск", ""),
+    "reports.help": link("Отчёт о помощи старшего состава", ""),
+    "reports.briefing": link("Отчёт после брифинга", ""),
+    "reports.work": link("Отчёт о проделанной работе", ""),
+    "discipline.workoff": link("Отработка", ""),
+    "discipline.appeal": link("Обжалование", ""),
+  },
+};
+
+/** Ссылки на формы отдела с главной отдела (Г1–Г5), кроме отчёта на повышение — он из конструктора. */
+const DEPT_FORMS: Record<string, Record<string, string>> = {
+  PM: { weekly: "Еженедельный отчёт PM", exam: "Запись на экзамен PM" },
+  IN: { lecture: "Запись на лекцию IN" },
+  DI: { weekly: "Недельный отчёт DI" },
+  PSID: { weekly: "Недельник PSID", exam: "Запись на экзамен PSID" },
+  HAD: {},
+};
+
+/** Г1–Г5: об отделе (✎) и ссылки на его формы. */
+export const EMS_DEPT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
+  Object.entries(DEPT_FORMS).map(([dept, forms]) => [
+    dept,
+    {
+      page: `/ems/${dept.toLowerCase()}`,
+      blocks: {
+        "about.title": text(`Об отделе ${dept}`),
+        "about.body": rich(
+          `Чем занимается отдел ${dept}, кого принимают и к кому обращаться. Текст добавит редактор.`,
+        ),
+        ...Object.fromEntries(Object.entries(forms).map(([k, label]) => [`form.${k}`, link(label, "")])),
+      },
+    } satisfies PageContentDef,
+  ]),
+);
+
 /** Б5 «Лицензии парамедика»: о лицензии и ссылка на заявление; реестр — живые данные. */
 export const EMS_LICENSES: PageContentDef = {
   page: "/ems/licenses",
@@ -108,6 +158,7 @@ export const EMS_LICENSES: PageContentDef = {
   },
 };
 
+/** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
 export const CONTENT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  [HOME, HELP, EMS_INFO, EMS_LICENSES].map((p) => [p.page, p]),
+  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_TOOLS, ...Object.values(EMS_DEPT_PAGES)].map((p) => [p.page, p]),
 );

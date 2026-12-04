@@ -8,7 +8,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { FormAnswers, OutboxMessage, SubmissionAction, SubmissionStatus } from "@shelby/core/site";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   emsChannels,
@@ -797,4 +797,14 @@ export async function changeEmsSubmission(
     if (change.notify) await notify(tx, change.notify, now);
     return true;
   });
+}
+
+/** Мои заявления по статусам: для виджета на главной EMS. */
+export async function countMyEmsSubmissions(db: Db, authorId: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ status: emsSubmissions.status, n: count() })
+    .from(emsSubmissions)
+    .where(eq(emsSubmissions.authorId, authorId))
+    .groupBy(emsSubmissions.status);
+  return new Map(rows.map((r) => [r.status, Number(r.n)]));
 }

@@ -1,0 +1,141 @@
+import { canOpen, EMS_DEPARTMENTS } from "@shelby/core/site";
+import { countMyEmsSubmissions, listEmsRankHistory } from "@shelby/db/site";
+import { ArrowRightIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import type * as React from "react";
+import { Denied } from "@/components/denied";
+import { HomeBoard, type HomeBoardBlock } from "@/components/ems-home/home-board";
+import { HomeLinks } from "@/components/ems-home/home-links";
+import { PageHead } from "@/components/shell/page-head";
+import { getDb } from "@/lib/db";
+import { formatMskDay } from "@/lib/format";
+import { getHomeLayout, homeBlocks, positionTitles } from "@/lib/home";
+import { pageByPath } from "@/lib/pages";
+import { myPromotion } from "@/lib/ranks";
+import { getViewer } from "@/lib/viewer";
+
+export const metadata: Metadata = { title: "Главная EMS" };
+
+function Widget({ title, href, children }: { title: string; href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="group grid content-start gap-2 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="overline text-[11px] text-muted-foreground">{title}</span>
+        <ArrowRightIcon aria-hidden className="size-4 text-muted-foreground group-hover:text-primary" />
+      </span>
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * В1 «Главная EMS»: приветствие с данными сервера; личные виджеты; ролевые блоки в порядке ТЗ, которые
+ * человек переставляет и сворачивает. Взыскания, отпуска, дежурства, события и доска почёта появятся с
+ * этапами 9–11.
+ */
+export default async function EmsHomePage() {
+  const viewer = await getViewer();
+  const page = pageByPath("/ems/home");
+  if (!canOpen(viewer.access, page.audience) || !viewer.discordId)
+    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+
+  const db = getDb();
+  const [promotion, counts, history, layout] = await Promise.all([
+    myPromotion(viewer),
+    countMyEmsSubmissions(db, viewer.discordId),
+    listEmsRankHistory(db, viewer.discordId),
+    getHomeLayout(viewer),
+  ]);
+  const m = viewer.member;
+  const name = m?.firstName
+    ? [m.firstName, m.lastName].filter(Boolean).join(" ")
+    : (viewer.profile?.nick ?? "");
+  const departments = EMS_DEPARTMENTS.filter((d) => viewer.actor?.departments.has(d));
+  const positions = positionTitles(viewer);
+  const { rank, choices } = promotion;
+  const open = (counts.get("pending") ?? 0) + (counts.get("taken") ?? 0);
+  const revision = counts.get("revision") ?? 0;
+  const lastUp = history.find((h) => h.rankFrom !== null && h.rankTo > h.rankFrom);
+  const next = choices[0];
+  const facts = [
+    m?.staticId ? `Static ${m.staticId}` : null,
+    departments.length ? departments.join(", ") : null,
+    rank !== null ? `${rank} ранг` : null,
+    ...positions,
+  ].filter(Boolean);
+
+  const rankHint =
+    rank === null
+      ? "Ранг выдаёт старший состав."
+      : rank >= 10 && positions.length
+        ? positions.join(", ")
+        : next?.to
+          ? next.form
+            ? "Можно подать отчёт на повышение"
+            : "Форму отчёта ещё не создали"
+          : (next?.blocked ?? "");
+
+  const widgets = (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <Widget title="Мой ранг" href="/ems/me/rank">
+        {rank === null ? (
+          <span className="text-[15px]">Ранг ещё не выдан</span>
+        ) : (
+          <span className="font-display text-2xl font-semibold">
+            {rank}
+            {next?.to ? <span className="text-primary"> → {next.to}</span> : null}
+          </span>
+        )}
+        <span className="text-sm text-muted-foreground">{rankHint}</span>
+      </Widget>
+      <Widget title="Мои заявления" href="/ems/me/applications">
+        <span className="font-display text-2xl font-semibold">{open}</span>
+        <span className="text-sm text-muted-foreground">
+          ожидают и на рассмотрении{revision ? ` · ${revision} на доработке` : ""}
+        </span>
+      </Widget>
+      <Widget title="Последнее повышение" href="/ems/me/rank">
+        {lastUp ? (
+          <>
+            <span className="font-display text-2xl font-semibold">
+              {lastUp.rankFrom} → {lastUp.rankTo}
+            </span>
+            <span className="text-sm text-muted-foreground">{formatMskDay(lastUp.at)}</span>
+          </>
+        ) : (
+          <span className="text-[15px] text-muted-foreground">Повышений на сайте пока нет</span>
+        )}
+      </Widget>
+    </div>
+  );
+
+  const blocks: HomeBoardBlock[] = [
+    { id: "widgets", title: "Моё", content: widgets },
+    ...homeBlocks(viewer).map((b) => ({
+      id: b.id,
+      title: b.title,
+      accent: b.id === "leadership",
+      content: <HomeLinks links={b.links} />,
+    })),
+  ];
+
+  return (
+    <>
+      <PageHead
+        overline="Главная EMS"
+        title={name ? `Здравствуйте, ${name}` : "Главная EMS"}
+        lead={facts.length ? facts.join(" · ") : undefined}
+        actions={
+          <Link href="/ems/tools" className="text-sm text-amber-300 no-underline hover:underline">
+            Все инструменты
+          </Link>
+        }
+      />
+      <HomeBoard blocks={blocks} initial={layout} />
+    </>
+  );
+}

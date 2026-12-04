@@ -20,7 +20,7 @@ import {
 } from "@shelby/core/site";
 import { and, asc, count, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { emsOutbox, siteContent, siteNotificationPrefs, siteNotifications } from "../schema";
+import { emsOutbox, siteContent, siteNotificationPrefs, siteNotifications, siteUserPrefs } from "../schema";
 import { type EmsRoleChange, listEmsMembersWithRoles, listEmsRoleMap, writeEmsAudit } from "./ems";
 
 // ---------------- Контент (✎) ----------------
@@ -500,4 +500,33 @@ export async function warnDepartmentConflicts(
     warned += 1;
   }
   return warned;
+}
+
+/** Личная настройка интерфейса (JSON) или null. */
+export async function getUserPref(db: Db, discordId: string, key: string): Promise<unknown> {
+  const [row] = await db
+    .select({ value: siteUserPrefs.value })
+    .from(siteUserPrefs)
+    .where(and(eq(siteUserPrefs.discordId, discordId), eq(siteUserPrefs.key, key)))
+    .limit(1);
+  if (!row) return null;
+  try {
+    return JSON.parse(row.value) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export async function setUserPref(
+  db: Db,
+  discordId: string,
+  key: string,
+  value: unknown,
+  now = new Date(),
+): Promise<void> {
+  const json = JSON.stringify(value);
+  await db
+    .insert(siteUserPrefs)
+    .values({ discordId, key, value: json, updatedAt: now })
+    .onDuplicateKeyUpdate({ set: { value: json, updatedAt: now } });
 }

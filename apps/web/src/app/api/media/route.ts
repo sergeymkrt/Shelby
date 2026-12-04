@@ -1,18 +1,23 @@
 import { randomBytes } from "node:crypto";
 import { canOpen } from "@shelby/core/site";
 import { getStorage, MEDIA_MAX_BYTES, MEDIA_TYPES } from "@/lib/media";
+import { editableKbSections } from "@/lib/kb";
 import { canEditPrices } from "@/lib/public-ems";
 import { getViewer } from "@/lib/viewer";
 
 /**
- * Загрузка картинки для режима ✎ (техадминистратор) и прейскуранта (кто его правит): PNG/JPEG/WebP до 5 МБ.
+ * Загрузка картинки для режима ✎ (техадминистратор), прейскуранта и базы знаний (кто их правит): PNG/JPEG/WebP до 5 МБ.
  * Возвращает ключ в бакете (`site/…`); в блок он попадёт, только когда нажмут «Сохранить изменения».
  */
 export async function POST(request: Request): Promise<Response> {
   const viewer = await getViewer();
-  if (!canOpen(viewer.access, "admin") && !(await canEditPrices(viewer)))
+  if (
+    !canOpen(viewer.access, "admin") &&
+    !(await canEditPrices(viewer)) &&
+    !(await editableKbSections(viewer)).length
+  )
     return Response.json(
-      { message: "Загружать картинки могут техадминистратор и те, кто правит прейскурант." },
+      { message: "Загружать картинки могут техадминистратор и те, кто правит прейскурант или базу знаний." },
       { status: 403 },
     );
   const storage = getStorage();
