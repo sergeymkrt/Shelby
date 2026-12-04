@@ -9,9 +9,9 @@ const tables: MySqlTable[] = (Object.values(schema) as unknown[]).filter((value)
 
 describe("schema", () => {
   const names = tables.map((table) => getTableConfig(table).name).sort();
-  const isSite = (name: string) => /^(auth|ems)_/.test(name);
+  const isSite = (name: string) => /^(auth|ems|site)_/.test(name);
 
-  it("таблицы сайта: вход (auth_*) и EMS (ems_*)", () => {
+  it("таблицы сайта: вход (auth_*), EMS (ems_*) и общие (site_*)", () => {
     expect(names.filter(isSite)).toEqual([
       "auth_account",
       "auth_session",
@@ -21,9 +21,13 @@ describe("schema", () => {
       "ems_grants",
       "ems_member_roles",
       "ems_members",
+      "ems_outbox",
       "ems_role_map",
       "ems_roles",
       "ems_settings",
+      "site_content",
+      "site_notification_prefs",
+      "site_notifications",
     ]);
   });
 

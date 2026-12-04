@@ -880,3 +880,86 @@ export const emsAuditLog = mysqlTable(
     index("ix_ems_audit_actor").on(t.actorId),
   ],
 );
+
+/**
+ * Режим ✎ (§13): тексты, ссылки и картинки страниц, которые правит техадминистратор.
+ * Блок — страница (адрес) + ключ; value — JSON блока (`SiteBlock` в @shelby/core/site), version — для
+ * защиты от одновременной правки. Нет строки — страница показывает текст по умолчанию из кода.
+ */
+export const siteContent = mysqlTable(
+  "site_content",
+  {
+    page: varchar("page", { length: 128 }).notNull(),
+    key: varchar("key", { length: 64 }).notNull(),
+    value: text("value").notNull(),
+    version: int("version").notNull().default(1),
+    updatedAt: utc("updated_at").notNull(),
+    updatedBy: discordId("updated_by"),
+  },
+  (t) => [primaryKey({ name: "site_content_pk", columns: [t.page, t.key] })],
+);
+
+/**
+ * А5: уведомления на сайте. category — фильтр страницы уведомлений; reminder — вид отключаемого
+ * напоминания (calendar | deadlines), NULL — обязательное. dedupe_key — повтор не создаёт дубль.
+ */
+export const siteNotifications = mysqlTable(
+  "site_notifications",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    recipientId: discordId("recipient_id").notNull(),
+    category: varchar("category", { length: 16 }).notNull(),
+    reminder: varchar("reminder", { length: 16 }),
+    title: varchar("title", { length: 200 }).notNull(),
+    body: text("body").notNull(),
+    link: varchar("link", { length: 255 }),
+    dedupeKey: varchar("dedupe_key", { length: 128 }),
+    createdAt: utc("created_at").notNull(),
+    readAt: utc("read_at"),
+  },
+  (t) => [
+    index("ix_site_notifications_recipient").on(t.recipientId, t.id),
+    unique("uq_site_notifications_dedupe").on(t.recipientId, t.dedupeKey),
+  ],
+);
+
+/** А5: настройки отключаемых напоминаний — отдельно на сайте и в Discord. Нет строки — всё включено. */
+export const siteNotificationPrefs = mysqlTable(
+  "site_notification_prefs",
+  {
+    discordId: discordId("discord_id").notNull(),
+    reminder: varchar("reminder", { length: 16 }).notNull(),
+    site: boolean("site").notNull().default(true),
+    discord: boolean("discord").notNull().default(true),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ name: "site_notification_prefs_pk", columns: [t.discordId, t.reminder] })],
+);
+
+/**
+ * Очередь сообщений в Discord сервера EMS: сайт пишет, бот EMS доставляет с повтором.
+ * kind: dm | channel; target — Discord ID человека или канала; payload — JSON `OutboxMessage`.
+ * status: pending → sending → sent | failed. Транзитная таблица: в снимок бэкапа не попадает.
+ */
+export const emsOutbox = mysqlTable(
+  "ems_outbox",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    kind: varchar("kind", { length: 8 }).notNull(),
+    target: discordId("target").notNull(),
+    payload: text("payload").notNull(),
+    status: varchar("status", { length: 8 }).notNull().default("pending"),
+    attempts: int("attempts").notNull().default(0),
+    nextAttemptAt: utc("next_attempt_at").notNull(),
+    lockedUntil: utc("locked_until"),
+    lastError: varchar("last_error", { length: 500 }),
+    dedupeKey: varchar("dedupe_key", { length: 128 }),
+    notificationId: bigint("notification_id", { mode: "number" }),
+    createdAt: utc("created_at").notNull(),
+    sentAt: utc("sent_at"),
+  },
+  (t) => [
+    index("ix_ems_outbox_due").on(t.status, t.nextAttemptAt),
+    unique("uq_ems_outbox_dedupe").on(t.dedupeKey),
+  ],
+);

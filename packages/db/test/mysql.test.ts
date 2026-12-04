@@ -17,6 +17,22 @@ import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   applyMigrations,
+  claimOutbox,
+  countUnreadNotifications,
+  enqueueOutbox,
+  getPageContent,
+  listNotifications,
+  listOutbox,
+  markOutboxFailed,
+  markOutboxSent,
+  notify,
+  outboxStats,
+  readAllNotifications,
+  readNotification,
+  retryOutbox,
+  savePageContent,
+  setReminderPref,
+  warnDepartmentConflicts,
   countEmsMembers,
   addEmsGrant,
   addEmsRoleMapping,
@@ -473,6 +489,10 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_role_map",
       "ems_grants",
       "ems_audit_log",
+      "site_content",
+      "site_notifications",
+      "site_notification_prefs",
+      "ems_outbox",
     ]) {
       await database.pool.query(`TRUNCATE TABLE \`${t}\``);
     }
@@ -622,5 +642,138 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     });
     const left = await markEmsMemberLeft(db(), BIG, T1);
     expect(left).toEqual({ discordId: BIG, added: [], removed: ["111"] });
+  });
+
+  it("контент ✎: пакет правок, версия защищает от одновременной правки", async () => {
+    const r1 = await savePageContent(
+      db(),
+      "/",
+      [
+        { key: "hero.title", value: { kind: "text", text: "Shelby" }, version: 0 },
+        { key: "about", value: { kind: "rich", text: "**О проекте**" }, version: 0 },
+      ],
+      BIG,
+      T0,
+    );
+    expect(r1).toEqual({ ok: true, versions: { "hero.title": 1, about: 1 } });
+    const stale = await savePageContent(
+      db(),
+      "/",
+      [{ key: "hero.title", value: { kind: "text", text: "Старое" }, version: 0 }],
+      BIG2,
+      T1,
+    );
+    expect(stale).toEqual({ ok: false, conflicts: ["hero.title"] });
+    const page = await getPageContent(db(), "/");
+    expect(page.get("hero.title")).toEqual({ value: { kind: "text", text: "Shelby" }, version: 1 });
+    expect((await listEmsAudit(db(), { objectTypes: ["content"] })).map((e) => e.objectId)).toEqual(["/"]);
+  });
+
+  it("уведомления: сайт и личные сообщения, дубль по ключу не создаётся", async () => {
+    const input = {
+      recipients: [BIG, BIG2],
+      category: "system" as const,
+      title: "Проверка",
+      body: "Текст",
+      link: "/profile",
+      dedupeKey: "k1",
+    };
+    expect(await notify(db(), input, T0)).toBe(2);
+    expect(await notify(db(), input, T1)).toBe(0);
+    expect(await countUnreadNotifications(db(), BIG)).toBe(1);
+    const [n] = await listNotifications(db(), BIG);
+    expect(n).toMatchObject({ title: "Проверка", category: "system", reminder: null, readAt: null });
+    const dms = await listOutbox(db(), ["pending"]);
+    expect(dms.map((d) => d.target).sort()).toEqual([BIG, BIG2].sort());
+    expect(dms[0]!.notificationId).not.toBeNull();
+
+    expect(await readNotification(db(), BIG2, n!.id)).toEqual({ found: false, link: null });
+    expect(await readNotification(db(), BIG, n!.id, T1)).toEqual({ found: true, link: "/profile" });
+    expect(await countUnreadNotifications(db(), BIG)).toBe(0);
+    expect(await readAllNotifications(db(), BIG2, T1)).toBe(1);
+  });
+
+  it("отключённое напоминание не приходит, обязательное — всё равно", async () => {
+    await setReminderPref(db(), BIG, "calendar", { site: false, discord: true }, T0);
+    await notify(
+      db(),
+      { recipients: [BIG], category: "calendar", reminder: "calendar", title: "Событие", body: "" },
+      T0,
+    );
+    expect(await listNotifications(db(), BIG)).toEqual([]);
+    expect(await listOutbox(db(), ["pending"])).toHaveLength(1);
+    await notify(db(), { recipients: [BIG], category: "calendar", title: "Обязательное", body: "" }, T0);
+    expect(await listNotifications(db(), BIG)).toHaveLength(1);
+  });
+
+  it("очередь: забор, повтор с паузой, недоставлено, повтор вручную", async () => {
+    await enqueueOutbox(db(), { kind: "dm", target: BIG, message: { content: "раз" }, dedupeKey: "d1" }, T0);
+    expect(
+      await enqueueOutbox(
+        db(),
+        { kind: "dm", target: BIG, message: { content: "раз" }, dedupeKey: "d1" },
+        T0,
+      ),
+    ).toBe(false);
+    await enqueueOutbox(db(), { kind: "channel", target: BIG2, message: { content: "два" } }, T0);
+
+    const claimed = await claimOutbox(db(), T1);
+    expect(claimed.map((c) => [c.kind, c.message.content, c.attempts])).toEqual([
+      ["dm", "раз", 1],
+      ["channel", "два", 1],
+    ]);
+    expect(await claimOutbox(db(), T1)).toEqual([]);
+
+    await markOutboxSent(db(), claimed[1]!.id, T1);
+    expect(await markOutboxFailed(db(), claimed[0]!.id, 1, "сеть", false, T1)).toBe("retry");
+    expect(await claimOutbox(db(), T1)).toEqual([]);
+    const later = new Date(T1.getTime() + 31_000);
+    const again = await claimOutbox(db(), later);
+    expect(again.map((c) => c.attempts)).toEqual([2]);
+    expect(
+      await markOutboxFailed(db(), again[0]!.id, 2, "Cannot send messages to this user", true, later),
+    ).toBe("failed");
+    expect(await outboxStats(db())).toEqual({ pending: 0, sending: 0, sent: 1, failed: 1 });
+    expect(await retryOutbox(db(), again[0]!.id, later)).toBe(true);
+    expect((await claimOutbox(db(), later)).map((c) => c.attempts)).toEqual([1]);
+  });
+
+  it("зависшее в отправке забирается снова после блокировки", async () => {
+    await enqueueOutbox(db(), { kind: "dm", target: BIG, message: { content: "x" } }, T0);
+    expect(await claimOutbox(db(), T0, 10, 1000)).toHaveLength(1);
+    expect(await claimOutbox(db(), new Date(T0.getTime() + 500))).toEqual([]);
+    expect(await claimOutbox(db(), new Date(T0.getTime() + 2000))).toHaveLength(1);
+  });
+
+  it("два отдела: CD и DCD получают предупреждение один раз", async () => {
+    await syncEmsRoles(db(), [
+      { roleId: "111", name: "EMS", color: 0, position: 9, managed: false },
+      { roleId: "222", name: "PM", color: 0, position: 5, managed: false },
+      { roleId: "333", name: "DI", color: 0, position: 4, managed: false },
+      { roleId: "444", name: "CD", color: 0, position: 8, managed: false },
+    ]);
+    for (const m of [
+      { discordRoleId: "111", siteRole: "employee" as const, department: null },
+      { discordRoleId: "222", siteRole: "department" as const, department: "PM" as const },
+      { discordRoleId: "333", siteRole: "department" as const, department: "DI" as const },
+      { discordRoleId: "444", siteRole: "cd" as const, department: null },
+    ])
+      await addEmsRoleMapping(db(), { ...m, roleName: m.discordRoleId }, null);
+    await upsertEmsMember(
+      db(),
+      member({ discordId: BIG2, serverNick: "CD | Артур Шелби | 1", roleIds: ["111", "444"] }),
+      T0,
+    );
+    await upsertEmsMember(db(), member({ roleIds: ["111", "222"] }), T0);
+    const change = await upsertEmsMember(db(), member({ roleIds: ["111", "222", "333"] }), T1);
+    expect(await warnDepartmentConflicts(db(), [change!], T1)).toBe(1);
+    expect(await warnDepartmentConflicts(db(), [change!], T1)).toBe(1);
+    const got = await listNotifications(db(), BIG2);
+    expect(got).toHaveLength(1);
+    expect(got[0]!.body).toContain("DI и PM");
+    expect(await listNotifications(db(), BIG)).toEqual([]);
+    expect(await warnDepartmentConflicts(db(), [{ discordId: BIG, added: ["111"], removed: [] }], T1)).toBe(
+      0,
+    );
   });
 });

@@ -1,0 +1,90 @@
+/**
+ * Доставка очереди сайта (ems_outbox) в Discord: личные сообщения и каналы сервера EMS.
+ * Сайт в Discord сам не пишет — только ставит сообщение в очередь; бот забирает его раз в несколько секунд.
+ * Ошибка — повтор с нарастающей паузой; закрытые личные сообщения и нет доступа — сразу «не доставлено».
+ */
+import type { ConsoleLog } from "@shelby/core";
+import { absoluteOutboxUrls, OUTBOX_PERMANENT_CODES, type OutboxMessage } from "@shelby/core/site";
+import { type ClaimedOutbox, claimOutbox, type Db, markOutboxFailed, markOutboxSent } from "@shelby/db";
+import { type Client, DiscordAPIError, type MessageCreateOptions } from "discord.js";
+
+export interface OutboxWorkerOptions {
+  serverId: string;
+  siteUrl: string | null;
+  intervalSeconds: number;
+}
+
+/** Сообщение очереди → то, что отправляет discord.js. Упоминания — только людей, без @everyone и ролей. */
+export function toDiscordMessage(message: OutboxMessage, siteUrl: string | null): MessageCreateOptions {
+  const m = absoluteOutboxUrls(message, siteUrl);
+  return {
+    content: m.content?.slice(0, 2000) || undefined,
+    embeds: m.embeds?.slice(0, 10),
+    allowedMentions: { parse: ["users"] },
+  };
+}
+
+/** Код ошибки Discord и окончательная ли она (повторять бесполезно). */
+export function classifyError(error: unknown): { text: string; permanent: boolean } {
+  if (error instanceof DiscordAPIError) {
+    const code = typeof error.code === "number" ? error.code : Number(error.code);
+    return { text: `Discord ${error.code}: ${error.message}`, permanent: OUTBOX_PERMANENT_CODES.has(code) };
+  }
+  return { text: error instanceof Error ? error.message : String(error), permanent: false };
+}
+
+export function createOutboxWorker(client: Client, db: Db, options: OutboxWorkerOptions, log: ConsoleLog) {
+  let timer: NodeJS.Timeout | null = null;
+  let running = false;
+
+  async function deliver(item: ClaimedOutbox) {
+    const payload = toDiscordMessage(item.message, options.siteUrl);
+    if (item.kind === "dm") {
+      const user = await client.users.fetch(item.target);
+      await user.send(payload);
+      return;
+    }
+    const channel = await client.channels.fetch(item.target);
+    if (!channel || !channel.isSendable() || !("guildId" in channel) || channel.guildId !== options.serverId)
+      throw new Error(`Канал ${item.target} не найден на сервере EMS или в него нельзя писать`);
+    await channel.send(payload);
+  }
+
+  async function tick() {
+    if (running) return;
+    running = true;
+    try {
+      for (;;) {
+        const batch = await claimOutbox(db);
+        if (!batch.length) break;
+        for (const item of batch) {
+          try {
+            await deliver(item);
+            await markOutboxSent(db, item.id);
+          } catch (error) {
+            const { text, permanent } = classifyError(error);
+            const result = await markOutboxFailed(db, item.id, item.attempts, text, permanent);
+            log.warn(
+              `Очередь #${item.id} (${item.kind} ${item.target}): ${text} — ${result === "failed" ? "не доставлено" : "повторим"}`,
+            );
+          }
+        }
+      }
+    } catch (error) {
+      log.error("Очередь: ошибка базы, повторим", error);
+    } finally {
+      running = false;
+    }
+  }
+
+  return {
+    start() {
+      void tick();
+      timer = setInterval(() => void tick(), options.intervalSeconds * 1000);
+    },
+    stop() {
+      if (timer) clearInterval(timer);
+      timer = null;
+    },
+  };
+}

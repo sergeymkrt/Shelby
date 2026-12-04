@@ -18,6 +18,8 @@ const FILTERS = {
   all: { label: "Всё", types: [] as string[] },
   rights: { label: "Роли и права", types: ["role_map", "grant"] },
   member: { label: "Роли участников", types: ["member"] },
+  content: { label: "Тексты сайта", types: ["content"] },
+  discord: { label: "Discord", types: ["outbox"] },
 } as const;
 type Filter = keyof typeof FILTERS;
 
@@ -25,7 +27,7 @@ const PAGE_SIZE = 50;
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** Ж6 «Журнал действий», этап 3: изменения ролей сайта, точечных прав и ролей участников в Discord. */
+/** Ж6 «Журнал действий»: роли сайта, точечные права, роли участников в Discord, тексты сайта, очередь Discord. */
 export default async function AuditPage({
   searchParams,
 }: {

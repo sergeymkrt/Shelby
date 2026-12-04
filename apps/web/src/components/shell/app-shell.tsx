@@ -1,4 +1,6 @@
+import { countUnreadNotifications } from "@shelby/db/site";
 import type * as React from "react";
+import { getDb } from "@/lib/db";
 import { getViewer } from "@/lib/viewer";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
@@ -8,7 +10,8 @@ import { Sidebar } from "./sidebar";
  * Плотность «кабинета». На телефоне панель уезжает в меню Header.
  */
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const { access, profile } = await getViewer();
+  const { access, profile, discordId } = await getViewer();
+  const unread = discordId ? await countUnreadNotifications(getDb(), discordId) : 0;
   return (
     <div className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[264px_minmax(0,1fr)]">
       <a
@@ -17,7 +20,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         Перейти к содержимому
       </a>
-      <Header viewer={access} profile={profile} />
+      <Header viewer={access} profile={profile} unread={unread} />
       <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 py-4 md:flex">
         <Sidebar viewer={access} />
       </aside>

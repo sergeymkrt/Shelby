@@ -4,12 +4,14 @@ import {
   EMS_SITE_ROLE_INFO,
   type EmsNickIssue,
   hasDepartmentConflict,
+  REMINDERS,
 } from "@shelby/core/site";
-import { listEmsRoles } from "@shelby/db/site";
+import { getReminderPrefs, listEmsRoles } from "@shelby/db/site";
 import { Avatar } from "@shelby/ui/avatar";
 import type { Metadata } from "next";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
+import { ReminderPrefs } from "@/components/profile/reminder-prefs";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { pageByPath } from "@/lib/pages";
@@ -64,7 +66,7 @@ function siteRoles(actor: EmsActor): string[] {
   return out;
 }
 
-/** А4 «Профиль»: всё из Discord и ника на сервере EMS, роли сайта — по ролям там же (Ж2). Только чтение. */
+/** А4 «Профиль»: всё из Discord и ника на сервере EMS (только чтение), роли сайта — по ролям там же (Ж2), настройки напоминаний. */
 export default async function ProfilePage() {
   const viewer = await getViewer();
   if (!viewer.access.signedIn || !viewer.profile) {
@@ -83,6 +85,10 @@ export default async function ProfilePage() {
     : [];
   const issues = onServer && member.nickIssues ? (member.nickIssues.split(",") as EmsNickIssue[]) : [];
   const hint = "Меняется в нике на сервере EMS";
+  const stored = await getReminderPrefs(getDb(), viewer.discordId!);
+  const prefs = Object.fromEntries(
+    REMINDERS.map((r) => [r, stored.get(r) ?? { site: true, discord: true }]),
+  ) as React.ComponentProps<typeof ReminderPrefs>["prefs"];
 
   return (
     <>
@@ -193,6 +199,10 @@ export default async function ProfilePage() {
           </p>
         </Card>
       ) : null}
+
+      <Card title="Уведомления">
+        <ReminderPrefs prefs={prefs} />
+      </Card>
     </>
   );
 }

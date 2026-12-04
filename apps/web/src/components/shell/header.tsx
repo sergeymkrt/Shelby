@@ -35,7 +35,16 @@ const NAV = [
 const iconBtn =
   "relative inline-grid size-11 md:size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-160 hover:bg-accent hover:text-foreground [&_svg]:size-5";
 
-export function Header({ viewer, profile }: { viewer: SiteViewer; profile: ViewerProfile | null }) {
+export function Header({
+  viewer,
+  profile,
+  unread,
+}: {
+  viewer: SiteViewer;
+  profile: ViewerProfile | null;
+  /** Непрочитанные уведомления (А5) — число на колокольчике. */
+  unread: number;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,8 +118,21 @@ export function Header({ viewer, profile }: { viewer: SiteViewer; profile: Viewe
 
         {viewer.signedIn && profile ? (
           <>
-            <Link href="/notifications" className={iconBtn} aria-label="Уведомления" title="Уведомления">
+            <Link
+              href="/notifications"
+              className={iconBtn}
+              aria-label={unread ? `Уведомления: непрочитанных ${unread}` : "Уведомления"}
+              title="Уведомления"
+            >
               <BellIcon strokeWidth={1.75} />
+              {unread ? (
+                <span
+                  aria-hidden
+                  className="absolute top-1 right-1 inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 font-mono text-[11px] leading-none font-semibold text-primary-foreground"
+                >
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              ) : null}
             </Link>
             <DropdownMenu>
               <DropdownMenuTrigger className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent py-0 pr-2 pl-1 text-sm font-medium text-foreground hover:bg-accent max-md:pr-1">

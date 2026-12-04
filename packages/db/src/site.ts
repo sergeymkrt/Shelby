@@ -3,3 +3,4 @@
 export * from "./schema";
 export { createDatabase, type Database, type Db } from "./client";
 export * from "./repos/ems";
+export * from "./repos/site";

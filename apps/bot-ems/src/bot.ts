@@ -19,9 +19,11 @@ import {
   syncEmsRoles,
   upsertEmsMember,
   upsertEmsRole,
+  warnDepartmentConflicts,
 } from "@shelby/db";
 import { Client, Events, GatewayIntentBits, type Guild, type GuildMember, Partials } from "discord.js";
 import type { EmsBotConfig } from "./config";
+import { createOutboxWorker } from "./outbox";
 import { isEveryone, memberSnapshot, roleSnapshot } from "./snapshot";
 
 export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
@@ -33,6 +35,12 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     partials: [Partials.GuildMember, Partials.User],
   });
   let timer: NodeJS.Timeout | null = null;
+  const outbox = createOutboxWorker(
+    client,
+    db,
+    { serverId: config.serverId, siteUrl: config.siteUrl, intervalSeconds: config.outboxSeconds },
+    log,
+  );
   let syncing = false;
 
   const ours = (guildId: string) => guildId === config.serverId;
@@ -54,6 +62,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       const { written, left, changes } = await syncEmsMembers(db, people.map(memberSnapshot));
       // Изменения, пропущенные событиями (бот лежал), попадают в журнал при сверке.
       const audited = await auditEmsRoleChanges(db, changes);
+      await warnDepartmentConflicts(db, changes);
       const sec = ((performance.now() - started) / 1000).toFixed(1);
       log.info(
         `Сверка (${reason}): участников ${written}, ушли ${left}, ролей ${roles.size - 1}, в журнал ${audited}, ${sec} с`,
@@ -67,7 +76,10 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     if (!ours(m.guild.id) || m.user.bot) return;
     const full = m.partial ? await m.fetch() : m;
     const change = await upsertEmsMember(db, memberSnapshot(full));
-    if (change) await auditEmsRoleChanges(db, [change]);
+    if (!change) return;
+    await auditEmsRoleChanges(db, [change]);
+    // Получил роль второго отдела — предупредить CD и DCD (§7.1).
+    await warnDepartmentConflicts(db, [change]);
   };
 
   client.on(Events.GuildMemberAdd, guarded("Участник зашёл", writeMember));
@@ -123,6 +135,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       }
       log.info(`Сервер EMS: ${guild.name}`);
       await fullSync(guild, "старт");
+      outbox.start();
       timer = setInterval(
         guarded("Сверка по расписанию", async () => {
           const g = client.guilds.cache.get(config.serverId);
@@ -149,6 +162,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     },
     async stop() {
       if (timer) clearInterval(timer);
+      outbox.stop();
       await client.destroy();
       await database.close();
     },

@@ -480,7 +480,7 @@ export const PAGES: SitePage[] = [
     lead: "Каналы, шаблоны embed и очереди доставки.",
     audience: "admin",
     section: "admin",
-    stage: 12,
+    stage: 4,
   },
   {
     path: "/admin/audit",
