@@ -10,6 +10,8 @@ import {
   type FormRightsObject,
   type FormSchema,
   isEmsDepartment,
+  isLeadership,
+  isTakeStale,
   parseFormSchema,
   promotionOptions,
   resolveEmsActor,
@@ -153,6 +155,12 @@ export interface SubmissionAccess {
   edit: boolean;
   withdraw: boolean;
   resubmit: boolean;
+  /** Перехватить бронь: прошло 30 минут, а решения нет. */
+  takeover: boolean;
+  /** Снять бронь: свой проверяющий или руководство. */
+  release: boolean;
+  /** Оценивать доказательства 👍/👎: свой проверяющий, пока заявка на рассмотрении. */
+  rate: boolean;
   /** Подать новую связанную попытку после отказа. */
   retry: boolean;
 }
@@ -191,6 +199,10 @@ export async function submissionAccess(
     author: !form.anonymous || isAuthor || admin,
     internal,
     take: status === "pending" && can("review"),
+    takeover: status === "taken" && !mine && isTakeStale(s.takenAt) && can("review"),
+    release:
+      status === "taken" && (mine || admin || (actor !== null && isLeadership(actor) && can("review"))),
+    rate: status === "taken" && mine && (can("approve") || can("reject")),
     approve: status === "taken" && mine && can("approve"),
     reject: status === "taken" && mine && can("reject"),
     return: status === "taken" && mine && can("return_for_revision"),

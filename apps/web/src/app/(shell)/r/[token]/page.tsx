@@ -16,6 +16,7 @@ import { AnswersView } from "@/components/forms/answers-view";
 import { FormFill } from "@/components/forms/form-fill";
 import { StatusBadge } from "@/components/forms/status-badge";
 import { SubmissionActions } from "@/components/forms/submission-actions";
+import { LateBadge } from "@/components/reports/late-badge";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
@@ -88,6 +89,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
               changed={changed}
               meta={access.internal && status === "taken" ? nameOf(s.reviewerId) : null}
             />
+            {s.late ? <LateBadge /> : null}
             <span className="font-mono text-xs">подано {formatMsk(s.createdAt)} МСК</span>
           </span>
         }

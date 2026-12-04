@@ -1067,6 +1067,8 @@ export const emsSubmissions = mysqlTable(
     /** Отчёт на повышение: ранг автора при подаче и целевой (подставляет сайт, §9.1). */
     rankFrom: int("rank_from"),
     rankTo: int("rank_to"),
+    /** Недельник подан вне окна Чт 00:00 — Сб 23:59 МСК. */
+    late: boolean("late").notNull().default(false),
     createdAt: utc("created_at").notNull(),
     updatedAt: utc("updated_at").notNull(),
   },
@@ -1387,4 +1389,33 @@ export const siteUserPrefs = mysqlTable(
     updatedAt: utc("updated_at").notNull(),
   },
   (t) => [primaryKey({ name: "site_user_prefs_pk", columns: [t.discordId, t.key] })],
+);
+
+/** Оценка доказательства заявки (Д4): 👍 up / 👎 down. item — ключ файла или `link:<вопрос>:<номер>`. */
+export const emsSubmissionRatings = mysqlTable(
+  "ems_submission_ratings",
+  {
+    submissionId: bigint("submission_id", { mode: "number" }).notNull(),
+    item: varchar("item", { length: 200 }).notNull(),
+    verdict: varchar("verdict", { length: 4 }).notNull(),
+    reviewerId: discordId("reviewer_id").notNull(),
+    at: utc("at").notNull(),
+  },
+  (t) => [primaryKey({ name: "ems_submission_ratings_pk", columns: [t.submissionId, t.item] })],
+);
+
+/** История оценок: кто, когда и почему поставил или поменял оценку. */
+export const emsSubmissionRatingEvents = mysqlTable(
+  "ems_submission_rating_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    submissionId: bigint("submission_id", { mode: "number" }).notNull(),
+    item: varchar("item", { length: 200 }).notNull(),
+    verdict: varchar("verdict", { length: 4 }).notNull(),
+    previous: varchar("previous", { length: 4 }),
+    reason: varchar("reason", { length: 300 }),
+    actorId: discordId("actor_id").notNull(),
+    at: utc("at").notNull(),
+  },
+  (t) => [index("ix_ems_submission_rating_events_submission").on(t.submissionId, t.id)],
 );

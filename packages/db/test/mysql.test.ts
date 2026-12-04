@@ -34,6 +34,10 @@ import {
   setReminderPref,
   warnDepartmentConflicts,
   changeEmsSubmission,
+  listEmsReports,
+  listEmsRatingEvents,
+  getEmsSubmissionRatings,
+  rateEmsSubmissionItem,
   addCheatsheetItem,
   cloneEmsForm,
   createPublishedEmsForm,
@@ -569,6 +573,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_form_drafts",
       "ems_submissions",
       "ems_submission_events",
+      "ems_submission_ratings",
+      "ems_submission_rating_events",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1100,6 +1106,90 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       await syncEmsChannels(db(), [ch("1", "заявки"), ch("2", "отчёты")], T0);
       await syncEmsChannels(db(), [ch("2", "отчёты-pm")], T1);
       expect((await listEmsChannels(db())).map((c) => c.name)).toEqual(["отчёты-pm"]);
+    });
+
+    it("отчёты (этап 8): реестр, оценки доказательств, перехват через 30 минут, снятие брони", async () => {
+      const formId = await publishedForm();
+      const submit = (key: string, authorName: string, late = false) =>
+        createEmsSubmission(
+          db(),
+          {
+            formId,
+            formVersion: 1,
+            authorId: BIG,
+            authorName,
+            staticId: "104233",
+            answers: { a: "x" },
+            mediaKeys: [],
+            submitKey: key,
+            parentId: null,
+            channelId: null,
+            embed: () => ({}),
+            late,
+          },
+          T0,
+        );
+      const a = await submit("r1", "Томас Шелби", true);
+      const b = await submit("r2", "Артур Шелби");
+      expect((await getEmsSubmission(db(), a.id))!.late).toBe(true);
+      expect((await getEmsSubmission(db(), b.id))!.late).toBe(false);
+      expect((await listEmsReports(db(), { author: "Томас" })).map((r) => r.submission.id)).toEqual([a.id]);
+      expect(await listEmsReports(db(), { kinds: ["weekly"] })).toEqual([]);
+      expect(await listEmsReports(db(), { departments: [""] })).toEqual([]);
+      expect((await listEmsReports(db(), { departments: ["PM"], statuses: ["pending"] })).length).toBe(2);
+
+      // Оценивать можно только взятую и только тому, кто взял.
+      const rate = (actorId: string, verdict: "up" | "down", reason: string | null = null) =>
+        rateEmsSubmissionItem(db(), { submissionId: a.id, item: "f1", verdict, reason, actorId }, T1);
+      expect(await rate(BIG2, "up")).toEqual({ ok: false, reason: "not_reviewer" });
+      expect(
+        await changeEmsSubmission(
+          db(),
+          { id: a.id, actorId: BIG2, action: "take", from: "pending", to: "taken" },
+          T0,
+        ),
+      ).toBe(true);
+      expect(await rate("777", "up")).toEqual({ ok: false, reason: "not_reviewer" });
+      expect(await rate(BIG2, "up")).toEqual({ ok: true, previous: null });
+      expect(await rate(BIG2, "up")).toEqual({ ok: false, reason: "same" });
+      expect(await rate(BIG2, "down", "размыто")).toEqual({ ok: true, previous: "up" });
+      expect(await getEmsSubmissionRatings(db(), a.id)).toEqual(new Map([["f1", "down"]]));
+      expect((await listEmsRatingEvents(db(), a.id)).map((e) => [e.previous, e.verdict, e.reason])).toEqual([
+        [null, "up", null],
+        ["up", "down", "размыто"],
+      ]);
+      expect((await listEmsReports(db(), { reviewerId: BIG2 })).map((r) => r.submission.id)).toEqual([a.id]);
+
+      // Перехват: только если бронь старше границы.
+      const takeover = (takenBefore: Date) =>
+        changeEmsSubmission(
+          db(),
+          { id: a.id, actorId: "777", action: "takeover", from: "taken", to: "taken", takenBefore },
+          T1,
+        );
+      expect(await takeover(new Date(T0.getTime() - 1000))).toBe(false);
+      expect(await takeover(T0)).toBe(true);
+      expect((await getEmsSubmission(db(), a.id))!).toMatchObject({ reviewerId: "777", status: "taken" });
+      expect(await rate(BIG2, "up")).toEqual({ ok: false, reason: "not_reviewer" });
+
+      expect(
+        await changeEmsSubmission(
+          db(),
+          { id: a.id, actorId: "777", action: "release", from: "taken", to: "pending" },
+          T1,
+        ),
+      ).toBe(true);
+      expect((await getEmsSubmission(db(), a.id))!).toMatchObject({
+        status: "pending",
+        reviewerId: null,
+        takenAt: null,
+      });
+      expect((await listEmsSubmissionEvents(db(), a.id)).map((e) => e.action)).toEqual([
+        "submit",
+        "take",
+        "takeover",
+        "release",
+      ]);
     });
   });
   describe("публичный EMS (этап 6)", () => {

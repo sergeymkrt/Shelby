@@ -9,6 +9,7 @@ import {
   PROMOTION_FORM_PRESETS,
   parseFormSchema,
   trackDepartment,
+  WEEKLY_FORM_PRESETS,
 } from "@shelby/core/site";
 import {
   cloneEmsForm,
@@ -73,24 +74,28 @@ export type PresetState = { ok: boolean; message: string } | null;
  * Стандартные формы повышения (PM, IN, DI, PSID, HAD, High Staff) — сразу опубликованные. Создаются
  * только те, которых ещё нет (по адресу), и только отделов, чьи формы человек вправе править.
  */
-export async function createPromotionForms(_prev: PresetState, _data: FormData): Promise<PresetState> {
+/** Стандартные формы из ТЗ (Приложение А): повышения или недельники — сразу опубликованы. */
+async function createPresetForms(kind: "promotion" | "weekly"): Promise<PresetState> {
   const viewer = await getViewer();
   if (!viewer.discordId) return { ok: false, message: "Войдите через Discord." };
+  const presets =
+    kind === "promotion"
+      ? PROMOTION_FORM_PRESETS.map((p) => ({ ...p, department: trackDepartment(p.track) }))
+      : WEEKLY_FORM_PRESETS;
   const created: string[] = [];
   let skipped = 0;
-  for (const p of PROMOTION_FORM_PRESETS) {
-    const department = trackDepartment(p.track);
-    if (!(await canConfigureForms(viewer, department))) continue;
+  for (const p of presets) {
+    if (!(await canConfigureForms(viewer, p.department))) continue;
     const id = await createPublishedEmsForm(
       getDb(),
       {
         slug: p.slug,
         title: p.title,
         description: p.description,
-        department,
+        department: p.department,
         audience: "ems",
         rightsObject: "reports",
-        reportKind: "promotion",
+        reportKind: kind,
         anonymous: false,
         channelId: null,
       },
@@ -110,6 +115,14 @@ export async function createPromotionForms(_prev: PresetState, _data: FormData):
     ok: true,
     message: `Созданы и опубликованы: ${created.join(", ")}.${skipped ? ` Уже были: ${skipped}.` : ""} Канал Discord выберите в каждой форме.`,
   };
+}
+
+export async function createPromotionForms(_prev: PresetState, _data: FormData): Promise<PresetState> {
+  return createPresetForms("promotion");
+}
+
+export async function createWeeklyForms(_prev: PresetState, _data: FormData): Promise<PresetState> {
+  return createPresetForms("weekly");
 }
 
 export interface BuilderSettings {

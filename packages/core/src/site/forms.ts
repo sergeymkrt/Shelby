@@ -452,13 +452,25 @@ export const isSubmissionStatus = (v: unknown): v is SubmissionStatus =>
 
 /** Действия с заявкой. */
 export type SubmissionAction =
-  "submit" | "edit" | "withdraw" | "take" | "approve" | "reject" | "return" | "resubmit" | "override";
+  | "submit"
+  | "edit"
+  | "withdraw"
+  | "take"
+  | "takeover"
+  | "release"
+  | "approve"
+  | "reject"
+  | "return"
+  | "resubmit"
+  | "override";
 
 export const SUBMISSION_ACTION_TITLE: Record<SubmissionAction, string> = {
   submit: "Подано",
   edit: "Изменено автором",
   withdraw: "Отозвано автором",
   take: "Взято на рассмотрение",
+  takeover: "Перехвачено другим проверяющим",
+  release: "Бронь снята",
   approve: "Одобрено",
   reject: "Отклонено",
   return: "Возвращено на доработку",
@@ -482,6 +494,10 @@ export function nextStatus(
       return from === "pending" ? "withdrawn" : null;
     case "take":
       return from === "pending" ? "taken" : null;
+    case "takeover":
+      return from === "taken" ? "taken" : null;
+    case "release":
+      return from === "taken" ? "pending" : null;
     case "approve":
       return from === "taken" ? "approved" : null;
     case "reject":
@@ -494,6 +510,15 @@ export function nextStatus(
       return (from === "approved" || from === "rejected") && to && to !== from ? to : null;
   }
 }
+
+/**
+ * Бронь на рассмотрении (Д3, решено 2026-12-04): 30 минут без решения — отчёт может перехватить другой
+ * проверяющий; руководство снимает бронь сразу.
+ */
+export const SUBMISSION_TAKE_TIMEOUT_MS = 30 * 60 * 1000;
+
+export const isTakeStale = (takenAt: Date | null, now = new Date()): boolean =>
+  takenAt !== null && now.getTime() - takenAt.getTime() >= SUBMISSION_TAKE_TIMEOUT_MS;
 
 /** Отказ и возврат — только с комментарием (приёмка 8); одобрение — можно без. */
 export const DECISION_COMMENT_REQUIRED: Record<"approve" | "reject" | "return" | "override", boolean> = {

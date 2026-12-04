@@ -43,6 +43,8 @@ export function SubmissionActions({
   const decide = access.approve || access.reject || access.return;
   const any =
     access.take ||
+    access.takeover ||
+    access.release ||
     decide ||
     access.override ||
     access.edit ||
@@ -60,6 +62,21 @@ export function SubmissionActions({
           </Button>
           <span className="text-sm text-muted-foreground">
             Пока заявка у вас, другой проверяющий её не возьмёт.
+          </span>
+        </div>
+      ) : null}
+
+      {access.takeover ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => run({ action: "takeover" }, "Забрать заявку у другого проверяющего?")}
+            disabled={pending}
+          >
+            Перехватить
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Решения нет больше 30 минут — заявку можно забрать себе.
           </span>
         </div>
       ) : null}
@@ -97,6 +114,14 @@ export function SubmissionActions({
               Отклонить
             </Button>
           ) : null}
+        </div>
+      ) : null}
+
+      {access.release ? (
+        <div>
+          <Button variant="ghost" onClick={() => run({ action: "release" })} disabled={pending}>
+            Снять бронь
+          </Button>
         </div>
       ) : null}
 

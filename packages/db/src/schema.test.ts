@@ -47,6 +47,8 @@ describe("schema", () => {
       "ems_roles",
       "ems_settings",
       "ems_submission_events",
+      "ems_submission_rating_events",
+      "ems_submission_ratings",
       "ems_submissions",
       "site_content",
       "site_notification_prefs",

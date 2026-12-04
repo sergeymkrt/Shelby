@@ -13,7 +13,13 @@ import {
   nextStatus,
   SUBMISSION_STATUS_TITLE,
   type SubmissionStatus,
+  evidenceItems,
+  isEvidenceVerdict,
+  isWeeklyLate,
+  EVIDENCE_REASON_MAX,
+  SUBMISSION_TAKE_TIMEOUT_MS,
   submissionEmbed,
+  tallyEvidence,
 } from "@shelby/core/site";
 import {
   changeEmsSubmission,
@@ -25,6 +31,8 @@ import {
   getEmsFormVersion,
   getEmsSubmission,
   getEmsSubmissionByToken,
+  getEmsSubmissionRatings,
+  rateEmsSubmissionItem,
   registerEmsMedia,
   saveEmsFillDraft,
   writeEmsAudit,
@@ -166,6 +174,7 @@ export async function submitForm(
     parentId: await parentFor(parentId, form, viewer.discordId),
     rankFrom: allowed.rank?.from ?? null,
     rankTo: allowed.rank?.to ?? null,
+    late: form.rightsObject === "reports" && form.reportKind === "weekly" && isWeeklyLate(),
     channelId: form.channelId,
     embed: (number, token) =>
       submissionEmbed({
@@ -186,7 +195,7 @@ export async function submitForm(
 // ---------------- Действия с заявкой ----------------
 
 export type SubmissionCommand =
-  | { action: "take" | "withdraw" }
+  | { action: "take" | "takeover" | "release" | "withdraw" }
   | { action: "approve" | "reject" | "return"; comment: string }
   | { action: "override"; to: "approved" | "rejected"; comment: string }
   | { action: "edit" | "resubmit"; answers: unknown };
@@ -204,6 +213,8 @@ function categoryOf(form: EmsFormRow): NotificationCategory {
 
 const DONE: Record<SubmissionCommand["action"], string> = {
   take: "Заявка взята на рассмотрение.",
+  takeover: "Бронь перехвачена: заявка теперь у вас.",
+  release: "Бронь снята: заявку может взять любой проверяющий.",
   withdraw: "Заявление отозвано.",
   approve: "Одобрено.",
   reject: "Отклонено.",
@@ -245,6 +256,24 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
       if (!ok) return { ok: false, message: "Заявку уже взял другой проверяющий." };
       break;
     }
+    case "takeover": {
+      if (!access.takeover) return denied;
+      ok = await changeEmsSubmission(db, {
+        id: s.id,
+        actorId: me,
+        action: "takeover",
+        from,
+        to: "taken",
+        takenBefore: new Date(Date.now() - SUBMISSION_TAKE_TIMEOUT_MS),
+      });
+      if (!ok) return { ok: false, message: "Заявку уже перехватили или по ней приняли решение." };
+      break;
+    }
+    case "release": {
+      if (!access.release) return denied;
+      ok = await changeEmsSubmission(db, { id: s.id, actorId: me, action: "release", from, to: "pending" });
+      break;
+    }
     case "withdraw": {
       if (!access.withdraw) return denied;
       ok = await changeEmsSubmission(db, {
@@ -265,6 +294,14 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
       const comment = cmd.comment.trim().slice(0, DECISION_COMMENT_MAX);
       if (DECISION_COMMENT_REQUIRED[cmd.action] && !comment)
         return { ok: false, message: "Напишите комментарий: без него отклонить или вернуть нельзя." };
+      if (cmd.action === "approve") {
+        const tally = tallyEvidence(
+          evidenceItems(schema, parseAnswers(s.answers)),
+          await getEmsSubmissionRatings(db, s.id),
+        );
+        if (tally.unrated)
+          return { ok: false, message: `Оцените все доказательства: осталось ${tally.unrated}.` };
+      }
       const to = nextStatus(from, cmd.action)!;
       ok = await changeEmsSubmission(db, {
         id: s.id,
@@ -342,5 +379,45 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
   if (!ok) return denied;
   revalidatePath(link);
   revalidatePath("/ems/me/applications");
+  revalidatePath("/ems/work/reports", "layout");
   return { ok: true, message: DONE[cmd.action] };
+}
+
+const parseAnswers = (json: string): FormAnswers => {
+  try {
+    return JSON.parse(json) as FormAnswers;
+  } catch {
+    return {};
+  }
+};
+
+/** Оценка доказательства 👍/👎 (Д4): только свой проверяющий заявки на рассмотрении; смена — с историей. */
+export async function rateEvidence(
+  token: string,
+  item: string,
+  verdict: unknown,
+  reason: unknown,
+): Promise<CommandResult> {
+  const viewer = await getViewer();
+  if (!viewer.discordId || !isEvidenceVerdict(verdict)) return { ok: false, message: "Оценка не принята." };
+  const db = getDb();
+  const s = await getEmsSubmissionByToken(db, token);
+  const form = s ? await getEmsForm(db, s.formId) : null;
+  if (!s || !form) return { ok: false, message: "Заявка не найдена." };
+  if (!(await submissionAccess(viewer, form, s)).rate)
+    return { ok: false, message: "Оценивает тот, кто взял заявку на рассмотрение." };
+  const { schema } = await submissionSchema(s);
+  if (!evidenceItems(schema, parseAnswers(s.answers)).some((i) => i.id === item))
+    return { ok: false, message: "Такого доказательства в заявке нет." };
+  const text = typeof reason === "string" ? reason.trim().slice(0, EVIDENCE_REASON_MAX) : "";
+  const r = await rateEmsSubmissionItem(db, {
+    submissionId: s.id,
+    item,
+    verdict,
+    reason: text || null,
+    actorId: viewer.discordId,
+  });
+  if (!r.ok && r.reason === "not_reviewer")
+    return { ok: false, message: "Заявка уже не у вас на рассмотрении." };
+  return { ok: true, message: verdict === "up" ? "Засчитано." : "Не засчитано." };
 }

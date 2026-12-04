@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { StatusBadge } from "@/components/forms/status-badge";
+import { LateBadge } from "@/components/reports/late-badge";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
@@ -124,6 +125,7 @@ export default async function MyApplicationsPage({
                   <span className="font-mono text-sm text-muted-foreground">№{s.id}</span>
                   <span className="font-medium">{form.title}</span>
                   <StatusBadge status={s.status as SubmissionStatus} />
+                  {s.late ? <LateBadge /> : null}
                   <span className="ml-auto font-mono text-xs text-muted-foreground">
                     {formatMsk(s.createdAt)}
                   </span>

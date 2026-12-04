@@ -1,4 +1,4 @@
-import { PROMOTION_FORM_PRESETS, trackDepartment } from "@shelby/core/site";
+import { PROMOTION_FORM_PRESETS, trackDepartment, WEEKLY_FORM_PRESETS } from "@shelby/core/site";
 import { listEmsForms } from "@shelby/db/site";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { FilePenLineIcon } from "lucide-react";
@@ -31,6 +31,9 @@ export default async function FormsAdminPage() {
   const missingPresets = PROMOTION_FORM_PRESETS.filter(
     (p) => departments.includes(trackDepartment(p.track)) && !slugs.has(p.slug),
   ).map((p) => p.title.replace("Отчёт на повышение | ", ""));
+  const missingWeekly = WEEKLY_FORM_PRESETS.filter(
+    (p) => departments.includes(p.department) && !slugs.has(p.slug),
+  ).map((p) => p.title);
   return (
     <>
       <PageHead
@@ -40,7 +43,8 @@ export default async function FormsAdminPage() {
         lead="Вопросы формы, кто подаёт и кто рассматривает, канал Discord. Новая версия не меняет поданные заявки."
       />
       <CreateForm departments={departments} />
-      {missingPresets.length ? <PromotionPresets missing={missingPresets} /> : null}
+      {missingPresets.length ? <PromotionPresets kind="promotion" missing={missingPresets} /> : null}
+      {missingWeekly.length ? <PromotionPresets kind="weekly" missing={missingWeekly} /> : null}
       {forms.length ? (
         <section className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full border-collapse text-sm">

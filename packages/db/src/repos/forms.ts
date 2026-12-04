@@ -8,7 +8,21 @@
  */
 import { randomBytes } from "node:crypto";
 import type { FormAnswers, OutboxMessage, SubmissionAction, SubmissionStatus } from "@shelby/core/site";
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "../client";
 import {
   emsChannels,
@@ -584,6 +598,8 @@ export interface NewSubmission {
   /** Отчёт на повышение: ранг автора и целевой. */
   rankFrom?: number | null;
   rankTo?: number | null;
+  /** Недельник вне окна подачи. */
+  late?: boolean;
   /** Канал формы: туда уйдёт копия. */
   channelId: string | null;
   /** Копия в канал по номеру и ссылке заявки. */
@@ -620,6 +636,7 @@ export async function createEmsSubmission(
         parentId: input.parentId,
         rankFrom: input.rankFrom ?? null,
         rankTo: input.rankTo ?? null,
+        late: input.late ?? false,
         createdAt: now,
         updatedAt: now,
       });
@@ -729,6 +746,8 @@ export interface SubmissionChange {
   reviewerId?: string;
   /** Действие только автора. */
   authorId?: string;
+  /** Перехват брони: только если её взяли не позже этого времени. */
+  takenBefore?: Date;
   comment?: string | null;
   /** Новые ответы (правка автором) и файлы, которые к ним прикрепить. */
   answers?: FormAnswers;
@@ -754,7 +773,9 @@ export async function changeEmsSubmission(
           .where(eq(emsSubmissions.id, change.id))
       : [];
     const patch: Partial<typeof emsSubmissions.$inferInsert> = { status: change.to, updatedAt: now };
-    if (change.action === "take") Object.assign(patch, { reviewerId: change.actorId, takenAt: now });
+    if (change.action === "take" || change.action === "takeover")
+      Object.assign(patch, { reviewerId: change.actorId, takenAt: now });
+    if (change.action === "release") Object.assign(patch, { reviewerId: null, takenAt: null });
     if (["approve", "reject", "return", "override"].includes(change.action))
       Object.assign(patch, { decidedAt: now, decisionComment: change.comment ?? null });
     if (change.action === "override") patch.reviewerId = change.actorId;
@@ -769,6 +790,7 @@ export async function changeEmsSubmission(
           eq(emsSubmissions.status, change.from),
           change.reviewerId ? eq(emsSubmissions.reviewerId, change.reviewerId) : undefined,
           change.authorId ? eq(emsSubmissions.authorId, change.authorId) : undefined,
+          change.takenBefore ? lte(emsSubmissions.takenAt, change.takenBefore) : undefined,
         ),
       );
     if (!res.affectedRows) return false;

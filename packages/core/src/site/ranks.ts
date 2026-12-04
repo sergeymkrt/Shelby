@@ -248,3 +248,6 @@ export const PROMOTION_FORM_PRESETS: readonly PromotionFormPreset[] = [
     },
   },
 ];
+
+/** Помощники пресетов — и для недельников (`reports.ts`). */
+export { evidence as presetEvidence, line as presetLine };
