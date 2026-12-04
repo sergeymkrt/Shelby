@@ -18,6 +18,7 @@
  * они дописаны вручную, в миграции с новой таблицей их тоже нужно дописать (check-schema проверит).
  */
 import {
+  bigint,
   boolean,
   datetime,
   float,
@@ -805,7 +806,7 @@ export const emsRoles = mysqlTable("ems_roles", {
 
 /**
  * Настройки EMS, которые меняют на сайте (ID ролей и каналов — не в переменных окружения, §Ж2).
- * Значение — JSON. Ключи — EMS_SETTING в repos/ems.ts.
+ * Значение — JSON. Роль сотрудника EMS отсюда переехала в ems_role_map (миграция 0003).
  */
 export const emsSettings = mysqlTable("ems_settings", {
   key: varchar("key", { length: 64 }).primaryKey(),
@@ -813,3 +814,69 @@ export const emsSettings = mysqlTable("ems_settings", {
   updatedAt: utc("updated_at").notNull(),
   updatedBy: discordId("updated_by"),
 });
+
+/**
+ * Ж2: роль Discord сервера EMS → роль сайта (`EMS_SITE_ROLES` в @shelby/core/site).
+ * department — для роли «Отдел» обязателен, для должностей можно указать, для остальных — null.
+ */
+export const emsRoleMap = mysqlTable(
+  "ems_role_map",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    discordRoleId: discordId("discord_role_id").notNull(),
+    siteRole: varchar("site_role", { length: 32 }).notNull(),
+    /** Пустая строка — без отдела: NULL в уникальном ключе MySQL не сравнивается. */
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    createdAt: utc("created_at").notNull(),
+    createdBy: discordId("created_by"),
+  },
+  (t) => [unique("uq_ems_role_map").on(t.discordRoleId, t.siteRole, t.department)],
+);
+
+/** Ж2: точечные права человеку или роли Discord (`EmsGrant` в @shelby/core/site). История — в ems_audit_log. */
+export const emsGrants = mysqlTable(
+  "ems_grants",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    /** user — Discord ID человека, role — ID роли Discord. */
+    subject: varchar("subject", { length: 8 }).notNull(),
+    subjectId: discordId("subject_id").notNull(),
+    permission: varchar("permission", { length: 32 }).notNull(),
+    object: varchar("object", { length: 32 }).notNull(),
+    /** own | department | all */
+    scope: varchar("scope", { length: 16 }).notNull(),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    /** allow | deny */
+    effect: varchar("effect", { length: 8 }).notNull(),
+    note: varchar("note", { length: 255 }).notNull().default(""),
+    createdAt: utc("created_at").notNull(),
+    createdBy: discordId("created_by"),
+  },
+  (t) => [unique("uq_ems_grants").on(t.subject, t.subjectId, t.permission, t.object, t.scope, t.department)],
+);
+
+/**
+ * Ж6: журнал действий — кто, когда, что, старое и новое значение, ссылка на объект.
+ * actor_id NULL — бот EMS или система. Значения — JSON.
+ */
+export const emsAuditLog = mysqlTable(
+  "ems_audit_log",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    at: utc("at").notNull(),
+    actorId: discordId("actor_id"),
+    /** Что сделано: role_map.add, grant.remove, member.roles… */
+    action: varchar("action", { length: 64 }).notNull(),
+    /** Тип объекта: role_map, grant, member, report… */
+    objectType: varchar("object_type", { length: 32 }).notNull(),
+    objectId: varchar("object_id", { length: 64 }),
+    oldValue: text("old_value"),
+    newValue: text("new_value"),
+    summary: varchar("summary", { length: 500 }).notNull().default(""),
+  },
+  (t) => [
+    index("ix_ems_audit_at").on(t.at),
+    index("ix_ems_audit_object").on(t.objectType, t.objectId),
+    index("ix_ems_audit_actor").on(t.actorId),
+  ],
+);

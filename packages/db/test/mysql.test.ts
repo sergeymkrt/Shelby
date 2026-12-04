@@ -18,8 +18,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   applyMigrations,
   countEmsMembers,
+  addEmsGrant,
+  addEmsRoleMapping,
+  auditEmsRoleChanges,
   deleteEmsSetting,
-  EMS_SETTING,
+  listEmsAudit,
+  listEmsGrants,
+  listEmsRoleMap,
+  removeEmsGrant,
+  removeEmsRoleMapping,
   type EmsMemberSnapshot,
   getEmsMember,
   getEmsSetting,
@@ -458,7 +465,15 @@ describe.skipIf(!url)("EMS на MySQL", () => {
   });
   beforeEach(async () => {
     await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
-    for (const t of ["ems_member_roles", "ems_members", "ems_roles", "ems_settings"]) {
+    for (const t of [
+      "ems_member_roles",
+      "ems_members",
+      "ems_roles",
+      "ems_settings",
+      "ems_role_map",
+      "ems_grants",
+      "ems_audit_log",
+    ]) {
       await database.pool.query(`TRUNCATE TABLE \`${t}\``);
     }
     await database.pool.query("SET FOREIGN_KEY_CHECKS = 1");
@@ -504,7 +519,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     await syncEmsMembers(db(), [member(), member({ discordId: BIG2, roleIds: [] })], T0);
     expect(await countEmsMembers(db())).toBe(2);
     const result = await syncEmsMembers(db(), [member({ roleIds: ["111"] })], T1);
-    expect(result).toEqual({ written: 1, left: 1 });
+    expect(result).toMatchObject({ written: 1, left: 1 });
+    expect(result.changes).toEqual([{ discordId: BIG, added: [], removed: ["222"] }]);
     expect(await countEmsMembers(db())).toBe(1);
     expect((await getEmsMember(db(), BIG2))!.leftAt?.toISOString()).toBe(T1.toISOString());
     expect((await getEmsMember(db(), BIG))!.roleIds).toEqual(["111"]);
@@ -527,13 +543,84 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect((await listEmsRoles(db())).map((r) => r.name)).toEqual(["EMS"]);
   });
 
-  it("настройки EMS: ID роли строкой", async () => {
-    expect(await getEmsSetting(db(), EMS_SETTING.employeeRoleId)).toBeNull();
-    await setEmsSetting(db(), EMS_SETTING.employeeRoleId, BIG, BIG2, T0);
-    expect(await getEmsSetting<string>(db(), EMS_SETTING.employeeRoleId)).toBe(BIG);
-    await setEmsSetting(db(), EMS_SETTING.employeeRoleId, "111", BIG2, T1);
-    expect(await getEmsSetting<string>(db(), EMS_SETTING.employeeRoleId)).toBe("111");
-    await deleteEmsSetting(db(), EMS_SETTING.employeeRoleId);
-    expect(await getEmsSetting(db(), EMS_SETTING.employeeRoleId)).toBeNull();
+  it("настройки EMS: ID строкой", async () => {
+    expect(await getEmsSetting(db(), "test_key")).toBeNull();
+    await setEmsSetting(db(), "test_key", BIG, BIG2, T0);
+    expect(await getEmsSetting<string>(db(), "test_key")).toBe(BIG);
+    await setEmsSetting(db(), "test_key", "111", BIG2, T1);
+    expect(await getEmsSetting<string>(db(), "test_key")).toBe("111");
+    await deleteEmsSetting(db(), "test_key");
+    expect(await getEmsSetting(db(), "test_key")).toBeNull();
+  });
+
+  it("роли сайта: добавить, повтор не дублирует, удалить — всё в журнале", async () => {
+    const m = {
+      discordRoleId: BIG,
+      siteRole: "head" as const,
+      department: "PM" as const,
+      roleName: "Head PM",
+    };
+    expect(await addEmsRoleMapping(db(), m, BIG2, T0)).toBe(true);
+    expect(await addEmsRoleMapping(db(), m, BIG2, T0)).toBe(false);
+    await addEmsRoleMapping(db(), { ...m, department: null }, BIG2, T0);
+    const rows = await listEmsRoleMap(db());
+    expect(rows.map((r) => [r.discordRoleId, r.siteRole, r.department])).toEqual([
+      [BIG, "head", "PM"],
+      [BIG, "head", null],
+    ]);
+    expect(await removeEmsRoleMapping(db(), rows[0]!.id, "Head PM", BIG2, T1)).toBe(true);
+    expect(await removeEmsRoleMapping(db(), rows[0]!.id, "Head PM", BIG2, T1)).toBe(false);
+    const log = await listEmsAudit(db(), { objectTypes: ["role_map"] });
+    expect(log.map((e) => e.action)).toEqual(["role_map.remove", "role_map.add", "role_map.add"]);
+    expect(log[0]).toMatchObject({ actorId: BIG2, summary: "Роль Discord «Head PM» больше не Head PM" });
+  });
+
+  it("точечные права: то же право заменяется, удаление пишется в журнал", async () => {
+    const g = {
+      subject: "user" as const,
+      subjectId: BIG,
+      permission: "export" as const,
+      object: "reports" as const,
+      scope: "department" as const,
+      department: "DI" as const,
+      effect: "allow" as const,
+    };
+    await addEmsGrant(db(), g, "на месяц", "выдано", BIG2, T0);
+    await addEmsGrant(db(), { ...g, effect: "deny" }, "", "запрещено", BIG2, T1);
+    const grants = await listEmsGrants(db());
+    expect(grants).toHaveLength(1);
+    expect(grants[0]).toMatchObject({ subjectId: BIG, effect: "deny", department: "DI" });
+    expect(await removeEmsGrant(db(), grants[0]!.id, "снято", BIG2, T1)).toBe(true);
+    expect(await listEmsGrants(db())).toEqual([]);
+    expect((await listEmsAudit(db(), { objectTypes: ["grant"] })).map((e) => e.action)).toEqual([
+      "grant.remove",
+      "grant.replace",
+      "grant.add",
+    ]);
+  });
+
+  it("журнал ролей участников: только роли, сопоставленные ролям сайта", async () => {
+    await syncEmsRoles(db(), [
+      { roleId: "111", name: "EMS", color: 0, position: 5, managed: false },
+      { roleId: "222", name: "Музыка", color: 0, position: 1, managed: false },
+    ]);
+    await addEmsRoleMapping(
+      db(),
+      { discordRoleId: "111", siteRole: "employee", department: null, roleName: "EMS" },
+      null,
+    );
+    await upsertEmsMember(db(), member({ roleIds: ["222"] }), T0);
+    const change = await upsertEmsMember(db(), member({ roleIds: ["111"] }), T1);
+    expect(change).toEqual({ discordId: BIG, added: ["111"], removed: ["222"] });
+    expect(await auditEmsRoleChanges(db(), [change!], T1)).toBe(1);
+    expect(await auditEmsRoleChanges(db(), [{ discordId: BIG, added: ["222"], removed: [] }], T1)).toBe(0);
+    const [entry] = await listEmsAudit(db(), { objectTypes: ["member"] });
+    expect(entry).toMatchObject({
+      actorId: null,
+      objectId: BIG,
+      summary: "PM | Томас Шелби | 104233: получил «EMS»",
+    });
+    const left = await markEmsMemberLeft(db(), BIG, T1);
+    expect(left).toEqual({ discordId: BIG, added: [], removed: ["111"] });
   });
 });

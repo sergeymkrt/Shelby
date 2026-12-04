@@ -8,6 +8,7 @@
  */
 import type { ConsoleLog } from "@shelby/core";
 import {
+  auditEmsRoleChanges,
   createDatabase,
   type Database,
   LATEST_MIGRATION,
@@ -50,9 +51,13 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       await syncEmsRoles(db, [...roles.values()].filter((r) => !isEveryone(r)).map(roleSnapshot));
       const members = await guild.members.fetch();
       const people = [...members.values()].filter((m) => !m.user.bot);
-      const { written, left } = await syncEmsMembers(db, people.map(memberSnapshot));
+      const { written, left, changes } = await syncEmsMembers(db, people.map(memberSnapshot));
+      // Изменения, пропущенные событиями (бот лежал), попадают в журнал при сверке.
+      const audited = await auditEmsRoleChanges(db, changes);
       const sec = ((performance.now() - started) / 1000).toFixed(1);
-      log.info(`Сверка (${reason}): участников ${written}, ушли ${left}, ролей ${roles.size - 1}, ${sec} с`);
+      log.info(
+        `Сверка (${reason}): участников ${written}, ушли ${left}, ролей ${roles.size - 1}, в журнал ${audited}, ${sec} с`,
+      );
     } finally {
       syncing = false;
     }
@@ -61,7 +66,8 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
   const writeMember = async (m: GuildMember) => {
     if (!ours(m.guild.id) || m.user.bot) return;
     const full = m.partial ? await m.fetch() : m;
-    await upsertEmsMember(db, memberSnapshot(full));
+    const change = await upsertEmsMember(db, memberSnapshot(full));
+    if (change) await auditEmsRoleChanges(db, [change]);
   };
 
   client.on(Events.GuildMemberAdd, guarded("Участник зашёл", writeMember));
@@ -72,7 +78,9 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
   client.on(
     Events.GuildMemberRemove,
     guarded("Участник ушёл", async (m) => {
-      if (ours(m.guild.id)) await markEmsMemberLeft(db, m.id);
+      if (!ours(m.guild.id)) return;
+      const change = await markEmsMemberLeft(db, m.id);
+      if (change) await auditEmsRoleChanges(db, [change]);
     }),
   );
   // Имя пользователя и аватар аккаунта: событие пользователя, не участника.

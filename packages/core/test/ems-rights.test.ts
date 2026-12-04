@@ -1,0 +1,371 @@
+import { describe, expect, it } from "vitest";
+import {
+  type EmsActor,
+  type EmsDepartment,
+  type EmsGrant,
+  type EmsRightsRequest,
+  type EmsRoleMapping,
+  emsCan,
+  emsMappingError,
+  hasDepartmentConflict,
+  isEmsStaff,
+  isMiddleHad,
+  resolveEmsActor,
+} from "../src/site";
+
+// Роли Discord тестового сервера: по одной на роль сайта, должности — без отдела.
+const MAP: EmsRoleMapping[] = [
+  { discordRoleId: "ems", siteRole: "employee", department: null },
+  { discordRoleId: "pm", siteRole: "department", department: "PM" },
+  { discordRoleId: "in", siteRole: "department", department: "IN" },
+  { discordRoleId: "di", siteRole: "department", department: "DI" },
+  { discordRoleId: "psid", siteRole: "department", department: "PSID" },
+  { discordRoleId: "had", siteRole: "department", department: "HAD" },
+  { discordRoleId: "hs", siteRole: "high_staff", department: null },
+  { discordRoleId: "curator", siteRole: "curator", department: null },
+  { discordRoleId: "head", siteRole: "head", department: null },
+  { discordRoleId: "dephead", siteRole: "dep_head", department: null },
+  { discordRoleId: "instr", siteRole: "instructor", department: null },
+  { discordRoleId: "instr-had", siteRole: "instructor", department: "HAD" },
+  { discordRoleId: "cd", siteRole: "cd", department: null },
+  { discordRoleId: "dcd", siteRole: "dcd", department: null },
+  { discordRoleId: "acd", siteRole: "acd", department: null },
+  { discordRoleId: "ther", siteRole: "therapist", department: null },
+];
+
+let seq = 0;
+/** Сотрудник EMS с этими ролями Discord (кроме «ems» — она добавляется сама). */
+const who = (...roles: string[]): EmsActor =>
+  resolveEmsActor({ discordId: `u${++seq}`, roleIds: ["ems", ...roles], mappings: MAP });
+
+const can = (a: EmsActor, r: EmsRightsRequest, grants: EmsGrant[] = []) => emsCan(a, r, grants).allowed;
+
+const ordinary = (d: string) => who(d);
+const promo = (department: EmsDepartment, author = ordinary(department.toLowerCase())) => ({
+  permission: "approve" as const,
+  object: "reports" as const,
+  reportKind: "promotion" as const,
+  department,
+  authorId: author.discordId,
+  author,
+  createdAt: new Date("2026-12-04T10:00:00Z"),
+  now: new Date("2026-12-04T12:00:00Z"),
+});
+const weekly = (department: EmsDepartment) => ({ ...promo(department), reportKind: "weekly" as const });
+const view = (department: EmsDepartment) => ({
+  permission: "view" as const,
+  object: "reports" as const,
+  department,
+  authorId: "someone",
+});
+
+describe("роли сайта из ролей Discord", () => {
+  it("без роли сотрудника остальные роли не действуют", () => {
+    const a = resolveEmsActor({ discordId: "1", roleIds: ["pm", "hs", "cd"], mappings: MAP });
+    expect(a.employee).toBe(false);
+    expect(a.departments.size).toBe(0);
+    expect(a.cd).toBe(false);
+    expect(isEmsStaff(a)).toBe(false);
+  });
+
+  it("должность без отдела действует в отделе человека, с отделом — только в нём", () => {
+    const a = who("pm", "head", "instr-had");
+    expect(a.positions.get("PM")).toEqual(new Set(["head"]));
+    expect(a.positions.get("HAD")).toEqual(new Set(["instructor"]));
+    expect(isEmsStaff(a)).toBe(true);
+  });
+
+  it("средний состав HAD — HAD без High Staff", () => {
+    expect(isMiddleHad(who("had"))).toBe(true);
+    expect(isMiddleHad(who("had", "hs"))).toBe(false);
+    expect(isMiddleHad(who("pm"))).toBe(false);
+  });
+
+  it("два отдела — конфликт, доступ к обоим (§7.1)", () => {
+    const a = who("pm", "di", "hs");
+    expect(hasDepartmentConflict(a)).toBe(true);
+    expect(can(a, promo("PM"))).toBe(true);
+    expect(can(a, promo("DI"))).toBe(true);
+  });
+
+  it("проверка строки сопоставления", () => {
+    expect(emsMappingError({ siteRole: "department", department: null })).toMatch(/нужен отдел/);
+    expect(emsMappingError({ siteRole: "cd", department: "PM" })).toMatch(/нет отдела/);
+    expect(emsMappingError({ siteRole: "head", department: null })).toBeNull();
+    expect(emsMappingError({ siteRole: "head", department: "XX" })).toMatch(/отдела/);
+    expect(emsMappingError({ siteRole: "boss", department: null })).toMatch(/роли/);
+  });
+});
+
+describe("§7.2 отчёты", () => {
+  it("обычный EMS: свои — видит и подаёт, чужие — нет", () => {
+    const a = ordinary("pm");
+    expect(can(a, { ...view("PM"), authorId: a.discordId })).toBe(true);
+    expect(can(a, { permission: "create", object: "reports", department: "PM" })).toBe(true);
+    expect(can(a, view("PM"))).toBe(false);
+    expect(can(a, promo("PM"))).toBe(false);
+  });
+
+  it("инструктор: свой отдел, только обычный состав, без недельников", () => {
+    const a = who("pm", "instr");
+    expect(can(a, view("PM"))).toBe(true);
+    expect(can(a, view("DI"))).toBe(false);
+    expect(can(a, promo("PM"))).toBe(true);
+    expect(can(a, promo("DI"))).toBe(false);
+    expect(can(a, promo("PM", who("pm", "instr")))).toBe(false);
+    expect(can(a, promo("PM", who("pm", "hs")))).toBe(false);
+    expect(can(a, weekly("PM"))).toBe(false);
+  });
+
+  it("HighStaff отдела: свой отдел, повышения и недельники", () => {
+    const a = who("pm", "hs");
+    expect(can(a, view("PM"))).toBe(true);
+    expect(can(a, view("IN"))).toBe(false);
+    expect(can(a, promo("PM"))).toBe(true);
+    expect(can(a, promo("PM", who("pm", "instr")))).toBe(true);
+    expect(can(a, weekly("PM"))).toBe(true);
+    expect(can(a, promo("IN"))).toBe(false);
+  });
+
+  it("HighStaff DI: DI и IN, недельники только DI", () => {
+    const a = who("di", "hs");
+    expect(can(a, view("IN"))).toBe(true);
+    expect(can(a, promo("IN"))).toBe(true);
+    expect(can(a, promo("DI"))).toBe(true);
+    expect(can(a, weekly("DI"))).toBe(true);
+    expect(can(a, weekly("IN"))).toBe(false);
+    expect(can(a, promo("PM"))).toBe(false);
+  });
+
+  it("HighStaff HAD: читает все отделы, утверждает только HAD", () => {
+    const a = who("had", "hs");
+    expect(can(a, view("PM"))).toBe(true);
+    expect(can(a, { permission: "view_all", object: "reports" })).toBe(true);
+    expect(can(a, promo("HAD"))).toBe(true);
+    expect(can(a, weekly("HAD"))).toBe(true);
+    expect(can(a, promo("PM"))).toBe(false);
+  });
+
+  it("средний состав HAD: читает все, проверять чужие не может", () => {
+    const a = who("had");
+    expect(can(a, view("PSID"))).toBe(true);
+    expect(can(a, promo("PSID"))).toBe(false);
+    expect(can(a, promo("HAD"))).toBe(false);
+  });
+
+  it("ACD: все отделы, но не раньше 30 минут", () => {
+    const a = who("acd");
+    expect(can(a, view("PM"))).toBe(true);
+    expect(can(a, promo("PM"))).toBe(true);
+    expect(can(a, weekly("HAD"))).toBe(true);
+    const early = { ...promo("PM"), createdAt: new Date("2026-12-04T11:45:00Z") };
+    expect(emsCan(a, early)).toMatchObject({ allowed: false, by: "hard" });
+    expect(can(a, { ...promo("PM"), createdAt: null })).toBe(false);
+  });
+
+  it("CD/DCD: всё", () => {
+    for (const a of [who("cd"), who("dcd")]) {
+      expect(can(a, promo("HAD"))).toBe(true);
+      expect(can(a, weekly("PM"))).toBe(true);
+      expect(can(a, { permission: "override_decision", object: "reports", department: "IN" })).toBe(true);
+    }
+  });
+
+  it("самопроверка запрещена даже CD и техадминистратору", () => {
+    const cd = who("cd");
+    expect(emsCan(cd, promo("PM", cd))).toMatchObject({ allowed: false, by: "hard" });
+    const admin = resolveEmsActor({ discordId: "adm", roleIds: [], mappings: MAP, admin: true });
+    expect(can(admin, promo("PM"))).toBe(true);
+    expect(can(admin, { ...promo("PM"), authorId: "adm" })).toBe(false);
+  });
+});
+
+describe("§7.3 кадровые назначения", () => {
+  const staff = (permission: "assign" | "revoke", department: EmsDepartment, position: string) =>
+    ({ permission, object: "staff", department, position, subjectId: "target" }) as EmsRightsRequest;
+
+  it("CD/DCD — любые должности", () => {
+    expect(can(who("cd"), staff("assign", "HAD", "head"))).toBe(true);
+    expect(can(who("dcd"), staff("revoke", "PM", "curator"))).toBe(true);
+  });
+
+  it("ACD — Head, Dep Head, инструкторы, кроме Head и Dep Head HAD", () => {
+    const a = who("acd");
+    expect(can(a, staff("assign", "PM", "head"))).toBe(true);
+    expect(can(a, staff("revoke", "PM", "instructor"))).toBe(true);
+    expect(can(a, staff("assign", "PM", "curator"))).toBe(false);
+    expect(emsCan(a, staff("assign", "HAD", "head"))).toMatchObject({ allowed: false, by: "hard" });
+    expect(can(a, staff("assign", "HAD", "instructor"))).toBe(true);
+  });
+
+  it("куратор — Head, Dep Head, инструкторы своего отдела", () => {
+    const a = who("pm", "curator");
+    expect(can(a, staff("assign", "PM", "head"))).toBe(true);
+    expect(can(a, staff("revoke", "PM", "dep_head"))).toBe(true);
+    expect(can(a, staff("assign", "DI", "head"))).toBe(false);
+  });
+
+  it("Head — Dep Head и инструкторы своего отдела", () => {
+    const a = who("pm", "head");
+    expect(can(a, staff("assign", "PM", "dep_head"))).toBe(true);
+    expect(can(a, staff("revoke", "PM", "instructor"))).toBe(true);
+    expect(can(a, staff("assign", "PM", "head"))).toBe(false);
+  });
+
+  it("Dep Head — только назначить инструктора, снять — нет", () => {
+    const a = who("pm", "dephead");
+    expect(can(a, staff("assign", "PM", "instructor"))).toBe(true);
+    expect(can(a, staff("revoke", "PM", "instructor"))).toBe(false);
+  });
+
+  it("Head и Dep Head HAD — только куратор HAD и CD/DCD", () => {
+    expect(can(who("had", "curator"), staff("assign", "HAD", "dep_head"))).toBe(true);
+    expect(can(who("had", "head"), staff("assign", "HAD", "dep_head"))).toBe(false);
+    const grant: EmsGrant = {
+      subject: "user",
+      subjectId: "x",
+      permission: "assign",
+      object: "staff",
+      scope: "all",
+      department: null,
+      effect: "allow",
+    };
+    const a = who("had", "head");
+    expect(can(a, staff("assign", "HAD", "head"), [{ ...grant, subjectId: a.discordId }])).toBe(false);
+  });
+
+  it("себя не назначить", () => {
+    const a = who("cd");
+    expect(can(a, { ...staff("assign", "PM", "head"), subjectId: a.discordId })).toBe(false);
+  });
+});
+
+describe("§7.4 взыскания, отпуска, документы", () => {
+  const pun = (permission: EmsRightsRequest["permission"], department: EmsDepartment, extra = {}) =>
+    ({ permission, object: "punishments", department, subjectId: "target", ...extra }) as EmsRightsRequest;
+
+  it("проект взыскания: средний HAD — все отделы, HighStaff и инструкторы — свой", () => {
+    expect(can(who("had"), pun("create", "PM"))).toBe(true);
+    expect(can(who("pm", "hs"), pun("create", "PM"))).toBe(true);
+    expect(can(who("pm", "instr"), pun("create", "PM"))).toBe(true);
+    expect(can(who("pm", "instr"), pun("create", "DI"))).toBe(false);
+    expect(can(who("pm"), pun("create", "PM"))).toBe(false);
+  });
+
+  it("выдать сразу и одобрить проект — HighStaff HAD и CD/DCD", () => {
+    expect(can(who("had", "hs"), pun("assign", "PM"))).toBe(true);
+    expect(can(who("had", "hs"), pun("approve", "PM", { authorId: "author" }))).toBe(true);
+    expect(can(who("cd"), pun("assign", "PM"))).toBe(true);
+    expect(can(who("had"), pun("assign", "PM"))).toBe(false);
+    expect(can(who("pm", "hs"), pun("approve", "PM"))).toBe(false);
+  });
+
+  it("обжалование — HighStaff HAD, не автор взыскания; ACD — нет", () => {
+    const hs = who("had", "hs");
+    expect(can(hs, pun("review", "PM", { authorId: "other" }))).toBe(true);
+    expect(can(hs, pun("review", "PM", { authorId: hs.discordId }))).toBe(false);
+    expect(emsCan(who("acd"), pun("review", "PM"))).toMatchObject({ allowed: false, by: "hard" });
+  });
+
+  it("свои взыскания видит сам", () => {
+    const a = who("pm");
+    expect(can(a, pun("view", "PM", { subjectId: a.discordId }))).toBe(true);
+    expect(can(a, pun("view", "PM"))).toBe(false);
+  });
+
+  it("обычный отпуск — средний и старший HAD; отпуск HighStaff — HighStaff HAD, куратор, CD/DCD", () => {
+    const abs = (author: EmsActor, department: EmsDepartment) =>
+      ({
+        permission: "approve",
+        object: "absences",
+        department,
+        authorId: author.discordId,
+        subjectId: author.discordId,
+        author,
+      }) as EmsRightsRequest;
+    expect(can(who("had"), abs(who("pm"), "PM"))).toBe(true);
+    expect(can(who("had", "hs"), abs(who("pm"), "PM"))).toBe(true);
+    expect(can(who("pm", "hs"), abs(who("pm"), "PM"))).toBe(false);
+    const hsAuthor = who("pm", "hs");
+    expect(can(who("had"), abs(hsAuthor, "PM"))).toBe(false);
+    expect(can(who("had", "hs"), abs(hsAuthor, "PM"))).toBe(true);
+    expect(can(who("pm", "curator"), abs(hsAuthor, "PM"))).toBe(true);
+    expect(can(who("cd"), abs(hsAuthor, "PM"))).toBe(true);
+    expect(can(who("pm", "hs"), { ...abs(hsAuthor, "PM"), permission: "view" })).toBe(true);
+  });
+
+  it("документы: публикуют PSID, инструкторы, HighStaff, руководство; удаляют CD/DCD", () => {
+    const pub = { permission: "publish", object: "docs" } as const;
+    expect(can(who("psid"), pub)).toBe(true);
+    expect(can(who("pm", "instr"), pub)).toBe(true);
+    expect(can(who("pm", "hs"), pub)).toBe(true);
+    expect(can(who("acd"), pub)).toBe(true);
+    expect(can(who("pm"), pub)).toBe(false);
+    expect(can(who("pm", "hs"), { permission: "delete", object: "docs" })).toBe(false);
+    expect(can(who("cd"), { permission: "delete", object: "docs" })).toBe(true);
+  });
+
+  it("формы и нормативы отдела — куратор отдела и CD/DCD; ACD не редактирует формы", () => {
+    const cfg = (department: EmsDepartment | null) =>
+      ({ permission: "configure", object: "forms", department }) as EmsRightsRequest;
+    expect(can(who("pm", "curator"), cfg("PM"))).toBe(true);
+    expect(can(who("pm", "curator"), cfg("DI"))).toBe(false);
+    expect(can(who("pm", "curator"), cfg(null))).toBe(false);
+    expect(can(who("cd"), cfg(null))).toBe(true);
+    expect(emsCan(who("acd"), cfg("PM"))).toMatchObject({ allowed: false, by: "hard" });
+  });
+});
+
+describe("§7.5 точечные права", () => {
+  const base = { permission: "export", object: "reports" } as const;
+  const g = (over: Partial<EmsGrant>): EmsGrant => ({
+    subject: "user",
+    subjectId: "x",
+    permission: "export",
+    object: "reports",
+    scope: "all",
+    department: null,
+    effect: "allow",
+    ...over,
+  });
+
+  it("разрешение человеку и роли; запрет сильнее разрешения", () => {
+    const a = who("pm");
+    expect(can(a, base)).toBe(false);
+    expect(can(a, base, [g({ subjectId: a.discordId })])).toBe(true);
+    expect(can(a, base, [g({ subject: "role", subjectId: "pm" })])).toBe(true);
+    expect(
+      can(a, base, [
+        g({ subject: "role", subjectId: "pm" }),
+        g({ subject: "role", subjectId: "ems", effect: "deny" }),
+      ]),
+    ).toBe(false);
+  });
+
+  it("человеку сильнее, чем роли", () => {
+    const a = who("pm");
+    const roleDeny = g({ subject: "role", subjectId: "pm", effect: "deny" });
+    expect(can(a, base, [roleDeny, g({ subjectId: a.discordId })])).toBe(true);
+    const hs = who("pm", "hs");
+    expect(can(hs, view("PM"), [g({ subjectId: hs.discordId, permission: "view", effect: "deny" })])).toBe(
+      false,
+    );
+  });
+
+  it("область: свой отдел, выбранный отдел", () => {
+    const a = who("pm");
+    const own = g({ subjectId: a.discordId, permission: "view", scope: "own" });
+    expect(can(a, view("PM"), [own])).toBe(true);
+    expect(can(a, view("DI"), [own])).toBe(false);
+    const di = g({ subjectId: a.discordId, permission: "view", scope: "department", department: "DI" });
+    expect(can(a, view("DI"), [di])).toBe(true);
+    expect(can(a, view("PM"), [di])).toBe(false);
+  });
+
+  it("точечное право не обходит жёсткий запрет", () => {
+    const a = who("pm");
+    const allow = g({ subjectId: a.discordId, permission: "approve" });
+    expect(can(a, promo("PM"), [allow])).toBe(true);
+    expect(can(a, promo("PM", a), [allow])).toBe(false);
+  });
+});

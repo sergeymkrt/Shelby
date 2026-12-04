@@ -1,0 +1,451 @@
+/**
+ * Права EMS (§7.2–7.5): одна функция `emsCan`, которую сервер вызывает перед каждым действием.
+ *
+ * Порядок проверки:
+ * 1. Жёсткие запреты — их не обходит ничто, даже техадминистратор и точечные права (решено 2026-12-04:
+ *    «административного исключения» нет).
+ * 2. Техадминистратор — всё остальное разрешено.
+ * 3. Точечные права (Ж2): человеку сильнее, чем роли; запрет сильнее разрешения.
+ * 4. Права по умолчанию — матрицы §7.2–7.4 (`EMS_DEFAULT_RULES`).
+ */
+import {
+  type EmsActor,
+  type EmsDepartment,
+  type EmsPosition,
+  holds,
+  isChief,
+  isEmsDepartment,
+  isHighStaffOf,
+  isInstructorOf,
+} from "./ems-roles";
+
+/** Справочник разрешений §7.5. */
+export const EMS_PERMISSIONS = [
+  "view",
+  "view_all",
+  "create",
+  "review",
+  "approve",
+  "reject",
+  "return_for_revision",
+  "modify_own",
+  "override_decision",
+  "assign",
+  "revoke",
+  "publish",
+  "delete",
+  "configure",
+  "export",
+  "access_sensitive",
+] as const;
+export type EmsPermission = (typeof EMS_PERMISSIONS)[number];
+
+/** Объекты §7.5. */
+export const EMS_OBJECTS = [
+  "reports",
+  "forms",
+  "punishments",
+  "absences",
+  "exams",
+  "licenses",
+  "docs",
+  "staff",
+  "events",
+  "family",
+] as const;
+export type EmsObject = (typeof EMS_OBJECTS)[number];
+
+export const isEmsPermission = (v: unknown): v is EmsPermission =>
+  typeof v === "string" && (EMS_PERMISSIONS as readonly string[]).includes(v);
+export const isEmsObject = (v: unknown): v is EmsObject =>
+  typeof v === "string" && (EMS_OBJECTS as readonly string[]).includes(v);
+
+export const EMS_PERMISSION_TITLE: Record<EmsPermission, string> = {
+  view: "смотреть",
+  view_all: "смотреть всё",
+  create: "создавать",
+  review: "рассматривать",
+  approve: "одобрять",
+  reject: "отклонять",
+  return_for_revision: "возвращать на доработку",
+  modify_own: "править своё",
+  override_decision: "менять решение",
+  assign: "назначать / выдавать",
+  revoke: "снимать",
+  publish: "публиковать",
+  delete: "удалять",
+  configure: "настраивать",
+  export: "выгружать",
+  access_sensitive: "видеть скрытое",
+};
+
+export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
+  reports: "отчёты",
+  forms: "формы",
+  punishments: "взыскания",
+  absences: "отпуска и перерывы",
+  exams: "экзамены",
+  licenses: "лицензии",
+  docs: "документы",
+  staff: "кадры",
+  events: "события",
+  family: "семья",
+};
+
+/** Решения по чужому объекту: самому себе их принимать нельзя. */
+const DECISIONS: ReadonlySet<EmsPermission> = new Set([
+  "review",
+  "approve",
+  "reject",
+  "return_for_revision",
+  "override_decision",
+]);
+
+/** Что человек хочет сделать и с чем. Поля объекта — те, что известны; неизвестное не даёт права. */
+export interface EmsRightsRequest {
+  permission: EmsPermission;
+  object: EmsObject;
+  /** Отдел объекта; null — общий (устав, общие нормативы). */
+  department?: EmsDepartment | null;
+  /** Автор объекта: подал отчёт, выдал взыскание, подал заявку. */
+  authorId?: string | null;
+  /** Роли автора: инструктор не проверяет инструкторов, отпуск HighStaff согласуют иначе. */
+  author?: EmsActor | null;
+  /** О ком объект: наказанный, отпускник, назначаемый. */
+  subjectId?: string | null;
+  /** Вид отчёта (§7.2): на повышение или недельник. */
+  reportKind?: "promotion" | "weekly";
+  /** Должность, которую назначают или снимают (§7.3). */
+  position?: EmsPosition;
+  /** Когда объект создан: ACD рассматривает не раньше 30 минут. */
+  createdAt?: Date | null;
+  now?: Date;
+}
+
+/** Точечное право (Ж2): человеку (Discord ID) или роли Discord. */
+export interface EmsGrant {
+  subject: "user" | "role";
+  subjectId: string;
+  permission: EmsPermission;
+  object: EmsObject;
+  /** own — отделы того, кому выдано; department — указанный отдел; all — все. */
+  scope: "own" | "department" | "all";
+  department: EmsDepartment | null;
+  effect: "allow" | "deny";
+}
+
+export type EmsDecision =
+  | { allowed: true; by: "admin" | "grant" | "default"; reason: string }
+  | { allowed: false; by: "hard" | "grant" | "default"; reason: string };
+
+/** Минут после подачи, раньше которых ACD не рассматривает (§7.2). */
+export const ACD_REVIEW_DELAY_MINUTES = 30;
+
+// ---------------- Жёсткие запреты ----------------
+
+interface HardRule {
+  id: string;
+  text: string;
+  /** Текст отказа или null — правило не сработало. */
+  check: (a: EmsActor, r: EmsRightsRequest) => string | null;
+}
+
+export const EMS_HARD_RULES: readonly HardRule[] = [
+  {
+    id: "self-decision",
+    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке.",
+    check: (a, r) =>
+      DECISIONS.has(r.permission) && (r.authorId === a.discordId || r.subjectId === a.discordId)
+        ? "Решение по своему объекту принимает другой человек."
+        : null,
+  },
+  {
+    id: "self-staff",
+    text: "Нельзя назначить, снять или наказать самого себя.",
+    check: (a, r) =>
+      (r.permission === "assign" || r.permission === "revoke") && r.subjectId === a.discordId
+        ? "Нельзя назначить, снять или наказать самого себя."
+        : null,
+  },
+  {
+    id: "acd-30-minutes",
+    text: `ACD рассматривает отчёты не раньше ${ACD_REVIEW_DELAY_MINUTES} минут после подачи.`,
+    check: (a, r) => {
+      if (!a.acd || isChief(a) || a.admin) return null;
+      if (r.object !== "reports" || !DECISIONS.has(r.permission)) return null;
+      if (!r.createdAt) return "Неизвестно, когда подан отчёт: ACD рассматривать не может.";
+      const minutes = ((r.now ?? new Date()).getTime() - r.createdAt.getTime()) / 60_000;
+      return minutes < ACD_REVIEW_DELAY_MINUTES
+        ? `ACD рассматривает отчёт не раньше ${ACD_REVIEW_DELAY_MINUTES} минут после подачи.`
+        : null;
+    },
+  },
+  {
+    id: "acd-no-forms-punishments",
+    text: "ACD не редактирует формы и не рассматривает взыскания.",
+    check: (a, r) => {
+      if (!a.acd || isChief(a) || a.admin) return null;
+      if (r.object === "forms" && r.permission === "configure") return "ACD не редактирует формы.";
+      if (r.object === "punishments" && (DECISIONS.has(r.permission) || r.permission === "assign"))
+        return "ACD не рассматривает взыскания.";
+      return null;
+    },
+  },
+  {
+    id: "had-head",
+    text: "Head и Dep Head HAD назначают и снимают только куратор HAD и CD/DCD.",
+    check: (a, r) =>
+      r.object === "staff" &&
+      (r.permission === "assign" || r.permission === "revoke") &&
+      r.department === "HAD" &&
+      (r.position === "head" || r.position === "dep_head") &&
+      !(isChief(a) || holds(a, "curator", "HAD"))
+        ? "Head и Dep Head HAD назначают и снимают только куратор HAD и CD/DCD."
+        : null,
+  },
+];
+
+// ---------------- Права по умолчанию (§7.2–7.4) ----------------
+
+interface DefaultRule {
+  id: string;
+  /** Раздел ТЗ — для страницы «Права по умолчанию». */
+  source: string;
+  text: string;
+  allows: (a: EmsActor, r: EmsRightsRequest) => boolean;
+}
+
+const dept = (r: EmsRightsRequest): EmsDepartment | null =>
+  r.department && isEmsDepartment(r.department) ? r.department : null;
+const inHad = (a: EmsActor) => a.departments.has("HAD");
+const isPromotionDecision = (r: EmsRightsRequest) =>
+  r.object === "reports" &&
+  r.reportKind === "promotion" &&
+  ["review", "approve", "reject", "return_for_revision"].includes(r.permission);
+const isWeeklyDecision = (r: EmsRightsRequest) =>
+  r.object === "reports" &&
+  r.reportKind === "weekly" &&
+  ["review", "approve", "reject", "return_for_revision"].includes(r.permission);
+const isOwn = (a: EmsActor, r: EmsRightsRequest) => r.authorId === a.discordId || r.subjectId === a.discordId;
+/** Автор отчёта — обычный состав: не инструктор и не HighStaff. Неизвестный автор — не обычный. */
+const ordinaryAuthor = (r: EmsRightsRequest) => !!r.author && !r.author.highStaff && !r.author.positions.size;
+
+export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
+  {
+    id: "chief",
+    source: "§7.2",
+    text: "CD и DCD: всё по EMS (полный контроль), кроме жёстких запретов. Семья — не EMS.",
+    allows: (a, r) => isChief(a) && r.object !== "family",
+  },
+  {
+    id: "own",
+    source: "§7.2, §7.4",
+    text: "Своё: смотреть свои отчёты, взыскания и отпуска; править то, что подал сам.",
+    allows: (a, r) =>
+      ["reports", "punishments", "absences"].includes(r.object) &&
+      ((r.permission === "view" && isOwn(a, r)) ||
+        (r.permission === "modify_own" && r.authorId === a.discordId)),
+  },
+  {
+    id: "create-own",
+    source: "§7.2, §7.4",
+    text: "Любой сотрудник подаёт свои отчёты и заявки на отпуск или перерыв.",
+    allows: (a, r) =>
+      r.permission === "create" &&
+      (r.object === "reports" || r.object === "absences") &&
+      (r.subjectId == null || r.subjectId === a.discordId),
+  },
+  {
+    id: "reports-view",
+    source: "§7.2",
+    text: "Отчёты читают: инструктор и HighStaff — своего отдела, HighStaff DI — ещё IN, весь HAD и ACD — все отделы.",
+    allows: (a, r) => {
+      if (r.object !== "reports") return false;
+      if (r.permission === "view_all") return inHad(a) || a.acd;
+      if (r.permission !== "view") return false;
+      const d = dept(r);
+      if (inHad(a) || a.acd) return true;
+      if (!d) return false;
+      return isInstructorOf(a, d) || isHighStaffOf(a, d) || (d === "IN" && isHighStaffOf(a, "DI"));
+    },
+  },
+  {
+    id: "promotion-instructor",
+    source: "§7.2",
+    text: "Инструктор принимает и отклоняет отчёты на повышение обычного состава своего отдела (не инструкторов и не HighStaff).",
+    allows: (a, r) => {
+      const d = dept(r);
+      return isPromotionDecision(r) && !!d && isInstructorOf(a, d) && ordinaryAuthor(r);
+    },
+  },
+  {
+    id: "promotion-high-staff",
+    source: "§7.2",
+    text: "HighStaff принимает и отклоняет отчёты на повышение своего отдела; HighStaff DI — ещё IN.",
+    allows: (a, r) => {
+      const d = dept(r);
+      return isPromotionDecision(r) && !!d && (isHighStaffOf(a, d) || (d === "IN" && isHighStaffOf(a, "DI")));
+    },
+  },
+  {
+    id: "weekly-high-staff",
+    source: "§7.2",
+    text: "Недельники рассматривает HighStaff своего отдела. Инструкторы недельники не рассматривают.",
+    allows: (a, r) => {
+      const d = dept(r);
+      return isWeeklyDecision(r) && !!d && isHighStaffOf(a, d);
+    },
+  },
+  {
+    id: "reports-acd",
+    source: "§7.2",
+    text: "ACD проверяет отчёты всех отделов (не раньше 30 минут после подачи — жёсткий запрет).",
+    allows: (a, r) => a.acd && (isPromotionDecision(r) || isWeeklyDecision(r)),
+  },
+  {
+    id: "punishments-view",
+    source: "§7.4",
+    text: "Взыскания видят: весь HAD — все отделы, HighStaff и инструкторы — своего отдела.",
+    allows: (a, r) => {
+      if (r.object !== "punishments" || r.permission !== "view") return false;
+      const d = dept(r);
+      return inHad(a) || (!!d && (isHighStaffOf(a, d) || isInstructorOf(a, d)));
+    },
+  },
+  {
+    id: "punishments-draft",
+    source: "§7.4",
+    text: "Проект взыскания создают: средний состав и HighStaff HAD — по всем отделам, HighStaff и инструкторы — по своему.",
+    allows: (a, r) => {
+      if (r.object !== "punishments" || r.permission !== "create") return false;
+      const d = dept(r);
+      return inHad(a) || (!!d && (isHighStaffOf(a, d) || isInstructorOf(a, d)));
+    },
+  },
+  {
+    id: "punishments-had",
+    source: "§7.4",
+    text: "HighStaff HAD выдаёт взыскание сразу, одобряет и отклоняет проекты, рассматривает отработку и обжалование.",
+    allows: (a, r) =>
+      r.object === "punishments" &&
+      isHighStaffOf(a, "HAD") &&
+      ["assign", "approve", "reject", "review", "return_for_revision"].includes(r.permission),
+  },
+  {
+    id: "absences-view",
+    source: "§7.4",
+    text: "Отпуска и перерывы видят: весь HAD — все отделы, HighStaff — своего отдела.",
+    allows: (a, r) => {
+      if (r.object !== "absences" || r.permission !== "view") return false;
+      const d = dept(r);
+      return inHad(a) || (!!d && isHighStaffOf(a, d));
+    },
+  },
+  {
+    id: "absences-review",
+    source: "§7.4",
+    text: "Обычный отпуск или перерыв рассматривают средний состав и HighStaff HAD. Отпуск HighStaff — HighStaff HAD, куратор отдела и CD/DCD (три одобрения).",
+    allows: (a, r) => {
+      if (r.object !== "absences" || !["review", "approve", "reject"].includes(r.permission)) return false;
+      if (!r.author) return false;
+      if (!r.author.highStaff) return inHad(a);
+      const d = dept(r);
+      return isHighStaffOf(a, "HAD") || (!!d && holds(a, "curator", d));
+    },
+  },
+  {
+    id: "docs-publish",
+    source: "§7.4",
+    text: "Документы публикуют: отдел PSID, инструкторы, HighStaff и руководство. Удаляют — только CD/DCD.",
+    allows: (a, r) =>
+      r.object === "docs" &&
+      (r.permission === "create" || r.permission === "publish") &&
+      (a.departments.has("PSID") ||
+        a.highStaff ||
+        a.acd ||
+        [...a.positions.values()].some((s) => s.has("instructor"))),
+  },
+  {
+    id: "docs-view",
+    source: "§7.4",
+    text: "Документы EMS читает любой сотрудник.",
+    allows: (_a, r) => r.object === "docs" && r.permission === "view",
+  },
+  {
+    id: "department-config",
+    source: "§7.4",
+    text: "Нормативы и формы отдела меняет куратор этого отдела. Устав и общие нормативы — только CD/DCD.",
+    allows: (a, r) => {
+      const d = dept(r);
+      return (
+        (r.object === "forms" || r.object === "reports") &&
+        r.permission === "configure" &&
+        !!d &&
+        holds(a, "curator", d)
+      );
+    },
+  },
+  {
+    id: "staff-acd",
+    source: "§7.3",
+    text: "ACD назначает и снимает Head, Dep Head и инструкторов (кроме Head и Dep Head HAD).",
+    allows: (a, r) =>
+      r.object === "staff" &&
+      a.acd &&
+      (r.permission === "assign" || r.permission === "revoke") &&
+      (r.position === "head" || r.position === "dep_head" || r.position === "instructor"),
+  },
+  {
+    id: "staff-department",
+    source: "§7.3",
+    text: "В своём отделе: куратор назначает и снимает Head, Dep Head и инструкторов; Head — Dep Head и инструкторов; Dep Head только назначает инструкторов.",
+    allows: (a, r) => {
+      const d = dept(r);
+      if (r.object !== "staff" || !d || !r.position) return false;
+      if (r.permission !== "assign" && r.permission !== "revoke") return false;
+      if (holds(a, "curator", d)) return ["head", "dep_head", "instructor"].includes(r.position);
+      if (holds(a, "head", d)) return ["dep_head", "instructor"].includes(r.position);
+      if (holds(a, "dep_head", d)) return r.permission === "assign" && r.position === "instructor";
+      return false;
+    },
+  },
+];
+
+// ---------------- Проверка ----------------
+
+function grantMatches(g: EmsGrant, a: EmsActor, r: EmsRightsRequest): boolean {
+  if (g.permission !== r.permission || g.object !== r.object) return false;
+  if (g.scope === "all") return true;
+  const d = dept(r);
+  if (g.scope === "department") return d !== null && d === g.department;
+  return d === null || a.departments.has(d);
+}
+
+/** Можно ли человеку это действие. Причина — для журнала и для текста «нет доступа». */
+export function emsCan(
+  actor: EmsActor,
+  request: EmsRightsRequest,
+  grants: readonly EmsGrant[] = [],
+): EmsDecision {
+  for (const rule of EMS_HARD_RULES) {
+    const reason = rule.check(actor, request);
+    if (reason) return { allowed: false, by: "hard", reason };
+  }
+  if (actor.admin) return { allowed: true, by: "admin", reason: "Технический администратор." };
+
+  const matching = grants.filter((g) => grantMatches(g, actor, request));
+  const forUser = matching.filter((g) => g.subject === "user" && g.subjectId === actor.discordId);
+  const forRoles = matching.filter((g) => g.subject === "role" && actor.roleIds.has(g.subjectId));
+  for (const level of [forUser, forRoles]) {
+    if (level.some((g) => g.effect === "deny"))
+      return { allowed: false, by: "grant", reason: "Запрещено точечным правом." };
+    if (level.some((g) => g.effect === "allow"))
+      return { allowed: true, by: "grant", reason: "Разрешено точечным правом." };
+  }
+
+  if (!actor.employee) return { allowed: false, by: "default", reason: "Нет роли сотрудника EMS." };
+  const rule = EMS_DEFAULT_RULES.find((x) => x.allows(actor, request));
+  return rule
+    ? { allowed: true, by: "default", reason: rule.text }
+    : { allowed: false, by: "default", reason: "Нет права по умолчанию и точечного права." };
+}

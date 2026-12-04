@@ -2,10 +2,29 @@
  * EMS: кэш участников и ролей Discord-сервера EMS (пишет бот EMS) и настройки EMS (пишет сайт).
  * Сайт читает отсюда, кто человек на сервере EMS; в Discord сам не ходит.
  */
-import { parseEmsNick } from "@shelby/core/site";
-import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import {
+  type EmsDepartment,
+  type EmsGrant,
+  type EmsRoleMapping,
+  type EmsSiteRole,
+  EMS_SITE_ROLE_INFO,
+  isEmsDepartment,
+  isEmsObject,
+  isEmsPermission,
+  isEmsSiteRole,
+  parseEmsNick,
+} from "@shelby/core/site";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { emsMemberRoles, emsMembers, emsRoles, emsSettings } from "../schema";
+import {
+  emsAuditLog,
+  emsGrants,
+  emsMemberRoles,
+  emsMembers,
+  emsRoleMap,
+  emsRoles,
+  emsSettings,
+} from "../schema";
 
 const CHUNK = 500;
 const chunks = <T>(items: readonly T[], size = CHUNK): T[][] => {
@@ -61,48 +80,105 @@ const MEMBER_UPDATE = {
   updatedAt: sql`values(${emsMembers.updatedAt})`,
 };
 
-async function writeMembers(tx: Db, members: readonly EmsMemberSnapshot[], now: Date) {
+/** Какие роли участник получил и потерял: для журнала Ж6. */
+export interface EmsRoleChange {
+  discordId: string;
+  added: string[];
+  removed: string[];
+}
+
+async function rolesOf(tx: Db, ids: readonly string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (!ids.length) return out;
+  const rows = await tx
+    .select({ discordId: emsMemberRoles.discordId, roleId: emsMemberRoles.roleId })
+    .from(emsMemberRoles)
+    .where(inArray(emsMemberRoles.discordId, [...ids]));
+  for (const r of rows) {
+    const set = out.get(r.discordId) ?? new Set<string>();
+    set.add(r.roleId);
+    out.set(r.discordId, set);
+  }
+  return out;
+}
+
+async function writeMembers(
+  tx: Db,
+  members: readonly EmsMemberSnapshot[],
+  now: Date,
+): Promise<EmsRoleChange[]> {
+  const changes: EmsRoleChange[] = [];
   for (const part of chunks(members)) {
+    const ids = part.map((m) => m.discordId);
+    const before = await rolesOf(tx, ids);
+    // Изменения — только у тех, кто уже был на сервере: первая сверка пустого кэша журнал не засоряет.
+    const known = new Set(
+      (
+        await tx
+          .select({ discordId: emsMembers.discordId })
+          .from(emsMembers)
+          .where(and(inArray(emsMembers.discordId, ids), isNull(emsMembers.leftAt)))
+      ).map((r) => r.discordId),
+    );
+    for (const m of part) {
+      if (!known.has(m.discordId)) continue;
+      const prev = before.get(m.discordId) ?? new Set<string>();
+      const next = new Set(m.roleIds);
+      const added = [...next].filter((r) => !prev.has(r));
+      const removed = [...prev].filter((r) => !next.has(r));
+      if (added.length || removed.length) changes.push({ discordId: m.discordId, added, removed });
+    }
     await tx
       .insert(emsMembers)
       .values(part.map((m) => memberRow(m, now)))
       .onDuplicateKeyUpdate({ set: MEMBER_UPDATE });
-    const ids = part.map((m) => m.discordId);
     await tx.delete(emsMemberRoles).where(inArray(emsMemberRoles.discordId, ids));
     const roles = part.flatMap((m) =>
       [...new Set(m.roleIds)].map((roleId) => ({ discordId: m.discordId, roleId })),
     );
     for (const r of chunks(roles, 1000)) await tx.insert(emsMemberRoles).values(r);
   }
+  return changes;
 }
 
 /** Участник зашёл или изменился (ник, роли, аватар): запись и роли целиком. */
-export async function upsertEmsMember(db: Db, member: EmsMemberSnapshot, now = new Date()): Promise<void> {
-  await db.transaction((tx) => writeMembers(tx, [member], now));
+export async function upsertEmsMember(
+  db: Db,
+  member: EmsMemberSnapshot,
+  now = new Date(),
+): Promise<EmsRoleChange | null> {
+  const changes = await db.transaction((tx) => writeMembers(tx, [member], now));
+  return changes[0] ?? null;
 }
 
 /** Участник ушёл с сервера: помечаем, роли снимаем, запись оставляем. */
-export async function markEmsMemberLeft(db: Db, discordId: string, now = new Date()): Promise<void> {
-  await db.transaction(async (tx) => {
+export async function markEmsMemberLeft(
+  db: Db,
+  discordId: string,
+  now = new Date(),
+): Promise<EmsRoleChange | null> {
+  return db.transaction(async (tx) => {
+    const removed = [...((await rolesOf(tx, [discordId])).get(discordId) ?? [])];
     await tx
       .update(emsMembers)
       .set({ leftAt: now, updatedAt: now })
       .where(and(eq(emsMembers.discordId, discordId), isNull(emsMembers.leftAt)));
     await tx.delete(emsMemberRoles).where(eq(emsMemberRoles.discordId, discordId));
+    return removed.length ? { discordId, added: [], removed } : null;
   });
 }
 
 /**
  * Полная сверка: на сервере ровно эти участники. Остальные, кто числился на сервере, помечаются ушедшими.
- * Возвращает, сколько записано и сколько помечено ушедшими.
+ * Возвращает, сколько записано и помечено ушедшими, и чьи роли изменились (в том числе у ушедших).
  */
 export async function syncEmsMembers(
   db: Db,
   members: readonly EmsMemberSnapshot[],
   now = new Date(),
-): Promise<{ written: number; left: number }> {
+): Promise<{ written: number; left: number; changes: EmsRoleChange[] }> {
   return db.transaction(async (tx) => {
-    await writeMembers(tx, members, now);
+    const changes = await writeMembers(tx, members, now);
     const present = members.map((m) => m.discordId);
     const gone = await tx
       .select({ discordId: emsMembers.discordId })
@@ -113,6 +189,8 @@ export async function syncEmsMembers(
           : isNull(emsMembers.leftAt),
       );
     const goneIds = gone.map((g) => g.discordId);
+    const goneRoles = await rolesOf(tx, goneIds);
+    for (const [discordId, roles] of goneRoles) changes.push({ discordId, added: [], removed: [...roles] });
     for (const part of chunks(goneIds)) {
       await tx
         .update(emsMembers)
@@ -120,7 +198,7 @@ export async function syncEmsMembers(
         .where(inArray(emsMembers.discordId, part));
       await tx.delete(emsMemberRoles).where(inArray(emsMemberRoles.discordId, part));
     }
-    return { written: members.length, left: goneIds.length };
+    return { written: members.length, left: goneIds.length, changes };
   });
 }
 
@@ -144,6 +222,52 @@ export async function listEmsNickIssues(db: Db) {
     .from(emsMembers)
     .where(and(isNull(emsMembers.leftAt), ne(emsMembers.nickIssues, "")))
     .orderBy(asc(emsMembers.serverNick), asc(emsMembers.username));
+}
+
+/** Участники на сервере с ролями: для проверки ролей всех сразу (два отдела, Ж2). */
+export async function listEmsMembersWithRoles(
+  db: Db,
+): Promise<{ discordId: string; name: string; username: string; roleIds: string[] }[]> {
+  const rows = await db
+    .select({
+      discordId: emsMembers.discordId,
+      nick: emsMembers.serverNick,
+      globalName: emsMembers.globalName,
+      username: emsMembers.username,
+    })
+    .from(emsMembers)
+    .where(isNull(emsMembers.leftAt))
+    .orderBy(asc(emsMembers.serverNick), asc(emsMembers.username));
+  const roles = await db
+    .select({ discordId: emsMemberRoles.discordId, roleId: emsMemberRoles.roleId })
+    .from(emsMemberRoles);
+  const byMember = new Map<string, string[]>();
+  for (const r of roles) byMember.set(r.discordId, [...(byMember.get(r.discordId) ?? []), r.roleId]);
+  return rows.map((r) => ({
+    discordId: r.discordId,
+    name: r.nick ?? r.globalName ?? r.username,
+    username: r.username,
+    roleIds: byMember.get(r.discordId) ?? [],
+  }));
+}
+
+/** Имена по Discord ID (ник на сервере EMS, иначе имя Discord): для журнала. Нет в кэше — нет в ответе. */
+export async function getEmsMemberNames(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const part of chunks([...new Set(ids)])) {
+    if (!part.length) continue;
+    const rows = await db
+      .select({
+        discordId: emsMembers.discordId,
+        nick: emsMembers.serverNick,
+        globalName: emsMembers.globalName,
+        username: emsMembers.username,
+      })
+      .from(emsMembers)
+      .where(inArray(emsMembers.discordId, part));
+    for (const r of rows) out.set(r.discordId, r.nick ?? r.globalName ?? r.username);
+  }
+  return out;
 }
 
 /** Сколько участников на сервере: для админки. */
@@ -233,13 +357,8 @@ export async function listEmsRoles(db: Db) {
 
 // ---------------- Настройки EMS ----------------
 
-/** Ключи ems_settings. Значение — JSON; Discord ID — строками. */
-export const EMS_SETTING = {
-  /** Роль «сотрудник EMS»: с ней человек — сотрудник (кабинет В, отделы Г). Значение — ID роли строкой. */
-  employeeRoleId: "employee_role_id",
-} as const;
-
-export type EmsSettingKey = (typeof EMS_SETTING)[keyof typeof EMS_SETTING];
+/** Ключ ems_settings. Значение — JSON; Discord ID — строками. Ключей пока нет: роль сотрудника — в ems_role_map. */
+export type EmsSettingKey = string;
 
 export async function getEmsSetting<T>(db: Db, key: EmsSettingKey): Promise<T | null> {
   const [row] = await db.select().from(emsSettings).where(eq(emsSettings.key, key)).limit(1);
@@ -273,4 +392,330 @@ export async function setEmsSetting(
 
 export async function deleteEmsSetting(db: Db, key: EmsSettingKey): Promise<void> {
   await db.delete(emsSettings).where(eq(emsSettings.key, key));
+}
+
+// ---------------- Журнал действий (Ж6) ----------------
+
+export interface EmsAuditEntry {
+  /** Кто сделал; null — бот EMS или система. */
+  actorId: string | null;
+  action: string;
+  objectType: string;
+  objectId?: string | null;
+  oldValue?: unknown;
+  newValue?: unknown;
+  /** Строка для человека: «Роль «High Staff» → HighStaff». */
+  summary: string;
+}
+
+const json = (v: unknown) => (v === undefined ? null : JSON.stringify(v));
+
+export async function writeEmsAudit(
+  db: Db,
+  entries: EmsAuditEntry | readonly EmsAuditEntry[],
+  now = new Date(),
+) {
+  const list = Array.isArray(entries) ? entries : [entries as EmsAuditEntry];
+  for (const part of chunks(list)) {
+    if (!part.length) continue;
+    await db.insert(emsAuditLog).values(
+      part.map((e) => ({
+        at: now,
+        actorId: e.actorId,
+        action: e.action.slice(0, 64),
+        objectType: e.objectType.slice(0, 32),
+        objectId: e.objectId?.slice(0, 64) ?? null,
+        oldValue: json(e.oldValue),
+        newValue: json(e.newValue),
+        summary: e.summary.slice(0, 500),
+      })),
+    );
+  }
+}
+
+export type EmsAuditRow = typeof emsAuditLog.$inferSelect;
+
+/** Журнал от новых к старым: фильтр по типам объектов, страница — записи с id меньше `before`. */
+export async function listEmsAudit(
+  db: Db,
+  opts: { objectTypes?: readonly string[]; actorId?: string; before?: number; limit?: number } = {},
+): Promise<EmsAuditRow[]> {
+  const where = and(
+    opts.objectTypes?.length ? inArray(emsAuditLog.objectType, [...opts.objectTypes]) : undefined,
+    opts.actorId ? eq(emsAuditLog.actorId, opts.actorId) : undefined,
+    opts.before ? lt(emsAuditLog.id, opts.before) : undefined,
+  );
+  return db
+    .select()
+    .from(emsAuditLog)
+    .where(where)
+    .orderBy(desc(emsAuditLog.id))
+    .limit(opts.limit ?? 50);
+}
+
+// ---------------- Роли сайта (Ж2) ----------------
+
+export interface EmsRoleMapRow extends EmsRoleMapping {
+  id: number;
+  createdAt: Date;
+  createdBy: string | null;
+}
+
+/** Сопоставление ролей; строки с неизвестной ролью сайта (после правки каталога) пропускаются. */
+export async function listEmsRoleMap(db: Db): Promise<EmsRoleMapRow[]> {
+  const rows = await db.select().from(emsRoleMap).orderBy(asc(emsRoleMap.id));
+  return rows.flatMap((r) =>
+    isEmsSiteRole(r.siteRole)
+      ? [
+          {
+            id: r.id,
+            discordRoleId: r.discordRoleId,
+            siteRole: r.siteRole,
+            department: isEmsDepartment(r.department) ? r.department : null,
+            createdAt: r.createdAt,
+            createdBy: r.createdBy,
+          },
+        ]
+      : [],
+  );
+}
+
+const mappingText = (m: { siteRole: EmsSiteRole; department: EmsDepartment | null }) =>
+  EMS_SITE_ROLE_INFO[m.siteRole].title + (m.department ? ` ${m.department}` : "");
+
+/** Добавить строку сопоставления с записью в журнал. false — такая строка уже есть. */
+export async function addEmsRoleMapping(
+  db: Db,
+  m: EmsRoleMapping & { roleName: string },
+  by: string | null,
+  now = new Date(),
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [res] = await tx
+      .insert(emsRoleMap)
+      .ignore()
+      .values({
+        discordRoleId: m.discordRoleId,
+        siteRole: m.siteRole,
+        department: m.department ?? "",
+        createdAt: now,
+        createdBy: by,
+      });
+    if (!res.affectedRows) return false;
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "role_map.add",
+        objectType: "role_map",
+        objectId: String(res.insertId),
+        newValue: { discordRoleId: m.discordRoleId, siteRole: m.siteRole, department: m.department },
+        summary: `Роль Discord «${m.roleName}» → ${mappingText(m)}`,
+      },
+      now,
+    );
+    return true;
+  });
+}
+
+/** Удалить строку сопоставления с записью в журнал. false — строки уже нет. */
+export async function removeEmsRoleMapping(
+  db: Db,
+  id: number,
+  roleName: string,
+  by: string | null,
+  now = new Date(),
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(emsRoleMap).where(eq(emsRoleMap.id, id)).limit(1);
+    if (!row) return false;
+    await tx.delete(emsRoleMap).where(eq(emsRoleMap.id, id));
+    const department = isEmsDepartment(row.department) ? row.department : null;
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "role_map.remove",
+        objectType: "role_map",
+        objectId: String(id),
+        oldValue: { discordRoleId: row.discordRoleId, siteRole: row.siteRole, department },
+        summary: isEmsSiteRole(row.siteRole)
+          ? `Роль Discord «${roleName}» больше не ${mappingText({ siteRole: row.siteRole, department })}`
+          : `Роль Discord «${roleName}»: снята роль сайта ${row.siteRole}`,
+      },
+      now,
+    );
+    return true;
+  });
+}
+
+// ---------------- Точечные права (Ж2) ----------------
+
+export interface EmsGrantRow extends EmsGrant {
+  id: number;
+  note: string;
+  createdAt: Date;
+  createdBy: string | null;
+}
+
+export async function listEmsGrants(db: Db): Promise<EmsGrantRow[]> {
+  const rows = await db.select().from(emsGrants).orderBy(asc(emsGrants.id));
+  return rows.flatMap((r) => {
+    if (
+      (r.subject !== "user" && r.subject !== "role") ||
+      !isEmsPermission(r.permission) ||
+      !isEmsObject(r.object) ||
+      (r.scope !== "own" && r.scope !== "department" && r.scope !== "all") ||
+      (r.effect !== "allow" && r.effect !== "deny")
+    )
+      return [];
+    return [
+      {
+        id: r.id,
+        subject: r.subject,
+        subjectId: r.subjectId,
+        permission: r.permission,
+        object: r.object,
+        scope: r.scope,
+        department: isEmsDepartment(r.department) ? r.department : null,
+        effect: r.effect,
+        note: r.note,
+        createdAt: r.createdAt,
+        createdBy: r.createdBy,
+      },
+    ];
+  });
+}
+
+const grantValue = (g: EmsGrant) => ({
+  subject: g.subject,
+  subjectId: g.subjectId,
+  permission: g.permission,
+  object: g.object,
+  scope: g.scope,
+  department: g.department,
+  effect: g.effect,
+});
+
+/** Выдать точечное право. Такое же (кому, что, где) уже есть — заменяется (разрешение ↔ запрет). */
+export async function addEmsGrant(
+  db: Db,
+  g: EmsGrant,
+  note: string,
+  summary: string,
+  by: string | null,
+  now = new Date(),
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const key = and(
+      eq(emsGrants.subject, g.subject),
+      eq(emsGrants.subjectId, g.subjectId),
+      eq(emsGrants.permission, g.permission),
+      eq(emsGrants.object, g.object),
+      eq(emsGrants.scope, g.scope),
+      eq(emsGrants.department, g.department ?? ""),
+    );
+    const [old] = await tx.select().from(emsGrants).where(key).limit(1);
+    if (old) await tx.delete(emsGrants).where(eq(emsGrants.id, old.id));
+    const [res] = await tx.insert(emsGrants).values({
+      ...g,
+      department: g.department ?? "",
+      note: note.slice(0, 255),
+      createdAt: now,
+      createdBy: by,
+    });
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: old ? "grant.replace" : "grant.add",
+        objectType: "grant",
+        objectId: String(res.insertId),
+        oldValue: old ? { ...old, createdAt: undefined } : undefined,
+        newValue: { ...grantValue(g), note },
+        summary,
+      },
+      now,
+    );
+  });
+}
+
+export async function removeEmsGrant(
+  db: Db,
+  id: number,
+  summary: string,
+  by: string | null,
+  now = new Date(),
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(emsGrants).where(eq(emsGrants.id, id)).limit(1);
+    if (!row) return false;
+    await tx.delete(emsGrants).where(eq(emsGrants.id, id));
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "grant.remove",
+        objectType: "grant",
+        objectId: String(id),
+        oldValue: { ...row, createdAt: undefined },
+        summary,
+      },
+      now,
+    );
+    return true;
+  });
+}
+
+/**
+ * Записать в журнал изменения ролей участников — только ролей, сопоставленных ролям сайта
+ * (остальные на права не влияют). Возвращает, сколько записей добавлено.
+ */
+export async function auditEmsRoleChanges(
+  db: Db,
+  changes: readonly EmsRoleChange[],
+  now = new Date(),
+): Promise<number> {
+  if (!changes.length) return 0;
+  const map = await listEmsRoleMap(db);
+  const mapped = new Set(map.map((m) => m.discordRoleId));
+  const relevant = changes
+    .map((c) => ({
+      ...c,
+      added: c.added.filter((r) => mapped.has(r)),
+      removed: c.removed.filter((r) => mapped.has(r)),
+    }))
+    .filter((c) => c.added.length || c.removed.length);
+  if (!relevant.length) return 0;
+
+  const roles = new Map((await listEmsRoles(db)).map((r) => [r.roleId, r.name]));
+  const ids = relevant.map((c) => c.discordId);
+  const people = new Map<string, string>();
+  for (const part of chunks(ids)) {
+    const rows = await db
+      .select({ discordId: emsMembers.discordId, nick: emsMembers.serverNick, username: emsMembers.username })
+      .from(emsMembers)
+      .where(inArray(emsMembers.discordId, part));
+    for (const r of rows) people.set(r.discordId, r.nick ?? r.username);
+  }
+  const name = (id: string) => `«${roles.get(id) ?? id}»`;
+  await writeEmsAudit(
+    db,
+    relevant.map((c) => ({
+      actorId: null,
+      action: "member.roles",
+      objectType: "member",
+      objectId: c.discordId,
+      oldValue: c.removed.length ? { removed: c.removed } : undefined,
+      newValue: c.added.length ? { added: c.added } : undefined,
+      summary: `${people.get(c.discordId) ?? c.discordId}: ${[
+        c.added.length ? `получил ${c.added.map(name).join(", ")}` : "",
+        c.removed.length ? `потерял ${c.removed.map(name).join(", ")}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")}`,
+    })),
+    now,
+  );
+  return relevant.length;
 }

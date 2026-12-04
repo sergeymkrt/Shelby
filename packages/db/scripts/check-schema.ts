@@ -37,7 +37,17 @@ interface Table {
 
 function normalizeType(type: string): string {
   // MySQL 8 не пишет ширину у целых (int, bigint); MariaDB и MySQL 5.7 пишут int(11), bigint(20).
-  return type.toLowerCase().replace(/^(tinyint|smallint|mediumint|int|bigint)\(\d+\)/, "$1");
+  // BOOLEAN в MySQL — синоним tinyint(1): в базе он так и записан.
+  const t = type.toLowerCase();
+  if (t === "boolean") return "tinyint";
+  return t.replace(/^(tinyint|smallint|mediumint|int|bigint)\(\d+\)/, "$1");
+}
+
+/** Значение по умолчанию из Drizzle: true/false у BOOLEAN в базе хранятся как 1/0. */
+function drizzleDefault(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value === "boolean") return value ? "1" : "0";
+  return String(value);
 }
 
 function normalizeDefault(value: string | null): string | null {
@@ -78,7 +88,7 @@ function fromDrizzle(): Map<string, Table> {
         name: c.name,
         type: normalizeType(c.getSQLType()),
         notNull: c.notNull || c.primary || primaryKey.includes(c.name),
-        default: c.default === undefined ? null : String(c.default),
+        default: drizzleDefault(c.default),
         autoincrement: "autoIncrement" in c && Boolean(c.autoIncrement),
       })),
       primaryKey,

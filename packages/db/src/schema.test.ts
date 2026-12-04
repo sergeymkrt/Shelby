@@ -17,8 +17,11 @@ describe("schema", () => {
       "auth_session",
       "auth_user",
       "auth_verification",
+      "ems_audit_log",
+      "ems_grants",
       "ems_member_roles",
       "ems_members",
+      "ems_role_map",
       "ems_roles",
       "ems_settings",
     ]);

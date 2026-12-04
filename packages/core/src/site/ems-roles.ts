@@ -1,0 +1,177 @@
+/**
+ * Роли сайта EMS (§7.1, Ж2) и то, как они получаются из ролей Discord.
+ *
+ * Роли Discord на сайте не захардкожены: техадминистратор сопоставляет их ролям сайта в Ж2
+ * (таблица `ems_role_map`). Одной роли Discord можно сопоставить несколько ролей сайта.
+ * Должность можно привязать к отделу («Head PM») или оставить без отдела («Head»): тогда она
+ * действует в отделах человека.
+ *
+ * Решено 2026-12-04: HighStaff — общая роль Discord «High Staff»; HighStaff отдела X — у кого
+ * она есть вместе с ролью отдела X. Средний состав HAD — сотрудники отдела HAD без High Staff.
+ */
+
+export const EMS_DEPARTMENTS = ["PM", "IN", "DI", "PSID", "HAD"] as const;
+export type EmsDepartment = (typeof EMS_DEPARTMENTS)[number];
+
+export const isEmsDepartment = (value: unknown): value is EmsDepartment =>
+  typeof value === "string" && (EMS_DEPARTMENTS as readonly string[]).includes(value);
+
+/** Должности отдела: в Discord могут быть с отделом или без. */
+export const EMS_POSITIONS = ["curator", "head", "dep_head", "instructor"] as const;
+export type EmsPosition = (typeof EMS_POSITIONS)[number];
+
+export const EMS_SITE_ROLES = [
+  "employee",
+  "department",
+  "high_staff",
+  "curator",
+  "head",
+  "dep_head",
+  "instructor",
+  "cd",
+  "dcd",
+  "acd",
+  "therapist",
+] as const;
+export type EmsSiteRole = (typeof EMS_SITE_ROLES)[number];
+
+export const isEmsSiteRole = (value: unknown): value is EmsSiteRole =>
+  typeof value === "string" && (EMS_SITE_ROLES as readonly string[]).includes(value);
+
+/** Как к роли сайта относится отдел: обязателен, можно указать или нельзя. */
+export type DepartmentRule = "required" | "optional" | "none";
+
+export const EMS_SITE_ROLE_INFO: Record<
+  EmsSiteRole,
+  { title: string; hint: string; department: DepartmentRule }
+> = {
+  employee: {
+    title: "Сотрудник EMS",
+    hint: "Открывает кабинет EMS. Без неё остальные роли сайта не действуют.",
+    department: "none",
+  },
+  department: { title: "Отдел", hint: "Основной отдел: PM, IN, DI, PSID или HAD.", department: "required" },
+  high_staff: {
+    title: "HighStaff",
+    hint: "Общая роль: HighStaff своего отдела (отделов). Без отдела — не действует.",
+    department: "none",
+  },
+  curator: { title: "Куратор", hint: "Куратор отдела.", department: "optional" },
+  head: { title: "Head", hint: "Глава отдела.", department: "optional" },
+  dep_head: { title: "Dep Head", hint: "Заместитель главы отдела.", department: "optional" },
+  instructor: { title: "Инструктор", hint: "Инструктор отдела.", department: "optional" },
+  cd: { title: "Chief Doctor", hint: "Руководство: полный контроль.", department: "none" },
+  dcd: { title: "Deputy Chief Doctor", hint: "Руководство: полный контроль.", department: "none" },
+  acd: {
+    title: "Assistant Chief Doctor",
+    hint: "Руководство: проверка не раньше 30 минут, без форм и взысканий.",
+    department: "none",
+  },
+  therapist: { title: "Терапевт", hint: "Квалификация, не зависит от должности.", department: "none" },
+};
+
+/** Строка сопоставления «роль Discord → роль сайта». */
+export interface EmsRoleMapping {
+  discordRoleId: string;
+  siteRole: EmsSiteRole;
+  department: EmsDepartment | null;
+}
+
+/** Ошибка в строке сопоставления или null, если строка корректна. */
+export function emsMappingError(m: { siteRole: string; department: string | null }): string | null {
+  if (!isEmsSiteRole(m.siteRole)) return "Нет такой роли сайта.";
+  if (m.department !== null && !isEmsDepartment(m.department)) return "Нет такого отдела.";
+  const rule = EMS_SITE_ROLE_INFO[m.siteRole].department;
+  if (rule === "required" && m.department === null) return "Для этой роли нужен отдел.";
+  if (rule === "none" && m.department !== null) return "У этой роли нет отдела.";
+  return null;
+}
+
+/** Кем человек является на сайте EMS: всё, что нужно функции прав. */
+export interface EmsActor {
+  discordId: string;
+  /** Роли Discord на сервере EMS: по ним действуют точечные права, выданные роли. */
+  roleIds: ReadonlySet<string>;
+  /** Есть роль «Сотрудник EMS». */
+  employee: boolean;
+  departments: ReadonlySet<EmsDepartment>;
+  /** Должности по отделам: должность без отдела в Discord раскрыта на отделы человека. */
+  positions: ReadonlyMap<EmsDepartment, ReadonlySet<EmsPosition>>;
+  highStaff: boolean;
+  cd: boolean;
+  dcd: boolean;
+  acd: boolean;
+  therapist: boolean;
+  /** Технический администратор (SITE_ADMIN_IDS). */
+  admin: boolean;
+}
+
+/** Роли человека на сервере EMS → роли сайта. Не сотрудник EMS — все роли сайта пустые. */
+export function resolveEmsActor(input: {
+  discordId: string;
+  roleIds: readonly string[];
+  mappings: readonly EmsRoleMapping[];
+  admin?: boolean;
+}): EmsActor {
+  const has = new Set(input.roleIds);
+  const mine = input.mappings.filter((m) => has.has(m.discordRoleId));
+  const employee = mine.some((m) => m.siteRole === "employee");
+  const own = employee ? mine : [];
+
+  const departments = new Set<EmsDepartment>();
+  for (const m of own) if (m.siteRole === "department" && m.department) departments.add(m.department);
+
+  const positions = new Map<EmsDepartment, Set<EmsPosition>>();
+  for (const m of own) {
+    if (!(EMS_POSITIONS as readonly string[]).includes(m.siteRole)) continue;
+    const targets = m.department ? [m.department] : [...departments];
+    for (const d of targets) {
+      const set = positions.get(d) ?? new Set<EmsPosition>();
+      set.add(m.siteRole as EmsPosition);
+      positions.set(d, set);
+    }
+  }
+
+  const flag = (role: EmsSiteRole) => own.some((m) => m.siteRole === role);
+  return {
+    discordId: input.discordId,
+    roleIds: has,
+    employee,
+    departments,
+    positions,
+    highStaff: flag("high_staff"),
+    cd: flag("cd"),
+    dcd: flag("dcd"),
+    acd: flag("acd"),
+    therapist: flag("therapist"),
+    admin: input.admin ?? false,
+  };
+}
+
+/** Должность в отделе. */
+export const holds = (actor: EmsActor, position: EmsPosition, department: EmsDepartment): boolean =>
+  actor.positions.get(department)?.has(position) ?? false;
+
+/** HighStaff этого отдела: общая роль High Staff и роль отдела. */
+export const isHighStaffOf = (actor: EmsActor, department: EmsDepartment): boolean =>
+  actor.highStaff && actor.departments.has(department);
+
+/** Инструктор этого отдела. */
+export const isInstructorOf = (actor: EmsActor, department: EmsDepartment): boolean =>
+  holds(actor, "instructor", department);
+
+/** Средний состав HAD: отдел HAD без High Staff. */
+export const isMiddleHad = (actor: EmsActor): boolean => actor.departments.has("HAD") && !actor.highStaff;
+
+/** CD или DCD: полный контроль. */
+export const isChief = (actor: EmsActor): boolean => actor.cd || actor.dcd;
+
+/** Руководство EMS: CD, DCD, ACD. */
+export const isLeadership = (actor: EmsActor): boolean => actor.cd || actor.dcd || actor.acd;
+
+/** Служебные страницы Д: инструктор, HighStaff, должность отдела или руководство. */
+export const isEmsStaff = (actor: EmsActor): boolean =>
+  actor.employee && (actor.highStaff || actor.positions.size > 0 || isLeadership(actor));
+
+/** Роли двух отделов сразу — ошибка в Discord (§7.1): доступ к обоим, предупреждение CD/DCD. */
+export const hasDepartmentConflict = (actor: EmsActor): boolean => actor.departments.size > 1;

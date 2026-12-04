@@ -1,4 +1,10 @@
-import { EMS_NICK_ISSUE_TEXT, type EmsNickIssue } from "@shelby/core/site";
+import {
+  type EmsActor,
+  EMS_NICK_ISSUE_TEXT,
+  EMS_SITE_ROLE_INFO,
+  type EmsNickIssue,
+  hasDepartmentConflict,
+} from "@shelby/core/site";
 import { listEmsRoles } from "@shelby/db/site";
 import { Avatar } from "@shelby/ui/avatar";
 import type { Metadata } from "next";
@@ -47,7 +53,18 @@ function Field({
   );
 }
 
-/** А4 «Профиль», этап 2: всё из Discord и ника на сервере EMS, только чтение. */
+/** Роли сайта человека строками: «Отдел PM», «Head PM», «HighStaff», «Chief Doctor». */
+function siteRoles(actor: EmsActor): string[] {
+  const out = [...actor.departments].map((d) => `Отдел ${d}`);
+  for (const [d, set] of actor.positions)
+    for (const p of set) out.push(`${EMS_SITE_ROLE_INFO[p].title} ${d}`);
+  if (actor.highStaff) out.push(EMS_SITE_ROLE_INFO.high_staff.title);
+  for (const r of ["cd", "dcd", "acd", "therapist"] as const)
+    if (actor[r]) out.push(EMS_SITE_ROLE_INFO[r].title);
+  return out;
+}
+
+/** А4 «Профиль»: всё из Discord и ника на сервере EMS, роли сайта — по ролям там же (Ж2). Только чтение. */
 export default async function ProfilePage() {
   const viewer = await getViewer();
   if (!viewer.access.signedIn || !viewer.profile) {
@@ -146,9 +163,33 @@ export default async function ProfilePage() {
           ) : (
             <p className="m-0 text-sm text-muted-foreground">Ролей нет.</p>
           )}
+        </Card>
+      ) : null}
+
+      {onServer && viewer.actor ? (
+        <Card title="Роли на сайте">
+          {viewer.actor.employee && siteRoles(viewer.actor).length ? (
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+              {siteRoles(viewer.actor).map((r) => (
+                <li key={r}>
+                  <span className="inline-flex h-7 items-center rounded-full border border-primary/40 px-3 text-[13px]">
+                    {r}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {hasDepartmentConflict(viewer.actor) ? (
+            <p role="note" className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm">
+              У вас роли двух отделов. Доступ открыт к обоим; попросите руководство оставить один.
+            </p>
+          ) : null}
           <p className="m-0 text-sm text-muted-foreground">
-            Отдел и должность по ролям сайт покажет, когда руководство сопоставит роли Discord с ролями сайта.
-            {!viewer.employeeRoleSet ? " Роль сотрудника EMS в настройках сайта ещё не выбрана." : ""}
+            {!viewer.employeeRoleSet
+              ? "Роль сотрудника EMS ещё не сопоставлена с ролью Discord: техадминистратор настраивает это в «Ролях и правах»."
+              : !viewer.actor.employee
+                ? "У вас нет роли сотрудника EMS на сервере: кабинет EMS закрыт."
+                : "Отдел, должность и права берутся из ролей на сервере EMS. Снимут роль — доступ изменится сразу."}
           </p>
         </Card>
       ) : null}

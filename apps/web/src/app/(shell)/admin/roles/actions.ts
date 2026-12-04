@@ -1,34 +1,149 @@
 "use server";
 
-import { canOpen } from "@shelby/core/site";
-import { deleteEmsSetting, EMS_SETTING, listEmsRoles, setEmsSetting } from "@shelby/db/site";
+import {
+  canOpen,
+  EMS_OBJECT_TITLE,
+  EMS_PERMISSION_TITLE,
+  type EmsGrant,
+  emsMappingError,
+  isEmsDepartment,
+  isEmsObject,
+  isEmsPermission,
+  isEmsSiteRole,
+} from "@shelby/core/site";
+import {
+  addEmsGrant,
+  addEmsRoleMapping,
+  getEmsMemberNames,
+  listEmsGrants,
+  listEmsRoleMap,
+  listEmsRoles,
+  removeEmsGrant,
+  removeEmsRoleMapping,
+} from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { getViewer } from "@/lib/viewer";
 
-export type SaveState = { ok: boolean; message: string } | null;
+export type FormState = { ok: boolean; message: string } | null;
 
-/** Роль «сотрудник EMS» (Ж2). Только техадминистратор; роль должна быть на сервере EMS. */
-export async function saveEmployeeRole(_prev: SaveState, form: FormData): Promise<SaveState> {
+const DENIED: FormState = { ok: false, message: "Менять роли и права могут только техадминистраторы." };
+
+/** Ж2 меняет только техадминистратор: проверка на сервере в каждом действии. */
+async function adminId(): Promise<string | null> {
   const viewer = await getViewer();
-  if (!canOpen(viewer.access, "admin"))
-    return { ok: false, message: "Менять роли могут только техадминистраторы." };
+  return canOpen(viewer.access, "admin") ? viewer.discordId : null;
+}
 
-  const roleId = String(form.get("roleId") ?? "");
-  const db = getDb();
-  if (roleId === "") {
-    await deleteEmsSetting(db, EMS_SETTING.employeeRoleId);
-    revalidatePath("/", "layout");
-    return {
-      ok: true,
-      message: "Роль сотрудника снята: кабинет EMS сейчас закрыт всем, кроме техадминистраторов.",
-    };
-  }
-  const role = (await listEmsRoles(db)).find((r) => r.roleId === roleId);
-  if (!role)
-    return { ok: false, message: "Такой роли нет на сервере EMS. Обновите страницу и выберите снова." };
-
-  await setEmsSetting(db, EMS_SETTING.employeeRoleId, roleId, viewer.discordId);
+const done = (message: string): FormState => {
+  // Роли меняют доступ на всём сайте: меню и страницы пересчитываются.
   revalidatePath("/", "layout");
-  return { ok: true, message: `Сохранено: сотрудники EMS — участники с ролью «${role.name}».` };
+  return { ok: true, message };
+};
+
+const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+// ---------------- Роли ----------------
+
+export async function addRoleMapping(_prev: FormState, form: FormData): Promise<FormState> {
+  const by = await adminId();
+  if (!by) return DENIED;
+  const discordRoleId = field(form, "discordRoleId");
+  const siteRole = field(form, "siteRole");
+  const department = field(form, "department") || null;
+
+  const role = (await listEmsRoles(getDb())).find((r) => r.roleId === discordRoleId);
+  if (!role) return { ok: false, message: "Выберите роль Discord с сервера EMS." };
+  if (role.managed) return { ok: false, message: "Роль бота или интеграции нельзя выдать вручную." };
+  const error = emsMappingError({ siteRole, department });
+  if (error || !isEmsSiteRole(siteRole)) return { ok: false, message: error ?? "Нет такой роли сайта." };
+
+  const added = await addEmsRoleMapping(
+    getDb(),
+    {
+      discordRoleId,
+      siteRole,
+      department: isEmsDepartment(department) ? department : null,
+      roleName: role.name,
+    },
+    by,
+  );
+  return added ? done(`Добавлено: «${role.name}».`) : { ok: false, message: "Такая строка уже есть." };
+}
+
+export async function removeRoleMapping(form: FormData): Promise<void> {
+  const by = await adminId();
+  if (!by) return;
+  const id = Number(field(form, "id"));
+  const db = getDb();
+  const row = (await listEmsRoleMap(db)).find((r) => r.id === id);
+  if (!row) return;
+  const name =
+    (await listEmsRoles(db)).find((r) => r.roleId === row.discordRoleId)?.name ?? row.discordRoleId;
+  await removeEmsRoleMapping(db, id, name, by);
+  revalidatePath("/", "layout");
+}
+
+// ---------------- Точечные права ----------------
+
+const SCOPE_TEXT = { own: "в своём отделе", department: "в отделе", all: "во всех отделах" } as const;
+
+async function grantSummary(g: EmsGrant, verb: string): Promise<string> {
+  const db = getDb();
+  const who =
+    g.subject === "role"
+      ? `роли «${(await listEmsRoles(db)).find((r) => r.roleId === g.subjectId)?.name ?? g.subjectId}»`
+      : ((await getEmsMemberNames(db, [g.subjectId])).get(g.subjectId) ?? g.subjectId);
+  const scope = g.scope === "department" ? `${SCOPE_TEXT.department} ${g.department}` : SCOPE_TEXT[g.scope];
+  const effect = g.effect === "allow" ? "разрешено" : "запрещено";
+  return `${verb} ${who}: ${effect} ${EMS_PERMISSION_TITLE[g.permission]} — ${EMS_OBJECT_TITLE[g.object]}, ${scope}`;
+}
+
+export async function addGrant(_prev: FormState, form: FormData): Promise<FormState> {
+  const by = await adminId();
+  if (!by) return DENIED;
+  const subject = field(form, "subject");
+  const subjectId = field(form, subject === "role" ? "roleId" : "userId");
+  const permission = field(form, "permission");
+  const object = field(form, "object");
+  const scope = field(form, "scope");
+  const department = scope === "department" ? field(form, "department") : "";
+  const effect = field(form, "effect");
+  const note = field(form, "note");
+
+  if (subject !== "user" && subject !== "role") return { ok: false, message: "Кому: человеку или роли." };
+  if (!/^\d{17,20}$/.test(subjectId))
+    return { ok: false, message: subject === "role" ? "Выберите роль." : "Discord ID — 17–20 цифр." };
+  if (subject === "role" && !(await listEmsRoles(getDb())).some((r) => r.roleId === subjectId))
+    return { ok: false, message: "Такой роли нет на сервере EMS." };
+  if (!isEmsPermission(permission) || !isEmsObject(object))
+    return { ok: false, message: "Выберите действие и объект." };
+  if (scope !== "own" && scope !== "department" && scope !== "all")
+    return { ok: false, message: "Выберите, где действует право." };
+  if (scope === "department" && !isEmsDepartment(department))
+    return { ok: false, message: "Выберите отдел." };
+  if (effect !== "allow" && effect !== "deny") return { ok: false, message: "Разрешить или запретить?" };
+
+  const grant: EmsGrant = {
+    subject,
+    subjectId,
+    permission,
+    object,
+    scope,
+    department: isEmsDepartment(department) ? department : null,
+    effect,
+  };
+  await addEmsGrant(getDb(), grant, note, await grantSummary(grant, "Точечное право"), by);
+  return done("Сохранено.");
+}
+
+export async function removeGrant(form: FormData): Promise<void> {
+  const by = await adminId();
+  if (!by) return;
+  const id = Number(field(form, "id"));
+  const db = getDb();
+  const grant = (await listEmsGrants(db)).find((g) => g.id === id);
+  if (!grant) return;
+  await removeEmsGrant(db, id, await grantSummary(grant, "Снято точечное право"), by);
+  revalidatePath("/", "layout");
 }

@@ -22,6 +22,13 @@
       "when": 1796338154862,
       "tag": "0002_site_auth_ems_members",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1796374314809,
+      "tag": "0003_ems_rights_audit",
+      "breakpoints": true
     }
   ]
 }

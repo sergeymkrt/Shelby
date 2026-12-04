@@ -1,7 +1,7 @@
 import "server-only";
 
-import { GUEST, type SiteViewer } from "@shelby/core/site";
-import { EMS_SETTING, type EmsMember, getEmsMember, getEmsSetting } from "@shelby/db/site";
+import { type EmsActor, GUEST, isEmsStaff, resolveEmsActor, type SiteViewer } from "@shelby/core/site";
+import { type EmsMember, type EmsRoleMapRow, getEmsMember, listEmsRoleMap } from "@shelby/db/site";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
@@ -22,7 +22,9 @@ export interface Viewer {
   discordId: string | null;
   /** Запись в кэше сервера EMS (в том числе ушедшего), null — на сервере не был. */
   member: EmsMember | null;
-  /** Задана ли роль «сотрудник EMS» в настройках (Ж2). */
+  /** Роли сайта по ролям Discord; null — гость. Права на действия — `emsCan(actor, …)` (lib/rights.ts). */
+  actor: EmsActor | null;
+  /** Сопоставлена ли роли Discord роль «Сотрудник EMS» (Ж2). */
   employeeRoleSet: boolean;
 }
 
@@ -31,8 +33,12 @@ const GUEST_VIEWER: Viewer = {
   profile: null,
   discordId: null,
   member: null,
+  actor: null,
   employeeRoleSet: false,
 };
+
+/** Таблица «роль Discord → роль сайта» — один раз на запрос. */
+export const getRoleMap = cache(async (): Promise<EmsRoleMapRow[]> => listEmsRoleMap(getDb()));
 
 /** Инициалы для аватара без картинки: «Томас Шелби» → «ТШ». */
 export function initialsOf(name: string): string {
@@ -46,9 +52,8 @@ export function initialsOf(name: string): string {
 
 /**
  * Кто открыл страницу — один раз на запрос. Права решает `canOpen` из @shelby/core по этому результату.
- * Сотрудник EMS — на сервере EMS и с ролью из настройки «Роль сотрудника EMS». Снятие роли в Discord
- * бот EMS пишет в кэш сразу, поэтому доступ закрывается на следующем запросе.
- * Служебные роли (emsStaff) и семья появятся с таблицей ролей на этапе 3 и с разделом семьи.
+ * Роли сайта — из ролей на сервере EMS по таблице Ж2 (`resolveEmsActor`). Снятие роли в Discord бот EMS
+ * пишет в кэш сразу, поэтому доступ закрывается на следующем запросе. Семья появится с разделом семьи.
  */
 export const getViewer = cache(async (): Promise<Viewer> => {
   // Страница зависит от того, кто вошёл: не пререндерить её при сборке, даже если env ещё не задан.
@@ -58,21 +63,22 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   if (!session?.user.discordId) return GUEST_VIEWER;
 
   const discordId = String(session.user.discordId);
-  const db = getDb();
-  const [member, employeeRoleId] = await Promise.all([
-    getEmsMember(db, discordId),
-    getEmsSetting<string>(db, EMS_SETTING.employeeRoleId),
-  ]);
+  const [member, roleMap] = await Promise.all([getEmsMember(getDb(), discordId), getRoleMap()]);
   const onServer = member !== null && member.leftAt === null;
-  const ems = onServer && employeeRoleId !== null && member.roleIds.includes(employeeRoleId);
   const admin = readEnv().adminIds.has(discordId);
+  const actor = resolveEmsActor({
+    discordId,
+    roleIds: onServer ? member.roleIds : [],
+    mappings: roleMap,
+    admin,
+  });
 
   const nick = onServer ? (member.serverNick ?? member.globalName ?? member.username) : session.user.name;
   const nameForInitials =
     onServer && member.firstName ? [member.firstName, member.lastName].filter(Boolean).join(" ") : nick;
 
   return {
-    access: { signedIn: true, ems, emsStaff: false, family: false, admin },
+    access: { signedIn: true, ems: actor.employee, emsStaff: isEmsStaff(actor), family: false, admin },
     profile: {
       nick,
       initials: initialsOf(nameForInitials),
@@ -80,6 +86,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     },
     discordId,
     member,
-    employeeRoleSet: employeeRoleId !== null,
+    actor,
+    employeeRoleSet: roleMap.some((m) => m.siteRole === "employee"),
   };
 });
