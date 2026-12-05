@@ -42,12 +42,15 @@ export function FormFill({
   initial,
   identity,
   mode,
+  helpers,
 }: {
   formId: number;
   schema: FormSchema;
   initial: FormAnswers;
   identity: { name: string | null; staticId: string | null };
   mode: FillMode;
+  /** Помощь старшего состава: кто помог — из списка (сверка по Discord ID). */
+  helpers?: { discordId: string; name: string; staticId: string | null }[];
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Draft>(initial);
@@ -56,6 +59,7 @@ export function FormFill({
   const [saved, setSaved] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [helperId, setHelperId] = useState("");
   const changed = useRef(false);
 
   /** value — новое значение или функция от прежнего (файлы приходят из нескольких загрузок сразу). */
@@ -92,6 +96,10 @@ export function FormFill({
       document.getElementById(`q-${Object.keys(local.errors)[0]}`)?.scrollIntoView({ block: "center" });
       return;
     }
+    if (helpers && mode.kind === "new" && !helperId) {
+      setMessage("Выберите, кто из старшего состава помог.");
+      return;
+    }
     if (mode.kind === "preview") {
       setErrors({});
       setMessage(null);
@@ -100,7 +108,9 @@ export function FormFill({
     }
     startTransition(async () => {
       if (mode.kind === "new") {
-        const r = await submitForm(formId, answers, mode.submitKey, mode.parentId);
+        const r = await submitForm(formId, answers, mode.submitKey, mode.parentId, {
+          helperId: helpers ? helperId : undefined,
+        });
         if (r.ok) {
           changed.current = false;
           router.push(`/r/${r.token}?new=1`);
@@ -137,6 +147,30 @@ export function FormFill({
           Из вашего ника на сервере EMS. Неверно — поменяйте ник в Discord.
         </p>
       </section>
+
+      {helpers && mode.kind === "new" ? (
+        <label className="grid gap-1.5 rounded-xl border bg-card p-5">
+          <span className="text-[15px] font-medium">
+            Кто из старшего состава помог? <span className="text-ems-foreground">*</span>
+          </span>
+          <select
+            value={helperId}
+            onChange={(e) => {
+              setHelperId(e.target.value);
+              setMessage(null);
+            }}
+            className={cn(control, "h-10")}
+          >
+            <option value="">Выберите из списка</option>
+            {helpers.map((h) => (
+              <option key={h.discordId} value={h.discordId}>
+                {h.staticId ? `${h.name} · ${h.staticId}` : h.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted-foreground">После проверки помощь засчитается ему.</span>
+        </label>
+      ) : null}
 
       {visible.map((q, i) => (
         <Question

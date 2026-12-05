@@ -7,6 +7,7 @@ import {
   createForm,
   createPromotionForms,
   createQualificationForms,
+  createStaffForms,
   createWeeklyForms,
   type PresetState,
 } from "./actions";
@@ -73,14 +74,16 @@ export function PromotionPresets({
   kind,
 }: {
   missing: string[];
-  kind: "promotion" | "weekly" | "qualification";
+  kind: "promotion" | "weekly" | "qualification" | "staff";
 }) {
   const [state, action, pending] = useActionState<PresetState, FormData>(
     kind === "promotion"
       ? createPromotionForms
       : kind === "weekly"
         ? createWeeklyForms
-        : createQualificationForms,
+        : kind === "qualification"
+          ? createQualificationForms
+          : createStaffForms,
     null,
   );
   return (
@@ -94,7 +97,9 @@ export function PromotionPresets({
             ? "Стандартные формы повышения"
             : kind === "weekly"
               ? "Стандартные недельники"
-              : "Формы квалификации «Терапевт»"}
+              : kind === "qualification"
+                ? "Формы квалификации «Терапевт»"
+                : "Кадровые формы"}
         </span>
         <span className="text-sm text-muted-foreground">
           Ещё нет: {missing.join(", ")}. Вопросы — из каталога форм ТЗ;{" "}
@@ -102,7 +107,9 @@ export function PromotionPresets({
             ? "ранг подставит сайт"
             : kind === "weekly"
               ? "нормативы — позже"
-              : "рассматривает куратор PSID"}
+              : kind === "qualification"
+                ? "рассматривает куратор PSID"
+                : "кто рассматривает — по виду заявления, отдел и ранг подставит сайт"}
           .
         </span>
         {state ? (

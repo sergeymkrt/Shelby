@@ -127,13 +127,14 @@ export const FORM_AUDIENCE_TITLE: Record<FormAudience, string> = {
  * Чем форма является для прав (§7.5): от этого зависит, кто её рассматривает. «forms» — прочие заявления:
  * по умолчанию их рассматривают CD/DCD, остальным — точечными правами (Ж2).
  */
-export const FORM_RIGHTS_OBJECTS = ["reports", "absences", "punishments", "forms"] as const;
+export const FORM_RIGHTS_OBJECTS = ["reports", "absences", "punishments", "forms", "staff"] as const;
 export type FormRightsObject = (typeof FORM_RIGHTS_OBJECTS)[number] & EmsObject;
 export const FORM_RIGHTS_OBJECT_TITLE: Record<FormRightsObject, string> = {
   reports: "Отчёт",
   absences: "Отпуск или перерыв",
   punishments: "Взыскание",
   forms: "Заявление",
+  staff: "Кадровое заявление",
 };
 export const FORM_REPORT_KINDS = ["promotion", "weekly"] as const;
 export type FormReportKind = (typeof FORM_REPORT_KINDS)[number];

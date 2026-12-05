@@ -8,6 +8,7 @@ import {
   isEmsDepartment,
   PROMOTION_FORM_PRESETS,
   QUALIFICATION_FORM_PRESETS,
+  STAFF_FORM_PRESETS,
   parseFormSchema,
   trackDepartment,
   WEEKLY_FORM_PRESETS,
@@ -79,7 +80,9 @@ export type PresetState = { ok: boolean; message: string } | null;
  * Стандартные формы из ТЗ (Приложение А): повышения, недельники или «Терапевт» (заявления отдела PSID —
  * их рассматривает куратор PSID) — сразу опубликованы.
  */
-async function createPresetForms(kind: "promotion" | "weekly" | "qualification"): Promise<PresetState> {
+async function createPresetForms(
+  kind: "promotion" | "weekly" | "qualification" | "staff",
+): Promise<PresetState> {
   const viewer = await getViewer();
   if (!viewer.discordId) return { ok: false, message: "Войдите через Discord." };
   const presets =
@@ -87,7 +90,9 @@ async function createPresetForms(kind: "promotion" | "weekly" | "qualification")
       ? PROMOTION_FORM_PRESETS.map((p) => ({ ...p, department: trackDepartment(p.track) }))
       : kind === "weekly"
         ? WEEKLY_FORM_PRESETS
-        : QUALIFICATION_FORM_PRESETS;
+        : kind === "qualification"
+          ? QUALIFICATION_FORM_PRESETS
+          : STAFF_FORM_PRESETS.map((p) => ({ ...p, department: "" }));
   const created: string[] = [];
   let skipped = 0;
   for (const p of presets) {
@@ -100,8 +105,9 @@ async function createPresetForms(kind: "promotion" | "weekly" | "qualification")
         description: p.description,
         department: p.department,
         audience: "ems",
-        rightsObject: kind === "qualification" ? "forms" : "reports",
-        reportKind: kind === "qualification" ? null : kind,
+        rightsObject: kind === "qualification" ? "forms" : kind === "staff" ? "staff" : "reports",
+        reportKind: kind === "qualification" || kind === "staff" ? null : kind,
+        staffKind: "kind" in p && typeof p.kind === "string" ? p.kind : null,
         anonymous: false,
         channelId: null,
       },
@@ -129,6 +135,10 @@ export async function createPromotionForms(_prev: PresetState, _data: FormData):
 
 export async function createQualificationForms(_prev: PresetState, _data: FormData): Promise<PresetState> {
   return createPresetForms("qualification");
+}
+
+export async function createStaffForms(_prev: PresetState, _data: FormData): Promise<PresetState> {
+  return createPresetForms("staff");
 }
 
 export async function createWeeklyForms(_prev: PresetState, _data: FormData): Promise<PresetState> {

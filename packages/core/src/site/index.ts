@@ -22,3 +22,4 @@ export * from "./exams";
 export * from "./psid-checks";
 export * from "./duty";
 export * from "./qualifications";
+export * from "./personnel";

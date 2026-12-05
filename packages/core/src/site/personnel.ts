@@ -1,0 +1,345 @@
+/**
+ * Кадровые формы и Д5 «Кадровые действия» (этап 10, часть 4; решено 2026-12-05).
+ *
+ * - Кадровые формы — обычные формы движка с видом (`staff_kind`) и объектом прав `staff`. Вопросы — из
+ *   Приложения А; имя, Static, Discord ID и ранг сайт подставляет сам.
+ * - Перевод между отделами — одна форма: выбор отдела (PM, DI, PSID, HAD; ветка IN закрыта) и вопросы
+ *   выбранной ветки. Рассматривают HighStaff и куратор отдела, куда переводятся, и CD/DCD; исходный отдел
+ *   видит. После одобрения в Д5 — команда `/перевод` и ссылка на кадровый аудит.
+ * - Одобрение перевода из EMS — CD/DCD; переаттестация — HighStaff HAD; блат — HighStaff отдела
+ *   сотрудника и CD/DCD; помощь старшего состава — HighStaff HAD и руководство, не сам помогавший;
+ *   одобренная помощь засчитывается помогавшему служебным действием.
+ * - Назначения и снятия (§7.3) — запись со ссылкой на кадровый аудит; команды `/назначение на должность`
+ *   пока нет (синтаксис ждём от владельца кадрового бота). Роли Discord сайт не меняет: Д5 показывает
+ *   расхождения, синхронизация — этап 12 (Q04).
+ * - Вакансии создают HighStaff и куратор отдела и руководство; заявление на должность — когда придут
+ *   вопросы, до этого «Подать» неактивна. Сами по сроку не закрываются.
+ */
+import {
+  EMS_DEPARTMENTS,
+  type EmsActor,
+  type EmsDepartment,
+  type EmsPosition,
+  isEmsDepartment,
+} from "./ems-roles";
+import type { FormAnswers, FormQuestion, FormSchema } from "./forms";
+import { checkAuditUrl, presetEvidence as evidence, presetLine as line } from "./ranks";
+
+export const STAFF_FORM_KINDS = ["transfer", "transfer_out", "recert", "blat", "hs_help"] as const;
+export type StaffFormKind = (typeof STAFF_FORM_KINDS)[number];
+export const isStaffFormKind = (v: unknown): v is StaffFormKind =>
+  typeof v === "string" && (STAFF_FORM_KINDS as readonly string[]).includes(v);
+
+export const STAFF_FORM_KIND_TITLE: Record<StaffFormKind, string> = {
+  transfer: "Перевод в другой отдел",
+  transfer_out: "Одобрение перевода из EMS",
+  recert: "Переаттестация",
+  blat: "Запрос на блат",
+  hs_help: "Помощь старшего состава",
+};
+
+/** Кто рассматривает: для подсказок на страницах. */
+export const STAFF_FORM_REVIEWERS: Record<StaffFormKind, string> = {
+  transfer: "HighStaff и куратор отдела, куда переводятся, и CD/DCD",
+  transfer_out: "CD/DCD",
+  recert: "HighStaff HAD и CD/DCD",
+  blat: "HighStaff отдела сотрудника и CD/DCD",
+  hs_help: "HighStaff HAD и руководство",
+};
+
+/** Куда можно перевестись: ветка IN закрыта до подтверждения (§10.1). */
+export const STAFF_TRANSFER_DEPARTMENTS = [
+  "PM",
+  "DI",
+  "PSID",
+  "HAD",
+] as const satisfies readonly EmsDepartment[];
+
+/** Вопрос выбора отдела в форме перевода: его ответ решает, кто рассматривает. */
+export const TRANSFER_DEPARTMENT_QUESTION = "department";
+
+/** Основной отдел человека: первый по порядку отделов (два отдела — ошибка ролей, §7.1). */
+export const primaryDepartment = (a: EmsActor): EmsDepartment | null =>
+  EMS_DEPARTMENTS.find((d) => a.departments.has(d)) ?? null;
+
+export const STAFF_LIMITS = {
+  note: 500,
+  vacancyTitle: 100,
+  vacancyDescription: 2000,
+} as const;
+
+/**
+ * Отдел, по которому решается заявка: перевод — выбранный отдел; блат — отдел автора; переаттестация и
+ * помощь старшего состава — HAD; перевод из EMS — без отдела. Строка — ошибка подачи.
+ */
+export function staffFormDepartment(
+  kind: StaffFormKind,
+  answers: FormAnswers,
+  author: EmsActor,
+): EmsDepartment | null | string {
+  switch (kind) {
+    case "transfer": {
+      const to = answers[TRANSFER_DEPARTMENT_QUESTION];
+      if (typeof to !== "string" || !(STAFF_TRANSFER_DEPARTMENTS as readonly string[]).includes(to))
+        return "Выберите отдел, в который переводитесь.";
+      if (author.departments.has(to as EmsDepartment)) return `Вы уже в отделе ${to}.`;
+      return to as EmsDepartment;
+    }
+    case "blat":
+      return primaryDepartment(author) ?? "Блат запрашивает сотрудник отдела: роли отдела у вас нет.";
+    case "recert":
+    case "hs_help":
+      return "HAD";
+    case "transfer_out":
+      return null;
+  }
+}
+
+/** Помогавший старший состав: выбирается из списка; себя указать нельзя. */
+export function checkHelper(raw: unknown, authorId: string, highStaff: ReadonlySet<string>): string | null {
+  const id = typeof raw === "string" ? raw : "";
+  if (!id) return "Выберите, кто из старшего состава помог.";
+  if (id === authorId) return "Себя указать нельзя.";
+  if (!highStaff.has(id)) return "Выберите сотрудника старшего состава из списка.";
+  return null;
+}
+
+/** Команда `/перевод` (§10.1) без скобок шаблона — как `/повышение` (решено 2026-12-04). */
+export function transferCommand(input: {
+  userId: string;
+  fromRoleId: string | null;
+  toRoleId: string | null;
+  link: string;
+}): string {
+  const role = (id: string | null) => id ?? "<ID роли не задан>";
+  return `/перевод пользователь: <@${input.userId}> был: ${role(input.fromRoleId)} стал: ${role(input.toRoleId)} причина: ${input.link}`;
+}
+
+// ---------------- Исполнение и назначения ----------------
+
+export const STAFF_EVENT_KINDS = ["transfer", "transfer_out", "appoint", "remove"] as const;
+export type StaffEventKind = (typeof STAFF_EVENT_KINDS)[number];
+export const STAFF_EVENT_TITLE: Record<StaffEventKind, string> = {
+  transfer: "Перевод",
+  transfer_out: "Перевод из EMS",
+  appoint: "Назначение",
+  remove: "Снятие",
+};
+
+export const EMS_POSITION_TITLE: Record<EmsPosition, string> = {
+  curator: "Куратор",
+  head: "Head",
+  dep_head: "Dep Head",
+  instructor: "Инструктор",
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const text = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim() : "");
+
+/** Исполнение одобренного перевода: ссылка на кадровый аудит обязательна, заметка — нет. */
+export function checkStaffExecution(raw: unknown): { auditLink: string; note: string } | string {
+  if (!isObj(raw)) return "Форма не прочитана.";
+  const auditLink = checkAuditUrl(raw.auditLink);
+  if (!auditLink) return "Вставьте ссылку на сообщение в канале кадрового аудита.";
+  const note = text(raw.note);
+  if (note.length > STAFF_LIMITS.note) return `Заметка не длиннее ${STAFF_LIMITS.note} знаков.`;
+  return { auditLink, note };
+}
+
+/** Назначение или снятие (§7.3): кто, отдел, должность, кадровый аудит. */
+export function checkStaffAppointment(
+  raw: unknown,
+  staff: ReadonlySet<string>,
+):
+  | {
+      kind: "appoint" | "remove";
+      userId: string;
+      department: EmsDepartment;
+      position: EmsPosition;
+      auditLink: string;
+      note: string;
+    }
+  | string {
+  if (!isObj(raw)) return "Форма не прочитана.";
+  const kind = raw.kind === "appoint" || raw.kind === "remove" ? raw.kind : null;
+  if (!kind) return "Выберите: назначить или снять.";
+  const userId = typeof raw.userId === "string" ? raw.userId : "";
+  if (!staff.has(userId)) return "Выберите сотрудника из списка.";
+  if (!isEmsDepartment(raw.department)) return "Выберите отдел.";
+  const position = raw.position;
+  if (typeof position !== "string" || !(position in EMS_POSITION_TITLE)) return "Выберите должность.";
+  const exec = checkStaffExecution(raw);
+  if (typeof exec === "string") return exec;
+  return {
+    kind,
+    userId,
+    department: raw.department,
+    position: position as EmsPosition,
+    ...exec,
+  };
+}
+
+/**
+ * Расхождение ролей Discord после кадрового действия: что должно быть по записи и чего нет в кэше бота.
+ * Пустой список — всё сходится.
+ */
+export function staffRoleMismatch(
+  actor: EmsActor | null,
+  e: { kind: StaffEventKind; departmentFrom: string; departmentTo: string; position: string | null },
+): string[] {
+  if (e.kind === "transfer_out") return actor?.employee ? ["Роль сотрудника EMS ещё есть"] : [];
+  if (!actor?.employee) return ["Нет роли сотрудника EMS"];
+  const out: string[] = [];
+  const to = isEmsDepartment(e.departmentTo) ? e.departmentTo : null;
+  const from = isEmsDepartment(e.departmentFrom) ? e.departmentFrom : null;
+  if (e.kind === "transfer") {
+    if (to && !actor.departments.has(to)) out.push(`Нет роли отдела ${to}`);
+    if (from && from !== to && actor.departments.has(from)) out.push(`Осталась роль отдела ${from}`);
+  }
+  const position = e.position && e.position in EMS_POSITION_TITLE ? (e.position as EmsPosition) : null;
+  if (position && to) {
+    const has = actor.positions.get(to)?.has(position) ?? false;
+    const title = `${EMS_POSITION_TITLE[position]} ${to}`;
+    if (e.kind === "appoint" && !has) out.push(`Нет роли «${title}»`);
+    if (e.kind === "remove" && has) out.push(`Осталась роль «${title}»`);
+  }
+  return out;
+}
+
+/** Вакансия: отдел, название должности, описание. */
+export function checkVacancy(
+  raw: unknown,
+): { department: EmsDepartment; title: string; description: string } | string {
+  if (!isObj(raw)) return "Форма не прочитана.";
+  if (!isEmsDepartment(raw.department)) return "Выберите отдел.";
+  const title = text(raw.title);
+  if (!title) return "Укажите должность.";
+  if (title.length > STAFF_LIMITS.vacancyTitle)
+    return `Должность не длиннее ${STAFF_LIMITS.vacancyTitle} знаков.`;
+  const description = text(raw.description);
+  if (description.length > STAFF_LIMITS.vacancyDescription)
+    return `Описание не длиннее ${STAFF_LIMITS.vacancyDescription} знаков.`;
+  return { department: raw.department, title, description };
+}
+
+// ---------------- Стандартные кадровые формы ----------------
+
+export interface StaffFormPreset {
+  slug: string;
+  title: string;
+  description: string;
+  kind: StaffFormKind;
+  schema: FormSchema;
+}
+
+const multi = (
+  id: string,
+  title: string,
+  required: boolean,
+  showIf: FormQuestion["showIf"] = null,
+): FormQuestion => ({
+  id,
+  title,
+  hint: "",
+  required,
+  showIf,
+  type: "text",
+  multiline: true,
+  maxLength: 2000,
+});
+
+const branch = (d: (typeof STAFF_TRANSFER_DEPARTMENTS)[number]) => ({
+  questionId: TRANSFER_DEPARTMENT_QUESTION,
+  anyOf: [d],
+});
+
+/**
+ * Вопросы — из Приложения А («Заявление на перевод в отдел …», «Одобрение на перевод из EMS», «Запись на
+ * переаттестацию», «Запрос на блат», «Отчёт о помощи СС»). Убраны имя, Static, Discord ID и текущий ранг —
+ * их подставляет сайт; помогавшего старшего состава выбирают из списка на странице формы. «Текст +
+ * вложения» — текст и отдельный вопрос с фото и ссылками, как «Прочее» в отчётах.
+ */
+export const STAFF_FORM_PRESETS: readonly StaffFormPreset[] = [
+  {
+    slug: "transfer",
+    title: "Заявление на перевод в другой отдел",
+    description:
+      "Выберите отдел — откроются его вопросы. Рассматривают HighStaff и куратор этого отдела. Текущий отдел и ранг сайт подставит сам.",
+    kind: "transfer",
+    schema: {
+      questions: [
+        {
+          id: TRANSFER_DEPARTMENT_QUESTION,
+          title: "В какой отдел хотите перевестись?",
+          hint: "",
+          required: true,
+          showIf: null,
+          type: "select",
+          options: [...STAFF_TRANSFER_DEPARTMENTS],
+        },
+        multi("pm_experience", "Укажите ваш опыт в PM", true, branch("PM")),
+        multi("pm_why", "Почему решили выбрать наш отдел?", true, branch("PM")),
+        multi("di_experience", "Ваш опыт в DI/подобных отделах", true, branch("DI")),
+        multi("di_why", "Почему Вы решили выбрать наш отдел?", true, branch("DI")),
+        { ...line("di_timezone", "Часовой пояс", true), showIf: branch("DI") },
+        multi("psid_experience", "Укажите ваш опыт", true, branch("PSID")),
+        multi("psid_why", "Почему решили выбрать наш отдел?", true, branch("PSID")),
+        multi("had_experience", "Ваш опыт в HAD", true, branch("HAD")),
+        multi("had_why", "Почему решили выбрать именно HAD?", true, branch("HAD")),
+      ],
+    },
+  },
+  {
+    slug: "transfer-out",
+    title: "Одобрение перевода из EMS",
+    description: "Рассматривают CD и DCD. Ранг сайт подставит сам.",
+    kind: "transfer_out",
+    schema: {
+      questions: [
+        evidence("tablet", "Фото планшета", false),
+        {
+          id: "faction",
+          title: "В какую фракцию хотите перевестись?",
+          hint: "",
+          required: false,
+          showIf: null,
+          type: "checkboxes",
+          options: ["LSPD", "LSCSD", "WN", "GOV", "FIB", "SANG"],
+        },
+      ],
+    },
+  },
+  {
+    slug: "recert",
+    title: "Запись на переаттестацию",
+    description: "Рассматривает HighStaff HAD. Правила переаттестации — в «Моей дисциплине».",
+    kind: "recert",
+    schema: {
+      questions: [
+        multi("reason", "Причина выдачи переаттестации (указать ссылку если есть)", true),
+        line("time", "Удобное время прохождения", true),
+      ],
+    },
+  },
+  {
+    slug: "blat",
+    title: "Запрос на блат",
+    description: "Рассматривают HighStaff вашего отдела и CD/DCD. Текущий ранг сайт подставит сам.",
+    kind: "blat",
+    schema: {
+      questions: [
+        line("rank_wanted", "Желаемый ранг", true),
+        multi("reason", "Причина", true),
+        evidence("reason_evidence", "Причина — доказательства", false),
+      ],
+    },
+  },
+  {
+    slug: "hs-help",
+    title: "Отчёт о помощи старшего состава",
+    description:
+      "Подаёт тот, кому помогли. Выберите, кто из старшего состава помог: после проверки помощь засчитается ему.",
+    kind: "hs_help",
+    schema: { questions: [multi("work", "Описание работы", true)] },
+  },
+];

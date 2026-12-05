@@ -15,8 +15,9 @@ import { notFound } from "next/navigation";
 import { FormFill } from "@/components/forms/form-fill";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
-import { answersOf, authorIdentity, canSubmit, schemaOf } from "@/lib/forms";
+import { answersOf, authorIdentity, canSubmit, schemaOf, staffKindOf } from "@/lib/forms";
 import { loginHref } from "@/lib/next-path";
+import { seniorStaffOptions } from "@/lib/personnel";
 import { getViewer } from "@/lib/viewer";
 
 type Props = {
@@ -107,6 +108,19 @@ export default async function FillPage({ params, searchParams }: Props) {
           <span className="text-muted-foreground">Ранги подставлены по вашему профилю.</span>
         </p>
       ) : null}
+      {allowed.staff ? (
+        <p
+          role="note"
+          className="m-0 flex max-w-[760px] flex-wrap items-baseline gap-x-3 rounded-md border bg-card px-4 py-3 text-sm"
+        >
+          <span className="overline text-[11px] text-primary">Сейчас</span>
+          <span className="font-mono text-[15px] font-semibold">
+            {allowed.staff.department ?? "без отдела"} ·{" "}
+            {allowed.staff.rank === null ? "ранг не выдан" : `${allowed.staff.rank} ранг`}
+          </span>
+          <span className="text-muted-foreground">Отдел и ранг подставлены по вашему профилю.</span>
+        </p>
+      ) : null}
       {parentId ? (
         <p
           role="note"
@@ -121,6 +135,11 @@ export default async function FillPage({ params, searchParams }: Props) {
         initial={initial}
         identity={authorIdentity(viewer)}
         mode={{ kind: "new", parentId, submitKey: randomBytes(18).toString("base64url") }}
+        helpers={
+          staffKindOf(form) === "hs_help"
+            ? (await seniorStaffOptions()).filter((p) => p.discordId !== me)
+            : undefined
+        }
       />
     </>
   );

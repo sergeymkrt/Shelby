@@ -19,6 +19,7 @@ import {
   isInstructorOf,
   isLeadership,
 } from "./ems-roles";
+import type { StaffFormKind } from "./personnel";
 
 /** Справочник разрешений §7.5. */
 export const EMS_PERMISSIONS = [
@@ -136,6 +137,8 @@ export interface EmsRightsRequest {
   position?: EmsPosition;
   /** Организатор брифинга или инициатор запроса работы (Д6): сверка по ID, не по имени. */
   organizerId?: string | null;
+  /** Кадровая форма (Д5): перевод, перевод из EMS, переаттестация, блат, помощь старшего состава. */
+  staffForm?: StaffFormKind;
   /** Кто принял решение, которое хотят изменить (override_decision, §8.2). */
   reviewer?: EmsActor | null;
   /** Когда объект создан: ACD рассматривает не раньше 30 минут. */
@@ -264,17 +267,17 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     source: "§7.2, §7.4",
     text: "Своё: смотреть свои отчёты, взыскания, отпуска и заявления; править то, что подал сам.",
     allows: (a, r) =>
-      ["reports", "punishments", "absences", "forms", "work", "exams", "duty"].includes(r.object) &&
+      ["reports", "punishments", "absences", "forms", "work", "exams", "duty", "staff"].includes(r.object) &&
       ((r.permission === "view" && isOwn(a, r)) ||
         (r.permission === "modify_own" && r.authorId === a.discordId)),
   },
   {
     id: "create-own",
     source: "§7.2, §7.4",
-    text: "Любой сотрудник подаёт свои отчёты, заявления, заявки на отпуск или перерыв, записывается на экзамен и отмечает свои дежурства.",
+    text: "Любой сотрудник подаёт свои отчёты, заявления (и кадровые), заявки на отпуск или перерыв, записывается на экзамен и отмечает свои дежурства.",
     allows: (a, r) =>
       r.permission === "create" &&
-      ["reports", "absences", "forms", "work", "exams", "duty"].includes(r.object) &&
+      ["reports", "absences", "forms", "work", "exams", "duty", "staff"].includes(r.object) &&
       (r.subjectId == null || r.subjectId === a.discordId),
   },
   {
@@ -426,6 +429,57 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       r.department === "PSID" &&
       ["view", "review", "approve", "reject", "return_for_revision"].includes(r.permission) &&
       holds(a, "curator", "PSID"),
+  },
+  {
+    id: "staff-forms",
+    source: "Д5, §10.1",
+    text: "Кадровые заявления: перевод — HighStaff и куратор отдела, куда переводятся (исходный отдел видит); переаттестация — HighStaff HAD; блат — HighStaff отдела сотрудника; помощь старшего состава — HighStaff HAD и руководство; перевод из EMS — CD/DCD. Одобренный перевод исполняют те же, кто его рассматривает.",
+    allows: (a, r) => {
+      if (r.object !== "staff" || !r.staffForm) return false;
+      const d = dept(r);
+      const decide = ["view", "review", "approve", "reject", "return_for_revision"].includes(r.permission);
+      switch (r.staffForm) {
+        case "transfer": {
+          const target = !!d && (isHighStaffOf(a, d) || holds(a, "curator", d));
+          if (decide || r.permission === "assign") return target;
+          return false;
+        }
+        case "recert":
+          return decide && isHighStaffOf(a, "HAD");
+        case "blat":
+          return decide && !!d && isHighStaffOf(a, d);
+        case "hs_help":
+          return decide && (isHighStaffOf(a, "HAD") || isLeadership(a));
+        default:
+          return false;
+      }
+    },
+  },
+  {
+    id: "staff-transfer-source",
+    source: "§10.1",
+    text: "Заявление на перевод видит HighStaff отдела, из которого переводятся.",
+    allows: (a, r) =>
+      r.object === "staff" &&
+      r.staffForm === "transfer" &&
+      r.permission === "view" &&
+      !!r.author &&
+      [...r.author.departments].some((x) => isHighStaffOf(a, x)),
+  },
+  {
+    id: "vacancies",
+    source: "В2, §11.3",
+    text: "Вакансии отдела открывают и закрывают HighStaff и куратор отдела и ACD.",
+    allows: (a, r) => {
+      const d = dept(r);
+      return (
+        r.object === "staff" &&
+        !r.staffForm &&
+        r.permission === "publish" &&
+        !!d &&
+        (isHighStaffOf(a, d) || holds(a, "curator", d) || a.acd)
+      );
+    },
   },
   {
     id: "checks-view",

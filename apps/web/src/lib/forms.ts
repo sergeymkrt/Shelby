@@ -11,8 +11,10 @@ import {
   type FormSchema,
   isEmsDepartment,
   isLeadership,
+  isStaffFormKind,
   isTakeStale,
   parseFormSchema,
+  primaryDepartment,
   promotionOptions,
   resolveEmsActor,
   type SubmissionStatus,
@@ -78,9 +80,24 @@ export function formRequest(
     object: form.rightsObject as FormRightsObject,
     department: isEmsDepartment(form.department) ? form.department : null,
     reportKind: (form.reportKind as FormReportKind | null) ?? undefined,
+    staffForm: isStaffFormKind(form.staffKind) ? form.staffKind : undefined,
     ...extra,
   };
 }
+
+/**
+ * Кадровое заявление решается по своему отделу (перевод — куда, блат — отдел автора), а не по отделу
+ * формы; помощь старшего состава — ещё и «о ком» (помогавший не решает сам).
+ */
+export function staffRequestOf(form: EmsFormRow, s: EmsSubmissionRow): Partial<EmsRightsRequest> {
+  if (!isStaffFormKind(form.staffKind)) return {};
+  return {
+    department: isEmsDepartment(s.department) ? s.department : null,
+    subjectId: s.subjectId ?? undefined,
+  };
+}
+
+export const staffKindOf = (form: EmsFormRow) => (isStaffFormKind(form.staffKind) ? form.staffKind : null);
 
 export const isPromotionForm = (form: EmsFormRow) =>
   form.rightsObject === "reports" && form.reportKind === "promotion";
@@ -90,6 +107,8 @@ export interface SubmitCheck {
   reason: string;
   /** Отчёт на повышение: текущий и целевой ранг — их подставляет сайт. */
   rank?: { from: number; to: number };
+  /** Кадровое заявление: текущий ранг и отдел автора — подставляет сайт. */
+  staff?: { rank: number | null; department: string | null };
 }
 
 /**
@@ -134,6 +153,12 @@ export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<Submi
     await getGrants(),
   );
   if (!d.allowed) return { ok: false, reason: d.reason };
+  if (isStaffFormKind(form.staffKind)) {
+    const department = primaryDepartment(viewer.actor);
+    if (form.staffKind === "blat" && !department)
+      return { ok: false, reason: "Блат запрашивает сотрудник отдела: роли отдела у вас нет." };
+    return { ok: true, reason: "", staff: { rank: await getEmsRank(getDb(), viewer.discordId), department } };
+  }
   return isPromotionForm(form) ? promotionCheck(viewer, form) : { ok: true, reason: "" };
 }
 
@@ -180,7 +205,13 @@ export async function submissionAccess(
     can = (p, extra = {}) =>
       emsCan(
         actor,
-        formRequest(form, p, { authorId: s.authorId, author, createdAt: s.createdAt, ...extra }),
+        formRequest(form, p, {
+          authorId: s.authorId,
+          author,
+          createdAt: s.createdAt,
+          ...staffRequestOf(form, s),
+          ...extra,
+        }),
         grants,
       ).allowed;
   }

@@ -71,6 +71,12 @@ import {
   grantEmsQualification,
   revokeEmsQualification,
   listEmsQualifications,
+  listStaffSubmissions,
+  listUnexecutedStaff,
+  recordStaffEvent,
+  createEmsVacancy,
+  closeEmsVacancy,
+  listEmsVacancies,
   saveEmsPsidSlot,
   deleteEmsPsidSlot,
   recordEmsPsidCheck,
@@ -651,6 +657,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_psid_checks",
       "ems_duties",
       "ems_qualifications",
+      "ems_staff_events",
+      "ems_vacancies",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -2167,6 +2175,144 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "Квалификация «Терапевт» отозвана",
         "Вам выдана квалификация «Терапевт»",
       ]);
+    });
+
+    it("кадровые действия (Д5): очередь, исполнение перевода один раз, зачёт помощи, вакансии", async () => {
+      const staffForm = async (slug: string, staffKind: string) =>
+        (await createPublishedEmsForm(
+          db(),
+          { ...settings, slug, rightsObject: "staff", reportKind: null, staffKind },
+          draft,
+          BIG,
+          T0,
+        ))!;
+      const submit = async (formId: number, key: string, extra: Record<string, unknown>) =>
+        (
+          await createEmsSubmission(
+            db(),
+            {
+              formId,
+              formVersion: 1,
+              authorId: BIG,
+              authorName: "Томас",
+              staticId: null,
+              answers: { a: "x" },
+              mediaKeys: [],
+              submitKey: key,
+              parentId: null,
+              channelId: null,
+              embed: () => ({}),
+              ...extra,
+            },
+            T0,
+          )
+        ).id;
+      const transferForm = await staffForm("transfer", "transfer");
+      const helpForm = await staffForm("hs-help", "hs_help");
+      const t = await submit(transferForm, "st1", { department: "DI" });
+      const h = await submit(helpForm, "st2", { department: "HAD", subjectId: BIG2, subjectName: "Артур" });
+      const queue = await listStaffSubmissions(db(), ["pending"]);
+      expect(queue.map((q) => [q.s.id, q.form.staffKind, q.s.department])).toEqual([
+        [h, "hs_help", "HAD"],
+        [t, "transfer", "DI"],
+      ]);
+      expect(queue[0]!.s).toMatchObject({ subjectId: BIG2, subjectName: "Артур" });
+
+      // Перевод одобрен → ждёт исполнения; исполняется один раз.
+      const REV = "300000000000000003";
+      const decide = (id: number, extra = {}) =>
+        changeEmsSubmission(
+          db(),
+          { id, actorId: REV, action: "take", from: "pending", to: "taken" },
+          T1,
+        ).then(() =>
+          changeEmsSubmission(
+            db(),
+            { id, actorId: REV, action: "approve", from: "taken", to: "approved", reviewerId: REV, ...extra },
+            T1,
+          ),
+        );
+      expect(await decide(t)).toBe(true);
+      expect((await listUnexecutedStaff(db())).map((q) => q.s.id)).toEqual([t]);
+      const event = {
+        kind: "transfer" as const,
+        userId: BIG,
+        userName: "Томас",
+        departmentFrom: "PM",
+        departmentTo: "DI",
+        position: null,
+        submissionId: t,
+        auditLink: "https://discord.com/channels/1/2/3",
+        note: "",
+        actorId: REV,
+      };
+      expect(await recordStaffEvent(db(), event, T1)).toMatchObject({ kind: "transfer", submissionId: t });
+      expect(await recordStaffEvent(db(), event, T1)).toBe("done");
+      expect(await listUnexecutedStaff(db())).toEqual([]);
+      // Назначение без заявки — сколько угодно записей.
+      const appoint = {
+        ...event,
+        kind: "appoint" as const,
+        position: "instructor" as const,
+        submissionId: null,
+      };
+      expect(typeof (await recordStaffEvent(db(), appoint, T1))).toBe("object");
+      expect(typeof (await recordStaffEvent(db(), appoint, T1))).toBe("object");
+
+      // Помощь СС: одобрение засчитывается помогавшему, смена решения на отказ — снимает.
+      const credit = {
+        actorId: BIG2,
+        kind: "hs_help",
+        summary: "Помощь",
+        link: null,
+        department: "HAD",
+        subjectId: BIG,
+      };
+      expect(await decide(h, { credit })).toBe(true);
+      const helped = async () =>
+        (
+          await database.pool.query<RowDataPacket[]>(
+            "SELECT cancelled_at FROM ems_actions WHERE actor_id = ? AND kind = 'hs_help'",
+            [BIG2],
+          )
+        )[0];
+      expect(await helped()).toEqual([{ cancelled_at: null }]);
+      expect(
+        await changeEmsSubmission(
+          db(),
+          {
+            id: h,
+            actorId: "300000000000000004",
+            action: "override",
+            from: "approved",
+            to: "rejected",
+            comment: "нет",
+            credit,
+          },
+          T1,
+        ),
+      ).toBe(true);
+      expect((await helped())[0]!.cancelled_at).not.toBeNull();
+      const [kinds] = await database.pool.query<RowDataPacket[]>(
+        "SELECT kind, result FROM ems_actions WHERE actor_id = ? ORDER BY id",
+        [REV],
+      );
+      expect(kinds.map((k) => `${k.kind}:${k.result}`)).toEqual([
+        "staff_event:transfer",
+        "staff_event:appoint",
+        "staff_event:appoint",
+      ]);
+
+      // Вакансии: открыть, закрыть один раз.
+      const v = await createEmsVacancy(
+        db(),
+        { department: "PM", title: "Инструктор", description: "", actorId: BIG },
+        T0,
+      );
+      expect(await listEmsVacancies(db(), { open: true })).toHaveLength(1);
+      expect(await closeEmsVacancy(db(), v.id, BIG, T1)).toMatchObject({ closedBy: BIG });
+      expect(await closeEmsVacancy(db(), v.id, BIG, T1)).toBe("missing");
+      expect(await listEmsVacancies(db(), { open: true })).toEqual([]);
     });
 
     it("журнал служебных действий (§9.6): решение, новый круг, изменение решения, смена ранга", async () => {

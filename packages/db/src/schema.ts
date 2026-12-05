@@ -998,6 +998,8 @@ export const emsForms = mysqlTable(
     audience: varchar("audience", { length: 16 }).notNull().default("ems"),
     rightsObject: varchar("rights_object", { length: 16 }).notNull().default("forms"),
     reportKind: varchar("report_kind", { length: 16 }),
+    /** Кадровая форма (Д5): перевод, перевод из EMS, переаттестация, блат, помощь старшего состава. */
+    staffKind: varchar("staff_kind", { length: 16 }),
     anonymous: boolean("anonymous").notNull().default(false),
     channelId: discordId("channel_id"),
     draft: text("draft").notNull(),
@@ -1071,6 +1073,11 @@ export const emsSubmissions = mysqlTable(
     late: boolean("late").notNull().default(false),
     /** Версия нормативов отдела формы на момент подачи (Ж4); null — нормативов не было. */
     normsVersion: int("norms_version"),
+    /** Кадровое заявление: отдел, по которому решается (перевод — куда, блат — отдел автора). */
+    department: varchar("department", { length: 8 }),
+    /** О ком заявка, кроме автора: помогавший старший состав (помощь СС). */
+    subjectId: discordId("subject_id"),
+    subjectName: varchar("subject_name", { length: 100 }),
     createdAt: utc("created_at").notNull(),
     updatedAt: utc("updated_at").notNull(),
   },
@@ -1844,4 +1851,47 @@ export const emsQualifications = mysqlTable(
     unique("uq_ems_qualifications_active").on(t.qualification, t.activeUserId),
     index("ix_ems_qualifications_user").on(t.userId, t.grantedAt),
   ],
+);
+
+/**
+ * Д5: исполненные кадровые действия — перевод и перевод из EMS (по одобренной заявке, одна запись на
+ * заявку), назначение и снятие должности — со ссылкой на кадровый аудит.
+ */
+export const emsStaffEvents = mysqlTable(
+  "ems_staff_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    userId: discordId("user_id").notNull(),
+    userName: varchar("user_name", { length: 100 }).notNull(),
+    departmentFrom: varchar("department_from", { length: 8 }).notNull().default(""),
+    departmentTo: varchar("department_to", { length: 8 }).notNull().default(""),
+    position: varchar("position", { length: 16 }),
+    submissionId: bigint("submission_id", { mode: "number" }),
+    auditLink: varchar("audit_link", { length: 500 }).notNull(),
+    note: varchar("note", { length: 500 }).notNull().default(""),
+    actorId: discordId("actor_id").notNull(),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [
+    unique("uq_ems_staff_events_submission").on(t.submissionId),
+    index("ix_ems_staff_events_user").on(t.userId, t.createdAt),
+    index("ix_ems_staff_events_time").on(t.createdAt),
+  ],
+);
+
+/** Вакансии (В2): открывают HighStaff и куратор отдела; сами по сроку не закрываются. */
+export const emsVacancies = mysqlTable(
+  "ems_vacancies",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    department: varchar("department", { length: 8 }).notNull(),
+    title: varchar("title", { length: 100 }).notNull(),
+    description: text("description").notNull(),
+    createdBy: discordId("created_by").notNull(),
+    createdAt: utc("created_at").notNull(),
+    closedBy: discordId("closed_by"),
+    closedAt: utc("closed_at"),
+  },
+  (t) => [index("ix_ems_vacancies_open").on(t.closedAt, t.department)],
 );

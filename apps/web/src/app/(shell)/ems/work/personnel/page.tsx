@@ -1,49 +1,211 @@
-import { canOpen } from "@shelby/core/site";
+import {
+  canOpen,
+  EMS_POSITION_TITLE,
+  type EmsPosition,
+  STAFF_EVENT_TITLE,
+  STAFF_FORM_KIND_TITLE,
+  STAFF_FORM_REVIEWERS,
+  type StaffEventKind,
+  SUBMISSION_STATUS_TITLE,
+  type SubmissionStatus,
+} from "@shelby/core/site";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { LockIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import type * as React from "react";
 import { Denied } from "@/components/denied";
+import { AppointmentForm, ExecuteTransferForm } from "@/components/personnel/personnel-forms";
 import { RankRoster } from "@/components/ranks/rank-roster";
+import { CopyCommand } from "@/components/reports/copy-command";
 import { PageHead } from "@/components/shell/page-head";
+import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
+import { personnelView } from "@/lib/personnel";
+import { executeStaffTransfer, recordAppointment } from "@/lib/personnel-actions";
+import { employeeOptions } from "@/lib/punishments";
 import { canManageRanks, rankRoster } from "@/lib/ranks";
 import { getViewer, initialsOf } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Кадровые действия" };
 
+const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
+const h2 = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
+const link = "text-amber-300 no-underline hover:underline";
+
+function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className={card}>
+      <div className="grid gap-1">
+        <h2 className={h2}>{title}</h2>
+        {hint ? <p className="m-0 text-sm text-muted-foreground">{hint}</p> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const eventText = (e: {
+  kind: string;
+  departmentFrom: string;
+  departmentTo: string;
+  position: string | null;
+}) => {
+  const pos = e.position
+    ? `${EMS_POSITION_TITLE[e.position as EmsPosition] ?? e.position} ${e.departmentTo}`
+    : "";
+  if (e.kind === "transfer") return `${e.departmentFrom || "—"} → ${e.departmentTo}`;
+  if (e.kind === "transfer_out") return "из EMS";
+  return pos;
+};
+
 /**
- * Д5 «Кадровые действия»: пока — ранги. Выдать тем, у кого нет (стартовая расстановка), и сменить
- * после кадрового аудита о повышении. Переводы и назначения — этап 10.
+ * Д5 «Кадровые действия»: кадровые заявления на рассмотрении, одобренные переводы с командой `/перевод`
+ * и ссылкой на кадровый аудит, назначения и снятия (§7.3), ранги и журнал со сверкой ролей Discord.
  */
 export default async function PersonnelPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/work/personnel");
   if (!canOpen(viewer.access, page.audience))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+  const me = viewer.discordId;
+
+  const [view, ranks] = await Promise.all([personnelView(viewer), canManageRanks(viewer)]);
+  const [people, roster] = await Promise.all([
+    view.appoint ? employeeOptions() : [],
+    ranks ? rankRoster(viewer) : [],
+  ]);
 
   const head = (
     <PageHead
       crumbs={[{ label: "Служебное" }, { label: page.title }]}
       overline="Д5"
       title={page.title}
-      lead="Ранги сотрудников. Ранг меняют после сообщения о повышении в канале кадрового аудита — со ссылкой на него."
+      lead="Кадровые заявления, исполнение переводов, назначения и ранги — со ссылкой на кадровый аудит. Роли Discord сайт не меняет: расхождения видны в журнале."
     />
   );
-  if (!(await canManageRanks(viewer)))
+  const nothing =
+    !view.queue.length && !view.executions.length && !view.appoint && !ranks && !view.history.length;
+  if (nothing)
     return (
       <>
         {head}
-        <EmptyState icon={<LockIcon strokeWidth={1.75} />} title="Ранги выдают HighStaff и руководство">
-          HighStaff — сотрудникам своего отдела, ACD, CD и DCD — всем.
+        <EmptyState icon={<LockIcon strokeWidth={1.75} />} title="Кадровые действия — старшему составу">
+          Заявления рассматривают HighStaff и кураторы отделов и руководство; назначают — по таблице §7.3.
         </EmptyState>
       </>
     );
 
-  const people = await rankRoster(viewer);
   return (
     <>
       {head}
-      <RankRoster people={people.map((p) => ({ ...p, initials: initialsOf(p.name) }))} />
+
+      {view.queue.length ? (
+        <Card title={`Кадровые заявления (${view.queue.length})`}>
+          <ul className="m-0 grid list-none gap-2 p-0">
+            {view.queue.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+                <Link href={q.link} className={link}>
+                  {STAFF_FORM_KIND_TITLE[q.kind]} №{q.id}
+                </Link>
+                <span className="font-semibold">{q.authorName}</span>
+                {q.department ? <span className="text-muted-foreground">→ {q.department}</span> : null}
+                {q.subjectName ? <span className="text-muted-foreground">помог: {q.subjectName}</span> : null}
+                {q.rank !== null ? (
+                  <span className="font-mono text-muted-foreground">{q.rank} ранг</span>
+                ) : null}
+                <span className="font-mono text-muted-foreground">{formatMsk(q.createdAt)}</span>
+                <span>{SUBMISSION_STATUS_TITLE[q.status as SubmissionStatus] ?? q.status}</span>
+                {q.decide ? null : (
+                  <span className="text-xs text-muted-foreground" title={STAFF_FORM_REVIEWERS[q.kind]}>
+                    только просмотр
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {view.executions.length ? (
+        <Card
+          title={`Ждут исполнения (${view.executions.length})`}
+          hint="Одобренные переводы: выполните команду кадрового бота, вставьте ссылку на сообщение кадрового аудита."
+        >
+          <ul className="m-0 grid list-none gap-4 p-0">
+            {view.executions.map((x) => (
+              <li key={x.submissionId} className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+                <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                  <span className="font-semibold">{x.userName}</span>
+                  <span>{x.kind === "transfer" ? `${x.from || "—"} → ${x.to}` : "перевод из EMS"}</span>
+                  <Link href={x.link} className={link}>
+                    заявление №{x.submissionId}
+                  </Link>
+                  {x.decidedAt ? (
+                    <span className="font-mono text-muted-foreground">одобрено {formatMsk(x.decidedAt)}</span>
+                  ) : null}
+                </div>
+                {x.command ? <CopyCommand command={x.command} /> : null}
+                <ExecuteTransferForm submit={executeStaffTransfer.bind(null, x.submissionId)} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {view.appoint ? (
+        <Card
+          title="Назначение и снятие"
+          hint="Команды «/назначение на должность» пока нет: запишите действие со ссылкой на кадровый аудит."
+        >
+          <AppointmentForm
+            employees={people
+              .filter((p) => p.discordId !== me)
+              .map((p) => ({
+                discordId: p.discordId,
+                name: p.name,
+                staticId: p.staticId,
+                departments: p.departments,
+              }))}
+            submit={recordAppointment}
+          />
+        </Card>
+      ) : null}
+
+      {ranks ? (
+        <section className="grid gap-3">
+          <h2 className={h2}>Ранги</h2>
+          <RankRoster people={roster.map((p) => ({ ...p, initials: initialsOf(p.name) }))} />
+        </section>
+      ) : null}
+
+      {view.history.length ? (
+        <Card
+          title="Журнал кадровых действий"
+          hint="Последние 100. Расхождение — роли в Discord не совпадают с записью."
+        >
+          <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
+            {view.history.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="font-mono">{formatMsk(e.createdAt)}</span>
+                <span className="font-semibold">{e.userName}</span>
+                <span>
+                  {STAFF_EVENT_TITLE[e.kind as StaffEventKind] ?? e.kind}: {eventText(e)}
+                </span>
+                <a href={e.auditLink} target="_blank" rel="noreferrer" className={link}>
+                  аудит
+                </a>
+                {e.note ? <span className="text-muted-foreground">{e.note}</span> : null}
+                {e.mismatch.length ? (
+                  <span className="text-ems-foreground">⚠ {e.mismatch.join("; ")}</span>
+                ) : (
+                  <span className="text-success">роли сходятся</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
     </>
   );
 }

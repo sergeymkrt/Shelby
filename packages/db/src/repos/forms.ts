@@ -136,6 +136,8 @@ export interface EmsFormSettings {
   reportKind: string | null;
   anonymous: boolean;
   channelId: string | null;
+  /** Кадровая форма (Д5): задаётся только при создании стандартной формы. */
+  staffKind?: string | null;
 }
 
 export async function listEmsForms(db: Db): Promise<EmsFormRow[]> {
@@ -618,6 +620,10 @@ export interface NewSubmission {
   /** Недельник вне окна подачи. */
   late?: boolean;
   normsVersion?: number | null;
+  /** Кадровое заявление: отдел, по которому решается, и о ком оно (помогавший старший состав). */
+  department?: string | null;
+  subjectId?: string | null;
+  subjectName?: string | null;
   /** Канал формы: туда уйдёт копия. */
   channelId: string | null;
   /** Копия в канал по номеру и ссылке заявки. */
@@ -656,6 +662,9 @@ export async function createEmsSubmission(
         rankTo: input.rankTo ?? null,
         late: input.late ?? false,
         normsVersion: input.normsVersion ?? null,
+        department: input.department?.slice(0, 8) ?? null,
+        subjectId: input.subjectId ?? null,
+        subjectName: input.subjectName?.slice(0, 100) ?? null,
         createdAt: now,
         updatedAt: now,
       });
@@ -775,6 +784,18 @@ export interface SubmissionChange {
   notify?: NotifyInput;
   /** Решение — служебное действие проверяющего (§9.6): вид и описание для журнала. */
   log?: { kind: string; summary: string; link: string | null; department: string; subjectId: string };
+  /**
+   * Зачесть одобренную заявку другому человеку (помощь старшего состава — помогавшему): действие
+   * пишется, когда заявка становится одобренной, и снимается, если решение меняют на отказ.
+   */
+  credit?: {
+    actorId: string;
+    kind: string;
+    summary: string;
+    link: string | null;
+    department: string;
+    subjectId: string;
+  };
 }
 
 /**
@@ -865,6 +886,17 @@ export async function changeEmsSubmission(
         },
         now,
       );
+    }
+    if (change.credit) {
+      const objectKey = `credit:${change.id}`;
+      if (change.to === "approved")
+        await recordEmsAction(tx, { ...change.credit, objectKey, result: "approved" }, now);
+      else if (change.action === "override")
+        await cancelEmsActions(
+          tx,
+          { objectKey, by: change.actorId, reason: change.comment ?? "Решение изменено" },
+          now,
+        );
     }
     if (change.notify) await notify(tx, change.notify, now);
     return true;

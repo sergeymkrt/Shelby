@@ -15,6 +15,10 @@ import {
   isWeeklyLate,
   EVIDENCE_REASON_MAX,
   SUBMISSION_TAKE_TIMEOUT_MS,
+  checkHelper,
+  isEmsDepartment,
+  STAFF_FORM_KIND_TITLE,
+  staffFormDepartment,
   submissionEmbed,
   tallyEvidence,
 } from "@shelby/core/site";
@@ -39,10 +43,12 @@ import {
   authorIdentity,
   canSubmit,
   schemaOf,
+  staffKindOf,
   submissionAccess,
   submissionLink,
   submissionSchema,
 } from "./forms";
+import { seniorStaffOptions } from "./personnel";
 import { issueMediaUpload, type UploadTicket } from "./uploads";
 import { getViewer } from "./viewer";
 
@@ -119,6 +125,7 @@ export async function submitForm(
   raw: unknown,
   submitKey: string,
   parentId: number | null,
+  extra: { helperId?: string } = {},
 ): Promise<SubmitResult> {
   const viewer = await getViewer();
   const found = await publishedForm(formId);
@@ -135,6 +142,25 @@ export async function submitForm(
   if (foreign.length) return { ok: false, message: "Часть файлов не найдена: загрузите их заново." };
 
   const { form, version, schema } = found;
+  // Кадровое заявление: отдел, по которому решается, и помогавший (помощь старшего состава).
+  const kind = staffKindOf(form);
+  let staff: { department: string | null; subjectId: string | null; subjectName: string | null } = {
+    department: null,
+    subjectId: null,
+    subjectName: null,
+  };
+  if (kind) {
+    const department = staffFormDepartment(kind, answers, viewer.actor!);
+    if (department !== null && !isEmsDepartment(department)) return { ok: false, message: department };
+    staff = { department, subjectId: null, subjectName: null };
+    if (kind === "hs_help") {
+      const senior = await seniorStaffOptions();
+      const bad = checkHelper(extra.helperId, viewer.discordId, new Set(senior.map((p) => p.discordId)));
+      if (bad) return { ok: false, message: bad };
+      const helper = senior.find((p) => p.discordId === extra.helperId)!;
+      staff = { ...staff, subjectId: helper.discordId, subjectName: helper.name };
+    }
+  }
   const identity = authorIdentity(viewer);
   const result = await createEmsSubmission(getDb(), {
     formId: form.id,
@@ -146,8 +172,9 @@ export async function submitForm(
     mediaKeys: keys,
     submitKey,
     parentId: await parentFor(parentId, form, viewer.discordId),
-    rankFrom: allowed.rank?.from ?? null,
+    rankFrom: allowed.rank?.from ?? allowed.staff?.rank ?? null,
     rankTo: allowed.rank?.to ?? null,
+    ...staff,
     late: form.rightsObject === "reports" && form.reportKind === "weekly" && isWeeklyLate(),
     normsVersion:
       form.rightsObject === "reports"
@@ -231,9 +258,21 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
     kind: form.rightsObject === "reports" ? "report_review" : "form_review",
     summary: `${title} №${s.id}${s.authorName ? ` — ${s.authorName}` : ""}`,
     link: form.rightsObject === "reports" ? `/ems/work/reports/${s.id}` : link,
-    department: form.department,
+    department: s.department ?? form.department,
     subjectId: s.authorId,
   };
+  // Помощь старшего состава: одобренная засчитывается помогавшему (§9.6).
+  const credit =
+    staffKindOf(form) === "hs_help" && s.subjectId
+      ? {
+          actorId: s.subjectId,
+          kind: "hs_help",
+          summary: `${STAFF_FORM_KIND_TITLE.hs_help} — ${s.authorName ?? "сотрудник"} (заявка №${s.id})`,
+          link,
+          department: s.department ?? "HAD",
+          subjectId: s.authorId,
+        }
+      : undefined;
 
   let ok = false;
   switch (cmd.action) {
@@ -300,6 +339,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
         comment: comment || null,
         notify: decisionNotice(to, comment || null),
         log,
+        credit,
       });
       break;
     }
@@ -318,6 +358,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
         comment,
         notify: decisionNotice(to, comment),
         log,
+        credit,
       });
       if (ok)
         await writeEmsAudit(db, {

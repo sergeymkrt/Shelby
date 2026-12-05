@@ -1,0 +1,201 @@
+"use server";
+
+import {
+  checkStaffAppointment,
+  checkStaffExecution,
+  checkVacancy,
+  EMS_POSITION_TITLE,
+  emsCan,
+  isEmsDepartment,
+  primaryDepartment,
+  STAFF_EVENT_TITLE,
+} from "@shelby/core/site";
+import {
+  closeEmsVacancy,
+  createEmsVacancy,
+  getEmsForm,
+  getEmsSubmission,
+  getEmsVacancy,
+  recordStaffEvent,
+  writeEmsAudit,
+} from "@shelby/db/site";
+import { revalidatePath } from "next/cache";
+import { getDb } from "./db";
+import { actorOf, staffKindOf, submissionLink } from "./forms";
+import { employeeOptions } from "./punishments";
+import { getGrants } from "./rights";
+import { getViewer } from "./viewer";
+
+export type PersonnelActionResult = { ok: true; message: string } | { ok: false; message: string };
+
+const fail = (message: string) => ({ ok: false as const, message });
+const refresh = () => {
+  revalidatePath("/ems/work/personnel");
+  revalidatePath("/ems/work/actions");
+};
+
+/** Исполнить одобренный перевод (или перевод из EMS): ссылка на кадровый аудит, одна запись на заявку. */
+export async function executeStaffTransfer(
+  submissionId: number,
+  raw: unknown,
+): Promise<PersonnelActionResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  const a = viewer.actor;
+  if (!me || !a || !Number.isInteger(submissionId)) return fail("Обновите страницу.");
+  const db = getDb();
+  const s = await getEmsSubmission(db, submissionId);
+  const form = s ? await getEmsForm(db, s.formId) : null;
+  const kind = form ? staffKindOf(form) : null;
+  if (!s || (kind !== "transfer" && kind !== "transfer_out")) return fail("Заявление не найдено.");
+  if (s.status !== "approved") return fail("Исполнить можно только одобренное заявление.");
+  const author = await actorOf(s.authorId);
+  const allowed = emsCan(
+    a,
+    {
+      permission: "assign",
+      object: "staff",
+      staffForm: kind,
+      department: isEmsDepartment(s.department) ? s.department : null,
+      subjectId: s.authorId,
+      authorId: s.authorId,
+      author,
+    },
+    await getGrants(),
+  );
+  if (!allowed.allowed) return fail(allowed.reason);
+  const exec = checkStaffExecution(raw);
+  if (typeof exec === "string") return fail(exec);
+  const from = author ? (primaryDepartment(author) ?? "") : "";
+  const res = await recordStaffEvent(db, {
+    kind,
+    userId: s.authorId,
+    userName: s.authorName ?? s.authorId,
+    departmentFrom: from,
+    departmentTo: kind === "transfer" ? (s.department ?? "") : "",
+    position: null,
+    submissionId: s.id,
+    auditLink: exec.auditLink,
+    note: exec.note,
+    actorId: me,
+  });
+  if (res === "done") return fail("Этот перевод уже исполнен.");
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: `staff.${kind}`,
+    objectType: "staff_event",
+    objectId: String(res.id),
+    newValue: {
+      submissionId: s.id,
+      from: res.departmentFrom,
+      to: res.departmentTo,
+      auditLink: exec.auditLink,
+    },
+    summary: `${STAFF_EVENT_TITLE[kind]}: ${res.userName}${kind === "transfer" ? ` ${from || "—"} → ${res.departmentTo}` : ""}`,
+  });
+  refresh();
+  revalidatePath(submissionLink(s.token));
+  return { ok: true, message: "Исполнено. Проверьте роли в Discord — расхождения видны в журнале ниже." };
+}
+
+/** Назначить или снять должность (§7.3): права — по должности и отделу, себя — нельзя. */
+export async function recordAppointment(raw: unknown): Promise<PersonnelActionResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  const a = viewer.actor;
+  if (!me || !a) return fail("Войдите на сайт.");
+  const people = await employeeOptions();
+  const e = checkStaffAppointment(raw, new Set(people.map((p) => p.discordId)));
+  if (typeof e === "string") return fail(e);
+  const allowed = emsCan(
+    a,
+    {
+      permission: e.kind === "appoint" ? "assign" : "revoke",
+      object: "staff",
+      department: e.department,
+      position: e.position,
+      subjectId: e.userId,
+    },
+    await getGrants(),
+  );
+  if (!allowed.allowed) return fail(allowed.reason);
+  const name = people.find((p) => p.discordId === e.userId)!.name;
+  const db = getDb();
+  const res = await recordStaffEvent(db, {
+    kind: e.kind,
+    userId: e.userId,
+    userName: name,
+    departmentFrom: "",
+    departmentTo: e.department,
+    position: e.position,
+    submissionId: null,
+    auditLink: e.auditLink,
+    note: e.note,
+    actorId: me,
+  });
+  if (res === "done") return fail("Запись не создалась: обновите страницу.");
+  const title = `${EMS_POSITION_TITLE[e.position]} ${e.department}`;
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: `staff.${e.kind}`,
+    objectType: "staff_event",
+    objectId: String(res.id),
+    newValue: { userId: e.userId, department: e.department, position: e.position, auditLink: e.auditLink },
+    summary: `${STAFF_EVENT_TITLE[e.kind]}: ${name} — ${title}`,
+  });
+  refresh();
+  return {
+    ok: true,
+    message: `${STAFF_EVENT_TITLE[e.kind]} записано: ${name}, ${title}. Роли в Discord поправьте вручную.`,
+  };
+}
+
+// ---------------- Вакансии ----------------
+
+const canPublishVacancy = async (department: string) => {
+  const viewer = await getViewer();
+  const a = viewer.actor;
+  if (!a || !viewer.discordId || !isEmsDepartment(department)) return null;
+  return emsCan(a, { permission: "publish", object: "staff", department }, await getGrants()).allowed
+    ? viewer.discordId
+    : null;
+};
+
+export async function openVacancy(raw: unknown): Promise<PersonnelActionResult> {
+  const v = checkVacancy(raw);
+  if (typeof v === "string") return fail(v);
+  const me = await canPublishVacancy(v.department);
+  if (!me) return fail("Вакансии отдела открывают HighStaff и куратор этого отдела и ACD.");
+  const db = getDb();
+  const row = await createEmsVacancy(db, { ...v, actorId: me });
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: "vacancy.open",
+    objectType: "vacancy",
+    objectId: String(row.id),
+    newValue: v,
+    summary: `Вакансия открыта: ${v.title} (${v.department})`,
+  });
+  revalidatePath("/ems/vacancies");
+  return { ok: true, message: "Вакансия открыта." };
+}
+
+export async function closeVacancy(id: number): Promise<PersonnelActionResult> {
+  if (!Number.isInteger(id)) return fail("Обновите страницу.");
+  const db = getDb();
+  const v = await getEmsVacancy(db, id);
+  if (!v) return fail("Вакансия не найдена.");
+  const me = await canPublishVacancy(v.department);
+  if (!me) return fail("Закрывают HighStaff и куратор отдела и ACD.");
+  const res = await closeEmsVacancy(db, id, me);
+  if (res === "missing") return fail("Вакансия уже закрыта.");
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: "vacancy.close",
+    objectType: "vacancy",
+    objectId: String(id),
+    summary: `Вакансия закрыта: ${v.title} (${v.department})`,
+  });
+  revalidatePath("/ems/vacancies");
+  return { ok: true, message: "Вакансия закрыта." };
+}

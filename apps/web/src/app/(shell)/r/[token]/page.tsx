@@ -166,7 +166,15 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
                     {s.rankFrom} → {s.rankTo}
                   </span>
                 </Row>
+              ) : s.rankFrom !== null ? (
+                <Row label="Ранг при подаче">
+                  <span className="font-mono">{s.rankFrom}</span>
+                </Row>
               ) : null}
+              {s.department && form.staffKind === "transfer" ? (
+                <Row label="Перевод в отдел">{s.department}</Row>
+              ) : null}
+              {s.subjectName ? <Row label="Помог">{s.subjectName}</Row> : null}
               {access.internal && s.reviewerId ? <Row label="Проверяющий">{nameOf(s.reviewerId)}</Row> : null}
               {parent ? (
                 <Row label="Прошлая попытка">

@@ -20,3 +20,4 @@ export * from "./repos/exams";
 export * from "./repos/psid-checks";
 export * from "./repos/duty";
 export * from "./repos/qualifications";
+export * from "./repos/personnel";

@@ -1,6 +1,7 @@
 import {
   PROMOTION_FORM_PRESETS,
   QUALIFICATION_FORM_PRESETS,
+  STAFF_FORM_PRESETS,
   trackDepartment,
   WEEKLY_FORM_PRESETS,
 } from "@shelby/core/site";
@@ -42,6 +43,9 @@ export default async function FormsAdminPage() {
   const missingQualification = QUALIFICATION_FORM_PRESETS.filter(
     (p) => departments.includes(p.department) && !slugs.has(p.slug),
   ).map((p) => p.title);
+  const missingStaff = departments.includes("")
+    ? STAFF_FORM_PRESETS.filter((p) => !slugs.has(p.slug)).map((p) => p.title)
+    : [];
   return (
     <>
       <PageHead
@@ -56,6 +60,7 @@ export default async function FormsAdminPage() {
       {missingQualification.length ? (
         <PromotionPresets kind="qualification" missing={missingQualification} />
       ) : null}
+      {missingStaff.length ? <PromotionPresets kind="staff" missing={missingStaff} /> : null}
       {forms.length ? (
         <section className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full border-collapse text-sm">
