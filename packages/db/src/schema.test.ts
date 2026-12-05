@@ -75,6 +75,7 @@ describe("schema", () => {
       "site_calendar_reminders",
       "site_calendar_rsvps",
       "site_content",
+      "site_feedback",
       "site_notification_prefs",
       "site_notifications",
       "site_user_prefs",

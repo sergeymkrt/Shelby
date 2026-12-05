@@ -2023,3 +2023,30 @@ export const emsHonor = mysqlTable(
     index("ix_ems_honor_department").on(t.department, t.weekKey),
   ],
 );
+
+/**
+ * Замечания тестеров и пользователей (А3 «Помощь», кнопка в Header): вид bug | fix | idea, страница, текст,
+ * скриншоты (JSON-список ключей `forms/…` из ems_media). Статус new | in_progress | done | wontfix,
+ * ответ автору — reply. Разбирает техадминистратор на /admin/feedback.
+ */
+export const siteFeedback = mysqlTable(
+  "site_feedback",
+  {
+    id: id(),
+    authorId: discordId("author_id").notNull(),
+    authorName: varchar("author_name", { length: 100 }).notNull(),
+    kind: varchar("kind", { length: 8 }).notNull(),
+    page: varchar("page", { length: 255 }).notNull(),
+    text: text("text").notNull(),
+    files: text("files").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    reply: text("reply"),
+    handledBy: discordId("handled_by"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    index("ix_site_feedback_status").on(t.status, t.createdAt),
+    index("ix_site_feedback_author").on(t.authorId, t.createdAt),
+  ],
+);

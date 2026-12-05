@@ -5,6 +5,7 @@ export * from "./ems-roles";
 export * from "./ems-rights";
 export * from "./content";
 export * from "./notifications";
+export * from "./feedback";
 export * from "./forms";
 export * from "./public-ems";
 export * from "./ranks";

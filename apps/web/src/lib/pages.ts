@@ -639,6 +639,15 @@ export const PAGES: SitePage[] = [
     stage: 4,
   },
   {
+    path: "/admin/feedback",
+    code: "Ж7",
+    title: "Замечания",
+    lead: "Ошибки, поправки и идеи тестеров и пользователей.",
+    audience: "admin",
+    section: "admin",
+    stage: 12,
+  },
+  {
     path: "/admin/audit",
     code: "Ж6",
     title: "Журнал действий",

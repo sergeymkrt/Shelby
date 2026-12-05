@@ -33,6 +33,7 @@ import { setViewAsUser } from "@/lib/view-as-actions";
 import type { ViewerProfile } from "@/lib/viewer";
 import { Sidebar } from "./sidebar";
 import { useSidebar } from "./sidebar-state";
+import { FeedbackButton } from "@/components/feedback/feedback-button";
 
 /** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
 const NAV = [
@@ -149,6 +150,7 @@ export function Header({
 
         {viewer.signedIn && profile ? (
           <>
+            <FeedbackButton className={cn(iconBtn, "cursor-pointer border-0 bg-transparent")} />
             <Link
               href="/notifications"
               className={iconBtn}

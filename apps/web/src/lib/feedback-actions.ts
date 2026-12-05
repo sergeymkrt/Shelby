@@ -1,0 +1,102 @@
+"use server";
+
+import {
+  canOpen,
+  FEEDBACK_KIND_TITLE,
+  FEEDBACK_LIMITS,
+  FEEDBACK_STATUS_TITLE,
+  feedbackReplyError,
+  isFeedbackStatus,
+  parseFeedback,
+} from "@shelby/core/site";
+import {
+  createFeedback,
+  foreignEmsMedia,
+  getFeedback,
+  notify,
+  setFeedbackStatus,
+  writeEmsAudit,
+} from "@shelby/db/site";
+import { revalidatePath } from "next/cache";
+import { getDb } from "./db";
+import { readEnv } from "./env";
+import { issueMediaUpload, type UploadTicket } from "./uploads";
+import { getViewer } from "./viewer";
+
+export type FeedbackResult = { ok: true; id: number } | { ok: false; message: string };
+
+/** Ссылка на загрузку скриншота к замечанию: любой вошедший. */
+export async function requestFeedbackUpload(file: { type: string; size: number }): Promise<UploadTicket> {
+  const viewer = await getViewer();
+  if (!viewer.discordId) return { ok: false, message: "Нужно войти через Discord." };
+  return issueMediaUpload(viewer.discordId, "photo", file);
+}
+
+/** Отправить замечание: любой вошедший. Техадминистраторам — уведомление (на сайте и в ЛС). */
+export async function submitFeedback(raw: {
+  kind: string;
+  page: string;
+  text: string;
+  files: string[];
+}): Promise<FeedbackResult> {
+  const viewer = await getViewer();
+  if (!viewer.discordId) return { ok: false, message: "Нужно войти через Discord." };
+  const input = parseFeedback(raw);
+  if (typeof input === "string") return { ok: false, message: input };
+  const db = getDb();
+  if ((await foreignEmsMedia(db, viewer.discordId, input.files)).length)
+    return { ok: false, message: "Скриншот не загрузился — прикрепите его ещё раз." };
+  const authorName = viewer.profile?.nick ?? viewer.discordId;
+  const id = await createFeedback(db, { ...input, authorId: viewer.discordId, authorName });
+  await notify(db, {
+    recipients: [...readEnv().adminIds],
+    category: "system",
+    title: `${FEEDBACK_KIND_TITLE[input.kind].title} №${id} от ${authorName}`,
+    body: `${input.page ? `Страница ${input.page}\n` : ""}${input.text.slice(0, 500)}`,
+    link: `/admin/feedback#f${id}`,
+  });
+  revalidatePath("/help");
+  revalidatePath("/admin/feedback");
+  return { ok: true, id };
+}
+
+/** Статус и ответ автору: только техадминистратор. Автору — уведомление, если что-то изменилось. */
+export async function updateFeedback(form: FormData): Promise<{ ok: boolean; message?: string }> {
+  const viewer = await getViewer();
+  if (!canOpen(viewer.access, "admin") || !viewer.discordId) return { ok: false, message: "Нет доступа." };
+  const id = Number(form.get("id"));
+  const status = form.get("status");
+  const reply = String(form.get("reply") ?? "")
+    .trim()
+    .slice(0, FEEDBACK_LIMITS.reply + 1);
+  if (!Number.isSafeInteger(id) || !isFeedbackStatus(status))
+    return { ok: false, message: "Нет такого статуса." };
+  const error = feedbackReplyError(status, reply);
+  if (error) return { ok: false, message: error };
+  const db = getDb();
+  const before = await getFeedback(db, id);
+  if (!before) return { ok: false, message: "Замечание не найдено." };
+  const newReply = reply || null;
+  if (before.status === status && (before.reply ?? null) === newReply) return { ok: true };
+  await setFeedbackStatus(db, id, { status, reply: newReply }, viewer.discordId);
+  await writeEmsAudit(db, {
+    actorId: viewer.discordId,
+    action: "feedback.status",
+    objectType: "feedback",
+    objectId: String(id),
+    oldValue: { status: before.status, reply: before.reply },
+    newValue: { status, reply: newReply },
+    summary: `Замечание №${id}: ${FEEDBACK_STATUS_TITLE[status]}`,
+  });
+  if (before.authorId !== viewer.discordId)
+    await notify(db, {
+      recipients: [before.authorId],
+      category: "system",
+      title: `Ваше замечание №${id}: ${FEEDBACK_STATUS_TITLE[status].toLowerCase()}`,
+      body: newReply ?? before.text.slice(0, 200),
+      link: `/help#f${id}`,
+    });
+  revalidatePath("/admin/feedback");
+  revalidatePath("/help");
+  return { ok: true };
+}

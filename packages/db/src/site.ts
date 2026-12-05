@@ -7,6 +7,7 @@ export * from "./repos/site";
 export * from "./repos/forms";
 export * from "./repos/public-ems";
 export * from "./repos/ranks";
+export * from "./repos/feedback";
 export * from "./repos/licenses";
 export * from "./repos/docs";
 export * from "./repos/kb";

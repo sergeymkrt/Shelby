@@ -1,5 +1,6 @@
 import { canOpen, hasDepartmentConflict, unmappedEmsRoles } from "@shelby/core/site";
 import {
+  countFeedbackByStatus,
   lastEmsServerSync,
   listEmsChannels,
   listEmsForms,
@@ -26,6 +27,7 @@ const SECTIONS: { path: string; label?: string }[] = [
   { path: "/admin/forms" },
   { path: "/admin/norms" },
   { path: "/admin/discord", label: "Очередь, сообщения и каналы." },
+  { path: "/admin/feedback" },
   { path: "/admin/audit" },
   { path: "/ems/documents" },
   { path: "/ems/licenses" },
@@ -50,7 +52,7 @@ interface Check {
 /**
  * Ж1 «Обзор» (решено 2026-12-05, этап 12): разделы администрирования и состояние — очередь Discord,
  * сверка сервера ботом EMS, роли без Role ID, ники не по формату, два отдела, формы без канала,
- * расхождения роли «Терапевт».
+ * расхождения роли «Терапевт», новые замечания.
  */
 export default async function AdminPage() {
   const viewer = await getViewer();
@@ -60,17 +62,19 @@ export default async function AdminPage() {
 
   const db = getDb();
   const now = new Date();
-  const [stats, synced, roleMap, nicks, staff, forms, channels, psid, therapists] = await Promise.all([
-    outboxStats(db),
-    lastEmsServerSync(db),
-    getRoleMap(),
-    listEmsNickIssues(db),
-    staffActors(),
-    listEmsForms(db),
-    listEmsChannels(db),
-    currentPsidRules(),
-    therapistRegistry(),
-  ]);
+  const [stats, synced, roleMap, nicks, staff, forms, channels, psid, therapists, feedback] =
+    await Promise.all([
+      outboxStats(db),
+      lastEmsServerSync(db),
+      getRoleMap(),
+      listEmsNickIssues(db),
+      staffActors(),
+      listEmsForms(db),
+      listEmsChannels(db),
+      currentPsidRules(),
+      therapistRegistry(),
+      countFeedbackByStatus(db),
+    ]);
   const unmapped = unmappedEmsRoles(roleMap);
   const conflicts = staff.filter(({ actor }) => hasDepartmentConflict(actor)).length;
   const known = new Set(channels.map((c) => c.channelId));
@@ -131,6 +135,14 @@ export default async function AdminPage() {
       value: therapistDiff ? `${therapistDiff}` : "нет",
       bad: therapistDiff > 0,
       link: "/ems/work/therapist",
+    },
+    {
+      key: "feedback",
+      title: "Новые замечания",
+      value: feedback.new ? `${feedback.new}` : "нет",
+      bad: (feedback.new ?? 0) > 0,
+      link: "/admin/feedback",
+      hint: "Ошибки, поправки и идеи тестеров, которые ещё не разобраны.",
     },
   ];
   const sections = SECTIONS.map((s) => ({ ...s, page: pageByPath(s.path) }));
