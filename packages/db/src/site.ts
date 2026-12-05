@@ -23,3 +23,4 @@ export * from "./repos/qualifications";
 export * from "./repos/personnel";
 export * from "./repos/calendar";
 export * from "./repos/ratings";
+export * from "./repos/management";

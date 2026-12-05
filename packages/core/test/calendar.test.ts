@@ -238,3 +238,31 @@ describe("календарь: права (events)", () => {
     expect(can(hs, { ...dec, authorId: hs.discordId })).toBe(false);
   });
 });
+
+describe("приёмка 24: событие вне своих прав — на согласование", () => {
+  it("сотрудник не публикует, а предлагает; согласует HighStaff отдела или руководство", () => {
+    const p = who("pm");
+    const ems = { eventScope: "ems" as const };
+    // Сайт (`saveCalendarEvent`): нет права publish, но есть create — событие уходит в «pending».
+    expect(can(p, { ...ems, permission: "publish" })).toBe(false);
+    expect(can(p, { ...ems, permission: "create" })).toBe(true);
+    // Согласовать своё нельзя; HighStaff отдела автора и руководство — могут.
+    const dec = { permission: "approve" as const, department: "PM" as const, authorId: p.discordId };
+    expect(can(p, dec)).toBe(false);
+    expect(can(who("pm", "hs"), dec)).toBe(true);
+    expect(can(who("cd"), dec)).toBe(true);
+    // Личное событие права не проверяет: его видит только автор — выборка `listCalendarEvents`
+    // (MySQL-тест «календарь (А2)»: чужое личное в выдаче не появляется).
+  });
+});
+
+describe("Д8: панель руководства", () => {
+  it("видят CD, DCD и ACD; HighStaff и кураторы — нет", () => {
+    const m = (a: EmsActor) => emsCan(a, { object: "management", permission: "view" }).allowed;
+    expect(m(who("cd"))).toBe(true);
+    expect(m(who("acd"))).toBe(true);
+    expect(m(who("pm", "hs"))).toBe(false);
+    expect(m(who("pm", "curator"))).toBe(false);
+    expect(m(who("pm"))).toBe(false);
+  });
+});

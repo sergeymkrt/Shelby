@@ -157,7 +157,7 @@ export async function setWeeks(userId: string, weeks: unknown): Promise<RatingAc
   await writeEmsAudit(getDb(), {
     actorId: me,
     action: "premiums.weeks",
-    objectType: "member",
+    objectType: "service_weeks",
     objectId: userId,
     newValue: { weeks: since ? Number(weeks) : null },
     summary: since ? `Недели во фракции: ${Number(weeks)}` : "Недели во фракции — от входа на сервер",

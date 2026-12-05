@@ -1,0 +1,172 @@
+import "server-only";
+
+import {
+  actionWeek,
+  type EmsDepartment,
+  EMS_DEPARTMENTS,
+  emsCan,
+  SUBMISSION_TAKE_TIMEOUT_MS,
+  shiftActionWeek,
+  weeklyReportWeek,
+} from "@shelby/core/site";
+import {
+  countAbsentNow,
+  countOpenReportsByDepartment,
+  countPunishmentsByDepartment,
+  getEmsMemberNames,
+  getPremiumWeek,
+  listApprovedWeeklies,
+  listOverduePunishments,
+  listPendingCalendarEvents,
+  listPendingHighStaffAbsences,
+  listStaleReportTakes,
+} from "@shelby/db/site";
+import { getDb } from "./db";
+import { formatMsk, formatMskDay } from "./format";
+import { staffActors } from "./punishments";
+import { getGrants } from "./rights";
+import type { Viewer } from "./viewer";
+
+/** Панель руководства открыта CD, DCD и ACD (объект `management`). */
+export async function canSeeManagement(viewer: Viewer): Promise<boolean> {
+  const a = viewer.actor;
+  return !!a && emsCan(a, { object: "management", permission: "view" }, await getGrants()).allowed;
+}
+
+/** Строка сводки: отдел или «Без отдела» (общие отчёты HighStaff, взыскания без отдела). */
+export interface DepartmentSummary {
+  department: EmsDepartment | "";
+  staff: number;
+  reportsPending: number;
+  reportsTaken: number;
+  weekliesApproved: number;
+  punishmentsPending: number;
+  punishmentsActive: number;
+  punishmentsOverdue: number;
+  absentNow: number;
+}
+
+export async function departmentSummary(now = new Date()): Promise<DepartmentSummary[]> {
+  const db = getDb();
+  const week = actionWeek(now);
+  const [staff, reports, weeklies, punishments, absent] = await Promise.all([
+    staffActors(),
+    countOpenReportsByDepartment(db),
+    listApprovedWeeklies(db, week),
+    countPunishmentsByDepartment(db),
+    countAbsentNow(db, now),
+  ]);
+  const rows = new Map<string, DepartmentSummary>(
+    [...EMS_DEPARTMENTS, ""].map((d) => [
+      d,
+      {
+        department: d as EmsDepartment | "",
+        staff: 0,
+        reportsPending: 0,
+        reportsTaken: 0,
+        weekliesApproved: 0,
+        punishmentsPending: 0,
+        punishmentsActive: 0,
+        punishmentsOverdue: 0,
+        absentNow: 0,
+      },
+    ]),
+  );
+  const row = (d: string) => rows.get(d) ?? rows.get("")!;
+  for (const { actor } of staff) for (const d of actor.departments) row(d).staff++;
+  for (const r of reports)
+    if (r.status === "pending") row(r.department).reportsPending += Number(r.n);
+    else row(r.department).reportsTaken += Number(r.n);
+  for (const w of weeklies)
+    if (weeklyReportWeek(w.submission.createdAt).key === week.key) row(w.department).weekliesApproved++;
+  for (const p of punishments) {
+    const r = row(p.department);
+    r.punishmentsPending += p.pending;
+    r.punishmentsActive += p.active;
+    r.punishmentsOverdue += p.overdue;
+  }
+  for (const a of absent) row(a.department).absentNow += Number(a.n);
+  const empty = rows.get("")!;
+  const keep = Object.entries(empty).some(([k, v]) => k !== "department" && v);
+  return [...rows.values()].filter((r) => r.department !== "" || keep);
+}
+
+export interface AttentionItem {
+  key: string;
+  group: string;
+  title: string;
+  note: string;
+  link: string;
+}
+
+/** «Требует внимания»: зависшие брони, просроченные отработки, отпуска HighStaff, события, премии. */
+export async function attentionItems(now = new Date()): Promise<AttentionItem[]> {
+  const db = getDb();
+  const prev = shiftActionWeek(actionWeek(now), -1);
+  const [stale, overdue, absences, events, premium] = await Promise.all([
+    listStaleReportTakes(db, new Date(now.getTime() - SUBMISSION_TAKE_TIMEOUT_MS)),
+    listOverduePunishments(db),
+    listPendingHighStaffAbsences(db),
+    listPendingCalendarEvents(db),
+    getPremiumWeek(db, prev.key),
+  ]);
+  const names = await getEmsMemberNames(
+    db,
+    stale.flatMap((s) => (s.reviewerId ? [s.reviewerId] : [])),
+  );
+  const items: AttentionItem[] = [];
+  for (const s of stale)
+    items.push({
+      key: `take-${s.id}`,
+      group: "Бронь отчёта дольше 30 минут",
+      title: `№${s.id} · ${s.title}${s.department ? ` (${s.department})` : ""}`,
+      note: `взял ${s.reviewerId ? (names.get(s.reviewerId) ?? s.reviewerId) : "—"}${s.takenAt ? `, ${formatMsk(s.takenAt)}` : ""}`,
+      link: `/ems/work/reports/${s.id}`,
+    });
+  for (const p of overdue)
+    items.push({
+      key: `pun-${p.id}`,
+      group: "Просрочена отработка",
+      title: `${p.subjectName}${p.department ? ` (${p.department})` : ""}`,
+      note: p.overdueAt ? `с ${formatMsk(p.overdueAt)}` : "",
+      link: `/ems/work/discipline/${p.id}`,
+    });
+  for (const a of absences)
+    items.push({
+      key: `abs-${a.id}`,
+      group: "Отпуск HighStaff на согласовании",
+      title: `${a.subjectName}${a.department ? ` (${a.department})` : ""}`,
+      note: `${formatMskDay(a.startsAt)} — ${formatMskDay(a.endsAt)}`,
+      link: `/ems/work/absences/${a.id}`,
+    });
+  for (const e of events)
+    items.push({
+      key: `ev-${e.id}`,
+      group: "Событие на согласовании",
+      title: e.title,
+      note: `${e.authorName} · ${formatMsk(e.startsAt)}`,
+      link: `/calendar/${e.id}`,
+    });
+  if (premium?.status !== "approved")
+    items.push({
+      key: "premiums",
+      group: "Премии",
+      title: `Премии недели ${formatMskDay(prev.start)} — ${formatMskDay(new Date(prev.end.getTime() - 1))} не утверждены`,
+      note: "",
+      link: `/ems/work/ratings?week=${prev.key}`,
+    });
+  return items;
+}
+
+/** Служебный аудит: группы записей журнала (технические — роли сайта, тексты ✎, очередь — только в Ж6). */
+export const SERVICE_AUDIT = {
+  all: { label: "Всё", types: [] as string[] },
+  staff: { label: "Кадры", types: ["rank", "staff_event", "vacancy", "qualification", "service_weeks"] },
+  reports: { label: "Формы и отчёты", types: ["form", "submission", "norms"] },
+  discipline: { label: "Дисциплина", types: ["punishment"] },
+  work: { label: "Работа", types: ["duty", "psid_slot", "calendar_event"] },
+  ratings: { label: "Премии и доска почёта", types: ["premium_week", "honor"] },
+  docs: { label: "Документы", types: ["doc", "charter", "prices", "kb", "license"] },
+} as const;
+export type ServiceAuditFilter = keyof typeof SERVICE_AUDIT;
+export const SERVICE_AUDIT_TYPES: string[] = Object.values(SERVICE_AUDIT).flatMap((g) => g.types);

@@ -64,6 +64,7 @@ export const EMS_OBJECTS = [
   "duty",
   "qualifications",
   "ratings",
+  "management",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -111,6 +112,7 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   duty: "дежурства",
   qualifications: "квалификации",
   ratings: "рейтинги, премии, доска почёта",
+  management: "панель руководства и служебный аудит",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -511,6 +513,12 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       const d = dept(r);
       return r.object === "ratings" && r.permission === "publish" && !!d && holds(a, "curator", d);
     },
+  },
+  {
+    id: "management-view",
+    source: "Д8",
+    text: "Панель руководства (сводка отделов, «Требует внимания», служебный аудит) — CD, DCD и ACD. Действия — на страницах разделов по их правам.",
+    allows: (a, r) => r.object === "management" && r.permission === "view" && isLeadership(a),
   },
   {
     id: "events-view",

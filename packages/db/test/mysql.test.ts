@@ -171,6 +171,12 @@ import {
   createEmsForm,
   deleteEmsForm,
   createEmsSubmission,
+  countAbsentNow,
+  countOpenReportsByDepartment,
+  countPunishmentsByDepartment,
+  listOverduePunishments,
+  listPendingHighStaffAbsences,
+  listStaleReportTakes,
   getPremiumWeek,
   latestHonor,
   listApprovedWeeklies,
@@ -2932,6 +2938,65 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect(cancelled.map((r) => String(r.recipient_id))).toEqual([BIG2]);
       expect(await titles(null)).toEqual([]);
       expect(personal.scope).toBe("personal");
+    });
+  });
+
+  describe("панель руководства (Д8)", () => {
+    it("сводка по отделам и «Требует внимания»", async () => {
+      const q = (sqlText: string, args: unknown[] = []) => database.pool.query(sqlText, args);
+      await q(
+        "INSERT INTO ems_forms (id, slug, title, description, department, audience, rights_object, report_kind, draft, published_version, created_at, updated_at) VALUES (1, 'w', 'Недельник', '', 'PM', 'ems', 'reports', 'weekly', '{}', 1, ?, ?), (2, 'f', 'Форма', '', 'PM', 'ems', 'forms', NULL, '{}', 1, ?, ?)",
+        [T0, T0, T0, T0],
+      );
+      const sub = (id: number, form: number, status: string, takenAt: Date | null) =>
+        q(
+          "INSERT INTO ems_submissions (id, form_id, form_version, author_id, answers, status, token, submit_key, taken_at, created_at, updated_at) VALUES (?, ?, 1, ?, '{}', ?, ?, ?, ?, ?, ?)",
+          [id, form, BIG, status, `t${id}`, `k${id}`, takenAt, T0, T0],
+        );
+      await sub(1, 1, "pending", null);
+      await sub(2, 1, "taken", T0);
+      await sub(3, 1, "taken", T1);
+      await sub(4, 1, "approved", null);
+      await sub(5, 2, "pending", null); // не отчёт
+      expect(
+        (await countOpenReportsByDepartment(db())).map((r) => [r.department, r.status, Number(r.n)]).sort(),
+      ).toEqual([
+        ["PM", "pending", 1],
+        ["PM", "taken", 2],
+      ]);
+      expect((await listStaleReportTakes(db(), new Date(T0.getTime() + 60_000))).map((r) => r.id)).toEqual([
+        2,
+      ]);
+
+      const pun = (status: string, overdueAt: Date | null, department = "PM") =>
+        q(
+          "INSERT INTO ems_punishments (subject_id, subject_name, department, track, kind, reason, evidence, status, author_id, overdue_at, created_at, updated_at) VALUES (?, 'Артур', ?, 'staff', 'warning', 'r', '{}', ?, ?, ?, ?, ?)",
+          [BIG2, department, status, BIG, overdueAt, T0, T0],
+        );
+      await pun("pending", null);
+      await pun("active", null);
+      await pun("active", T1);
+      await pun("annulled", T1);
+      await pun("active", null, "HAD");
+      expect(await countPunishmentsByDepartment(db())).toEqual(
+        expect.arrayContaining([
+          { department: "PM", pending: 1, active: 2, overdue: 1 },
+          { department: "HAD", pending: 0, active: 1, overdue: 0 },
+        ]),
+      );
+      expect((await listOverduePunishments(db())).map((p) => p.department)).toEqual(["PM"]);
+
+      const abs = (status: string, highStaff: boolean, from: string, to: string) =>
+        q(
+          "INSERT INTO ems_absences (subject_id, subject_name, department, high_staff, kind, starts_at, ends_at, reason, evidence, status, created_at, updated_at) VALUES (?, 'Томас', 'PM', ?, 'ic', ?, ?, 'r', '{}', ?, ?, ?)",
+          [BIG, highStaff, new Date(from), new Date(to), status, T0, T0],
+        );
+      await abs("approved", false, "2026-12-04T00:00:00Z", "2026-12-06T00:00:00Z");
+      await abs("approved", false, "2026-12-05T00:00:00Z", "2026-12-06T00:00:00Z"); // ещё не началось
+      await abs("pending", true, "2026-12-10T00:00:00Z", "2026-12-12T00:00:00Z");
+      await abs("pending", false, "2026-12-10T00:00:00Z", "2026-12-12T00:00:00Z");
+      expect((await countAbsentNow(db(), T0)).map((r) => [r.department, Number(r.n)])).toEqual([["PM", 1]]);
+      expect((await listPendingHighStaffAbsences(db())).map((a) => a.subjectName)).toEqual(["Томас"]);
     });
   });
 
