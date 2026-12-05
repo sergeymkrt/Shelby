@@ -35,6 +35,7 @@ import {
 import { Client, Events, GatewayIntentBits, type Guild, type GuildMember, Partials } from "discord.js";
 import type { EmsBotConfig } from "./config";
 import { createOutboxWorker } from "./outbox";
+import { createTestPanel } from "./test-panel";
 import { channelSnapshot, isCachedChannel, isEveryone, memberSnapshot, roleSnapshot } from "./snapshot";
 
 export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
@@ -55,6 +56,10 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     log,
   );
   let syncing = false;
+  // Тестовая панель ролей — только с TEST_TOOLS=1 и только на маленьком сервере.
+  const testPanel = config.testTools
+    ? createTestPanel(db, { serverId: config.serverId, siteUrl: config.siteUrl }, log)
+    : null;
 
   const ours = (guildId: string) => guildId === config.serverId;
   const guarded =
@@ -161,6 +166,20 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
     }),
   );
 
+  if (testPanel)
+    client.on(
+      Events.InteractionCreate,
+      guarded("Тестовая панель", async (i) => {
+        try {
+          await testPanel.handle(i);
+        } catch (error) {
+          if (i.isRepliable() && (i.deferred || i.replied))
+            await i.editReply({ content: "Не получилось — подробности в логе бота." }).catch(() => undefined);
+          throw error;
+        }
+      }),
+    );
+
   client.once(
     Events.ClientReady,
     guarded("Старт", async (c) => {
@@ -174,6 +193,7 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       }
       log.info(`Сервер EMS: ${guild.name}`);
       await fullSync(guild, "старт");
+      if (testPanel) await testPanel.register(guild);
       outbox.start();
       timer = setInterval(
         guarded("Сверка по расписанию", async () => {

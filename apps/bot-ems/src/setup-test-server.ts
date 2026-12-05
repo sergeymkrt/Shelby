@@ -10,32 +10,7 @@
  * защита от боевого сервера, где роли и каналы ведут люди.
  */
 import { type APIChannel, type APIGuild, type APIRole, ChannelType, REST, Routes } from "discord.js";
-
-const MAX_MEMBERS = 30;
-
-/** Роли сверху вниз. `site` — какая роль сайта ей сопоставляется в /admin/roles (для отчёта). */
-const ROLES: { name: string; color: number; site: string }[] = [
-  { name: "Chief", color: 0x8e44ad, site: "Chief Doctor (CD)" },
-  { name: "Vice Chief Doctor", color: 0x7b2fbe, site: "Deputy Chief Doctor (DCD) — уточнить" },
-  { name: "Deputy Chief", color: 0xe84393, site: "уточнить: DCD или не руководство" },
-  { name: "Assistant Chief Doctor", color: 0xd291bc, site: "Assistant Chief Doctor (ACD)" },
-  { name: "Curator of Department", color: 0x16a085, site: "Куратор (без отдела)" },
-  { name: "Head of Department", color: 0x2e7d5b, site: "Head (без отдела)" },
-  { name: "Dep.Head of Department", color: 0x1abc9c, site: "Dep Head (без отдела)" },
-  { name: "High Staff", color: 0x95a5a6, site: "HighStaff" },
-  { name: "Instructor of Department", color: 0x7f8c8d, site: "Инструктор (без отдела)" },
-  { name: "HAD | Hospital Administration Department", color: 0x34495e, site: "Отдел HAD" },
-  { name: "DI | Department of Internship", color: 0xe07b5f, site: "Отдел DI" },
-  {
-    name: "PSID | Psychological and Sanitary-Epidemiological Department",
-    color: 0x8e5bd6,
-    site: "Отдел PSID",
-  },
-  { name: "PM | Paramedic", color: 0x2471a3, site: "Отдел PM" },
-  { name: "IN | Internship", color: 0x2ecc71, site: "Отдел IN" },
-  { name: "Терапевт", color: 0x5dade2, site: "Терапевт" },
-  { name: "Staff EMS", color: 0xe74c3c, site: "Сотрудник EMS" },
-];
+import { TEST_MAX_MEMBERS as MAX_MEMBERS, TEST_ROLES as ROLES } from "./test-roles";
 
 /** Категории и каналы. `for` — что сайт туда пишет (для отчёта: какой канал выбрать где). */
 const CATEGORIES: {

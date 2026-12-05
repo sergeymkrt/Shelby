@@ -142,3 +142,36 @@ export async function setEmsRank(
     return { ok: true } as const;
   });
 }
+
+/**
+ * Тестовая панель бота EMS (только тестовый сервер, TEST_TOOLS): ранг ставит сам человек, без истории и
+ * журнала служебных действий — иначе тестовые щелчки попали бы в рейтинги. null — ранг снять.
+ * В журнал аудита — с пометкой «тест».
+ */
+export async function setEmsRankForTest(db: Db, discordId: string, rank: number | null, now = new Date()) {
+  const [current] = await db
+    .select({ rank: emsRanks.rank })
+    .from(emsRanks)
+    .where(eq(emsRanks.discordId, discordId));
+  const from = current?.rank ?? null;
+  if (from === rank) return;
+  if (rank === null) await db.delete(emsRanks).where(eq(emsRanks.discordId, discordId));
+  else
+    await db
+      .insert(emsRanks)
+      .values({ discordId, rank, updatedAt: now, updatedBy: discordId })
+      .onDuplicateKeyUpdate({ set: { rank, updatedAt: now, updatedBy: discordId } });
+  await writeEmsAudit(
+    db,
+    {
+      actorId: discordId,
+      action: "rank.test",
+      objectType: "rank",
+      objectId: discordId,
+      oldValue: from,
+      newValue: { rank },
+      summary: rank === null ? "Тест: ранг снят" : `Тест: ранг ${from ?? "—"} → ${rank}`,
+    },
+    now,
+  );
+}
