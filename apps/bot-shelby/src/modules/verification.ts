@@ -18,6 +18,7 @@ import {
   cooldownMinutes,
   FACTION_CHOICES,
   formatMinutes,
+  hasYear,
   mskToday,
   parseBirthday,
   parseDigits,
@@ -180,10 +181,10 @@ async function openFirstForm(ctx: BotContext, interaction: MessageComponentInter
     fields: [
       {
         customId: "birthday",
-        label: "Дата рождения (ДД.ММ, год по желанию)",
-        minLength: 3,
+        label: "Дата рождения (ДД.ММ.ГГГГ)",
+        minLength: 8,
         maxLength: 10,
-        placeholder: "Например: 05.03 или 05.03.2004",
+        placeholder: "Например: 05.03.2004",
       },
       {
         customId: "real_name",
@@ -199,6 +200,10 @@ async function openFirstForm(ctx: BotContext, interaction: MessageComponentInter
       const [birthday, birthdayError] = parseBirthday(textValue(submitted, "birthday"), today);
       if (birthdayError !== null) {
         await submitted.editReply({ content: birthdayError });
+        return;
+      }
+      if (!hasYear(birthday)) {
+        await submitted.editReply({ content: "Укажи дату рождения с годом: ДД.ММ.ГГГГ, например 05.03.2004." });
         return;
       }
       const realName = sanitizeSingleLine(textValue(submitted, "real_name"), 100);
