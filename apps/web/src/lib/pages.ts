@@ -348,6 +348,15 @@ export const PAGES: SitePage[] = [
       stage: 7,
     },
   ]),
+  {
+    path: "/ems/psid/checks",
+    code: "Г4",
+    title: "График проверок PSID",
+    lead: "Недельный график проверок фракций и их результаты.",
+    audience: "ems",
+    section: "ems",
+    stage: 10,
+  },
 
   // Д. Служебные инструменты
   {

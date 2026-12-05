@@ -60,6 +60,13 @@ import {
   examDashboard,
   listEmsExams,
   remindEmsExams,
+  remindEmsPsidChecks,
+  saveEmsPsidSlot,
+  deleteEmsPsidSlot,
+  recordEmsPsidCheck,
+  listEmsPsidSlots,
+  listPsidOccurrences,
+  listPendingPsidChecks,
   resultEmsExam,
   scheduleEmsExam,
   takeEmsExam,
@@ -630,6 +637,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_work_requests",
       "ems_work_reports",
       "ems_exams",
+      "ems_psid_slots",
+      "ems_psid_checks",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -1937,6 +1946,126 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         [BIG, null], // время отменено
         [BIG, null], // не сдан
       ]);
+    });
+
+    it("проверки PSID (этап 10): график, пост с ролью, напоминание, результат, смена ответственного", async () => {
+      const M = 60_000;
+      const H = 60 * M;
+      const ROLE = "666666666666666666";
+      const CH = "777777777777777777";
+      await addEmsRoleMapping(
+        db(),
+        { discordRoleId: ROLE, siteRole: "department", department: "PSID", roleName: "PSID" },
+        null,
+      );
+      await saveEmsNorms(
+        db(),
+        {
+          scope: "PSIDCHK",
+          base: 0,
+          data: JSON.stringify({
+            factions: ["LSPD", "FIB"],
+            channelId: CH,
+            mentionRole: true,
+            remindMinutes: 30,
+            note: "",
+          }),
+          authorId: BIG2,
+        },
+        T0,
+      );
+      // T0 — пятница 13:00 МСК; проверка — пятница 18:00 МСК (15:00 UTC).
+      const draft = { weekday: 5, minute: 18 * 60, faction: "LSPD", responsibleId: BIG, note: "" };
+      const slot = await saveEmsPsidSlot(db(), { draft, responsibleName: "Томас", actorId: BIG2 }, T0);
+      if (typeof slot === "string") throw new Error(slot);
+      const at = new Date("2026-12-04T15:00:00.000Z");
+      const week = new Date("2026-11-29T21:00:00.000Z");
+      expect(
+        (await listPsidOccurrences(db(), week, new Date(week.getTime() + 7 * 24 * H))).map((o) => [
+          o.slot.id,
+          o.at,
+        ]),
+      ).toEqual([[slot.id, at]]);
+      const [posts] = await database.pool.query<RowDataPacket[]>(
+        "SELECT target, payload FROM ems_outbox WHERE kind = 'channel' ORDER BY id",
+      );
+      expect(posts.map((p) => String(p.target))).toEqual([CH]);
+      expect(JSON.parse(posts[0]!.payload)).toMatchObject({ content: `<@&${ROLE}>`, mentionRoles: [ROLE] });
+      // Без изменений — «same»; только заметка — та же запись.
+      expect(
+        await saveEmsPsidSlot(db(), { id: slot.id, draft, responsibleName: "Томас", actorId: BIG2 }, T0),
+      ).toBe("same");
+      expect(
+        await saveEmsPsidSlot(
+          db(),
+          { id: slot.id, draft: { ...draft, note: "Пост у мэрии" }, responsibleName: "Томас", actorId: BIG2 },
+          T0,
+        ),
+      ).toMatchObject({ id: slot.id, note: "Пост у мэрии" });
+      // Напоминание — за 30 минут и один раз: ответственному и в канал.
+      expect(await remindEmsPsidChecks(db(), new Date(at.getTime() - 40 * M))).toBe(0);
+      expect(await remindEmsPsidChecks(db(), new Date(at.getTime() - 20 * M))).toBe(1);
+      expect(await remindEmsPsidChecks(db(), new Date(at.getTime() - 10 * M))).toBe(0);
+      // Результат: раз существовал, повтор — нельзя, неверное время — нет такого раза.
+      const after = new Date(at.getTime() + H);
+      const rec = (when: Date, conducted = true) =>
+        recordEmsPsidCheck(
+          db(),
+          {
+            slotId: slot.id,
+            at: when,
+            conducted,
+            participants: [{ id: BIG2, name: "Артур" }],
+            evidence: '{"files":[],"links":["https://x.y"]}',
+            comment: "",
+            authorId: BIG,
+            authorName: "Томас",
+          },
+          after,
+        );
+      expect(await rec(new Date(at.getTime() + M))).toBe("missing");
+      expect(await rec(at)).toMatchObject({ conducted: true, faction: "LSPD", responsibleId: BIG });
+      expect(await rec(at, false)).toBe("exists");
+      expect(await listPendingPsidChecks(db(), after)).toEqual([]);
+      expect(
+        (await listEmsActions(db(), BIG, { from: T0, to: new Date(after.getTime() + 1) })).map((a) => [
+          a.kind,
+          a.result,
+        ]),
+      ).toEqual([["psid_check", "conducted"]]);
+      // Смена ответственного — новая запись; прошлый раз остаётся за старой, будущие — за новой.
+      const T2 = new Date("2026-12-05T10:00:00.000Z");
+      const moved = await saveEmsPsidSlot(
+        db(),
+        { id: slot.id, draft: { ...draft, responsibleId: BIG2 }, responsibleName: "Артур", actorId: BIG2 },
+        T2,
+      );
+      if (typeof moved === "string") throw new Error(moved);
+      expect(moved.id).not.toBe(slot.id);
+      expect((await listEmsPsidSlots(db())).map((s) => s.id)).toEqual([moved.id]);
+      const next = new Date(at.getTime() + 7 * 24 * H);
+      expect(
+        (
+          await listPsidOccurrences(
+            db(),
+            new Date(week.getTime() + 7 * 24 * H),
+            new Date(week.getTime() + 14 * 24 * H),
+          )
+        ).map((o) => [o.slot.id, o.at]),
+      ).toEqual([[moved.id, next]]);
+      expect((await listPendingPsidChecks(db(), new Date(next.getTime() + H))).map((o) => o.slot.id)).toEqual(
+        [moved.id],
+      );
+      const [offs] = await database.pool.query<RowDataPacket[]>(
+        "SELECT recipient_id FROM site_notifications WHERE title LIKE 'Вы больше не ответственный%'",
+      );
+      expect(offs.map((r) => String(r.recipient_id))).toEqual([BIG]);
+      // Удаление: убранной проверки нет в графике, повтор — «missing».
+      expect(await deleteEmsPsidSlot(db(), { id: moved.id, actorId: BIG2 }, T2)).toMatchObject({
+        id: moved.id,
+      });
+      expect(await deleteEmsPsidSlot(db(), { id: moved.id, actorId: BIG2 }, T2)).toBe("missing");
+      expect(await listEmsPsidSlots(db())).toEqual([]);
     });
 
     it("журнал служебных действий (§9.6): решение, новый круг, изменение решения, смена ранга", async () => {

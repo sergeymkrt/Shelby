@@ -47,6 +47,8 @@ describe("schema", () => {
       "ems_outbox",
       "ems_price_categories",
       "ems_prices",
+      "ems_psid_checks",
+      "ems_psid_slots",
       "ems_punishment_events",
       "ems_punishment_requests",
       "ems_punishments",

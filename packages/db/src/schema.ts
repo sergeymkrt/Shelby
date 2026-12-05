@@ -1744,3 +1744,49 @@ export const emsExams = mysqlTable(
     index("ix_ems_exams_scheduled").on(t.status, t.scheduledAt),
   ],
 );
+
+/**
+ * Недельный график проверок PSID (Г4, Q10): проверка повторяется каждую неделю, пока её не изменят
+ * или не удалят (deleted_at). День недели 1–7 (пн–вс), минута — от 00:00 МСК.
+ */
+export const emsPsidSlots = mysqlTable(
+  "ems_psid_slots",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    weekday: int("weekday").notNull(),
+    minute: int("minute").notNull(),
+    faction: varchar("faction", { length: 16 }).notNull(),
+    responsibleId: discordId("responsible_id").notNull(),
+    responsibleName: varchar("responsible_name", { length: 100 }).notNull(),
+    note: varchar("note", { length: 300 }).notNull().default(""),
+    createdBy: discordId("created_by").notNull(),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+    deletedAt: utc("deleted_at"),
+  },
+  (t) => [index("ix_ems_psid_slots_day").on(t.deletedAt, t.weekday, t.minute)],
+);
+
+/** Результат проверки PSID: один на слот и раз (occurs_at); фракция и ответственный — на момент проверки. */
+export const emsPsidChecks = mysqlTable(
+  "ems_psid_checks",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    slotId: bigint("slot_id", { mode: "number" }).notNull(),
+    occursAt: utc("occurs_at").notNull(),
+    faction: varchar("faction", { length: 16 }).notNull(),
+    responsibleId: discordId("responsible_id").notNull(),
+    responsibleName: varchar("responsible_name", { length: 100 }).notNull(),
+    conducted: boolean("conducted").notNull(),
+    participants: text("participants").notNull(),
+    evidence: mediumtext("evidence"),
+    comment: varchar("comment", { length: 1000 }).notNull().default(""),
+    authorId: discordId("author_id").notNull(),
+    authorName: varchar("author_name", { length: 100 }).notNull(),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [
+    unique("uq_ems_psid_checks_slot").on(t.slotId, t.occursAt),
+    index("ix_ems_psid_checks_time").on(t.occursAt),
+  ],
+);

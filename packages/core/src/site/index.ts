@@ -19,3 +19,4 @@ export * from "./punishments";
 export * from "./absences";
 export * from "./work";
 export * from "./exams";
+export * from "./psid-checks";

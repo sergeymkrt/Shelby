@@ -1,5 +1,18 @@
-import { type EmsDepartment, holds, isHighStaffOf, isLeadership } from "@shelby/core/site";
-import { findPromotionForm, listEmsKbArticles, listPublishedEmsForms } from "@shelby/db/site";
+import {
+  type EmsDepartment,
+  holds,
+  isHighStaffOf,
+  isLeadership,
+  mskWeekStart,
+  WEEK_MS,
+} from "@shelby/core/site";
+import {
+  findPromotionForm,
+  listEmsKbArticles,
+  listEmsPsidChecks,
+  listPsidOccurrences,
+  listPublishedEmsForms,
+} from "@shelby/db/site";
 import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
@@ -7,6 +20,7 @@ import { EditProvider } from "@/components/content/edit-provider";
 import { ERich, EText } from "@/components/content/editable";
 import { Denied } from "@/components/denied";
 import { ToolForm, ToolPage } from "@/components/ems-home/tool-link";
+import { occKey, PsidWeekGrid } from "@/components/psid/week-grid";
 import { PageHead } from "@/components/shell/page-head";
 import { EMS_DEPT_PAGES } from "@/content/pages";
 import { loadPageContent } from "@/lib/content";
@@ -15,6 +29,7 @@ import { formatMskDay } from "@/lib/format";
 import { examRights } from "@/lib/exams";
 import { canReadKb } from "@/lib/kb";
 import { pageByPath } from "@/lib/pages";
+import { psidRights } from "@/lib/psid-checks";
 import { myPromotion } from "@/lib/ranks";
 import { getViewer } from "@/lib/viewer";
 
@@ -26,7 +41,7 @@ const SERVICES: Record<EmsDepartment, { title: string; stage: number }[]> = {
   PM: [],
   IN: [],
   DI: [{ title: "Отчёты IN и DI по разрешениям", stage: 8 }],
-  PSID: [{ title: "Недельный график проверок", stage: 10 }],
+  PSID: [],
   HAD: [
     { title: "Дисциплина: взыскания, отработка, обжалование", stage: 9 },
     { title: "Отпуска и перерывы", stage: 9 },
@@ -73,6 +88,25 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+/** Мини-график проверок PSID на этой неделе (видят PSID и руководство). */
+async function psidWeek(viewer: Awaited<ReturnType<typeof getViewer>>) {
+  if (!(await psidRights(viewer)).view) return null;
+  const now = new Date();
+  const weekStart = mskWeekStart(now);
+  const weekEnd = new Date(weekStart.getTime() + WEEK_MS);
+  const db = getDb();
+  const [occurrences, checks] = await Promise.all([
+    listPsidOccurrences(db, weekStart, weekEnd),
+    listEmsPsidChecks(db, weekStart, weekEnd),
+  ]);
+  return {
+    now,
+    weekStart,
+    occurrences,
+    results: new Map(checks.map((c) => [occKey(c.slotId, c.occursAt), c.conducted])),
+  };
+}
+
 /**
  * Главная отдела (Г1–Г5): об отделе (✎), мой ранг и отчёт на повышение, формы отдела, база знаний и
  * сервисы. Открыта любому сотруднику EMS; формы видят сотрудники отдела, его старший состав и руководство.
@@ -92,13 +126,14 @@ export async function DeptPage({ dept, code, name }: { dept: EmsDepartment; code
     isLeadership(a) ||
     a.admin;
   const db = getDb();
-  const [content, promotion, promoForm, forms, articles, exams] = await Promise.all([
+  const [content, promotion, promoForm, forms, articles, exams, psid] = await Promise.all([
     loadPageContent(EMS_DEPT_PAGES[dept]!),
     member ? myPromotion(viewer) : null,
     findPromotionForm(db, dept),
     own ? listPublishedEmsForms(db) : [],
     listEmsKbArticles(db, dept),
     examRights(viewer),
+    dept === "PSID" ? psidWeek(viewer) : null,
   ]);
   const examTools = examLinks(dept, exams.conduct);
   const choice = promotion?.choices.find((c) => c.track.kind === "department" && c.track.department === dept);
@@ -119,6 +154,21 @@ export async function DeptPage({ dept, code, name }: { dept: EmsDepartment; code
         <EText k="about.title" as="h2" className={cardTitle} />
         <ERich k="about.body" className="text-muted-foreground" />
       </section>
+
+      {psid ? (
+        <section className={card}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className={cardTitle}>Проверки на этой неделе</h2>
+            <Link
+              href="/ems/psid/checks"
+              className="inline-flex items-center gap-1 text-sm text-amber-300 no-underline hover:underline"
+            >
+              Весь график и результаты <ArrowRightIcon aria-hidden className="size-3.5" />
+            </Link>
+          </div>
+          <PsidWeekGrid {...psid} me={viewer.discordId} />
+        </section>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {own ? (

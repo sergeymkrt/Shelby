@@ -19,6 +19,7 @@ export const EMS_ACTION_KINDS = [
   "work_review",
   "work_request",
   "exam_result",
+  "psid_check",
 ] as const;
 export type EmsActionKind = (typeof EMS_ACTION_KINDS)[number];
 
@@ -35,6 +36,7 @@ export const EMS_ACTION_KIND_TITLE: Record<EmsActionKind, string> = {
   work_review: "Проверка отчёта о работе",
   work_request: "Запрос проделанной работы",
   exam_result: "Проведение экзамена или лекции",
+  psid_check: "Проверка PSID",
 };
 
 export const isEmsActionKind = (v: unknown): v is EmsActionKind =>
@@ -56,6 +58,8 @@ export const EMS_ACTION_RESULT_TITLE: Record<string, string> = {
   requested: "запрошено",
   passed: "сдан",
   failed: "не сдан",
+  conducted: "проведена",
+  not_conducted: "не проведена",
 };
 
 /**

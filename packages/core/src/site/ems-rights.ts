@@ -58,6 +58,7 @@ export const EMS_OBJECTS = [
   "ranks",
   "kb",
   "work",
+  "checks",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -101,6 +102,7 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   ranks: "ранги",
   kb: "база знаний",
   work: "контроль работы",
+  checks: "проверки PSID",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -368,6 +370,33 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       const d = dept(r);
       return isHighStaffOf(a, "HAD") || (!!d && holds(a, "curator", d));
     },
+  },
+  {
+    id: "checks-view",
+    source: "Г4",
+    text: "График проверок PSID видят сотрудники PSID и руководство.",
+    allows: (a, r) =>
+      r.object === "checks" &&
+      r.permission === "view" &&
+      (a.departments.has("PSID") || holds(a, "curator", "PSID") || a.acd),
+  },
+  {
+    id: "checks-configure",
+    source: "Г4",
+    text: "График проверок PSID и его настройки правит куратор PSID.",
+    allows: (a, r) => r.object === "checks" && r.permission === "configure" && holds(a, "curator", "PSID"),
+  },
+  {
+    id: "checks-result",
+    source: "Г4",
+    text: "Результат проверки отмечают ответственный, HighStaff и куратор PSID, ACD.",
+    allows: (a, r) =>
+      r.object === "checks" &&
+      r.permission === "create" &&
+      ((!!r.organizerId && r.organizerId === a.discordId) ||
+        isHighStaffOf(a, "PSID") ||
+        holds(a, "curator", "PSID") ||
+        a.acd),
   },
   {
     id: "exams-view",

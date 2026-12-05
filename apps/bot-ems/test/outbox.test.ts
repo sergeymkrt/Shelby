@@ -16,6 +16,14 @@ describe("очередь в Discord", () => {
     });
   });
 
+  it("роль упоминается, только если разрешена в сообщении", () => {
+    expect(toDiscordMessage({ content: "<@&123>", mentionRoles: ["123"] }, null).allowedMentions).toEqual({
+      parse: ["users"],
+      roles: ["123"],
+    });
+    expect(toDiscordMessage({ content: "<@&123>" }, null).allowedMentions).toEqual({ parse: ["users"] });
+  });
+
   it("закрытые личные сообщения — окончательно, прочее — повторить", () => {
     expect(classifyError(apiError(50007, "Cannot send messages to this user"))).toMatchObject({
       permanent: true,

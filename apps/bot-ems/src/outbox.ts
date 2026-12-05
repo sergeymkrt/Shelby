@@ -14,13 +14,18 @@ export interface OutboxWorkerOptions {
   intervalSeconds: number;
 }
 
-/** Сообщение очереди → то, что отправляет discord.js. Упоминания — только людей, без @everyone и ролей. */
+/**
+ * Сообщение очереди → то, что отправляет discord.js. Упоминания — только людей и явно разрешённых ролей
+ * (mentionRoles), без @everyone.
+ */
 export function toDiscordMessage(message: OutboxMessage, siteUrl: string | null): MessageCreateOptions {
   const m = absoluteOutboxUrls(message, siteUrl);
   return {
     content: m.content?.slice(0, 2000) || undefined,
     embeds: m.embeds?.slice(0, 10),
-    allowedMentions: { parse: ["users"] },
+    allowedMentions: m.mentionRoles?.length
+      ? { parse: ["users"], roles: m.mentionRoles.slice(0, 5) }
+      : { parse: ["users"] },
   };
 }
 

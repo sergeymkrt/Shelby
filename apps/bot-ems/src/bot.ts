@@ -15,6 +15,7 @@ import {
   flagOverduePunishments,
   flagOverdueWorkRequests,
   remindEmsExams,
+  remindEmsPsidChecks,
   type Database,
   LATEST_MIGRATION,
   markEmsChannelDeleted,
@@ -190,9 +191,12 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       void overdue();
       overdueTimer = setInterval(overdue, 5 * 60_000);
       // Экзамены и лекции: напоминание за 15 минут сотруднику и экзаменатору.
-      const remind = guarded("Напоминания об экзаменах", async () => {
+      // Проверки PSID: напоминание ответственному и пост в канал PSID (за сколько — настройка).
+      const remind = guarded("Напоминания об экзаменах и проверках PSID", async () => {
         const n = await remindEmsExams(db);
         if (n) log.info(`Напоминаний об экзаменах: ${n}`);
+        const p = await remindEmsPsidChecks(db);
+        if (p) log.info(`Напоминаний о проверках PSID: ${p}`);
       });
       void remind();
       remindTimer = setInterval(remind, 60_000);

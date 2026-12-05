@@ -63,6 +63,8 @@ export function deliveryFor(reminder: Reminder | null, pref: ReminderPref | unde
 /** Сообщение в канал или личные сообщения: подмножество сообщения Discord, которое понимает бот. */
 export interface OutboxMessage {
   content?: string;
+  /** Роли, упоминание которых в content разрешено (бот пингует только их, без @everyone). */
+  mentionRoles?: string[];
   embeds?: {
     title?: string;
     description?: string;
