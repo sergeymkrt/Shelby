@@ -19,3 +19,12 @@ const mskDay = new Intl.DateTimeFormat("ru-RU", {
 
 /** Только дата по Москве. */
 export const formatMskDay = (date: Date): string => mskDay.format(date);
+
+const mskTime = new Intl.DateTimeFormat("ru-RU", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Moscow",
+});
+
+/** Только время по Москве: «18:30». */
+export const formatMskTime = (date: Date): string => mskTime.format(date);

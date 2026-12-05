@@ -122,6 +122,8 @@ describe("главная EMS", () => {
       order: [
         "ems",
         "duty",
+        "events",
+        "honor",
         "leadership",
         "highstaff",
         "highstaff-dept",

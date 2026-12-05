@@ -19,6 +19,7 @@ import {
   isInstructorOf,
   isLeadership,
 } from "./ems-roles";
+import type { CalendarPublicScope } from "./calendar";
 import type { StaffFormKind } from "./personnel";
 
 /** Справочник разрешений §7.5. */
@@ -62,6 +63,7 @@ export const EMS_OBJECTS = [
   "checks",
   "duty",
   "qualifications",
+  "ratings",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -108,6 +110,7 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   checks: "проверки PSID",
   duty: "дежурства",
   qualifications: "квалификации",
+  ratings: "рейтинги, премии, доска почёта",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -139,6 +142,8 @@ export interface EmsRightsRequest {
   organizerId?: string | null;
   /** Кадровая форма (Д5): перевод, перевод из EMS, переаттестация, блат, помощь старшего состава. */
   staffForm?: StaffFormKind;
+  /** Видимость события календаря (А2): отдел (`department`), весь EMS или открытое. */
+  eventScope?: CalendarPublicScope;
   /** Кто принял решение, которое хотят изменить (override_decision, §8.2). */
   reviewer?: EmsActor | null;
   /** Когда объект создан: ACD рассматривает не раньше 30 минут. */
@@ -479,6 +484,82 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
         !!d &&
         (isHighStaffOf(a, d) || holds(a, "curator", d) || a.acd)
       );
+    },
+  },
+  {
+    id: "ratings-view",
+    source: "Д7",
+    text: "Рейтинг отдела видят сотрудники этого отдела и старший состав: HighStaff, куратор отдела, руководство.",
+    allows: (a, r) => {
+      if (r.object !== "ratings" || r.permission !== "view") return false;
+      const d = dept(r);
+      return !!d && (a.departments.has(d) || a.highStaff || holds(a, "curator", d) || isLeadership(a));
+    },
+  },
+  {
+    id: "ratings-premiums",
+    source: "Д7",
+    text: "Премии: места по отделам, ручные исключения, утверждение и экспорт, недели во фракции — руководство (CD/DCD/ACD).",
+    allows: (a, r) =>
+      r.object === "ratings" && ["configure", "approve", "export"].includes(r.permission) && isLeadership(a),
+  },
+  {
+    id: "ratings-honor",
+    source: "В6",
+    text: "Победителя недели на доску почёта выбирает куратор отдела (и CD/DCD).",
+    allows: (a, r) => {
+      const d = dept(r);
+      return r.object === "ratings" && r.permission === "publish" && !!d && holds(a, "curator", d);
+    },
+  },
+  {
+    id: "events-view",
+    source: "А2",
+    text: "Событие календаря: открытое — видят все (и гости сайта); всего EMS — сотрудники; отдела — его сотрудники, куратор отдела и руководство.",
+    allows: (a, r) => {
+      if (r.object !== "events" || r.permission !== "view") return false;
+      if (r.eventScope === "open") return true;
+      if (r.eventScope === "ems") return a.employee;
+      const d = dept(r);
+      return (
+        r.eventScope === "department" &&
+        !!d &&
+        (a.departments.has(d) || holds(a, "curator", d) || isLeadership(a))
+      );
+    },
+  },
+  {
+    id: "events-publish",
+    source: "А2",
+    text: "Без согласования публикуют и отменяют события: руководство — любые (открытые — только оно); HighStaff и кураторы — своего отдела и всего EMS.",
+    allows: (a, r) => {
+      if (r.object !== "events" || (r.permission !== "publish" && r.permission !== "delete")) return false;
+      if (isLeadership(a)) return true;
+      const d = dept(r);
+      if (r.eventScope === "department") return !!d && (isHighStaffOf(a, d) || holds(a, "curator", d));
+      if (r.eventScope === "ems")
+        return a.highStaff || [...a.positions.values()].some((s) => s.has("curator"));
+      return false;
+    },
+  },
+  {
+    id: "events-propose",
+    source: "А2",
+    text: "Сотрудник предлагает событие своего отдела или всего EMS — его согласует HighStaff отдела или руководство.",
+    allows: (a, r) => {
+      if (r.object !== "events" || r.permission !== "create" || !a.employee) return false;
+      const d = dept(r);
+      return r.eventScope === "ems" || (r.eventScope === "department" && !!d && a.departments.has(d));
+    },
+  },
+  {
+    id: "events-decide",
+    source: "А2",
+    text: "Предложенное событие согласуют HighStaff отдела (для события всего EMS — отдела автора) и руководство.",
+    allows: (a, r) => {
+      if (r.object !== "events" || (r.permission !== "approve" && r.permission !== "reject")) return false;
+      const d = dept(r);
+      return isLeadership(a) || (!!d && isHighStaffOf(a, d));
     },
   },
   {

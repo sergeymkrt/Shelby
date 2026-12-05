@@ -1,18 +1,22 @@
-import { canOpen, EMS_DEPARTMENTS } from "@shelby/core/site";
-import { countMyEmsSubmissions, listEmsRankHistory, listOpenEmsDuties } from "@shelby/db/site";
+import { canOpen, EMS_DEPARTMENTS, parseActionWeek } from "@shelby/core/site";
+import { countMyEmsSubmissions, latestHonor, listEmsRankHistory, listOpenEmsDuties } from "@shelby/db/site";
 import { ArrowRightIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
+import { DeadlineList, UpcomingList } from "@/components/calendar/upcoming";
 import { OnDutyBoard } from "@/components/duty/on-duty";
 import { HomeBoard, type HomeBoardBlock } from "@/components/ems-home/home-board";
 import { HomeLinks } from "@/components/ems-home/home-links";
+import { HonorCard } from "@/components/ratings/honor-card";
 import { PageHead } from "@/components/shell/page-head";
+import { calendarItems, deadlinesOf, upcomingOf } from "@/lib/calendar";
 import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
 import { getHomeLayout, homeBlocks, positionTitles } from "@/lib/home";
 import { pageByPath } from "@/lib/pages";
+import { listMemberDetails } from "@/lib/public-ems";
 import { myPromotion } from "@/lib/ranks";
 import { getViewer } from "@/lib/viewer";
 
@@ -35,8 +39,8 @@ function Widget({ title, href, children }: { title: string; href: string; childr
 
 /**
  * В1 «Главная EMS»: приветствие с данными сервера; личные виджеты; ролевые блоки в порядке ТЗ, которые
- * человек переставляет и сворачивает; кто сейчас дежурит — по больницам (Д9). События и доска почёта
- * появятся на этапе 11.
+ * человек переставляет и сворачивает; кто сейчас дежурит — по больницам (Д9); ближайшие события и мои
+ * сроки (А2); победитель последней недели на доске почёта своего отдела (В6).
  */
 export default async function EmsHomePage() {
   const viewer = await getViewer();
@@ -45,18 +49,23 @@ export default async function EmsHomePage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
 
   const db = getDb();
-  const [promotion, counts, history, layout, onDuty] = await Promise.all([
+  const now = new Date();
+  const departments = EMS_DEPARTMENTS.filter((d) => viewer.actor?.departments.has(d));
+  const [promotion, counts, history, layout, onDuty, soon, honors] = await Promise.all([
     myPromotion(viewer),
     countMyEmsSubmissions(db, viewer.discordId),
     listEmsRankHistory(db, viewer.discordId),
     getHomeLayout(viewer),
     listOpenEmsDuties(db),
+    calendarItems(viewer, now, new Date(now.getTime() + 14 * 86_400_000)),
+    Promise.all(departments.map((d) => latestHonor(db, d))),
   ]);
+  const winners = honors.filter((h) => h !== null);
+  const avatars = await listMemberDetails(winners.map((h) => h.userId));
   const m = viewer.member;
   const name = m?.firstName
     ? [m.firstName, m.lastName].filter(Boolean).join(" ")
     : (viewer.profile?.nick ?? "");
-  const departments = EMS_DEPARTMENTS.filter((d) => viewer.actor?.departments.has(d));
   const positions = positionTitles(viewer);
   const { rank, choices } = promotion;
   const open = (counts.get("pending") ?? 0) + (counts.get("taken") ?? 0);
@@ -132,6 +141,66 @@ export default async function EmsHomePage() {
         </div>
       ),
     },
+    {
+      id: "events",
+      title: "Ближайшие события и сроки",
+      content: (
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid content-start gap-2">
+            <span className="overline text-[11px] text-muted-foreground">События на неделю</span>
+            <UpcomingList items={upcomingOf(soon, now, 5)} empty="На неделю вперёд событий нет." />
+          </div>
+          <div className="grid content-start gap-2">
+            <span className="overline text-[11px] text-muted-foreground">Мои сроки</span>
+            <DeadlineList
+              items={deadlinesOf(soon, now).slice(0, 5)}
+              empty="Сроков на две недели вперёд нет."
+            />
+          </div>
+          <Link
+            href="/calendar"
+            className="justify-self-start text-sm text-amber-300 no-underline hover:underline"
+          >
+            Открыть календарь
+          </Link>
+        </div>
+      ),
+    },
+    ...(departments.length
+      ? [
+          {
+            id: "honor" as const,
+            title: "Доска почёта",
+            content: (
+              <div className="grid gap-3">
+                {winners.length ? (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {winners.map((h) => (
+                      <HonorCard
+                        key={h.id}
+                        h={h}
+                        compact
+                        avatarUrl={avatars.get(h.userId)?.avatarUrl ?? null}
+                        weekStart={parseActionWeek(h.weekKey)?.start ?? h.createdAt}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="m-0 text-sm text-muted-foreground">
+                    Куратор отдела ещё не выбирал лучшего сотрудника недели.
+                  </p>
+                )}
+                <Link
+                  href="/ems/honor"
+                  className="justify-self-start text-sm text-amber-300 no-underline hover:underline"
+                >
+                  Вся доска почёта
+                </Link>
+              </div>
+            ),
+          },
+        ]
+      : []),
     ...homeBlocks(viewer).map((b) => ({
       id: b.id,
       title: b.title,

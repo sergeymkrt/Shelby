@@ -482,7 +482,7 @@ export const PAGES: SitePage[] = [
     code: "Д7",
     title: "Рейтинги и премии",
     lead: "Рейтинги отделов, премии и экспорт.",
-    audience: "ems-staff",
+    audience: "ems",
     section: "ems",
     stage: 11,
   },

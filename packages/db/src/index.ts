@@ -45,3 +45,5 @@ export * from "./repos/psid-checks";
 export * from "./repos/duty";
 export * from "./repos/qualifications";
 export * from "./repos/personnel";
+export * from "./repos/calendar";
+export * from "./repos/ratings";

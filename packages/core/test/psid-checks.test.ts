@@ -169,3 +169,40 @@ describe("проверки PSID: права", () => {
     expect(can(who("pm", "hs"), ch("create", { organizerId: A }))).toBe(false);
   });
 });
+
+/**
+ * Приёмка 19 (§16): график сначала пуст, куратор PSID добавляет повторяющийся слот; его видят PSID
+ * и руководство, не чужие отделы. Запись и повтор в базе — MySQL-тест «проверки PSID (этап 10)…».
+ */
+describe("приёмка 19: график PSID", () => {
+  const ch = (permission: EmsRightsRequest["permission"]) =>
+    ({ permission, object: "checks", department: "PSID" }) as EmsRightsRequest;
+
+  it("куратор PSID добавляет слот; он повторяется каждую неделю; видят PSID и руководство, не другие отделы", () => {
+    const curator = who("psid", "curator");
+    expect(can(curator, ch("configure"))).toBe(true);
+    const slot = checkPsidSlot(
+      { weekday: 3, time: "19:30", faction: "FIB", responsibleId: A, note: "" },
+      DEFAULT_PSID_RULES,
+      staff,
+    );
+    if (typeof slot === "string") throw new Error(slot);
+    const weeks = [0, 1, 2].map((i) =>
+      slotAt(slot, new Date(new Date("2026-11-29T21:00:00Z").getTime() + i * 7 * 86_400_000)).toISOString(),
+    );
+    expect(weeks).toEqual([
+      "2026-12-02T16:30:00.000Z",
+      "2026-12-09T16:30:00.000Z",
+      "2026-12-16T16:30:00.000Z",
+    ]);
+
+    for (const viewer of [who("psid"), who("psid", "hs"), curator, who("acd"), who("cd")])
+      expect(can(viewer, ch("view"))).toBe(true);
+    for (const outsider of [who(), who("pm"), who("pm", "hs"), who("pm", "curator")])
+      expect(can(outsider, ch("view"))).toBe(false);
+    for (const editor of [who("psid"), who("psid", "hs"), who("acd"), who("pm", "curator")])
+      expect(can(editor, ch("configure"))).toBe(false);
+    // CD/DCD — общее право руководства на всё в EMS.
+    expect(can(who("cd"), ch("configure"))).toBe(true);
+  });
+});

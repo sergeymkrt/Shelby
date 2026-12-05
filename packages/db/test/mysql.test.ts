@@ -18,6 +18,17 @@ import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   applyMigrations,
+  cancelCalendarEvent,
+  createCalendarEvent,
+  decideCalendarEvent,
+  listCalendarEvents,
+  listPendingCalendarEvents,
+  myCalendarReminders,
+  myCalendarRsvps,
+  remindCalendarEvents,
+  setCalendarReminders,
+  setCalendarRsvp,
+  updateCalendarEvent,
   claimOutbox,
   countUnreadNotifications,
   enqueueOutbox,
@@ -160,6 +171,18 @@ import {
   createEmsForm,
   deleteEmsForm,
   createEmsSubmission,
+  getPremiumWeek,
+  latestHonor,
+  listApprovedWeeklies,
+  listHonor,
+  listHonorWeeks,
+  listPremiumOverrides,
+  approvePremiumWeek,
+  saveHonor,
+  savePremiumPlaces,
+  serviceSinceOf,
+  setPremiumOverride,
+  setServiceSince,
   foreignEmsMedia,
   getEmsFillDraft,
   getEmsForm,
@@ -677,6 +700,13 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_kb_sections",
       "ems_kb_related",
       "site_user_prefs",
+      "site_calendar_events",
+      "site_calendar_rsvps",
+      "site_calendar_reminders",
+      "ems_premium_weeks",
+      "ems_premium_overrides",
+      "ems_service_since",
+      "ems_honor",
     ]) {
       await database.pool.query(`TRUNCATE TABLE \`${t}\``);
     }
@@ -1994,6 +2024,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         },
         T0,
       );
+      // Приёмка 19: график сначала пуст.
+      expect(await listEmsPsidSlots(db())).toEqual([]);
       // T0 — пятница 13:00 МСК; проверка — пятница 18:00 МСК (15:00 UTC).
       const draft = { weekday: 5, minute: 18 * 60, faction: "LSPD", responsibleId: BIG, note: "" };
       const slot = await saveEmsPsidSlot(db(), { draft, responsibleName: "Томас", actorId: BIG2 }, T0);
@@ -2744,6 +2776,299 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       });
       const audit = await listEmsAudit(db(), { objectTypes: ["kb"] });
       expect(audit.map((r) => r.action).sort()).toEqual(["kb.create", "kb.create", "kb.delete", "kb.update"]);
+    });
+  });
+
+  describe("календарь (А2)", () => {
+    it("видимость в выборке, согласование, «Пойду», напоминания по повторам, отмена", async () => {
+      const H = 3_600_000;
+      const base = {
+        title: "Собрание PM",
+        description: "",
+        location: "ELSH",
+        startsAt: new Date("2026-12-09T16:00:00.000Z"),
+        endsAt: new Date("2026-12-09T17:00:00.000Z"),
+        repeatWeekly: true,
+        repeatUntil: new Date("2026-12-16T20:59:00.000Z"),
+      };
+      const from = new Date("2026-11-29T21:00:00.000Z");
+      const to = new Date("2027-01-03T21:00:00.000Z");
+      const personal = await createCalendarEvent(
+        db(),
+        {
+          draft: {
+            ...base,
+            title: "Моё",
+            scope: "personal",
+            department: null,
+            repeatWeekly: false,
+            repeatUntil: null,
+          },
+          status: "published",
+          authorId: BIG,
+          authorName: "Томас",
+        },
+        T0,
+      );
+      // Предложение сотрудника: согласующим — уведомление (автору — нет).
+      const proposed = await createCalendarEvent(
+        db(),
+        {
+          draft: { ...base, scope: "department", department: "PM" },
+          status: "pending",
+          authorId: BIG2,
+          authorName: "Артур",
+          reviewers: [BIG, BIG2],
+        },
+        T0,
+      );
+      const titles = async (who: string | null) =>
+        (await listCalendarEvents(db(), from, to, who)).map((e) => e.title).sort();
+      expect(await titles(BIG)).toEqual(["Моё"]);
+      expect(await titles(BIG2)).toEqual(["Собрание PM"]); // своё на согласовании видит автор
+      expect(await titles(null)).toEqual([]);
+      expect((await listPendingCalendarEvents(db())).map((e) => e.id)).toEqual([proposed.id]);
+      const [review] = await database.pool.query<RowDataPacket[]>(
+        "SELECT recipient_id, title FROM site_notifications ORDER BY id",
+      );
+      expect(review.map((r) => [String(r.recipient_id), r.title])).toEqual([
+        [BIG, "Событие на согласование: Собрание PM"],
+      ]);
+
+      // Согласовано — видно всем вошедшим (отдел проверяет сайт), гостю — нет.
+      expect(
+        await decideCalendarEvent(db(), { id: proposed.id, approve: true, comment: "", actorId: BIG }, T1),
+      ).toMatchObject({ status: "published", decidedBy: BIG });
+      expect(
+        await decideCalendarEvent(db(), { id: proposed.id, approve: false, comment: "x", actorId: BIG }, T1),
+      ).toBe("missing");
+      expect(await titles(BIG)).toEqual(["Моё", "Собрание PM"]);
+      const open = await createCalendarEvent(
+        db(),
+        {
+          draft: {
+            ...base,
+            title: "День открытых дверей",
+            scope: "open",
+            department: null,
+            repeatWeekly: false,
+            repeatUntil: null,
+          },
+          status: "published",
+          authorId: BIG,
+          authorName: "Томас",
+        },
+        T1,
+      );
+      expect(await titles(null)).toEqual(["День открытых дверей"]);
+      // После repeat_until повторов нет.
+      expect(
+        (await listCalendarEvents(db(), new Date("2026-12-20T00:00:00.000Z"), to, BIG)).map((e) => e.id),
+      ).toEqual([]);
+
+      // «Пойду» и напоминание за час: по одному на каждый раз повтора, без дублей.
+      await setCalendarRsvp(
+        db(),
+        { eventId: proposed.id, userId: BIG, userName: "Томас", going: true, author: false },
+        T1,
+      );
+      await setCalendarRsvp(
+        db(),
+        { eventId: proposed.id, userId: BIG, userName: "Томас", going: true, author: false },
+        T1,
+      );
+      expect(await myCalendarRsvps(db(), BIG, [proposed.id, open.id])).toEqual(new Set([proposed.id]));
+      await setCalendarReminders(db(), { eventId: proposed.id, userId: BIG, minutes: [60, 15] });
+      expect(await myCalendarReminders(db(), BIG, [proposed.id])).toEqual(new Map([[proposed.id, [15, 60]]]));
+      const first = base.startsAt.getTime();
+      expect(await remindCalendarEvents(db(), new Date(first - 2 * H))).toBe(0);
+      expect(await remindCalendarEvents(db(), new Date(first - H + 60_000))).toBe(1);
+      expect(await remindCalendarEvents(db(), new Date(first - H + 120_000))).toBe(0);
+      expect(await remindCalendarEvents(db(), new Date(first - 15 * 60_000))).toBe(1);
+      expect(await remindCalendarEvents(db(), new Date(first + 7 * 24 * H - H))).toBe(1);
+      // Повтор — до 16.12 включительно: третьего раза (23.12) нет.
+      expect(await remindCalendarEvents(db(), new Date(first + 14 * 24 * H - H))).toBe(0);
+      // «Не пойду» снимает напоминания (не автору).
+      await setCalendarRsvp(
+        db(),
+        { eventId: proposed.id, userId: BIG, userName: "Томас", going: false, author: false },
+        T1,
+      );
+      expect(await myCalendarReminders(db(), BIG, [proposed.id])).toEqual(new Map());
+
+      // Правка автором без права публикации — снова на согласование, решение сброшено.
+      const again = await updateCalendarEvent(
+        db(),
+        {
+          id: proposed.id,
+          draft: { ...base, title: "Собрание PM (перенос)", scope: "department", department: "PM" },
+          status: "pending",
+          reviewers: [BIG],
+        },
+        T1,
+      );
+      expect(again).toMatchObject({ status: "pending", decidedBy: null, title: "Собрание PM (перенос)" });
+
+      // Отмена: «Пойду» отмечавшим — уведомление; отменённое не правится и повторно не отменяется.
+      await setCalendarRsvp(
+        db(),
+        { eventId: open.id, userId: BIG2, userName: "Артур", going: true, author: false },
+        T1,
+      );
+      expect(await cancelCalendarEvent(db(), { id: open.id, actorId: BIG }, T1)).toMatchObject({
+        status: "cancelled",
+      });
+      expect(await cancelCalendarEvent(db(), { id: open.id, actorId: BIG }, T1)).toBe("missing");
+      expect(
+        await updateCalendarEvent(
+          db(),
+          { id: open.id, draft: { ...base, scope: "open", department: null }, status: "published" },
+          T1,
+        ),
+      ).toBe("missing");
+      const [cancelled] = await database.pool.query<RowDataPacket[]>(
+        "SELECT recipient_id FROM site_notifications WHERE title LIKE 'Событие отменено%'",
+      );
+      expect(cancelled.map((r) => String(r.recipient_id))).toEqual([BIG2]);
+      expect(await titles(null)).toEqual([]);
+      expect(personal.scope).toBe("personal");
+    });
+  });
+
+  describe("рейтинги, премии, доска почёта (Д7)", () => {
+    it("недельники недели, места и исключения, утверждение, недели во фракции, победитель", async () => {
+      const settings = {
+        title: "Недельник PM",
+        description: "",
+        department: "PM",
+        audience: "ems",
+        rightsObject: "reports",
+        reportKind: "weekly",
+        anonymous: false,
+        channelId: "900000000000000001",
+      };
+      const draft = JSON.stringify({ questions: [{ id: "a", type: "text", title: "A", required: true }] });
+      const formId = (await createEmsForm(db(), { ...settings, slug: "weekly-pm" }, BIG, T0))!;
+      await saveEmsFormDraft(db(), formId, { ...settings, draft }, 1, BIG, T0);
+      await publishEmsForm(db(), formId, 2, draft, BIG, T0);
+      const submit = async (key: string, at: Date) =>
+        (
+          await createEmsSubmission(
+            db(),
+            {
+              formId,
+              formVersion: 1,
+              authorId: BIG,
+              authorName: null,
+              staticId: null,
+              answers: { a: "x" },
+              mediaKeys: [],
+              submitKey: key,
+              parentId: null,
+              channelId: settings.channelId,
+              embed: (n: number) => ({ content: `№${n}` }),
+            },
+            at,
+          )
+        ).id;
+      // Неделя 30.11–06.12 МСК: недельник с четверга 03.12 до четверга 10.12.
+      const week = { start: new Date("2026-11-29T21:00:00.000Z") };
+      const inWeek = await submit("w1", T0);
+      const early = await submit("w0", new Date("2026-12-02T20:00:00.000Z"));
+      const pending = await submit("w2", new Date("2026-12-09T20:00:00.000Z"));
+      await database.pool.query("UPDATE ems_submissions SET status = 'approved' WHERE id IN (?, ?)", [
+        inWeek,
+        early,
+      ]);
+      expect((await listApprovedWeeklies(db(), week)).map((r) => [r.submission.id, r.department])).toEqual([
+        [inWeek, "PM"],
+      ]);
+      expect(pending).toBeGreaterThan(0);
+
+      // Места и исключения правятся до утверждения; снимок строк; вернуть в черновик.
+      const W = "2026-11-30";
+      expect(await getPremiumWeek(db(), W)).toBeNull();
+      expect(await savePremiumPlaces(db(), { weekKey: W, places: '{"PM":2}', actorId: BIG }, T0)).toBe("ok");
+      await setPremiumOverride(
+        db(),
+        { weekKey: W, userId: BIG2, action: "add", reason: "ничья", actorId: BIG },
+        T0,
+      );
+      await setPremiumOverride(
+        db(),
+        { weekKey: W, userId: BIG2, action: "remove", reason: "нет", actorId: BIG },
+        T1,
+      );
+      expect((await listPremiumOverrides(db(), W)).map((o) => [o.userId, o.action, o.reason])).toEqual([
+        [BIG2, "remove", "нет"],
+      ]);
+      expect(
+        await approvePremiumWeek(
+          db(),
+          { weekKey: W, lines: "А;1;7;3", places: '{"PM":2}', actorId: BIG },
+          T1,
+        ),
+      ).toBe("ok");
+      expect(await getPremiumWeek(db(), W)).toMatchObject({
+        status: "approved",
+        lines: "А;1;7;3",
+        approvedBy: BIG,
+      });
+      expect(await savePremiumPlaces(db(), { weekKey: W, places: "{}", actorId: BIG }, T1)).toBe("approved");
+      expect(
+        await setPremiumOverride(
+          db(),
+          { weekKey: W, userId: BIG2, action: null, reason: "", actorId: BIG },
+          T1,
+        ),
+      ).toBe("approved");
+      expect(await approvePremiumWeek(db(), { weekKey: W, lines: "x", places: "{}", actorId: BIG }, T1)).toBe(
+        "same",
+      );
+      expect(
+        await approvePremiumWeek(db(), { weekKey: W, lines: null, places: "{}", actorId: BIG }, T1),
+      ).toBe("ok");
+      expect(await getPremiumWeek(db(), W)).toMatchObject({
+        status: "draft",
+        lines: null,
+        places: '{"PM":2}',
+      });
+      await setPremiumOverride(
+        db(),
+        { weekKey: W, userId: BIG2, action: null, reason: "", actorId: BIG },
+        T1,
+      );
+      expect(await listPremiumOverrides(db(), W)).toEqual([]);
+
+      // Недели во фракции: заданная дата важнее даты входа; null — вернуть дату входа.
+      await upsertEmsMember(db(), member({ joinedAt: T0 }), T0);
+      expect((await serviceSinceOf(db(), [BIG, BIG2])).get(BIG)).toEqual({ since: T0, manual: false });
+      await setServiceSince(
+        db(),
+        { discordId: BIG, since: new Date("2026-01-01T00:00:00.000Z"), actorId: BIG },
+        T1,
+      );
+      expect((await serviceSinceOf(db(), [BIG])).get(BIG)).toMatchObject({ manual: true });
+      await setServiceSince(db(), { discordId: BIG, since: null, actorId: BIG }, T1);
+      expect((await serviceSinceOf(db(), [BIG])).get(BIG)).toEqual({ since: T0, manual: false });
+
+      // Доска почёта: замена победителя недели отдела, последний — на главную.
+      const honor = {
+        weekKey: W,
+        department: "PM",
+        userName: "Томас",
+        staticId: "1",
+        photo: null,
+        actorId: BIG,
+      };
+      await saveHonor(db(), { ...honor, userId: BIG, description: "раз" }, T0);
+      const replaced = await saveHonor(db(), { ...honor, userId: BIG2, description: "два" }, T1);
+      expect(replaced).toMatchObject({ userId: BIG2, description: "два" });
+      await saveHonor(db(), { ...honor, weekKey: "2026-11-23", userId: BIG, description: "ранее" }, T1);
+      expect(await listHonor(db(), { weekKey: W })).toHaveLength(1);
+      expect(await listHonorWeeks(db())).toEqual([W, "2026-11-23"]);
+      expect((await latestHonor(db(), "PM"))?.weekKey).toBe(W);
+      expect(await latestHonor(db(), "HAD")).toBeNull();
     });
   });
 

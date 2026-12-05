@@ -1895,3 +1895,131 @@ export const emsVacancies = mysqlTable(
   },
   (t) => [index("ix_ems_vacancies_open").on(t.closedAt, t.department)],
 );
+
+/**
+ * Общий календарь А2: события, созданные людьми. scope — personal (только автор), department (отдел
+ * `department`), ems (все сотрудники), open (и гости сайта). status — published, pending (ждёт
+ * согласования HighStaff отдела или руководства), rejected, cancelled. Повтор — каждую неделю до
+ * repeat_until (включительно) или без конца. Автоматические события (недельники, PSID, отпуска…) здесь
+ * не хранятся — сайт собирает их из своих таблиц.
+ */
+export const siteCalendarEvents = mysqlTable(
+  "site_calendar_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    title: varchar("title", { length: 100 }).notNull(),
+    description: text("description").notNull(),
+    location: varchar("location", { length: 100 }).notNull().default(""),
+    startsAt: utc("starts_at").notNull(),
+    endsAt: utc("ends_at").notNull(),
+    repeatWeekly: boolean("repeat_weekly").notNull().default(false),
+    repeatUntil: utc("repeat_until"),
+    scope: varchar("scope", { length: 16 }).notNull(),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    status: varchar("status", { length: 16 }).notNull(),
+    authorId: discordId("author_id").notNull(),
+    authorName: varchar("author_name", { length: 100 }).notNull(),
+    decidedBy: discordId("decided_by"),
+    decidedAt: utc("decided_at"),
+    decisionComment: varchar("decision_comment", { length: 500 }),
+    cancelledBy: discordId("cancelled_by"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    index("ix_site_calendar_events_time").on(t.status, t.startsAt),
+    index("ix_site_calendar_events_author").on(t.authorId, t.status),
+  ],
+);
+
+/** «Пойду» на событие календаря: один раз на человека. */
+export const siteCalendarRsvps = mysqlTable(
+  "site_calendar_rsvps",
+  {
+    eventId: bigint("event_id", { mode: "number" }).notNull(),
+    userId: discordId("user_id").notNull(),
+    userName: varchar("user_name", { length: 100 }).notNull(),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "site_calendar_rsvps_pk", columns: [t.eventId, t.userId] }),
+    index("ix_site_calendar_rsvps_user").on(t.userId),
+  ],
+);
+
+/** Напоминание о событии календаря: за сколько минут до каждого раза; ставит сам человек. */
+export const siteCalendarReminders = mysqlTable(
+  "site_calendar_reminders",
+  {
+    eventId: bigint("event_id", { mode: "number" }).notNull(),
+    userId: discordId("user_id").notNull(),
+    minutes: int("minutes").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "site_calendar_reminders_pk", columns: [t.eventId, t.userId, t.minutes] }),
+    index("ix_site_calendar_reminders_user").on(t.userId),
+  ],
+);
+
+/**
+ * Д7: премии недели (week_key — понедельник МСК «ГГГГ-ММ-ДД»). places — места по отделам (JSON),
+ * status — draft или approved; при утверждении lines — снимок итогового списка (JSON), чтобы он не
+ * менялся, если потом поменяются рейтинг, роли или ранги.
+ */
+export const emsPremiumWeeks = mysqlTable("ems_premium_weeks", {
+  weekKey: varchar("week_key", { length: 10 }).primaryKey(),
+  places: text("places").notNull(),
+  status: varchar("status", { length: 16 }).notNull(),
+  lines: mediumtext("lines"),
+  updatedBy: discordId("updated_by").notNull(),
+  updatedAt: utc("updated_at").notNull(),
+  approvedBy: discordId("approved_by"),
+  approvedAt: utc("approved_at"),
+});
+
+/** Д7: ручное исключение из премий недели — добавить или убрать человека, с причиной. */
+export const emsPremiumOverrides = mysqlTable(
+  "ems_premium_overrides",
+  {
+    weekKey: varchar("week_key", { length: 10 }).notNull(),
+    userId: discordId("user_id").notNull(),
+    action: varchar("action", { length: 8 }).notNull(),
+    reason: varchar("reason", { length: 300 }).notNull(),
+    actorId: discordId("actor_id").notNull(),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [primaryKey({ name: "ems_premium_overrides_pk", columns: [t.weekKey, t.userId] })],
+);
+
+/**
+ * Д7: с какой даты считать полные недели во фракции, если руководство задало вручную (иначе — дата входа
+ * на сервер EMS). Дальше +1 каждую неделю — сама.
+ */
+export const emsServiceSince = mysqlTable("ems_service_since", {
+  discordId: discordId("discord_id").primaryKey(),
+  since: utc("since").notNull(),
+  setBy: discordId("set_by").notNull(),
+  updatedAt: utc("updated_at").notNull(),
+});
+
+/** В6: победитель недели отдела на доске почёта — один на неделю и отдел; выбирает куратор. */
+export const emsHonor = mysqlTable(
+  "ems_honor",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    weekKey: varchar("week_key", { length: 10 }).notNull(),
+    department: varchar("department", { length: 8 }).notNull(),
+    userId: discordId("user_id").notNull(),
+    userName: varchar("user_name", { length: 100 }).notNull(),
+    staticId: varchar("static_id", { length: 16 }),
+    photo: varchar("photo", { length: 200 }),
+    description: varchar("description", { length: 300 }).notNull(),
+    chosenBy: discordId("chosen_by").notNull(),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    unique("uq_ems_honor_week").on(t.weekKey, t.department),
+    index("ix_ems_honor_department").on(t.department, t.weekKey),
+  ],
+);
