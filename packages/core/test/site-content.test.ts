@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   absoluteOutboxUrls,
   deliveryFor,
+  EMS_PANEL_LINKS,
+  emsPanelMessage,
   isSafeHref,
   notificationMessage,
   outboxRetryDelayMs,
@@ -133,5 +135,22 @@ describe("уведомления и очередь", () => {
     expect(absoluteOutboxUrls(m, null)).toEqual({
       embeds: [{ title: "Два отдела", description: "PM и DI" }],
     });
+  });
+
+  it("панель сайта: кнопки — пути сайта, без адреса сайта кнопок нет", () => {
+    const m = emsPanelMessage();
+    expect(m.buttons).toHaveLength(EMS_PANEL_LINKS.length);
+    expect(m.buttons!.every((b) => b.url.startsWith("/"))).toBe(true);
+    const full = absoluteOutboxUrls(m, "https://shelby.example");
+    expect(full.buttons![0]).toEqual({
+      label: "Кабинет EMS",
+      url: "https://shelby.example/ems/home",
+      emoji: "🏥",
+    });
+    expect(full.embeds![0]!.url).toBe("https://shelby.example/ems/home");
+    expect(absoluteOutboxUrls(m, null).buttons).toEqual([]);
+    expect(
+      absoluteOutboxUrls({ buttons: [{ label: "x", url: "https://a.example" }] }, null).buttons,
+    ).toHaveLength(1);
   });
 });

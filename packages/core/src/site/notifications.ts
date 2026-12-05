@@ -72,6 +72,8 @@ export interface OutboxMessage {
     color?: number;
     fields?: { name: string; value: string; inline?: boolean }[];
   }[];
+  /** Кнопки-ссылки под сообщением (до 25, по 5 в ряд): открывают сайт, бот их не обрабатывает. */
+  buttons?: { label: string; url: string; emoji?: string }[];
 }
 
 /** Сколько попыток доставки, прежде чем пометить сообщение недоставленным. */
@@ -106,15 +108,70 @@ export function notificationMessage(n: { title: string; body: string; link: stri
   };
 }
 
-/** Пути `/…` в ссылках embed → полный адрес сайта. Без адреса сайта ссылки убираются (Discord их не примет). */
+/**
+ * Пути `/…` в ссылках embed и кнопок → полный адрес сайта. Без адреса сайта такие ссылки убираются:
+ * у embed — ссылка, кнопка — целиком (Discord не примет относительный адрес).
+ */
 export function absoluteOutboxUrls(message: OutboxMessage, siteUrl: string | null): OutboxMessage {
-  if (!message.embeds) return message;
+  const abs = (url: string): string | null =>
+    /^https?:\/\//.test(url) ? url : siteUrl && url.startsWith("/") ? new URL(url, siteUrl).toString() : null;
+  let out = message;
+  if (message.embeds)
+    out = {
+      ...out,
+      embeds: message.embeds.map((e) => {
+        if (!e.url) return e;
+        const { url, ...rest } = e;
+        const full = abs(url);
+        return full ? { ...rest, url: full } : rest;
+      }),
+    };
+  if (message.buttons)
+    out = {
+      ...out,
+      buttons: message.buttons.flatMap((b) => {
+        const full = abs(b.url);
+        return full ? [{ ...b, url: full }] : [];
+      }),
+    };
+  return out;
+}
+
+/** Цвет полосы панели сайта — акцент EMS. */
+const PANEL_COLOR = 0xe8a33d;
+
+/** Кнопки панели сайта: разделы, которые сотрудник открывает чаще всего. */
+export const EMS_PANEL_LINKS: { label: string; url: string; emoji: string }[] = [
+  { label: "Кабинет EMS", url: "/ems/home", emoji: "🏥" },
+  { label: "Формы и отчёты", url: "/ems/forms", emoji: "📝" },
+  { label: "Мой ранг", url: "/ems/me/rank", emoji: "📈" },
+  { label: "Отсутствия", url: "/ems/me/absences", emoji: "🏖️" },
+  { label: "Взыскания", url: "/ems/me/discipline", emoji: "⚖️" },
+  { label: "Устав", url: "/ems/charter", emoji: "📕" },
+  { label: "База знаний", url: "/ems/kb", emoji: "📚" },
+  { label: "Календарь", url: "/calendar", emoji: "📅" },
+  { label: "Доска почёта", url: "/ems/honor", emoji: "🏆" },
+  { label: "Уведомления", url: "/notifications", emoji: "🔔" },
+];
+
+/**
+ * Панель сайта для канала Discord (Ж5): что делается на сайте и кнопки-ссылки на разделы.
+ * Вход — через Discord, права — по ролям сервера EMS.
+ */
+export function emsPanelMessage(): OutboxMessage {
   return {
-    ...message,
-    embeds: message.embeds.map((e) => {
-      if (!e.url || /^https?:\/\//.test(e.url)) return e;
-      const { url, ...rest } = e;
-      return siteUrl && url.startsWith("/") ? { ...rest, url: new URL(url, siteUrl).toString() } : rest;
-    }),
+    embeds: [
+      {
+        title: "Сайт EMS",
+        description: [
+          "Заявления, отчёты на повышение и недельники, отпуска, взыскания, экзамены и календарь — на сайте.",
+          "Вход — через Discord: доступ и права берутся из ваших ролей на этом сервере.",
+          "Решения по заявкам и напоминания бот присылает в личные сообщения.",
+        ].join("\n\n"),
+        url: "/ems/home",
+        color: PANEL_COLOR,
+      },
+    ],
+    buttons: EMS_PANEL_LINKS,
   };
 }

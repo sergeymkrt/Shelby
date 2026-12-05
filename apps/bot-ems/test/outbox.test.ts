@@ -16,6 +16,22 @@ describe("очередь в Discord", () => {
     });
   });
 
+  it("кнопки — ссылки на сайт по 5 в ряд; без адреса сайта относительные убираются", () => {
+    const buttons = Array.from({ length: 7 }, (_, i) => ({ label: `К${i}`, url: `/p${i}`, emoji: "📕" }));
+    const rows = toDiscordMessage({ buttons }, "https://shelby.example").components!.map(
+      (r) => ("toJSON" in r ? r.toJSON() : r) as unknown as { components: Record<string, unknown>[] },
+    );
+    expect(rows.map((r) => r.components.length)).toEqual([5, 2]);
+    expect(rows[0]!.components[0]).toMatchObject({
+      type: 2,
+      style: 5,
+      label: "К0",
+      url: "https://shelby.example/p0",
+      emoji: { name: "📕" },
+    });
+    expect(toDiscordMessage({ buttons }, null).components).toBeUndefined();
+  });
+
   it("роль упоминается, только если разрешена в сообщении", () => {
     expect(toDiscordMessage({ content: "<@&123>", mentionRoles: ["123"] }, null).allowedMentions).toEqual({
       parse: ["users"],

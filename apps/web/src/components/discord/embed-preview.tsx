@@ -10,7 +10,8 @@ const mentions = (s: string) =>
 
 /**
  * Пример сообщения, как его покажет Discord: текст, полоса цвета embed, заголовок, описание, поля.
- * Цвет полосы — тот, что уйдёт в Discord (константа сообщения), а не цвет сайта.
+ * Цвет полосы — тот, что уйдёт в Discord (константа сообщения), а не цвет сайта. Кнопки-ссылки — под
+ * сообщением, как в Discord.
  */
 export function EmbedPreview({ message }: { message: OutboxMessage }) {
   return (
@@ -38,6 +39,16 @@ export function EmbedPreview({ message }: { message: OutboxMessage }) {
           ) : null}
         </div>
       ))}
+      {message.buttons?.length ? (
+        <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+          {message.buttons.map((b) => (
+            <li key={b.url} className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium">
+              {b.emoji ? `${b.emoji} ` : ""}
+              {b.label} ↗
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,10 @@
-import { canOpen, notificationMessage, type OutboxMessage, submissionEmbed } from "@shelby/core/site";
+import {
+  canOpen,
+  emsPanelMessage,
+  notificationMessage,
+  type OutboxMessage,
+  submissionEmbed,
+} from "@shelby/core/site";
 import {
   getEmsMemberNames,
   listEmsChannels,
@@ -22,7 +28,7 @@ import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { currentPsidRules } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
-import { retryDelivery } from "./actions";
+import { publishPanel, retryDelivery } from "./actions";
 
 export const metadata: Metadata = { title: "Discord" };
 
@@ -237,6 +243,49 @@ export default async function DiscordPage() {
               <EmbedPreview message={m.example} />
             </article>
           ))}
+        </div>
+      </section>
+
+      <section className="grid gap-3" aria-labelledby="panel-h">
+        <h2 id="panel-h" className="m-0 font-display text-lg font-semibold">
+          Панель сайта
+        </h2>
+        <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
+          Сообщение с кнопками-ссылками на разделы сайта — например, в общий канал. Кнопки только открывают
+          сайт, бот их не обрабатывает. Каждая публикация — новое сообщение: старое удалите в Discord. Без
+          адреса сайта у бота (SITE_URL) кнопки не отправятся.
+        </p>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <EmbedPreview message={emsPanelMessage()} />
+          {channels.length ? (
+            <form action={publishPanel} className="grid gap-3 rounded-xl border bg-card p-4">
+              <label className="grid gap-1.5">
+                <span className="text-sm font-medium">Канал</span>
+                <select
+                  name="channelId"
+                  required
+                  className="h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground"
+                  defaultValue=""
+                >
+                  <option value="" disabled>
+                    Выберите канал
+                  </option>
+                  {channels.map((c) => (
+                    <option key={c.channelId} value={c.channelId}>
+                      {c.parentName ? `${c.parentName} / ` : ""}#{c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button type="submit" className="justify-self-start">
+                Опубликовать
+              </Button>
+            </form>
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">
+              Бот EMS ещё не сверял каналы сервера — публиковать некуда.
+            </p>
+          )}
         </div>
       </section>
 

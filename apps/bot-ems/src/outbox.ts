@@ -6,7 +6,14 @@
 import type { ConsoleLog } from "@shelby/core";
 import { absoluteOutboxUrls, OUTBOX_PERMANENT_CODES, type OutboxMessage } from "@shelby/core/site";
 import { type ClaimedOutbox, claimOutbox, type Db, markOutboxFailed, markOutboxSent } from "@shelby/db";
-import { type Client, DiscordAPIError, type MessageCreateOptions } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  type Client,
+  DiscordAPIError,
+  type MessageCreateOptions,
+} from "discord.js";
 
 export interface OutboxWorkerOptions {
   serverId: string;
@@ -16,13 +23,21 @@ export interface OutboxWorkerOptions {
 
 /**
  * Сообщение очереди → то, что отправляет discord.js. Упоминания — только людей и явно разрешённых ролей
- * (mentionRoles), без @everyone.
+ * (mentionRoles), без @everyone. Кнопки — ссылки на сайт, по 5 в ряд, не больше 5 рядов.
  */
 export function toDiscordMessage(message: OutboxMessage, siteUrl: string | null): MessageCreateOptions {
   const m = absoluteOutboxUrls(message, siteUrl);
+  const buttons = (m.buttons ?? []).slice(0, 25).map((b) => {
+    const btn = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(b.label.slice(0, 80)).setURL(b.url);
+    return b.emoji ? btn.setEmoji(b.emoji) : btn;
+  });
+  const rows: ActionRowBuilder<ButtonBuilder>[] = [];
+  for (let i = 0; i < buttons.length; i += 5)
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i, i + 5)));
   return {
     content: m.content?.slice(0, 2000) || undefined,
     embeds: m.embeds?.slice(0, 10),
+    components: rows.length ? rows : undefined,
     allowedMentions: m.mentionRoles?.length
       ? { parse: ["users"], roles: m.mentionRoles.slice(0, 5) }
       : { parse: ["users"] },
