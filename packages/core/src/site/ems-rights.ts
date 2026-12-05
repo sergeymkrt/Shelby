@@ -59,6 +59,8 @@ export const EMS_OBJECTS = [
   "kb",
   "work",
   "checks",
+  "duty",
+  "qualifications",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -103,6 +105,8 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   kb: "база знаний",
   work: "контроль работы",
   checks: "проверки PSID",
+  duty: "дежурства",
+  qualifications: "квалификации",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -260,17 +264,17 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     source: "§7.2, §7.4",
     text: "Своё: смотреть свои отчёты, взыскания, отпуска и заявления; править то, что подал сам.",
     allows: (a, r) =>
-      ["reports", "punishments", "absences", "forms", "work", "exams"].includes(r.object) &&
+      ["reports", "punishments", "absences", "forms", "work", "exams", "duty"].includes(r.object) &&
       ((r.permission === "view" && isOwn(a, r)) ||
         (r.permission === "modify_own" && r.authorId === a.discordId)),
   },
   {
     id: "create-own",
     source: "§7.2, §7.4",
-    text: "Любой сотрудник подаёт свои отчёты, заявления, заявки на отпуск или перерыв и записывается на экзамен.",
+    text: "Любой сотрудник подаёт свои отчёты, заявления, заявки на отпуск или перерыв, записывается на экзамен и отмечает свои дежурства.",
     allows: (a, r) =>
       r.permission === "create" &&
-      ["reports", "absences", "forms", "work", "exams"].includes(r.object) &&
+      ["reports", "absences", "forms", "work", "exams", "duty"].includes(r.object) &&
       (r.subjectId == null || r.subjectId === a.discordId),
   },
   {
@@ -370,6 +374,58 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       const d = dept(r);
       return isHighStaffOf(a, "HAD") || (!!d && holds(a, "curator", d));
     },
+  },
+  {
+    id: "duty-view",
+    source: "Д9",
+    text: "Кто сейчас дежурит — видит любой сотрудник EMS.",
+    allows: (a, r) => r.object === "duty" && r.permission === "view" && a.employee,
+  },
+  {
+    id: "duty-view-all",
+    source: "Д9",
+    text: "Историю дежурств сотрудников видят HAD и ACD — всех, HighStaff и инструкторы — своего отдела.",
+    allows: (a, r) => {
+      if (r.object !== "duty" || r.permission !== "view_all") return false;
+      if (inHad(a) || a.acd) return true;
+      const d = dept(r);
+      return !!d && (isHighStaffOf(a, d) || isInstructorOf(a, d));
+    },
+  },
+  {
+    id: "duty-fix",
+    source: "Д9",
+    text: "Время дежурства исправляют HAD и HighStaff отдела сотрудника, с причиной.",
+    allows: (a, r) => {
+      if (r.object !== "duty" || r.permission !== "override_decision") return false;
+      const d = dept(r);
+      return inHad(a) || (!!d && isHighStaffOf(a, d));
+    },
+  },
+  {
+    id: "qualifications-view",
+    source: "Д10",
+    text: "Кто терапевт — видит любой сотрудник EMS.",
+    allows: (a, r) => r.object === "qualifications" && r.permission === "view" && a.employee,
+  },
+  {
+    id: "qualifications-manage",
+    source: "Д10",
+    text: "Квалификацию «Терапевт» выдают и отзывают куратор PSID и CD/DCD; страницу терапевта правит куратор PSID.",
+    allows: (a, r) =>
+      r.object === "qualifications" &&
+      ["assign", "revoke", "configure"].includes(r.permission) &&
+      holds(a, "curator", "PSID"),
+  },
+  {
+    id: "forms-psid-curator",
+    source: "Д10",
+    text: "Заявления отдела PSID (квалификация «Терапевт») рассматривает куратор PSID.",
+    allows: (a, r) =>
+      r.object === "forms" &&
+      r.department === "PSID" &&
+      ["view", "review", "approve", "reject", "return_for_revision"].includes(r.permission) &&
+      holds(a, "curator", "PSID"),
   },
   {
     id: "checks-view",

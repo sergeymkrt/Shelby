@@ -161,7 +161,24 @@ export const EMS_LICENSES: PageContentDef = {
   },
 };
 
+/** Д10 «Терапевт»: о квалификации и регламент (✎ — куратор PSID); формы, экзамен и реестр — живые данные. */
+export const EMS_THERAPIST: PageContentDef = {
+  page: "/ems/work/therapist",
+  blocks: {
+    "about.title": text("О квалификации «Терапевт»"),
+    "about.body": rich(
+      "Кто такой терапевт, что он делает и как получить квалификацию. Текст добавит куратор PSID.",
+    ),
+    "rules.title": text("Регламент и памятки"),
+    "rules.body": rich(
+      "Регламент выдачи медицинских справок и памятки терапевта. Текст добавит куратор PSID.",
+    ),
+  },
+};
+
 /** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
 export const CONTENT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_TOOLS, ...Object.values(EMS_DEPT_PAGES)].map((p) => [p.page, p]),
+  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_TOOLS, EMS_THERAPIST, ...Object.values(EMS_DEPT_PAGES)].map(
+    (p) => [p.page, p],
+  ),
 );

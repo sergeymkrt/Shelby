@@ -6,6 +6,7 @@ import {
   type CreateState,
   createForm,
   createPromotionForms,
+  createQualificationForms,
   createWeeklyForms,
   type PresetState,
 } from "./actions";
@@ -67,9 +68,19 @@ export function CreateForm({ departments }: { departments: string[] }) {
  * Стандартные формы повышения и недельники (Приложение А ТЗ): сразу опубликованы, дальше правятся как обычные.
  * Показывается, пока хоть одной из них нет среди форм, которые человек вправе править.
  */
-export function PromotionPresets({ missing, kind }: { missing: string[]; kind: "promotion" | "weekly" }) {
+export function PromotionPresets({
+  missing,
+  kind,
+}: {
+  missing: string[];
+  kind: "promotion" | "weekly" | "qualification";
+}) {
   const [state, action, pending] = useActionState<PresetState, FormData>(
-    kind === "promotion" ? createPromotionForms : createWeeklyForms,
+    kind === "promotion"
+      ? createPromotionForms
+      : kind === "weekly"
+        ? createWeeklyForms
+        : createQualificationForms,
     null,
   );
   return (
@@ -79,11 +90,20 @@ export function PromotionPresets({ missing, kind }: { missing: string[]; kind: "
     >
       <div className="grid min-w-0 flex-1 gap-1">
         <span className="font-display text-[17px] font-semibold tracking-[-0.015em]">
-          {kind === "promotion" ? "Стандартные формы повышения" : "Стандартные недельники"}
+          {kind === "promotion"
+            ? "Стандартные формы повышения"
+            : kind === "weekly"
+              ? "Стандартные недельники"
+              : "Формы квалификации «Терапевт»"}
         </span>
         <span className="text-sm text-muted-foreground">
           Ещё нет: {missing.join(", ")}. Вопросы — из каталога форм ТЗ;{" "}
-          {kind === "promotion" ? "ранг подставит сайт" : "нормативы — позже"}.
+          {kind === "promotion"
+            ? "ранг подставит сайт"
+            : kind === "weekly"
+              ? "нормативы — позже"
+              : "рассматривает куратор PSID"}
+          .
         </span>
         {state ? (
           <span role="status" className={state.ok ? "text-sm text-foreground" : "text-sm text-destructive"}>

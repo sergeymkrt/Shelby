@@ -1,5 +1,6 @@
 import {
   ABSENCE_RULES_SCOPE,
+  DUTY_RULES_SCOPE,
   type ExamDepartment,
   examRulesScope,
   PSID_RULES_SCOPE,
@@ -15,6 +16,7 @@ import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { AbsenceRulesEditor } from "@/components/norms/absence-rules-editor";
 import { ExamRulesEditor } from "@/components/norms/exam-rules-editor";
+import { DutyRulesEditor } from "@/components/norms/duty-rules-editor";
 import { PsidRulesEditor } from "@/components/norms/psid-rules-editor";
 import { NormsEditor } from "@/components/norms/norms-editor";
 import { PunishmentRulesEditor } from "@/components/norms/punishment-rules-editor";
@@ -27,6 +29,7 @@ import { formatMsk } from "@/lib/format";
 import { currentNorms, editableNormScopes } from "@/lib/norms";
 import { pageByPath } from "@/lib/pages";
 import { currentPunishmentRules, disciplineRights } from "@/lib/punishments";
+import { currentDutyRules, dutyRights } from "@/lib/duty";
 import { currentPsidRules, psidRights, textChannels } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
 import { currentWorkRules, workRights } from "@/lib/work";
@@ -48,7 +51,8 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
   const work = (await workRights(viewer)).configure;
   const examDepts = (await examRights(viewer)).configure;
   const psid = (await psidRights(viewer)).configure;
-  if (!scopes.length && !discipline && !absences && !work && !examDepts.length && !psid)
+  const duty = (await dutyRights(viewer)).configure;
+  if (!scopes.length && !discipline && !absences && !work && !examDepts.length && !psid && !duty)
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const asked = (await searchParams).scope;
   const tabs = [
@@ -58,14 +62,20 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
     ...(work ? ["work"] : []),
     ...examDepts.map((d) => `exam-${d}`),
     ...(psid ? ["psid"] : []),
+    ...(duty ? ["duty"] : []),
   ];
   const tab = tabs.includes(asked ?? "") ? asked! : tabs[0]!;
   const examDept = tab.startsWith("exam-") ? (tab.slice(5) as ExamDepartment) : null;
   const special =
-    tab === "discipline" || tab === "absences" || tab === "work" || tab === "psid" || examDept !== null;
+    tab === "discipline" ||
+    tab === "absences" ||
+    tab === "work" ||
+    tab === "psid" ||
+    tab === "duty" ||
+    examDept !== null;
   const scope = special ? null : (scopes.find((s) => scopeParam(s) === tab) ?? null);
   const db = getDb();
-  const [current, punishment, absence, workRules, examRules, psidRules, channels, versions] =
+  const [current, punishment, absence, workRules, examRules, psidRules, channels, dutyRules, versions] =
     await Promise.all([
       scope !== null ? currentNorms(scope) : null,
       tab === "discipline" ? currentPunishmentRules() : null,
@@ -74,6 +84,7 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
       examDept ? currentExamRules(examDept) : null,
       tab === "psid" ? currentPsidRules() : null,
       tab === "psid" ? textChannels() : [],
+      tab === "duty" ? currentDutyRules() : null,
       listEmsNormsVersions(
         db,
         scope ??
@@ -81,11 +92,13 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
             ? examRulesScope(examDept)
             : tab === "psid"
               ? PSID_RULES_SCOPE
-              : tab === "absences"
-                ? ABSENCE_RULES_SCOPE
-                : tab === "work"
-                  ? WORK_RULES_SCOPE
-                  : PUNISHMENT_RULES_SCOPE),
+              : tab === "duty"
+                ? DUTY_RULES_SCOPE
+                : tab === "absences"
+                  ? ABSENCE_RULES_SCOPE
+                  : tab === "work"
+                    ? WORK_RULES_SCOPE
+                    : PUNISHMENT_RULES_SCOPE),
       ),
     ]);
   const version =
@@ -95,6 +108,7 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
     workRules?.version ??
     examRules?.version ??
     psidRules?.version ??
+    dutyRules?.version ??
     0;
   const names = await getEmsMemberNames(
     db,
@@ -131,9 +145,11 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
                     ? "Контроль работы"
                     : t === "psid"
                       ? "Проверки PSID"
-                      : t.startsWith("exam-")
-                        ? `Экзамены ${t.slice(5)}`
-                        : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
+                      : t === "duty"
+                        ? "Дежурства"
+                        : t.startsWith("exam-")
+                          ? `Экзамены ${t.slice(5)}`
+                          : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
             </Link>
           ))}
         </nav>
@@ -145,13 +161,15 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
             ? "Настройки не меняли: перерыв 15, 30 или 60 минут, лимитов нет."
             : tab === "work"
               ? "Настройки не меняли: срок ответа на запрос работы — 2 часа."
-              : tab === "psid"
-                ? "Настройки не меняли: фракции LSPD, LSCSD, FIB, SANG, GOV, WN; без постов в канал; напоминание за 30 минут."
-                : examDept
-                  ? "Список экзаменов пуст: записаться пока нельзя. Вопросы экзаменов сайт не хранит — только названия."
-                  : scope === null
-                    ? "Настройки не меняли: действуют значения по умолчанию (3/3, IN и старший состав 2/2, 48/72 ч)."
-                    : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
+              : tab === "duty"
+                ? "Настройки не меняли: забытое дежурство закрывается через 6 часов."
+                : tab === "psid"
+                  ? "Настройки не меняли: фракции LSPD, LSCSD, FIB, SANG, GOV, WN; без постов в канал; напоминание за 30 минут."
+                  : examDept
+                    ? "Список экзаменов пуст: записаться пока нельзя. Вопросы экзаменов сайт не хранит — только названия."
+                    : scope === null
+                      ? "Настройки не меняли: действуют значения по умолчанию (3/3, IN и старший состав 2/2, 48/72 ч)."
+                      : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
       </p>
       {scope !== null && current ? (
         <NormsEditor key={`${scope}:${version}`} scope={scope} version={version} initial={current.norms} />
@@ -168,6 +186,8 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
           version={version}
           initial={examRules.rules}
         />
+      ) : dutyRules ? (
+        <DutyRulesEditor key={`duty:${version}`} version={version} initial={dutyRules.rules} />
       ) : psidRules ? (
         <PsidRulesEditor
           key={`psid:${version}`}

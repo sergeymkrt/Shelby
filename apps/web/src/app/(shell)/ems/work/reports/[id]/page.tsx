@@ -8,9 +8,11 @@ import {
   type SubmissionAction,
   type SubmissionStatus,
   tallyEvidence,
+  minutesText,
   weeklyReportWeek,
 } from "@shelby/core/site";
 import {
+  emsDutyMinutes,
   getEmsForm,
   getEmsMemberNames,
   getEmsSubmission,
@@ -93,7 +95,12 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
           : null;
   // Недельник: служебные действия автора за неделю отчёта (§9.6) — переносятся сами.
   const week = form.reportKind === "weekly" ? weeklyReportWeek(s.createdAt) : null;
-  const weekActions = week ? await actionsOfWeek(s.authorId, week) : null;
+  const [weekActions, weekDuty] = week
+    ? await Promise.all([
+        actionsOfWeek(s.authorId, week),
+        emsDutyMinutes(db, s.authorId, { start: week.start, end: week.end }),
+      ])
+    : [null, null];
   const names = await getEmsMemberNames(
     db,
     [s.reviewerId, ...events.map((e) => e.actorId), ...ratingEvents.map((e) => e.actorId)].filter(
@@ -226,6 +233,12 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
               автоматически, отменённые старшим не засчитываются.
             </p>
           </div>
+          <p className="m-0 text-[15px]">
+            <span className="text-muted-foreground">Дежурства за неделю (Д9): </span>
+            <Link href="/ems/work/duty" className="font-mono text-foreground">
+              {minutesText(weekDuty ?? 0)}
+            </Link>
+          </p>
           <ActionCounts rows={weekActions.rows} />
           <ActionList
             rows={weekActions.rows}

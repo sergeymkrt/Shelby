@@ -11,6 +11,7 @@
 import type { ConsoleLog } from "@shelby/core";
 import {
   auditEmsRoleChanges,
+  closeStaleEmsDuties,
   createDatabase,
   flagOverduePunishments,
   flagOverdueWorkRequests,
@@ -181,12 +182,15 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
         config.syncMinutes * 60_000,
       );
       // Просроченная отработка взысканий: пометка и уведомления (сайт сам по времени не срабатывает).
-      const overdue = guarded("Просрочка взысканий и запросов работы", async () => {
+      const overdue = guarded("Просрочка взысканий, запросов работы и дежурств", async () => {
         const n = await flagOverduePunishments(db);
         if (n) log.info(`Просрочена отработка взысканий: ${n}`);
         // Запросы проделанной работы без ответа в срок (Q18): только уведомление инициатору.
         const w = await flagOverdueWorkRequests(db);
         if (w) log.info(`Нет ответа на запрос работы: ${w}`);
+        // Забытые дежурства (Д9): закрыть через N часов (настройка) с пометкой.
+        const d = await closeStaleEmsDuties(db);
+        if (d) log.info(`Закрыто забытых дежурств: ${d}`);
       });
       void overdue();
       overdueTimer = setInterval(overdue, 5 * 60_000);

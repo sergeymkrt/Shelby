@@ -1790,3 +1790,58 @@ export const emsPsidChecks = mysqlTable(
     index("ix_ems_psid_checks_time").on(t.occursAt),
   ],
 );
+
+/**
+ * Дежурства (Д9): сотрудник сам начинает и завершает. open_user_id = user_id, пока дежурство идёт
+ * (уникальный ключ: одно открытое у человека), после завершения — NULL. auto_closed — закрыл бот по сроку.
+ */
+export const emsDuties = mysqlTable(
+  "ems_duties",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    userId: discordId("user_id").notNull(),
+    userName: varchar("user_name", { length: 100 }).notNull(),
+    department: varchar("department", { length: 8 }).notNull().default(""),
+    hospital: varchar("hospital", { length: 16 }).notNull(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    startedAt: utc("started_at").notNull(),
+    endedAt: utc("ended_at"),
+    openUserId: discordId("open_user_id"),
+    autoClosed: boolean("auto_closed").notNull().default(false),
+    editedBy: discordId("edited_by"),
+    editedAt: utc("edited_at"),
+    editReason: varchar("edit_reason", { length: 500 }),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [
+    unique("uq_ems_duties_open").on(t.openUserId),
+    index("ix_ems_duties_user").on(t.userId, t.startedAt),
+    index("ix_ems_duties_time").on(t.startedAt),
+  ],
+);
+
+/**
+ * Квалификации (Д10): выдача и отзыв. active_user_id = user_id, пока квалификация действует (уникально
+ * с видом: одна действующая у человека), после отзыва — NULL.
+ */
+export const emsQualifications = mysqlTable(
+  "ems_qualifications",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    qualification: varchar("qualification", { length: 16 }).notNull(),
+    userId: discordId("user_id").notNull(),
+    userName: varchar("user_name", { length: 100 }).notNull(),
+    activeUserId: discordId("active_user_id"),
+    link: varchar("link", { length: 300 }).notNull().default(""),
+    comment: varchar("comment", { length: 500 }).notNull().default(""),
+    grantedBy: discordId("granted_by").notNull(),
+    grantedAt: utc("granted_at").notNull(),
+    revokedBy: discordId("revoked_by"),
+    revokedAt: utc("revoked_at"),
+    revokeReason: varchar("revoke_reason", { length: 500 }),
+  },
+  (t) => [
+    unique("uq_ems_qualifications_active").on(t.qualification, t.activeUserId),
+    index("ix_ems_qualifications_user").on(t.userId, t.grantedAt),
+  ],
+);

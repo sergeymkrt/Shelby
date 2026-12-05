@@ -1,10 +1,11 @@
 import { canOpen, EMS_DEPARTMENTS } from "@shelby/core/site";
-import { countMyEmsSubmissions, listEmsRankHistory } from "@shelby/db/site";
+import { countMyEmsSubmissions, listEmsRankHistory, listOpenEmsDuties } from "@shelby/db/site";
 import { ArrowRightIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
+import { OnDutyBoard } from "@/components/duty/on-duty";
 import { HomeBoard, type HomeBoardBlock } from "@/components/ems-home/home-board";
 import { HomeLinks } from "@/components/ems-home/home-links";
 import { PageHead } from "@/components/shell/page-head";
@@ -34,8 +35,8 @@ function Widget({ title, href, children }: { title: string; href: string; childr
 
 /**
  * В1 «Главная EMS»: приветствие с данными сервера; личные виджеты; ролевые блоки в порядке ТЗ, которые
- * человек переставляет и сворачивает. Взыскания, отпуска, дежурства, события и доска почёта появятся с
- * этапами 9–11.
+ * человек переставляет и сворачивает; кто сейчас дежурит — по больницам (Д9). События и доска почёта
+ * появятся на этапе 11.
  */
 export default async function EmsHomePage() {
   const viewer = await getViewer();
@@ -44,11 +45,12 @@ export default async function EmsHomePage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
 
   const db = getDb();
-  const [promotion, counts, history, layout] = await Promise.all([
+  const [promotion, counts, history, layout, onDuty] = await Promise.all([
     myPromotion(viewer),
     countMyEmsSubmissions(db, viewer.discordId),
     listEmsRankHistory(db, viewer.discordId),
     getHomeLayout(viewer),
+    listOpenEmsDuties(db),
   ]);
   const m = viewer.member;
   const name = m?.firstName
@@ -115,6 +117,21 @@ export default async function EmsHomePage() {
 
   const blocks: HomeBoardBlock[] = [
     { id: "widgets", title: "Моё", content: widgets },
+    {
+      id: "duty",
+      title: "На дежурстве",
+      content: (
+        <div className="grid gap-3">
+          <OnDutyBoard duties={onDuty} me={viewer.discordId} />
+          <Link
+            href="/ems/work/duty"
+            className="justify-self-start text-sm text-amber-300 no-underline hover:underline"
+          >
+            Начать или завершить дежурство
+          </Link>
+        </div>
+      ),
+    },
     ...homeBlocks(viewer).map((b) => ({
       id: b.id,
       title: b.title,

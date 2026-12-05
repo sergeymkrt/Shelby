@@ -20,3 +20,5 @@ export * from "./absences";
 export * from "./work";
 export * from "./exams";
 export * from "./psid-checks";
+export * from "./duty";
+export * from "./qualifications";

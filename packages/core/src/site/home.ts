@@ -4,6 +4,7 @@
  */
 export const EMS_HOME_BLOCKS = [
   "widgets",
+  "duty",
   "leadership",
   "highstaff",
   "highstaff-dept",

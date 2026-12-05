@@ -6,12 +6,13 @@ import type { LoadedBlocks, PageContentDef } from "@/content/types";
 import { getDb } from "./db";
 import { missingEnv } from "./env";
 import { mediaEnabled } from "./media";
+import { contentEditor } from "./content-editors";
 import { getViewer } from "./viewer";
 
 export interface PageContent {
   page: string;
   blocks: LoadedBlocks;
-  /** Показывать ✎: техадминистратор. */
+  /** Показывать ✎: техадминистратор или редактор страницы (contentEditor). */
   canEdit: boolean;
   /** Загрузка картинок: настроено хранилище. */
   media: boolean;
@@ -33,5 +34,10 @@ export async function loadPageContent(def: PageContentDef): Promise<PageContent>
         ? { value: parsed, version: saved!.version }
         : { value: fallback, version: saved?.version ?? 0 };
   }
-  return { page: def.page, blocks, canEdit: viewer.access.admin, media: mediaEnabled() };
+  return {
+    page: def.page,
+    blocks,
+    canEdit: viewer.access.admin || (await contentEditor(viewer, def.page)),
+    media: mediaEnabled(),
+  };
 }

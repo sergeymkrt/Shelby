@@ -4,6 +4,7 @@ import { canOpen, parseSiteBlock, type SiteBlock } from "@shelby/core/site";
 import { type BlockChange, savePageContent } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { CONTENT_PAGES } from "@/content/pages";
+import { contentEditor } from "./content-editors";
 import { getDb } from "./db";
 import { getViewer } from "./viewer";
 
@@ -12,15 +13,15 @@ export type SaveContentResult =
 
 /**
  * «Сохранить изменения» режима ✎: пакет правок одной страницы одной транзакцией.
- * Только техадминистратор; ключ и вид блока — из описания страницы, значения проверяются.
+ * Техадминистратор или редактор страницы (contentEditor); ключ и вид блока — из описания страницы.
  */
 export async function saveContent(
   page: string,
   changes: { key: string; value: SiteBlock; version: number }[],
 ): Promise<SaveContentResult> {
   const viewer = await getViewer();
-  if (!canOpen(viewer.access, "admin"))
-    return { ok: false, message: "Править страницы может только техадминистратор." };
+  if (!canOpen(viewer.access, "admin") && !(await contentEditor(viewer, page)))
+    return { ok: false, message: "Править эту страницу вы не можете." };
   const def = CONTENT_PAGES[page];
   if (!def) return { ok: false, message: "У этой страницы нет блоков для правки." };
   if (!changes.length) return { ok: true, versions: {} };

@@ -127,6 +127,13 @@
       "when": 1796428560003,
       "tag": "0017_ems_psid_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1796429751022,
+      "tag": "0018_ems_duty_qualifications",
+      "breakpoints": true
     }
   ]
 }

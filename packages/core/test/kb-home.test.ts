@@ -119,7 +119,16 @@ describe("главная EMS", () => {
   it("состояние блоков: неизвестное выкидывается, недостающее — на место по ТЗ", () => {
     expect(normalizeEmsHomeLayout(null)).toEqual(DEFAULT_EMS_HOME_LAYOUT);
     expect(normalizeEmsHomeLayout({ order: ["ems", "x", "ems", "widgets"], collapsed: ["ems", 1] })).toEqual({
-      order: ["ems", "leadership", "highstaff", "highstaff-dept", "instructor", "department", "widgets"],
+      order: [
+        "ems",
+        "duty",
+        "leadership",
+        "highstaff",
+        "highstaff-dept",
+        "instructor",
+        "department",
+        "widgets",
+      ],
       collapsed: ["ems"],
     });
   });

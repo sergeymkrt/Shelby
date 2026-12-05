@@ -61,6 +61,16 @@ import {
   listEmsExams,
   remindEmsExams,
   remindEmsPsidChecks,
+  startEmsDuty,
+  getEmsDuty,
+  endEmsDuty,
+  fixEmsDuty,
+  closeStaleEmsDuties,
+  emsDutyMinutes,
+  listOpenEmsDuties,
+  grantEmsQualification,
+  revokeEmsQualification,
+  listEmsQualifications,
   saveEmsPsidSlot,
   deleteEmsPsidSlot,
   recordEmsPsidCheck,
@@ -639,6 +649,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_exams",
       "ems_psid_slots",
       "ems_psid_checks",
+      "ems_duties",
+      "ems_qualifications",
       "ems_media",
       "ems_charter_chapters",
       "ems_charter_articles",
@@ -2066,6 +2078,95 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       });
       expect(await deleteEmsPsidSlot(db(), { id: moved.id, actorId: BIG2 }, T2)).toBe("missing");
       expect(await listEmsPsidSlots(db())).toEqual([]);
+    });
+
+    it("дежурства (этап 10): одно открытое, завершение, автозакрытие, исправление без накладок", async () => {
+      const H = 3_600_000;
+      const who = {
+        userName: "Томас",
+        department: "PM",
+        hospital: "elsh" as const,
+        kind: "hospital" as const,
+      };
+      const d1 = await startEmsDuty(db(), { ...who, userId: BIG }, T0);
+      if (typeof d1 === "string") throw new Error(d1);
+      // Второе открытое у того же человека — нельзя; у другого — можно.
+      expect(await startEmsDuty(db(), { ...who, userId: BIG, hospital: "sandy" }, T0)).toBe("open");
+      const d2 = await startEmsDuty(db(), { ...who, userId: BIG2, hospital: "paleto", kind: "fa" }, T0);
+      if (typeof d2 === "string") throw new Error(d2);
+      expect((await listOpenEmsDuties(db())).map((d) => d.userId).sort()).toEqual([BIG, BIG2].sort());
+      // Завершить: открытого больше нет, можно начать новое.
+      expect(await endEmsDuty(db(), BIG, new Date(T0.getTime() + 2 * H))).toMatchObject({ id: d1.id });
+      expect(await endEmsDuty(db(), BIG, new Date(T0.getTime() + 2 * H))).toBe("none");
+      // Автозакрытие через 6 часов (по умолчанию): закрыт концом «начало + 6 ч» с пометкой и уведомлением.
+      expect(await closeStaleEmsDuties(db(), new Date(T0.getTime() + 5 * H))).toBe(0);
+      expect(await closeStaleEmsDuties(db(), new Date(T0.getTime() + 7 * H))).toBe(1);
+      expect(await closeStaleEmsDuties(db(), new Date(T0.getTime() + 8 * H))).toBe(0);
+      const [auto] = await database.pool.query<RowDataPacket[]>(
+        "SELECT ended_at, auto_closed, open_user_id FROM ems_duties WHERE id = ?",
+        [d2.id],
+      );
+      expect(auto[0]).toMatchObject({ auto_closed: 1, open_user_id: null });
+      expect((await getEmsDuty(db(), d2.id))?.endedAt?.getTime()).toBe(T0.getTime() + 6 * H);
+      // Часы в окне.
+      const window = { start: T0, end: new Date(T0.getTime() + 24 * H) };
+      expect(await emsDutyMinutes(db(), BIG, window)).toBe(120);
+      // Исправление: накладка с другим своим дежурством — нельзя; иначе — время и пометка.
+      const d3 = await startEmsDuty(db(), { ...who, userId: BIG }, new Date(T0.getTime() + 3 * H));
+      if (typeof d3 === "string") throw new Error(d3);
+      const fix = (startedAt: Date, endedAt: Date) =>
+        fixEmsDuty(
+          db(),
+          { id: d3.id, startedAt, endedAt, reason: "забыл", actorId: BIG2, actorName: "Артур" },
+          T1,
+        );
+      expect(await fix(new Date(T0.getTime() + H), new Date(T0.getTime() + 4 * H))).toBe("overlap");
+      expect(await fix(new Date(T0.getTime() + 3 * H), new Date(T0.getTime() + 4 * H))).toMatchObject({
+        openUserId: null,
+        editedBy: BIG2,
+        editReason: "забыл",
+      });
+      expect(await emsDutyMinutes(db(), BIG, window)).toBe(180);
+    });
+
+    it("квалификация «Терапевт» (этап 10): выдача, повтор, отзыв, снова выдача", async () => {
+      const grant = () =>
+        grantEmsQualification(
+          db(),
+          {
+            qualification: "therapist",
+            userId: BIG,
+            userName: "Томас",
+            link: "",
+            comment: "",
+            actorId: BIG2,
+          },
+          T0,
+        );
+      const q = await grant();
+      if (typeof q === "string") throw new Error(q);
+      expect(await grant()).toBe("active");
+      expect(
+        await revokeEmsQualification(db(), { id: q.id, actorId: BIG2, reason: "Нарушение" }, T1),
+      ).toMatchObject({
+        activeUserId: null,
+        revokeReason: "Нарушение",
+      });
+      expect(await revokeEmsQualification(db(), { id: q.id, actorId: BIG2, reason: "x" }, T1)).toBe(
+        "missing",
+      );
+      expect(typeof (await grant())).not.toBe("string");
+      expect(await listEmsQualifications(db(), "therapist", { active: true })).toHaveLength(1);
+      expect(await listEmsQualifications(db(), "therapist")).toHaveLength(2);
+      const [notes] = await database.pool.query<RowDataPacket[]>(
+        "SELECT title FROM site_notifications WHERE recipient_id = ? ORDER BY id",
+        [BIG],
+      );
+      expect(notes.map((n) => n.title)).toEqual([
+        "Вам выдана квалификация «Терапевт»",
+        "Квалификация «Терапевт» отозвана",
+        "Вам выдана квалификация «Терапевт»",
+      ]);
     });
 
     it("журнал служебных действий (§9.6): решение, новый круг, изменение решения, смена ранга", async () => {

@@ -42,3 +42,5 @@ export * from "./repos/absences";
 export * from "./repos/work";
 export * from "./repos/exams";
 export * from "./repos/psid-checks";
+export * from "./repos/duty";
+export * from "./repos/qualifications";
