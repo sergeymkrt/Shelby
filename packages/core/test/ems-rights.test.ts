@@ -11,6 +11,7 @@ import {
   isEmsStaff,
   isMiddleHad,
   resolveEmsActor,
+  staffRoleMismatch,
   unmappedEmsRoles,
 } from "../src/site";
 
@@ -436,5 +437,40 @@ describe("Ж2: несопоставленные роли", () => {
     expect(titles.filter((t) => t.startsWith("Куратор"))).toEqual([]);
     expect(titles).toContain("Head PM");
     expect(titles).not.toContain("Head DI");
+  });
+});
+
+describe("приёмки 21 и 23", () => {
+  it("21: куратор PM не правит формы PSID; техадминистратор — любые", () => {
+    const cfg = (department: EmsDepartment) =>
+      ({ permission: "configure", object: "forms", department }) as EmsRightsRequest;
+    expect(can(who("pm", "curator"), cfg("PSID"))).toBe(false);
+    expect(can(who("psid", "curator"), cfg("PSID"))).toBe(true);
+    const admin = resolveEmsActor({ discordId: "admin", roleIds: [], mappings: MAP, admin: true });
+    expect(can(admin, cfg("PSID"))).toBe(true);
+    // Правка ✎ одной кнопкой «Сохранить» — MySQL-тест «контент ✎: пакет правок…».
+  });
+
+  it("23: после кадрового действия сайт показывает расхождение ролей; два отдела — конфликт", () => {
+    const moved = who("pm");
+    expect(
+      staffRoleMismatch(moved, {
+        kind: "transfer",
+        departmentFrom: "PM",
+        departmentTo: "PSID",
+        position: null,
+      }),
+    ).toEqual(["Нет роли отдела PSID", "Осталась роль отдела PM"]);
+    const done = who("psid");
+    expect(
+      staffRoleMismatch(done, {
+        kind: "transfer",
+        departmentFrom: "PM",
+        departmentTo: "PSID",
+        position: null,
+      }),
+    ).toEqual([]);
+    expect(hasDepartmentConflict(who("pm", "psid"))).toBe(true);
+    // Предупреждение CD и DCD о двух отделах — MySQL-тест «два отдела: CD и DCD получают предупреждение один раз».
   });
 });
