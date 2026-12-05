@@ -20,6 +20,8 @@ import {
   MenuIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  ShieldIcon,
+  ShieldOffIcon,
   UserIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,6 +29,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { authClient } from "@/lib/auth-client";
 import { loginHref } from "@/lib/next-path";
+import { setViewAsUser } from "@/lib/view-as-actions";
 import type { ViewerProfile } from "@/lib/viewer";
 import { Sidebar } from "./sidebar";
 import { useSidebar } from "./sidebar-state";
@@ -49,11 +52,14 @@ export function Header({
   viewer,
   profile,
   unread,
+  adminView = null,
 }: {
   viewer: SiteViewer;
   profile: ViewerProfile | null;
   /** Непрочитанные уведомления (А5) — число на колокольчике. */
   unread: number;
+  /** Техадминистратору: «admin» — с правами, «user» — смотрит по ролям Discord; остальным null. */
+  adminView?: "admin" | "user" | null;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -173,6 +179,25 @@ export function Header({
                     Профиль
                   </Link>
                 </DropdownMenuItem>
+                {adminView ? (
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      startTransition(async () => {
+                        await setViewAsUser(adminView === "admin");
+                        router.refresh();
+                      })
+                    }
+                  >
+                    {adminView === "admin" ? (
+                      <ShieldOffIcon strokeWidth={1.75} />
+                    ) : (
+                      <ShieldIcon strokeWidth={1.75} />
+                    )}
+                    {adminView === "admin"
+                      ? "Смотреть без прав техадминистратора"
+                      : "Вернуть права техадминистратора"}
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() =>

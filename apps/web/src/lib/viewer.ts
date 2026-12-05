@@ -2,12 +2,13 @@ import "server-only";
 
 import { type EmsActor, GUEST, isEmsStaff, resolveEmsActor, type SiteViewer } from "@shelby/core/site";
 import { type EmsMember, type EmsRoleMapRow, getEmsMember, listEmsRoleMap } from "@shelby/db/site";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
 import { getAuth } from "./auth";
 import { getDb } from "./db";
 import { missingEnv, readEnv } from "./env";
+import { VIEW_AS_USER_COOKIE } from "./view-as";
 
 /** Что показываем в Header: ник с сервера EMS и аватар. */
 export interface ViewerProfile {
@@ -26,6 +27,10 @@ export interface Viewer {
   actor: EmsActor | null;
   /** Сопоставлена ли роли Discord роль «Сотрудник EMS» (Ж2). */
   employeeRoleSet: boolean;
+  /** Техадминистратор по SITE_ADMIN_IDS — даже если сейчас смотрит без своих прав. */
+  realAdmin: boolean;
+  /** Техадминистратор смотрит сайт без своих прав — только по ролям Discord (cookie `view_as_user`). */
+  viewAsUser: boolean;
 }
 
 const GUEST_VIEWER: Viewer = {
@@ -35,6 +40,8 @@ const GUEST_VIEWER: Viewer = {
   member: null,
   actor: null,
   employeeRoleSet: false,
+  realAdmin: false,
+  viewAsUser: false,
 };
 
 /** Таблица «роль Discord → роль сайта» — один раз на запрос. */
@@ -65,7 +72,10 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const discordId = String(session.user.discordId);
   const [member, roleMap] = await Promise.all([getEmsMember(getDb(), discordId), getRoleMap()]);
   const onServer = member !== null && member.leftAt === null;
-  const admin = readEnv().adminIds.has(discordId);
+  const realAdmin = readEnv().adminIds.has(discordId);
+  // Просмотр без прав техадминистратора: права — только по ролям Discord, как у сотрудника.
+  const viewAsUser = realAdmin && (await cookies()).get(VIEW_AS_USER_COOKIE)?.value === "1";
+  const admin = realAdmin && !viewAsUser;
   const actor = resolveEmsActor({
     discordId,
     roleIds: onServer ? member.roleIds : [],
@@ -88,5 +98,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     member,
     actor,
     employeeRoleSet: roleMap.some((m) => m.siteRole === "employee"),
+    realAdmin,
+    viewAsUser,
   };
 });

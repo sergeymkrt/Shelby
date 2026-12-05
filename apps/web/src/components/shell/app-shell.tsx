@@ -2,6 +2,7 @@ import { countUnreadNotifications } from "@shelby/db/site";
 import { cookies } from "next/headers";
 import type * as React from "react";
 import { getDb } from "@/lib/db";
+import { setViewAsUser } from "@/lib/view-as-actions";
 import { getViewer } from "@/lib/viewer";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
@@ -14,7 +15,10 @@ import { ShellFrame } from "./sidebar-state";
  * на телефоне уезжает в меню Header.
  */
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const [{ access, profile, discordId }, jar] = await Promise.all([getViewer(), cookies()]);
+  const [{ access, profile, discordId, realAdmin, viewAsUser }, jar] = await Promise.all([
+    getViewer(),
+    cookies(),
+  ]);
   const unread = discordId ? await countUnreadNotifications(getDb(), discordId) : 0;
   return (
     <ShellFrame initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}>
@@ -24,7 +28,12 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         Перейти к содержимому
       </a>
-      <Header viewer={access} profile={profile} unread={unread} />
+      <Header
+        viewer={access}
+        profile={profile}
+        unread={unread}
+        adminView={realAdmin ? (viewAsUser ? "user" : "admin") : null}
+      />
       <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 py-4 group-data-collapsed/shell:px-2 md:flex">
         <Sidebar viewer={access} collapsible />
       </aside>
@@ -32,6 +41,22 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         id="main"
         className="grid w-full max-w-[1280px] content-start gap-5 px-4 pt-4 pb-12 md:gap-6 md:px-8 md:pt-6 md:pb-20 [&>*]:min-w-0"
       >
+        {viewAsUser ? (
+          <form
+            action={setViewAsUser.bind(null, false)}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/50 bg-card px-4 py-2 text-sm"
+          >
+            <span>
+              Вы смотрите сайт <strong>без прав техадминистратора</strong> — только по своим ролям Discord.
+            </span>
+            <button
+              type="submit"
+              className="cursor-pointer border-0 bg-transparent p-0 text-amber-300 hover:underline"
+            >
+              Вернуть права
+            </button>
+          </form>
+        ) : null}
         {children}
       </main>
     </ShellFrame>
