@@ -11,6 +11,7 @@ import {
   isEmsStaff,
   isMiddleHad,
   resolveEmsActor,
+  unmappedEmsRoles,
 } from "../src/site";
 
 // Роли Discord тестового сервера: по одной на роль сайта, должности — без отдела.
@@ -413,5 +414,27 @@ describe("изменение чужого решения (§8.2, решено 20
     expect(can(a, { permission: "view", object: "forms", authorId: a.discordId })).toBe(true);
     expect(can(a, { permission: "view", object: "forms", authorId: "other" })).toBe(false);
     expect(can(a, { permission: "approve", object: "forms", authorId: "other" })).toBe(false);
+  });
+});
+
+describe("Ж2: несопоставленные роли", () => {
+  it("отделы — по каждому, должность — общая или по отделам", () => {
+    const all = unmappedEmsRoles([]);
+    expect(all.map((r) => r.title)).toContain("Отдел PM");
+    expect(all.map((r) => r.title)).toContain("Куратор HAD");
+    expect(all).toHaveLength(1 + 5 + 1 + 4 * 5 + 3 + 1);
+    const some = unmappedEmsRoles([
+      { siteRole: "employee", department: null },
+      { siteRole: "department", department: "PM" },
+      { siteRole: "curator", department: null },
+      { siteRole: "head", department: "DI" },
+    ]);
+    const titles = some.map((r) => r.title);
+    expect(titles).not.toContain("Сотрудник EMS");
+    expect(titles).not.toContain("Отдел PM");
+    expect(titles).toContain("Отдел IN");
+    expect(titles.filter((t) => t.startsWith("Куратор"))).toEqual([]);
+    expect(titles).toContain("Head PM");
+    expect(titles).not.toContain("Head DI");
   });
 });

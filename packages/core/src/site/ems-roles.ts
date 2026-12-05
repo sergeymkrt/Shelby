@@ -175,3 +175,35 @@ export const isEmsStaff = (actor: EmsActor): boolean =>
 
 /** Роли двух отделов сразу — ошибка в Discord (§7.1): доступ к обоим, предупреждение CD/DCD. */
 export const hasDepartmentConflict = (actor: EmsActor): boolean => actor.departments.size > 1;
+
+export interface UnmappedEmsRole {
+  siteRole: EmsSiteRole;
+  department: EmsDepartment | null;
+  /** «Отдел PM», «Куратор PSID», «HighStaff». */
+  title: string;
+}
+
+/**
+ * Роли сайта, которым ещё не сопоставлена роль Discord (Ж2: «покажи список ролей для настройки»).
+ * Отдел — по одной роли на каждый отдел; должность — общая роль (без отдела) или своя в каждом отделе.
+ */
+export function unmappedEmsRoles(
+  mappings: readonly Pick<EmsRoleMapping, "siteRole" | "department">[],
+): UnmappedEmsRole[] {
+  const has = (role: EmsSiteRole, d: EmsDepartment | null) =>
+    mappings.some((m) => m.siteRole === role && (m.department ?? null) === d);
+  const out: UnmappedEmsRole[] = [];
+  for (const role of EMS_SITE_ROLES) {
+    const info = EMS_SITE_ROLE_INFO[role];
+    if (info.department === "none") {
+      if (!has(role, null)) out.push({ siteRole: role, department: null, title: info.title });
+    } else if (info.department === "required") {
+      for (const d of EMS_DEPARTMENTS)
+        if (!has(role, d)) out.push({ siteRole: role, department: d, title: `${info.title} ${d}` });
+    } else if (!has(role, null)) {
+      for (const d of EMS_DEPARTMENTS)
+        if (!has(role, d)) out.push({ siteRole: role, department: d, title: `${info.title} ${d}` });
+    }
+  }
+  return out;
+}

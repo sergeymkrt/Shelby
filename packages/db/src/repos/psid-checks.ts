@@ -419,3 +419,6 @@ export async function remindEmsPsidChecks(db: Db, now = new Date()): Promise<num
   }
   return sent;
 }
+
+/** Пост графика в канал PSID и строка проверки — для примера вида в Ж5. */
+export { post as psidChannelPost, slotLine as psidSlotLine };

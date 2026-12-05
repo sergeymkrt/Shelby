@@ -9,6 +9,7 @@ import {
   type EmsNickIssue,
   hasDepartmentConflict,
   resolveEmsActor,
+  unmappedEmsRoles,
 } from "@shelby/core/site";
 import {
   countEmsMembers,
@@ -143,6 +144,7 @@ export default async function AdminRolesPage() {
   const employees = members.filter(
     (m) => resolveEmsActor({ discordId: m.discordId, roleIds: m.roleIds, mappings: roleMap }).employee,
   ).length;
+  const unmapped = unmappedEmsRoles(roleMap);
   const assignable = roles.filter((r) => !r.managed).map((r) => ({ roleId: r.roleId, name: r.name }));
 
   return (
@@ -206,6 +208,32 @@ export default async function AdminRolesPage() {
             ) : null}
             <RoleMapForm roles={assignable} />
           </>
+        )}
+      </Section>
+
+      <Section
+        id="unmapped"
+        title="Ещё не сопоставлены"
+        aside="Роли сайта без роли Discord: укажите для каждой роль сервера выше"
+      >
+        {unmapped.length ? (
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {unmapped.map((r) => (
+              <li
+                key={`${r.siteRole}-${r.department ?? ""}`}
+                className="rounded-md border bg-muted px-3 py-1.5 text-sm"
+                title={EMS_SITE_ROLE_INFO[r.siteRole].hint}
+              >
+                {r.title}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            icon={<CheckIcon strokeWidth={1.75} />}
+            title="Все роли сайта сопоставлены"
+            className="py-8"
+          />
         )}
       </Section>
 

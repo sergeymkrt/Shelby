@@ -172,6 +172,7 @@ import {
   deleteEmsForm,
   createEmsSubmission,
   countAbsentNow,
+  lastEmsServerSync,
   countOpenReportsByDepartment,
   countPunishmentsByDepartment,
   listOverduePunishments,
@@ -2997,6 +2998,9 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       await abs("pending", false, "2026-12-10T00:00:00Z", "2026-12-12T00:00:00Z");
       expect((await countAbsentNow(db(), T0)).map((r) => [r.department, Number(r.n)])).toEqual([["PM", 1]]);
       expect((await listPendingHighStaffAbsences(db())).map((a) => a.subjectName)).toEqual(["Томас"]);
+      expect(await lastEmsServerSync(db())).toBeNull();
+      await upsertEmsMember(db(), member(), T1);
+      expect(await lastEmsServerSync(db())).toEqual(T1);
     });
   });
 

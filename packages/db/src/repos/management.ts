@@ -2,9 +2,9 @@
  * Д8 «Руководство EMS» (этап 11, часть 3): сводка по отделам и «Требует внимания». Только чтение; права —
  * на сайте (`emsCan`, объект `management`).
  */
-import { and, asc, count, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { emsAbsences, emsForms, emsPunishments, emsSubmissions } from "../schema";
+import { emsAbsences, emsForms, emsMembers, emsPunishments, emsRoles, emsSubmissions } from "../schema";
 
 const LIST_LIMIT = 20;
 
@@ -104,3 +104,13 @@ export const listPendingHighStaffAbsences = (db: Db) =>
     .where(and(eq(emsAbsences.status, "pending"), eq(emsAbsences.highStaff, true)))
     .orderBy(asc(emsAbsences.startsAt))
     .limit(LIST_LIMIT);
+
+/** Ж1: когда бот EMS последний раз записывал участников и роли сервера (null — ни разу). */
+export async function lastEmsServerSync(db: Db): Promise<Date | null> {
+  const [[m], [r]] = await Promise.all([
+    db.select({ at: max(emsMembers.updatedAt) }).from(emsMembers),
+    db.select({ at: max(emsRoles.updatedAt) }).from(emsRoles),
+  ]);
+  const at = [m?.at, r?.at].filter((v): v is Date => v instanceof Date);
+  return at.length ? new Date(Math.max(...at.map((d) => d.getTime()))) : null;
+}

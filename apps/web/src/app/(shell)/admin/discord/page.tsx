@@ -1,14 +1,26 @@
-import { canOpen, type OutboxMessage } from "@shelby/core/site";
-import { getEmsMemberNames, listOutbox, outboxStats } from "@shelby/db/site";
+import { canOpen, notificationMessage, type OutboxMessage, submissionEmbed } from "@shelby/core/site";
+import {
+  getEmsMemberNames,
+  listEmsChannels,
+  listEmsForms,
+  listOutbox,
+  outboxStats,
+  psidChannelPost,
+  psidSlotLine,
+} from "@shelby/db/site";
 import { Button } from "@shelby/ui/button";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { SendIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import type * as React from "react";
 import { Denied } from "@/components/denied";
+import { EmbedPreview } from "@/components/discord/embed-preview";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
+import { currentPsidRules } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
 import { retryDelivery } from "./actions";
 
@@ -32,10 +44,66 @@ function subject(payload: string): string {
   }
 }
 
+const LINK = "text-amber-300 no-underline hover:underline";
+
+/** Что сайт пишет в Discord (Ж5): вид, куда, где задаётся канал, пример. Тексты — в коде. */
+const MESSAGES: { title: string; where: string; setup: React.ReactNode; example: OutboxMessage }[] = [
+  {
+    title: "Новая заявка или отчёт",
+    where: "Канал формы. Анонимная — без автора и ответов.",
+    setup: (
+      <>
+        Канал выбирается в настройках формы —{" "}
+        <Link href="/admin/forms" className={LINK}>
+          конструктор форм
+        </Link>
+        .
+      </>
+    ),
+    example: submissionEmbed({
+      formTitle: "Отчёт на повышение | PM",
+      number: 42,
+      link: "/r/example",
+      anonymous: false,
+      author: { name: "Томас Шелби", staticId: "12345", discordId: "1" },
+      rank: { from: 5, to: 6 },
+      schema: { questions: [] },
+      answers: {},
+    }),
+  },
+  {
+    title: "График проверок PSID",
+    where: "Канал PSID с упоминанием роли PSID: добавление, изменение и удаление проверки, напоминание.",
+    setup: (
+      <>
+        Канал, упоминание роли и время напоминания —{" "}
+        <Link href="/admin/norms?scope=psid" className={LINK}>
+          нормативы, вкладка PSID
+        </Link>
+        .
+      </>
+    ),
+    example: psidChannelPost({ channelId: "1", roleId: "2" }, "📅 Новая проверка в графике PSID", [
+      psidSlotLine({ weekday: 3, minute: 19 * 60 + 30, faction: "FIB", responsibleId: "3", note: "" }),
+    ]).message,
+  },
+  {
+    title: "Уведомление в личные сообщения",
+    where:
+      "Личные сообщения: решения по заявлениям, отчётам, отпускам и взысканиям, кадровые изменения, служебные предупреждения, напоминания.",
+    setup: <>Напоминания человек отключает в профиле; обязательные уведомления не отключаются.</>,
+    example: notificationMessage({
+      title: "Отчёт на повышение одобрен",
+      body: "Отчёт №42 одобрен. Повышение выдаст кадровый бот.",
+      link: "/r/example",
+    }),
+  },
+];
+
 /**
  * Ж5 «Discord», этап 4 — очередь доставки: всё, что сайт пишет в Discord, ставится в очередь, а бот EMS
- * отправляет. Здесь видно, что застряло, и недоставленное можно отправить ещё раз. Каналы и шаблоны
- * embed появятся вместе с формами.
+ * отправляет. Здесь видно, что застряло, и недоставленное можно отправить ещё раз. Ниже — какие сообщения
+ * сайт пишет (тексты в коде, решено 2026-12-05) и в какие каналы, с проверкой, что канал задан и есть.
  */
 export default async function DiscordPage() {
   const viewer = await getViewer();
@@ -44,10 +112,32 @@ export default async function DiscordPage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   }
   const db = getDb();
-  const [stats, rows] = await Promise.all([
+  const [stats, rows, channels, forms, psid] = await Promise.all([
     outboxStats(db),
     listOutbox(db, ["failed", "pending", "sending"], 100),
+    listEmsChannels(db),
+    listEmsForms(db),
+    currentPsidRules(),
   ]);
+  const channelName = new Map(channels.map((c) => [c.channelId, c.name]));
+  const routes = [
+    ...forms
+      .filter((f) => f.publishedVersion !== null && !f.archivedAt)
+      .map((f) => ({
+        key: `form-${f.id}`,
+        what: f.title,
+        dept: f.department || "—",
+        link: `/admin/forms/${f.id}`,
+        channelId: f.channelId,
+      })),
+    {
+      key: "psid",
+      what: "График проверок PSID",
+      dept: "PSID",
+      link: "/admin/norms?scope=psid",
+      channelId: psid.rules.channelId,
+    },
+  ];
   const names = await getEmsMemberNames(
     db,
     rows.filter((r) => r.kind === "dm").map((r) => r.target),
@@ -133,6 +223,70 @@ export default async function DiscordPage() {
           Всё доставлено. Если сообщения не уходят, проверьте, что бот EMS запущен.
         </EmptyState>
       )}
+
+      <section className="grid gap-3" aria-labelledby="messages-h">
+        <h2 id="messages-h" className="m-0 font-display text-lg font-semibold">
+          Какие сообщения шлёт сайт
+        </h2>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {MESSAGES.map((m) => (
+            <article key={m.title} className="grid content-start gap-2 rounded-xl border bg-card p-4">
+              <h3 className="m-0 text-[15px] font-semibold">{m.title}</h3>
+              <p className="m-0 text-sm text-muted-foreground">{m.where}</p>
+              <p className="m-0 text-sm">{m.setup}</p>
+              <EmbedPreview message={m.example} />
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-3" aria-labelledby="channels-h">
+        <h2 id="channels-h" className="m-0 font-display text-lg font-semibold">
+          Каналы
+        </h2>
+        {!channels.length ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            Бот EMS ещё не сверял каналы сервера — названия появятся после его запуска.
+          </p>
+        ) : null}
+        <section className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th className="h-10 px-4 font-medium">Что</th>
+                <th className="h-10 px-4 font-medium">Отдел</th>
+                <th className="h-10 px-4 font-medium">Канал</th>
+              </tr>
+            </thead>
+            <tbody>
+              {routes.map((r) => {
+                const name = r.channelId ? channelName.get(r.channelId) : undefined;
+                return (
+                  <tr key={r.key} className="border-b last:border-0">
+                    <td className="px-4 py-3">
+                      <Link href={r.link} className={LINK}>
+                        {r.what}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 font-mono">{r.dept}</td>
+                    <td className="px-4 py-3">
+                      {!r.channelId ? (
+                        <span className="text-ems-foreground">не задан — в Discord не уходит</span>
+                      ) : name ? (
+                        `#${name}`
+                      ) : (
+                        <span className="text-ems-foreground">
+                          канала нет на сервере <span className="font-mono text-xs">{r.channelId}</span>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      </section>
     </>
   );
 }

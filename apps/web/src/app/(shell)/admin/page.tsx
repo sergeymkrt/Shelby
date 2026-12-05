@@ -1,0 +1,195 @@
+import { canOpen, hasDepartmentConflict, unmappedEmsRoles } from "@shelby/core/site";
+import {
+  lastEmsServerSync,
+  listEmsChannels,
+  listEmsForms,
+  listEmsNickIssues,
+  outboxStats,
+} from "@shelby/db/site";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Denied } from "@/components/denied";
+import { PageHead } from "@/components/shell/page-head";
+import { getDb } from "@/lib/db";
+import { formatMsk } from "@/lib/format";
+import { pageByPath } from "@/lib/pages";
+import { currentPsidRules } from "@/lib/psid-checks";
+import { staffActors } from "@/lib/punishments";
+import { therapistRegistry } from "@/lib/qualifications";
+import { getRoleMap, getViewer } from "@/lib/viewer";
+
+export const metadata: Metadata = { title: "Администрирование" };
+
+/** Разделы обзора (Ж1): админка и предметные страницы, которые техадминистратор тоже ведёт. */
+const SECTIONS: { path: string; label?: string }[] = [
+  { path: "/admin/roles" },
+  { path: "/admin/forms" },
+  { path: "/admin/norms" },
+  { path: "/admin/discord", label: "Очередь, сообщения и каналы." },
+  { path: "/admin/audit" },
+  { path: "/ems/documents" },
+  { path: "/ems/licenses" },
+  { path: "/ems/work/duty" },
+  { path: "/ems/work/ratings" },
+  { path: "/calendar" },
+  { path: "/ems/work/management" },
+];
+
+/** Бот EMS сверяет сервер раз в SYNC_MINUTES (по умолчанию 15) минут; дольше часа без записи — повод проверить бота. */
+const SYNC_STALE_MS = 60 * 60_000;
+
+interface Check {
+  key: string;
+  title: string;
+  value: string;
+  bad: boolean;
+  link: string;
+  hint?: string;
+}
+
+/**
+ * Ж1 «Обзор» (решено 2026-12-05, этап 12): разделы администрирования и состояние — очередь Discord,
+ * сверка сервера ботом EMS, роли без Role ID, ники не по формату, два отдела, формы без канала,
+ * расхождения роли «Терапевт».
+ */
+export default async function AdminPage() {
+  const viewer = await getViewer();
+  const page = pageByPath("/admin");
+  if (!canOpen(viewer.access, page.audience))
+    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+
+  const db = getDb();
+  const now = new Date();
+  const [stats, synced, roleMap, nicks, staff, forms, channels, psid, therapists] = await Promise.all([
+    outboxStats(db),
+    lastEmsServerSync(db),
+    getRoleMap(),
+    listEmsNickIssues(db),
+    staffActors(),
+    listEmsForms(db),
+    listEmsChannels(db),
+    currentPsidRules(),
+    therapistRegistry(),
+  ]);
+  const unmapped = unmappedEmsRoles(roleMap);
+  const conflicts = staff.filter(({ actor }) => hasDepartmentConflict(actor)).length;
+  const known = new Set(channels.map((c) => c.channelId));
+  const live = forms.filter((f) => f.publishedVersion !== null && !f.archivedAt);
+  const missing = (id: string | null) => !id || (channels.length > 0 && !known.has(id));
+  const noChannel = live.filter((f) => missing(f.channelId)).length + (missing(psid.rules.channelId) ? 1 : 0);
+  const therapistDiff = therapists.noRole.length + therapists.noRecord.length;
+  const waiting = stats.pending + stats.sending;
+
+  const checks: Check[] = [
+    {
+      key: "outbox",
+      title: "Очередь Discord",
+      value: stats.failed ? `не доставлено: ${stats.failed}` : waiting ? `ждут: ${waiting}` : "пусто",
+      bad: stats.failed > 0,
+      link: "/admin/discord",
+    },
+    {
+      key: "sync",
+      title: "Сверка сервера ботом EMS",
+      value: synced ? formatMsk(synced) : "ни разу",
+      bad: !synced || now.getTime() - synced.getTime() > SYNC_STALE_MS,
+      link: "/admin/roles",
+      hint: "Бот сверяет участников и роли раз в 15 минут (SYNC_MINUTES).",
+    },
+    {
+      key: "unmapped",
+      title: "Роли сайта без роли Discord",
+      value: unmapped.length ? `${unmapped.length}` : "нет",
+      bad: unmapped.length > 0,
+      link: "/admin/roles#unmapped",
+    },
+    {
+      key: "conflicts",
+      title: "Роли двух отделов",
+      value: conflicts ? `${conflicts}` : "нет",
+      bad: conflicts > 0,
+      link: "/admin/roles#conflicts",
+    },
+    {
+      key: "nicks",
+      title: "Ники не по формату",
+      value: nicks.length ? `${nicks.length}` : "нет",
+      bad: nicks.length > 0,
+      link: "/admin/roles#nicks",
+    },
+    {
+      key: "channels",
+      title: "Без канала Discord",
+      value: noChannel ? `${noChannel}` : "нет",
+      bad: noChannel > 0,
+      link: "/admin/discord#channels-h",
+      hint: "Опубликованные формы и график PSID, у которых канал не задан или удалён.",
+    },
+    {
+      key: "therapist",
+      title: "Роль «Терапевт» расходится с сайтом",
+      value: therapistDiff ? `${therapistDiff}` : "нет",
+      bad: therapistDiff > 0,
+      link: "/ems/work/therapist",
+    },
+  ];
+  const sections = SECTIONS.map((s) => ({ ...s, page: pageByPath(s.path) }));
+
+  return (
+    <>
+      <PageHead
+        crumbs={[{ label: "Администрирование" }, { label: page.title }]}
+        overline={page.code}
+        title="Администрирование"
+        lead="Состояние сайта, бота EMS и очереди Discord; разделы администрирования."
+      />
+
+      <section className="grid gap-3" aria-labelledby="state-h">
+        <h2 id="state-h" className="m-0 font-display text-lg font-semibold">
+          Состояние
+        </h2>
+        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
+          {checks.map((c) => (
+            <li key={c.key}>
+              <Link
+                href={c.link}
+                className="grid h-full content-start gap-1 rounded-xl border bg-card px-5 py-4 text-foreground no-underline hover:border-primary/50"
+              >
+                <span className="text-xs text-muted-foreground">{c.title}</span>
+                <span className={`font-mono text-lg font-semibold ${c.bad ? "text-ems-foreground" : ""}`}>
+                  {c.value}
+                </span>
+                {c.hint ? <span className="text-xs text-muted-foreground">{c.hint}</span> : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="grid gap-3" aria-labelledby="sections-h">
+        <h2 id="sections-h" className="m-0 font-display text-lg font-semibold">
+          Разделы
+        </h2>
+        <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 xl:grid-cols-3">
+          {sections.map((s) => (
+            <li key={s.path}>
+              <Link
+                href={s.path}
+                className="grid gap-0.5 rounded-lg border bg-muted px-4 py-3 text-foreground no-underline hover:border-primary/50"
+              >
+                <span className="text-[15px] font-medium">
+                  {s.page.code} · {s.page.nav ?? s.page.title}
+                </span>
+                <span className="text-xs text-muted-foreground">{s.label ?? s.page.lead}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 text-xs text-muted-foreground">
+          Права на действия везде те же, что у роли техадминистратора: жёсткие запреты (например, решать по
+          своему) не обходит никто. Тексты страниц — кнопка ✎ внизу любой страницы.
+        </p>
+      </section>
+    </>
+  );
+}
