@@ -44,6 +44,14 @@ export interface ModalOptions {
 
 const MODAL_TIMEOUT_MS = 600_000;
 
+/**
+ * Последний показ формы с фиксированным custom_id для человека: «custom_id:user» → id interaction, которая её
+ * показала. Закрыл форму и открыл снова — прежнее ожидание остаётся до таймаута, а отправку с тем же custom_id
+ * получили бы оба: ответили бы дважды (второй — DiscordAPIError 10062) и прежнее сохранило бы старые данные
+ * (например, фракцию первого выбора). Отправку берёт только последний показ.
+ */
+const latestShown = new Map<string, string>();
+
 export function buildTextInput(field: TextField): TextInputBuilder {
   const input = new TextInputBuilder()
     .setCustomId(field.customId)
@@ -79,14 +87,21 @@ export async function showModal(
   }
   await interaction.showModal(modal);
 
+  const shownKey = `${customId}:${interaction.user.id}`;
+  latestShown.set(shownKey, interaction.id);
   let submitted: ModalSubmitInteraction;
   try {
     submitted = await interaction.awaitModalSubmit({
       time: options.timeoutMs ?? MODAL_TIMEOUT_MS,
-      filter: (i) => i.customId === customId && i.user.id === interaction.user.id,
+      filter: (i) =>
+        i.customId === customId &&
+        i.user.id === interaction.user.id &&
+        latestShown.get(shownKey) === interaction.id,
     });
   } catch {
-    return; // форму закрыли или не отправили вовремя
+    return; // форму закрыли, не отправили вовремя или открыли её заново
+  } finally {
+    if (latestShown.get(shownKey) === interaction.id) latestShown.delete(shownKey);
   }
   try {
     await options.onSubmit(submitted);
