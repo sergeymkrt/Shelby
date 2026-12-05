@@ -10,7 +10,8 @@
     "start:dev": "node --env-file-if-exists=.env --enable-source-maps dist/index.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "setup-test:dev": "tsx --env-file-if-exists=.env src/setup-test-server.ts"
   },
   "devDependencies": {
     "@shelby/config": "workspace:*",
