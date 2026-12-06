@@ -25,6 +25,7 @@ import { newsModule } from "./news";
 import { panelsModule } from "./panels";
 import { pointsModule } from "./points";
 import { profilesModule } from "./profiles";
+import { promotionsModule } from "./promotions";
 import { nicknamesModule } from "./nicknames";
 import { reactionrolesModule } from "./reactionroles";
 import { rosterModule } from "./roster";
@@ -70,4 +71,5 @@ export const MODULES: Module[] = [
   casefilesModule,
   // Новые модули (после перехода со старого бота).
   panelsModule,
+  promotionsModule,
 ];

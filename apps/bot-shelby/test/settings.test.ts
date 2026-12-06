@@ -6,9 +6,9 @@ import { SECTION_BUILDERS } from "../src/modules/settings/sections";
 import { SECTIONS, type SettingsPanel } from "../src/modules/settings/panel";
 
 describe("/настройки", () => {
-  it("все разделы старого бота собираются", () => {
+  it("все разделы собираются: 22 из старого бота и «Повышение»", () => {
     expect(Object.keys(SECTION_BUILDERS).sort()).toEqual(Object.keys(SECTIONS).sort());
-    expect(Object.keys(SECTIONS)).toHaveLength(22);
+    expect(Object.keys(SECTIONS)).toHaveLength(23);
   });
 
   it("команды для доступа: подкоманды полным именем, без команд владельца, по алфавиту", () => {

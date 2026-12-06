@@ -655,6 +655,33 @@ export const changeRequests = mysqlTable(
   (t) => [index("idx_change_requests_user").on(t.userId, t.kind, t.status)],
 );
 
+// ---------------- Заявки на повышение после смены фамилии (modules/promotions.ts) ----------------
+
+export const promotionRequests = mysqlTable(
+  "promotion_requests",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    /** Ник в игре в деле на момент подачи и новый (с фамилией семьи). */
+    oldNick: text("old_nick"),
+    newNick: text("new_nick").notNull(),
+    /** Имя файла скриншота во вложениях сообщения заявки (attachment://…). */
+    screenshotName: varchar("screenshot_name", { length: 64 }),
+    /** PENDING | APPROVED | REJECTED | CANCELLED */
+    status: varchar("status", { length: 16 }).notNull().default("PENDING"),
+    /** Сообщение заявки в канале запросов на повышение. */
+    channelId: discordId("channel_id"),
+    messageId: discordId("message_id"),
+    /** JSON-массив ID выданных ролей (при одобрении). */
+    givenRoles: text("given_roles"),
+    reviewedBy: discordId("reviewed_by"),
+    reviewComment: text("review_comment"),
+    reviewedAt: varchar("reviewed_at", { length: 40 }),
+    createdAt: varchar("created_at", { length: 40 }).notNull(),
+  },
+  (t) => [index("idx_promotion_requests_user").on(t.userId, t.status)],
+);
+
 // ---------------- Сайт: вход (Better Auth) ----------------
 // Таблицы Better Auth (apps/web/src/lib/auth.ts). Ключи полей — имена полей Better Auth, колонки — snake_case.
 // Время — DATETIME(3) в UTC (пул открыт с timezone 'Z'). В снимок бэкапа не входят: сессии и токены

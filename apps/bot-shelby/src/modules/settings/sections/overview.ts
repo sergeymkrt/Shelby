@@ -62,6 +62,16 @@ export async function overviewStatus(
     return { label, section, status: "ok" };
   };
 
+  /** Повышение: без канала выключено, без роли 1 ранга подать заявку некому. */
+  const promotionLine = async (): Promise<StatusLine> => {
+    const line = await channelLine(Setting.PROMOTION_CHANNEL, "Повышение", "promotions", false);
+    if (line.status !== "ok") return line;
+    const roleId = await channel(Setting.PROMOTION_ROLE);
+    if (roleId === null) return { ...line, status: "warn", note: "нет роли 1 ранга" };
+    if (!roleExists(roleId)) return { ...line, status: "warn", note: "роль 1 ранга удалена" };
+    return line;
+  };
+
   const familyId = await channel(Setting.FAMILY_ROLE);
   const base: StatusLine[] = [
     await channelLine(Setting.VERIFY_CHANNEL, "Канал верификации", "main", true),
@@ -92,6 +102,7 @@ export async function overviewStatus(
     await channelLine(Setting.BLACKLIST_CHANNEL, "Чёрный список", "blacklist", false),
     await channelLine(Setting.SUGGESTIONS_CHANNEL, "Предложения", "suggestions", false),
     await channelLine(Setting.CHANGE_REQUESTS_CHANNEL, "Смена ника и фракции", "changes", false),
+    await promotionLine(),
     rosterChannel === null
       ? { label: "Состав", section: "roster", status: "off", note: "выключено" }
       : hasRosterRoles

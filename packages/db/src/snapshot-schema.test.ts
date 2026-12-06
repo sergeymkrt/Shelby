@@ -4,9 +4,9 @@ import { NOT_IN_SNAPSHOT, SNAPSHOT_TABLES, snapshotDdl } from "./snapshot-schema
 const table = (name: string) => SNAPSHOT_TABLES.find((t) => t.name === name)!;
 
 describe("схема снимка бэкапа из schema.ts", () => {
-  it("31 таблица бота семьи, настройки, права, журнал, формы, устав, цены, ранги, лицензии, документы и база знаний EMS, личные настройки, замечания, родители раньше дочерних", () => {
+  it("32 таблицы бота семьи, настройки, права, журнал, формы, устав, цены, ранги, лицензии, документы и база знаний EMS, личные настройки, замечания, родители раньше дочерних", () => {
     const names = SNAPSHOT_TABLES.map((t) => t.name);
-    expect(names).toHaveLength(88);
+    expect(names).toHaveLength(89);
     for (const t of [
       "ems_settings",
       "ems_role_map",

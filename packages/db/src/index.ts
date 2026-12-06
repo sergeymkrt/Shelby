@@ -23,6 +23,7 @@ export * from "./repos/tasks";
 export * from "./repos/bphelp";
 export * from "./repos/transport";
 export * from "./repos/changerequests";
+export * from "./repos/promotions";
 export * from "./repos/applications";
 export * from "./snapshot-schema";
 export * from "./repos/contracts";

@@ -203,7 +203,9 @@ async function openFirstForm(ctx: BotContext, interaction: MessageComponentInter
         return;
       }
       if (!hasYear(birthday)) {
-        await submitted.editReply({ content: "Укажи дату рождения с годом: ДД.ММ.ГГГГ, например 05.03.2004." });
+        await submitted.editReply({
+          content: "Укажи дату рождения с годом: ДД.ММ.ГГГГ, например 05.03.2004.",
+        });
         return;
       }
       const realName = sanitizeSingleLine(textValue(submitted, "real_name"), 100);

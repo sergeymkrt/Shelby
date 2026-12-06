@@ -35,6 +35,7 @@ import { OPEN_ID as CASE_ID, panelPayload as caseFilesPanel } from "./casefiles"
 import { FACTION_ID, NICK_ID, panelPayload as changeRequestsPanel } from "./changerequests";
 import { refreshWarningsList } from "./punishments";
 import { refreshRoster } from "./roster";
+import { APPLY_ID as PROMOTION_ID, panelPayload as promotionsPanel } from "./promotions";
 import { getRulesPayloads } from "./rules";
 import { NEW_ID as TASK_ID, panelPayload as tasksPanel } from "./tasks";
 import { refreshPanel as refreshTransport } from "./transport";
@@ -50,6 +51,7 @@ export const BUTTON_PANELS = {
     payload: changeRequestsPanel,
   },
   tasks: { label: "Задачи", customIds: [TASK_ID], payload: tasksPanel },
+  promotions: { label: "Повышение", customIds: [PROMOTION_ID], payload: promotionsPanel },
 } as const satisfies Record<
   ButtonPanelKind,
   { label: string; customIds: readonly string[]; payload: () => object }

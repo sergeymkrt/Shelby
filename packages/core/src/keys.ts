@@ -80,6 +80,9 @@ export const Setting = {
   // ---- Новые ключи (после перехода со старого бота) ----
   // Где выложены панели без своего ключа места (/панели-обновить, shared/panels.ts). Меняет только бот.
   PANEL_MESSAGES: "panel_messages", // [{"kind", "channel_id", "message_ids": [...]}, ...]
+  // Повышение после смены фамилии (modules/promotions.ts, раздел /настройки → «Повышение»)
+  PROMOTION_CHANNEL: "promotion_requests_channel_id", // канал «Запрос на повышение»: туда приходят заявки
+  PROMOTION_ROLE: "promotion_rank1_role_id", // роль 1 ранга до смены фамилии: только она подаёт заявку
 } as const;
 
 export type SettingKey = (typeof Setting)[keyof typeof Setting];

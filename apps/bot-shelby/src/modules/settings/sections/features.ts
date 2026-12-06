@@ -50,9 +50,10 @@ import { publishPanel as publishBpPanel, TAGS as BP_TAGS } from "../../../shared
 import { type ButtonPanelKind, rememberPanel } from "../../../shared/panelLocations";
 import { panelPayload as caseFilesPanel } from "../../../shared/casefiles";
 import { panelPayload as changeRequestsPanel } from "../../../shared/changerequests";
+import { panelPayload as promotionsPanel } from "../../../shared/promotions";
 import { getRosterRoles, refreshRoster, ROLE_LABELS } from "../../../shared/roster";
 import { panelPayload as tasksPanel, TAGS as TASK_TAGS } from "../../../shared/tasks";
-import { channelText, roleText, rolesText } from "../format";
+import { channelText, checkRole, roleText, rolesText } from "../format";
 import type { SettingsPanel } from "../panel";
 
 const CHIEF_LABEL = "Chief Recruits";
@@ -306,6 +307,73 @@ export async function buildChanges(panel: SettingsPanel): Promise<EmbedBuilder> 
         "Панель заявок на смену опубликована",
       ),
     2,
+  );
+  return embed;
+}
+
+export async function buildPromotions(panel: SettingsPanel): Promise<EmbedBuilder> {
+  const embed = infoEmbed(
+    "",
+    "Для тех, кого приняли на 1 ранг до смены фамилии. Человек с ролью 1 ранга жмёт «Подать на повышение», " +
+      "указывает новый ник в игре и прикладывает скриншот УДО или паспорта. Заявка приходит в канал " +
+      "запросов с тегом Chief рекрутёров и ролей руководства.\n\n" +
+      "Решают руководство, Chief рекрутёров и рекрутёры. При одобрении выбирают роли из «Доп. ролей при " +
+      "принятии» («Семейные роли»): бот выдаёт их, снимает остальные доп. роли и роль 1 ранга, обновляет " +
+      "ник в деле и на сервере. При отказе нужна причина, она придёт заявителю в ЛС.",
+  );
+  embed.addFields(
+    { name: "Роль 1 ранга", value: roleText(await get(panel, Setting.PROMOTION_ROLE)), inline: true },
+    {
+      name: "Канал запросов",
+      value: channelText(await get(panel, Setting.PROMOTION_CHANNEL)),
+      inline: true,
+    },
+    {
+      name: "Роли на выбор",
+      value: rolesText(await getIdsSetting(panel.ctx.settings, Setting.FAMILY_EXTRA_ROLES)),
+      inline: false,
+    },
+  );
+  panel.items.select(
+    new RoleSelectMenuBuilder().setPlaceholder("Роль 1 ранга (до смены фамилии)"),
+    async (i) => {
+      const role = i.guild?.roles.cache.get(selectValues(i)[0]!);
+      const me = i.guild?.members.me;
+      if (!role || !me) return panel.rerender(i, "❌ Роль не найдена.");
+      const problem = checkRole(role, me);
+      if (problem) return panel.rerender(i, `❌ ${problem}: снять её при повышении бот не сможет.`);
+      await panel.ctx.settings.setSetting(Setting.PROMOTION_ROLE, BigInt(role.id), i.user.id);
+      await panel.logChange(i.user, `Роль 1 ранга для повышения: ${role.toString()}`);
+      await panel.rerender(i, `✅ Подать на повышение может роль ${role.toString()}.`);
+    },
+    1,
+  );
+  channelPicker(
+    panel,
+    "Канал запросов на повышение",
+    [ChannelType.GuildText, ChannelType.GuildForum],
+    async (i, id) => {
+      await panel.ctx.settings.setSetting(Setting.PROMOTION_CHANNEL, BigInt(id), i.user.id);
+      await panel.logChange(i.user, `Канал запросов на повышение: <#${id}>`);
+      await panel.rerender(i, `✅ Заявки на повышение приходят в <#${id}>.`);
+    },
+    2,
+  );
+  channelPicker(
+    panel,
+    "Опубликовать панель повышения в…",
+    POSTABLE_TYPES,
+    (i, id) =>
+      publishPanel(
+        panel,
+        i,
+        "promotions",
+        id,
+        "Повышение",
+        promotionsPanel(),
+        "Панель повышения опубликована",
+      ),
+    3,
   );
   return embed;
 }

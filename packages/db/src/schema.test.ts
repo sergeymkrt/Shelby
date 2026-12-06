@@ -82,7 +82,7 @@ describe("schema", () => {
     ]);
   });
 
-  it("31 таблица бота семьи, как в старом боте", () => {
+  it("32 таблицы бота семьи: 31 из старого бота и заявки на повышение", () => {
     expect(names.filter((name) => !isSite(name))).toEqual(
       [
         "applications",
@@ -105,6 +105,7 @@ describe("schema", () => {
         "nick_exceptions",
         "nickname_history",
         "points_history",
+        "promotion_requests",
         "reaction_role_items",
         "reaction_role_panels",
         "settings",
