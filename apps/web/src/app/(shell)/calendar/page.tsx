@@ -132,7 +132,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         title={page.title}
         lead="Служебные и личные события, сроки и проверки. Время — МСК."
         actions={
-          signedIn ? (
+          options.length ? (
             <a href="#new" className={link}>
               + Создать событие
             </a>
@@ -201,11 +201,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         />
         {!signedIn ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Гостям видны только открытые события.{" "}
-            <Link href="/login?next=/calendar" className={link}>
-              Войдите
-            </Link>
-            , чтобы видеть события EMS и добавлять свои.
+            Гостям видны только открытые события. Сотрудник EMS после входа видит события EMS и добавляет
+            свои.
           </p>
         ) : null}
       </section>
@@ -271,7 +268,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         </section>
       ) : null}
 
-      {signedIn ? (
+      {options.length ? (
         <section id="new" className={cn(card, "scroll-mt-20")}>
           <h2 className={h2}>Создать событие</h2>
           <EventForm options={options} submit={saveCalendarEvent.bind(null, null)} openAfterCreate />

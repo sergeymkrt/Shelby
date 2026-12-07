@@ -14,6 +14,7 @@ import {
   type UploadedDocFile,
 } from "@/lib/doc-actions";
 import { putFile } from "@/lib/put-file";
+import { dropOver, useFileDrop } from "@/lib/use-file-drop";
 
 export const docField =
   "h-10 w-full rounded-md border border-input bg-muted px-3 text-[15px] text-foreground placeholder:text-muted-foreground";
@@ -49,8 +50,10 @@ function FilePicker({
     }
   }
 
+  const { zone, over } = useFileDrop((files) => files[0] && void pick(files[0]), progress !== null);
+
   return (
-    <div className="grid gap-1.5">
+    <div {...zone} className={cn("grid gap-1.5", over && dropOver)}>
       <span className="text-sm font-medium">Файл</span>
       <label
         htmlFor={id}
@@ -64,7 +67,9 @@ function FilePicker({
         ) : progress !== null ? (
           <span>Загрузка… {Math.round(progress * 100)}%</span>
         ) : (
-          <span className="text-muted-foreground">{DOC_FILES.label}</span>
+          <span className="text-muted-foreground">
+            {DOC_FILES.label}. Можно перетащить сюда или вставить через Ctrl+V
+          </span>
         )}
         <input
           id={id}

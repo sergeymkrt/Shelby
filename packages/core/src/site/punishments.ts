@@ -196,10 +196,8 @@ export const PUNISHMENT_TEXT = {
 export const PUNISHMENT_EVIDENCE = { files: 20, links: 10 } as const;
 
 export interface PunishmentDraft {
-  /** Discord ID сотрудника; null — введён вручную. */
-  subjectId: string | null;
-  subjectName: string;
-  staticId: string | null;
+  /** Discord ID сотрудника из списка: ручного ввода нет (решено 2026-12-08). */
+  subjectId: string;
   /** Отдел взыскания; "" — без отдела. */
   department: EmsDepartment | "";
   kind: PunishmentKind;
@@ -220,16 +218,12 @@ export function checkEvidence(raw: unknown, mediaKey: RegExp): FormMediaAnswer |
   return { files, links };
 }
 
-/** Проект из формы. Строка — ошибка; сотрудник из списка — по ID, вручную — имя обязательно. */
+/** Проект из формы. Строка — ошибка; сотрудник — только из списка, по ID. */
 export function checkPunishmentDraft(raw: unknown, mediaKey: RegExp): PunishmentDraft | string {
   if (!isObj(raw)) return "Форма не прочитана.";
   const subjectId =
     typeof raw.subjectId === "string" && /^\d{5,20}$/.test(raw.subjectId) ? raw.subjectId : null;
-  const subjectName = str(raw.subjectName).slice(0, PUNISHMENT_TEXT.name + 1);
-  if (!subjectId && !subjectName) return "Выберите сотрудника или введите имя.";
-  if (subjectName.length > PUNISHMENT_TEXT.name) return `Имя не длиннее ${PUNISHMENT_TEXT.name} знаков.`;
-  const staticId = str(raw.staticId) || null;
-  if (staticId && !/^\d{1,16}$/.test(staticId)) return "Static ID — только цифры.";
+  if (!subjectId) return "Выберите сотрудника из списка.";
   const department = raw.department === "" ? "" : isEmsDepartment(raw.department) ? raw.department : null;
   if (department === null) return "Выберите отдел взыскания.";
   if (!isPunishmentKind(raw.kind)) return "Выберите вид взыскания.";
@@ -240,7 +234,7 @@ export function checkPunishmentDraft(raw: unknown, mediaKey: RegExp): Punishment
   if (reason.length > PUNISHMENT_TEXT.reason) return `Причина не длиннее ${PUNISHMENT_TEXT.reason} знаков.`;
   const evidence = checkEvidence(raw.evidence, mediaKey);
   if (typeof evidence === "string") return evidence;
-  return { subjectId, subjectName, staticId, department, kind: raw.kind, articleId, reason, evidence };
+  return { subjectId, department, kind: raw.kind, articleId, reason, evidence };
 }
 
 // ---------------- Отработка и обжалование ----------------

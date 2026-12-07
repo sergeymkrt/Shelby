@@ -1,23 +1,36 @@
 import "server-only";
 
-import { canOpen, emsCan, KB_SECTIONS, type KbSection, kbDepartment } from "@shelby/core/site";
+import {
+  canOpen,
+  type EmsPermission,
+  emsCan,
+  KB_SECTIONS,
+  type KbSection,
+  kbTarget,
+} from "@shelby/core/site";
 import { getGrants } from "./rights";
 import type { Viewer } from "./viewer";
 
-/** Разделы базы знаний, которые человек правит: общий — руководство, отдела — куратор (В5, Г6). */
-export async function editableKbSections(viewer: Viewer): Promise<KbSection[]> {
-  if (!viewer.actor || !viewer.access.signedIn) return [];
+async function sectionsWith(viewer: Viewer, permission: EmsPermission): Promise<KbSection[]> {
+  const actor = viewer.actor;
+  if (!actor || !viewer.access.signedIn) return [];
   const grants = await getGrants();
-  return KB_SECTIONS.filter(
-    (s) =>
-      emsCan(viewer.actor!, { permission: "publish", object: "kb", department: kbDepartment(s) }, grants)
-        .allowed,
-  );
+  return KB_SECTIONS.filter((s) => emsCan(actor, { permission, ...kbTarget(s) }, grants).allowed);
 }
 
-/** Статью правит тот, кто правит хотя бы один её раздел. */
-export const canEditKbArticle = (editable: readonly KbSection[], sections: readonly KbSection[]) =>
-  sections.some((s) => editable.includes(s));
+/** Разделы базы знаний, которые человек правит: общий — CD/DCD, отдела — куратор и руководство (В5, Г6). */
+export const editableKbSections = (viewer: Viewer) => sectionsWith(viewer, "publish");
 
 /** База знаний — для сотрудников EMS. */
 export const canReadKb = (viewer: Viewer) => canOpen(viewer.access, "ems");
+
+/** Разделы, которые человек читает: общий, свой отдел, HighStaff — старший состав; что правит — тоже. */
+export async function readableKbSections(viewer: Viewer): Promise<KbSection[]> {
+  if (!canReadKb(viewer)) return [];
+  const [read, edit] = await Promise.all([sectionsWith(viewer, "view"), editableKbSections(viewer)]);
+  return KB_SECTIONS.filter((s) => read.includes(s) || edit.includes(s));
+}
+
+/** Статью читает тот, кому открыт хотя бы один её раздел. */
+export const canReadKbArticle = (readable: readonly KbSection[], sections: readonly KbSection[]) =>
+  sections.some((s) => readable.includes(s));

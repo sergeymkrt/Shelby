@@ -73,7 +73,7 @@ export async function requestEvidenceUpload(
   return issueMediaUpload(viewer.discordId, kind, file);
 }
 
-/** Проект из формы: сотрудник из списка (имя, Static и категория — с сайта) или введённый вручную. */
+/** Проект из формы: сотрудник из списка (имя, Static и категория — с сайта). */
 async function resolveDraft(
   raw: unknown,
   me: string,
@@ -91,16 +91,8 @@ async function resolveDraft(
   const draft = checkPunishmentDraft(raw, FORM_MEDIA_KEY);
   if (typeof draft === "string") return draft;
   if (draft.subjectId === me) return "Себе взыскание не выдают.";
-  let subjectName = draft.subjectName;
-  let staticId = draft.staticId;
-  let track: PunishmentTrack = "ordinary";
-  if (draft.subjectId) {
-    const who = (await employeeOptions()).find((e) => e.discordId === draft.subjectId);
-    if (!who) return "Сотрудник не найден: выберите из списка или введите вручную.";
-    subjectName = who.name;
-    staticId = who.staticId ?? draft.staticId;
-    track = who.track;
-  } else if (draft.department === "IN") track = "intern";
+  const who = (await employeeOptions()).find((e) => e.discordId === draft.subjectId);
+  if (!who) return "Сотрудника нет на сервере EMS: выберите из списка.";
   let articleNumber = "";
   if (draft.articleId) {
     const article = (await listCharter(getDb())).articles.find((a) => a.id === draft.articleId);
@@ -109,7 +101,14 @@ async function resolveDraft(
   }
   if ((await foreignEmsMedia(getDb(), me, draft.evidence.files)).length)
     return "Часть файлов не найдена: загрузите их заново.";
-  return { draft, subjectName, staticId, track, articleNumber, evidence: JSON.stringify(draft.evidence) };
+  return {
+    draft,
+    subjectName: who.name,
+    staticId: who.staticId,
+    track: who.track,
+    articleNumber,
+    evidence: JSON.stringify(draft.evidence),
+  };
 }
 
 /** Уведомление сотруднику о вступившем в силу взыскании. */
@@ -248,7 +247,7 @@ export async function issueMass(
   const { rules, version } = await currentPunishmentRules();
   const issued: number[] = [];
   for (const who of people) {
-    const r = await resolveDraft({ ...base, subjectId: who.discordId, subjectName: "" }, me);
+    const r = await resolveDraft({ ...base, subjectId: who.discordId }, me);
     if (typeof r === "string") return fail(issued.length ? `${r} Выдано: ${issued.length}.` : r);
     if (!rights.issue.includes(r.draft.department)) return fail("Выдать сразу в этом отделе вы не можете.");
     const p = await createEmsPunishment(getDb(), {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canFillPromotion,
+  canSeeForm,
   checkAuditUrl,
   type EmsActor,
   type EmsRoleMapping,
@@ -51,6 +52,38 @@ describe("ранги", () => {
     const pm = who("pm", "hs");
     expect(["PM", "", "IN", "DI"].map((d) => canFillPromotion(pm, d))).toEqual([true, true, false, false]);
     expect(canFillPromotion(who("di", "hs"), "IN")).toBe(true);
+  });
+
+  it("формы: общие и своего отдела, отчёты High Staff — старшему составу, руководству — все", () => {
+    const form = (
+      department: string,
+      slug = "x",
+      rightsObject = "staff",
+      reportKind: string | null = null,
+    ) => ({
+      slug,
+      department,
+      rightsObject,
+      reportKind,
+    });
+    const weekly = form("", "high-staff-weekly", "reports", "weekly");
+    const promotion = form("", "high-staff-promotion", "reports", "promotion");
+    const intern = who("in");
+    expect(canSeeForm(intern, form(""), 2)).toBe(true);
+    expect(canSeeForm(intern, form("IN"), 2)).toBe(true);
+    expect(canSeeForm(intern, form("PM"), 2)).toBe(false);
+    expect(canSeeForm(intern, weekly, 2)).toBe(false);
+    expect(canSeeForm(intern, promotion, 2)).toBe(false);
+    expect(canSeeForm(intern, form("PSID", "therapist-application"), 2)).toBe(true);
+    expect(canSeeForm(intern, form("PSID", "therapist-report"), 2)).toBe(false);
+    expect(canSeeForm({ ...intern, therapist: true }, form("PSID", "therapist-report"), 2)).toBe(true);
+    expect(canSeeForm(who("pm"), promotion, 10)).toBe(true);
+    expect(canSeeForm(who("pm", "instr"), promotion, 5)).toBe(true);
+    expect(canSeeForm(who("pm", "instr"), weekly, 5)).toBe(false);
+    expect(canSeeForm(who("di", "hs"), form("IN"), 10)).toBe(true);
+    expect(canSeeForm(who("pm", "hs"), form("DI"), 10)).toBe(false);
+    expect(canSeeForm(who("pm", "hs"), weekly, 10)).toBe(true);
+    expect(canSeeForm(who("acd"), form("HAD"), null)).toBe(true);
   });
 
   it("обычный состав: отчёт своего отдела на следующий ранг", () => {

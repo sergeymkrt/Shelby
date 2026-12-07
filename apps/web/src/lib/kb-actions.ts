@@ -1,10 +1,10 @@
 "use server";
 
-import { checkKbArticle, KB_SECTIONS, type KbSection } from "@shelby/core/site";
+import { canEditKbArticle, checkKbArticle, KB_SECTIONS, type KbSection } from "@shelby/core/site";
 import { createEmsKbArticle, deleteEmsKbArticle, getEmsKbArticle, updateEmsKbArticle } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
-import { canEditKbArticle, editableKbSections } from "./kb";
+import { editableKbSections } from "./kb";
 import { getViewer } from "./viewer";
 
 export type KbResult = { ok: true; id: number; message: string } | { ok: false; message: string };
@@ -19,10 +19,12 @@ export interface KbArticleDraft {
   related: number[];
 }
 
-const DENIED = "Править эту статью могут руководство (общая база) и куратор отдела (база отдела).";
+const DENIED =
+  "Править эту статью могут CD и DCD (общая база), руководство (HighStaff) и куратор отдела (база отдела).";
 
 const refresh = (id?: number) => {
   revalidatePath("/ems/kb");
+  revalidatePath("/ems/kb/highstaff");
   for (const d of ["pm", "in", "di", "psid", "had"]) revalidatePath(`/ems/${d}/kb`);
   if (id) revalidatePath(`/ems/kb/${id}`);
 };

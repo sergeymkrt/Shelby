@@ -1,5 +1,10 @@
-import { EMS_DEPARTMENTS, FORM_RIGHTS_OBJECT_TITLE, type FormRightsObject } from "@shelby/core/site";
-import { listPublishedEmsForms } from "@shelby/db/site";
+import {
+  canSeeForm,
+  EMS_DEPARTMENTS,
+  FORM_RIGHTS_OBJECT_TITLE,
+  type FormRightsObject,
+} from "@shelby/core/site";
+import { getEmsRank, listPublishedEmsForms } from "@shelby/db/site";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { ArrowUpRightIcon, FilePenLineIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -13,13 +18,17 @@ export const metadata: Metadata = { title: "Заявления и услуги" 
 
 /**
  * Б6 «Заявления и услуги»: опубликованные формы. Формы для всех видны всем (подать — после входа),
- * формы сотрудников — сотрудникам EMS, по отделам.
+ * формы сотрудников — сотрудникам EMS: общие и своего отдела (`canSeeForm`).
  */
 export default async function FormsPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/forms");
   const staff = viewer.access.ems || viewer.access.admin;
-  const rows = (await listPublishedEmsForms(getDb())).filter((r) => r.form.audience !== "ems" || staff);
+  const actor = staff ? viewer.actor : null;
+  const rank = actor && viewer.discordId ? await getEmsRank(getDb(), viewer.discordId) : null;
+  const rows = (await listPublishedEmsForms(getDb())).filter(
+    (r) => r.form.audience !== "ems" || (actor && canSeeForm(actor, r.form, rank)),
+  );
   const groups = [
     { title: "Для всех", rows: rows.filter((r) => r.form.audience !== "ems") },
     { title: "Общие EMS", rows: rows.filter((r) => r.form.audience === "ems" && !r.form.department) },

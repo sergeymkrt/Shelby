@@ -18,6 +18,8 @@ import type * as React from "react";
 import { useId, useRef, useState, useTransition } from "react";
 import { type KbArticleDraft, deleteKbArticle, saveKbArticle } from "@/lib/kb-actions";
 import { mediaUrl } from "@/lib/media-url";
+import { dropOver, useFileDrop } from "@/lib/use-file-drop";
+import { ImageCropDialog, KB_IMAGE_TYPES } from "./image-crop-dialog";
 import { KbBody } from "./kb-body";
 
 const field =
@@ -67,7 +69,7 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
   const area = useRef<HTMLTextAreaElement>(null);
   const [d, setD] = useState<KbArticleDraft>(initial);
   const [preview, setPreview] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ file: File; url: string; target: "body" | "cover" } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -94,19 +96,27 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
     });
   }
 
-  async function pickImage(file: File, target: "body" | "cover") {
-    setBusy(target);
+  /** Выбрали картинку: открыть окно обрезки. */
+  function pickImage(file: File, target: "body" | "cover") {
     setError(null);
-    try {
-      const key = await uploadImage(file);
-      if (target === "cover") set({ coverKey: key });
-      else insert(`![${file.name.replace(/\.[^.]+$/, "")}](${key})`, "", true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Не удалось загрузить картинку.");
-    } finally {
-      setBusy(null);
-    }
+    if (!KB_IMAGE_TYPES.includes(file.type)) return setError("Картинка — PNG, JPEG или WebP.");
+    setPicked({ file, target, url: URL.createObjectURL(file) });
   }
+
+  function closeCrop() {
+    if (picked) URL.revokeObjectURL(picked.url);
+    setPicked(null);
+  }
+
+  async function placeImage(file: File, target: "body" | "cover") {
+    const key = await uploadImage(file);
+    closeCrop();
+    if (target === "cover") set({ coverKey: key });
+    else insert(`![${file.name.replace(/\.[^.]+$/, "")}](${key})`, "", true);
+  }
+
+  const cover = useFileDrop((files) => files[0] && pickImage(files[0], "cover"), picked !== null);
+  const text = useFileDrop((files) => files[0] && pickImage(files[0], "body"), picked !== null || preview);
 
   function save() {
     setError(null);
@@ -192,24 +202,31 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
             className={field}
           />
         </label>
-        <div className="grid content-start gap-1.5 md:col-span-2">
+        <div
+          {...cover.zone}
+          className={cn("grid content-start gap-1.5 md:col-span-2", cover.over && dropOver)}
+        >
           <span className={label}>Обложка</span>
           <div className="flex flex-wrap items-center gap-3">
             {d.coverKey ? (
               // eslint-disable-next-line @next/next/no-img-element -- картинка через /media
-              <img src={mediaUrl(d.coverKey)} alt="" className="h-20 rounded-md border object-cover" />
+              <img
+                src={mediaUrl(d.coverKey)}
+                alt=""
+                className="aspect-video h-20 rounded-md border object-cover"
+              />
             ) : null}
             <label className="inline-flex h-9 cursor-pointer items-center rounded-md bg-secondary px-3 text-sm text-secondary-foreground hover:bg-ink-700">
-              {busy === "cover" ? "Загружаем…" : d.coverKey ? "Заменить" : "Загрузить картинку"}
+              {d.coverKey ? "Заменить" : "Загрузить картинку"}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 className="sr-only"
-                disabled={busy !== null}
+                disabled={picked !== null}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";
-                  if (f) void pickImage(f, "cover");
+                  if (f) pickImage(f, "cover");
                 }}
               />
             </label>
@@ -218,12 +235,17 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
                 Убрать
               </Button>
             ) : null}
-            <span className="text-xs text-muted-foreground">PNG, JPEG или WebP до 5 МБ</span>
+            <span className="text-xs text-muted-foreground">
+              Рекомендуем 1600×900 (16:9). PNG, JPEG или WebP — можно перетащить или вставить через Ctrl+V
+            </span>
           </div>
         </div>
       </section>
 
-      <section className="grid gap-3 rounded-xl border bg-card p-5">
+      <section
+        {...text.zone}
+        className={cn("grid gap-3 rounded-xl border bg-card p-5", text.over && dropOver)}
+      >
         <div className="flex flex-wrap items-center gap-1">
           <div className="flex rounded-md border p-0.5" role="tablist" aria-label="Режим">
             {(["Текст", "Предпросмотр"] as const).map((t, i) => (
@@ -269,11 +291,11 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   className="sr-only"
-                  disabled={busy !== null}
+                  disabled={picked !== null}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     e.target.value = "";
-                    if (f) void pickImage(f, "body");
+                    if (f) pickImage(f, "body");
                   }}
                 />
               </label>
@@ -286,7 +308,6 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
               >
                 <PlayCircleIcon />
               </ToolButton>
-              {busy === "body" ? <span className="text-sm text-muted-foreground">Загружаем…</span> : null}
             </div>
           ) : null}
           <span className="ml-auto text-xs text-muted-foreground">
@@ -310,7 +331,8 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
         )}
         <p className="m-0 text-xs text-muted-foreground">
           Абзацы — через пустую строку. «## » — заголовок, «- » — пункт списка, **жирный**, *курсив*,
-          [текст](ссылка). Картинка и видео — отдельной строкой: кнопки на панели вставят их сами.
+          [текст](ссылка). Картинка и видео — отдельной строкой: кнопки на панели вставят их сами. Картинку
+          можно перетащить в текст или вставить через Ctrl+V; рекомендуемая ширина — от 1200 пикселей.
         </p>
       </section>
 
@@ -354,7 +376,7 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={save} disabled={pending || busy !== null || !d.title.trim()}>
+        <Button onClick={save} disabled={pending || picked !== null || !d.title.trim()}>
           {id ? "Сохранить" : "Создать статью"}
         </Button>
         <Button variant="ghost" onClick={() => router.back()}>
@@ -392,6 +414,18 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
           </p>
         ) : null}
       </div>
+      {picked ? (
+        <ImageCropDialog
+          key={picked.url}
+          file={picked.file}
+          url={picked.url}
+          target={picked.target}
+          title={d.title}
+          category={d.category}
+          onDone={(file) => placeImage(file, picked.target)}
+          onClose={closeCrop}
+        />
+      ) : null}
     </div>
   );
 }

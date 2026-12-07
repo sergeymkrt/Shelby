@@ -18,7 +18,7 @@ import {
   writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
-import { calendarAccess, calendarReviewers, scopeLabel, viewerName } from "./calendar";
+import { calendarAccess, calendarReviewers, canCreateEvents, scopeLabel, viewerName } from "./calendar";
 import { getDb } from "./db";
 import { getGrants } from "./rights";
 import { getViewer } from "./viewer";
@@ -41,6 +41,7 @@ export async function saveCalendarEvent(id: number | null, raw: unknown): Promis
   const viewer = await getViewer();
   const me = viewer.discordId;
   if (!me || !viewer.access.signedIn) return fail("Войдите на сайт.");
+  if (!canCreateEvents(viewer)) return fail("События создают сотрудники EMS.");
   const draft = checkCalendarEvent(raw);
   if (typeof draft === "string") return fail(draft);
   const db = getDb();

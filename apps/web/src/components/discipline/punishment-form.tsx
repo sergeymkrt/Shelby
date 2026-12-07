@@ -71,7 +71,7 @@ const EVIDENCE_Q = {
 const deptTitle = (d: string) => d || "Без отдела";
 
 /**
- * Г5а «Создать взыскание»: сотрудник из списка или вручную → отдел → вид → статья устава (текст статьи
+ * Г5а «Создать взыскание»: сотрудник из списка → отдел → вид → статья устава (текст статьи
  * подставляется в причину) → причина → доказательства → на одобрение или выдать сразу. mass — несколько
  * сотрудников, с предпросмотром ступени у каждого.
  */
@@ -94,15 +94,12 @@ export function PunishmentForm({
 }) {
   const router = useRouter();
   const init = mode.kind === "resubmit" ? mode.initial : null;
-  const [manual, setManual] = useState(!!init && !init.subjectId);
   const presetEmployee = mode.kind === "new" ? employees.find((e) => e.discordId === preset) : undefined;
   const [subjectId, setSubjectId] = useState<string | null>(
     init?.subjectId ?? presetEmployee?.discordId ?? null,
   );
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [subjectName, setSubjectName] = useState(init?.subjectId ? "" : (init?.subjectName ?? ""));
-  const [staticId, setStaticId] = useState(init?.subjectId ? "" : (init?.staticId ?? ""));
   const [department, setDepartment] = useState<string>(
     init?.department ??
       presetEmployee?.departments.find((d) => create.includes(d) || issue.includes(d)) ??
@@ -152,9 +149,7 @@ export function PunishmentForm({
   };
 
   const payload = () => ({
-    subjectId: manual ? null : subjectId,
-    subjectName: manual ? subjectName : "",
-    staticId: manual ? staticId : "",
+    subjectId,
     department,
     kind,
     articleId,
@@ -194,137 +189,89 @@ export function PunishmentForm({
 
   return (
     <div className="grid gap-5">
-      {!mass ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={manual ? "secondary" : "default"}
-            onClick={() => setManual(false)}
-          >
-            Из списка
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={manual ? "default" : "secondary"}
-            onClick={() => setManual(true)}
-          >
-            Ввести вручную
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Если сотрудника нет на сервере EMS — введите вручную.
-          </span>
-        </div>
-      ) : null}
-
       <section className="grid gap-4 rounded-xl border bg-card p-5">
-        {manual && !mass ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1.5">
-              <span className="text-sm font-medium">Имя и фамилия</span>
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">{mass ? "Сотрудники" : "Сотрудник"}</span>
+          {mass ? (
+            picked.length ? (
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                {picked.map((id) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPicked((l) => l.filter((x) => x !== id));
+                        setPreview(null);
+                      }}
+                      className="rounded-md border bg-muted px-2.5 py-1 text-sm hover:border-ems-foreground"
+                      aria-label="Убрать из списка"
+                    >
+                      {employees.find((e) => e.discordId === id)?.name ?? id} ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null
+          ) : subject ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted px-3 py-2 text-sm">
+              <span className="font-medium">{subject.name}</span>
+              <span className="text-muted-foreground">
+                {[
+                  subject.staticId ? `Static ${subject.staticId}` : null,
+                  subject.departments.join(", ") || null,
+                  subject.rank ? `${subject.rank} ранг` : null,
+                  PUNISHMENT_TRACK_TITLE[subject.track],
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              <button
+                type="button"
+                className="ml-auto text-sm text-amber-300 hover:underline"
+                onClick={() => setSubjectId(null)}
+              >
+                Другой
+              </button>
+            </div>
+          ) : null}
+          {mass || !subject ? (
+            <>
               <input
-                value={subjectName}
-                onChange={(e) => setSubjectName(e.target.value)}
-                maxLength={100}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Имя или Static ID"
                 className={cn(control, "h-10")}
+                aria-label="Поиск сотрудника"
               />
-            </label>
-            <label className="grid gap-1.5">
-              <span className="text-sm font-medium">Static ID</span>
-              <input
-                value={staticId}
-                onChange={(e) => setStaticId(e.target.value.replace(/\D/g, ""))}
-                inputMode="numeric"
-                maxLength={16}
-                className={cn(control, "h-10")}
-              />
-            </label>
-          </div>
-        ) : (
-          <div className="grid gap-2">
-            <span className="text-sm font-medium">{mass ? "Сотрудники" : "Сотрудник"}</span>
-            {mass ? (
-              picked.length ? (
-                <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-                  {picked.map((id) => (
-                    <li key={id}>
+              {found.length ? (
+                <ul className="m-0 grid max-h-64 list-none gap-0 overflow-auto rounded-md border p-0">
+                  {found.map((e) => (
+                    <li key={e.discordId}>
                       <button
                         type="button"
                         onClick={() => {
-                          setPicked((l) => l.filter((x) => x !== id));
-                          setPreview(null);
+                          if (mass) {
+                            setPicked((l) => (l.includes(e.discordId) ? l : [...l, e.discordId]));
+                            setPreview(null);
+                            setSearch("");
+                          } else chooseSubject(e);
                         }}
-                        className="rounded-md border bg-muted px-2.5 py-1 text-sm hover:border-ems-foreground"
-                        aria-label="Убрать из списка"
+                        className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
                       >
-                        {employees.find((e) => e.discordId === id)?.name ?? id} ×
+                        <span>{e.name}</span>
+                        <span className="text-muted-foreground">
+                          {[e.staticId, e.departments.join(", ")].filter(Boolean).join(" · ")}
+                        </span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              ) : null
-            ) : subject ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted px-3 py-2 text-sm">
-                <span className="font-medium">{subject.name}</span>
-                <span className="text-muted-foreground">
-                  {[
-                    subject.staticId ? `Static ${subject.staticId}` : null,
-                    subject.departments.join(", ") || null,
-                    subject.rank ? `${subject.rank} ранг` : null,
-                    PUNISHMENT_TRACK_TITLE[subject.track],
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <button
-                  type="button"
-                  className="ml-auto text-sm text-amber-300 hover:underline"
-                  onClick={() => setSubjectId(null)}
-                >
-                  Другой
-                </button>
-              </div>
-            ) : null}
-            {mass || !subject ? (
-              <>
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Имя или Static ID"
-                  className={cn(control, "h-10")}
-                  aria-label="Поиск сотрудника"
-                />
-                {found.length ? (
-                  <ul className="m-0 grid max-h-64 list-none gap-0 overflow-auto rounded-md border p-0">
-                    {found.map((e) => (
-                      <li key={e.discordId}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (mass) {
-                              setPicked((l) => (l.includes(e.discordId) ? l : [...l, e.discordId]));
-                              setPreview(null);
-                              setSearch("");
-                            } else chooseSubject(e);
-                          }}
-                          className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
-                        >
-                          <span>{e.name}</span>
-                          <span className="text-muted-foreground">
-                            {[e.staticId, e.departments.join(", ")].filter(Boolean).join(" · ")}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : q ? (
-                  <p className="m-0 text-sm text-muted-foreground">Никого не нашли.</p>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-        )}
+              ) : q ? (
+                <p className="m-0 text-sm text-muted-foreground">Никого не нашли.</p>
+              ) : null}
+            </>
+          ) : null}
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1.5">

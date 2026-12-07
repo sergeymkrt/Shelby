@@ -14,10 +14,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormFill } from "@/components/forms/form-fill";
 import { FormPreview } from "@/components/forms/form-preview";
+import { LoginButton } from "@/components/login-button";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
+import { canEditForm } from "@/lib/form-builder";
 import { answersOf, authorIdentity, canSubmit, isPromotionForm, schemaOf, staffKindOf } from "@/lib/forms";
-import { loginHref } from "@/lib/next-path";
 import { seniorStaffOptions } from "@/lib/personnel";
 import { getViewer } from "@/lib/viewer";
 
@@ -56,6 +57,13 @@ export default async function FillPage({ params, searchParams }: Props) {
       overline={form.department ? `Форма · ${form.department}` : "Форма"}
       title={version.title}
       lead={form.description || undefined}
+      actions={
+        (await canEditForm(viewer, form)) ? (
+          <Button asChild size="sm" variant="secondary">
+            <Link href={`/admin/forms/${form.id}`}>Изменить вопросы</Link>
+          </Button>
+        ) : null
+      }
     />
   );
 
@@ -75,13 +83,7 @@ export default async function FillPage({ params, searchParams }: Props) {
         <EmptyState
           icon={<FilePenLineIcon strokeWidth={1.75} />}
           title={viewer.discordId ? "Подать нельзя" : "Нужно войти"}
-          actions={
-            viewer.discordId ? null : (
-              <Button asChild>
-                <Link href={loginHref(path)}>Войти через Discord</Link>
-              </Button>
-            )
-          }
+          actions={viewer.discordId ? null : <LoginButton next={path} />}
         >
           {allowed.reason}
         </EmptyState>

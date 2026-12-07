@@ -3,8 +3,8 @@ import { Button } from "@shelby/ui/button";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { LockIcon } from "lucide-react";
 import Link from "next/link";
+import { LoginButton } from "@/components/login-button";
 import { PageHead } from "@/components/shell/page-head";
-import { loginHref } from "@/lib/next-path";
 import type { SitePage } from "@/lib/pages";
 
 const WHO: Record<Exclude<SiteAudience, "public">, string> = {
@@ -16,7 +16,18 @@ const WHO: Record<Exclude<SiteAudience, "public">, string> = {
 };
 
 /** «Нет доступа»: гостю — войти, вошедшему — кому открыт раздел. Название раздела не раскрываем. */
-export function Denied({ page, signedIn, path }: { page: SitePage; signedIn: boolean; path: string }) {
+export function Denied({
+  page,
+  signedIn,
+  path,
+  reason,
+}: {
+  page: SitePage;
+  signedIn: boolean;
+  path: string;
+  /** Почему закрыто вошедшему — вместо «Раздел открыт …». */
+  reason?: string;
+}) {
   const who = page.audience === "public" ? "" : WHO[page.audience];
   return (
     <>
@@ -31,14 +42,12 @@ export function Denied({ page, signedIn, path }: { page: SitePage; signedIn: boo
               <Link href="/">Открыть главную</Link>
             </Button>
           ) : (
-            <Button asChild>
-              <Link href={loginHref(path)}>Войти через Discord</Link>
-            </Button>
+            <LoginButton next={path} />
           )
         }
       >
         {signedIn
-          ? `Раздел открыт ${who}. Если доступ нужен по работе, напишите руководству.`
+          ? `${reason ?? `Раздел открыт ${who}.`} Если доступ нужен по работе, напишите руководству.`
           : `Раздел открыт ${who}. Войдите через Discord, и сайт возьмёт ваши роли с сервера.`}
       </EmptyState>
     </>

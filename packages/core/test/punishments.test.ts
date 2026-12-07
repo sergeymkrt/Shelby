@@ -103,7 +103,7 @@ describe("взыскания", () => {
     expect(parsePunishmentRules(null)).toEqual(R);
   });
 
-  it("проект: сотрудник или имя, отдел, вид, причина, доказательства", () => {
+  it("проект: сотрудник из списка, отдел, вид, причина, доказательства", () => {
     const base = {
       subjectId: "186563271178977280",
       department: "PM",
@@ -120,12 +120,9 @@ describe("взыскания", () => {
       department: "PM",
     });
     expect(checkPunishmentDraft({ ...base, subjectId: null }, FORM_MEDIA_KEY)).toMatch(/сотрудника/);
-    expect(
-      checkPunishmentDraft(
-        { ...base, subjectId: null, subjectName: "Ivan", staticId: "12a" },
-        FORM_MEDIA_KEY,
-      ),
-    ).toMatch(/Static/);
+    expect(checkPunishmentDraft({ ...base, subjectId: null, subjectName: "Ivan" }, FORM_MEDIA_KEY)).toMatch(
+      /из списка/,
+    );
     expect(checkPunishmentDraft({ ...base, department: "XX" }, FORM_MEDIA_KEY)).toMatch(/отдел/);
     expect(checkPunishmentDraft({ ...base, department: "" }, FORM_MEDIA_KEY)).toMatchObject({
       department: "",

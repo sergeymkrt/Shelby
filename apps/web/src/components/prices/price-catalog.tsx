@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { mediaUrl } from "@/components/content/editable";
+import { dropOver, useFileDrop } from "@/lib/use-file-drop";
 import {
   orderCategories,
   orderItems,
@@ -418,8 +419,11 @@ function ItemForm({
     }
   };
 
+  const { zone, over } = useFileDrop((files) => files[0] && void upload(files[0]), uploading);
+
   return (
     <form
+      {...zone}
       className="grid content-start gap-3 rounded-xl border border-primary/40 bg-card p-4 sm:col-span-2 xl:col-span-3"
       onSubmit={(e) => {
         e.preventDefault();
@@ -471,7 +475,7 @@ function ItemForm({
           placeholder="Необязательно"
         />
       </label>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={cn("flex flex-wrap items-center gap-3", over && dropOver)}>
         {v.imageKey ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={mediaUrl(v.imageKey)} alt="" className="h-16 w-28 rounded-md object-cover" />
@@ -499,7 +503,9 @@ function ItemForm({
             Убрать
           </Button>
         ) : null}
-        <span className="text-xs text-muted-foreground">PNG, JPEG или WebP до 5 МБ, необязательно</span>
+        <span className="text-xs text-muted-foreground">
+          PNG, JPEG или WebP до 5 МБ, можно перетащить или вставить через Ctrl+V
+        </span>
         <ErrorLine message={uploadError} />
       </div>
       <label className="flex items-center gap-2 text-sm">

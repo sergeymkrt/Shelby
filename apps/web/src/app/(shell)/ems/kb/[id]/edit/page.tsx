@@ -1,3 +1,4 @@
+import { canEditKbArticle } from "@shelby/core/site";
 import { getEmsKbArticle } from "@shelby/db/site";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -5,7 +6,7 @@ import { Denied } from "@/components/denied";
 import { KbEditorData } from "@/components/kb/kb-editor-page";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
-import { canEditKbArticle, canReadKb, editableKbSections } from "@/lib/kb";
+import { canReadKb, editableKbSections } from "@/lib/kb";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 

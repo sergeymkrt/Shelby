@@ -21,6 +21,7 @@ import {
   type EmsDepartment,
   type EmsPosition,
   isEmsDepartment,
+  isLeadership,
 } from "./ems-roles";
 import type { FormAnswers, FormQuestion, FormSchema } from "./forms";
 import { checkAuditUrl, presetEvidence as evidence, presetLine as line } from "./ranks";
@@ -86,7 +87,11 @@ export function staffFormDepartment(
       return to as EmsDepartment;
     }
     case "blat":
-      return primaryDepartment(author) ?? "Блат запрашивает сотрудник отдела: роли отдела у вас нет.";
+      // Руководство без отдела: решают CD/DCD (2026-12-08).
+      return (
+        primaryDepartment(author) ??
+        (isLeadership(author) ? null : "Блат запрашивает сотрудник отдела: роли отдела у вас нет.")
+      );
     case "recert":
     case "hs_help":
       return "HAD";

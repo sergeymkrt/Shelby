@@ -54,6 +54,7 @@ describe("кадровые формы: пресеты и маршрут", () => 
     expect(staffFormDepartment("transfer", { department: "IN" }, pm)).toMatch(/Выберите отдел/);
     expect(staffFormDepartment("blat", {}, pm)).toBe("PM");
     expect(staffFormDepartment("blat", {}, who())).toMatch(/роли отдела у вас нет/);
+    expect(staffFormDepartment("blat", {}, who("cd"))).toBeNull();
     expect(staffFormDepartment("recert", {}, pm)).toBe("HAD");
     expect(staffFormDepartment("hs_help", {}, pm)).toBe("HAD");
     expect(staffFormDepartment("transfer_out", {}, pm)).toBeNull();

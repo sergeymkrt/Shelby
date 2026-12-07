@@ -234,6 +234,15 @@ export const PAGES: SitePage[] = [
     stage: 7,
   },
   {
+    path: "/ems/kb/highstaff",
+    code: "В5",
+    title: "База знаний HighStaff",
+    lead: "Материалы для старшего состава и инструкторов.",
+    audience: "ems",
+    section: "ems",
+    stage: 7,
+  },
+  {
     path: "/ems/kb/[id]",
     code: "В5",
     title: "Статья базы знаний",

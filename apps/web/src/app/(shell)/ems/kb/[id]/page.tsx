@@ -1,5 +1,5 @@
-import { KB_SECTION_TITLE } from "@shelby/core/site";
-import { getEmsKbArticle, getEmsMemberNames } from "@shelby/db/site";
+import { canEditKbArticle, KB_SECTION_TITLE } from "@shelby/core/site";
+import { getEmsKbArticle, getEmsMemberNames, listEmsKbArticles } from "@shelby/db/site";
 import { Button } from "@shelby/ui/button";
 import { PencilIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -11,7 +11,7 @@ import { kbSectionPath } from "@/components/kb/kb-section-page";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
-import { canEditKbArticle, canReadKb, editableKbSections } from "@/lib/kb";
+import { canReadKb, canReadKbArticle, editableKbSections, readableKbSections } from "@/lib/kb";
 import { mediaUrl } from "@/lib/media-url";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
@@ -21,7 +21,8 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = Number((await params).id);
   const a = Number.isSafeInteger(id) && id > 0 ? await getEmsKbArticle(getDb(), id) : null;
-  return { title: a?.title ?? "Статья базы знаний" };
+  const readable = a ? await readableKbSections(await getViewer()) : [];
+  return { title: a && canReadKbArticle(readable, a.sections) ? a.title : "Статья базы знаний" };
 }
 
 /** Статья базы знаний: обложка, оглавление, текст, разделы и связанные статьи; правка — кто правит раздел. */
@@ -33,19 +34,28 @@ export default async function KbArticlePage({ params }: Props) {
   const db = getDb();
   const a = Number.isSafeInteger(id) && id > 0 ? await getEmsKbArticle(db, id) : null;
   if (!a) notFound();
-  const [editable, names] = await Promise.all([
+  const readable = await readableKbSections(viewer);
+  if (!canReadKbArticle(readable, a.sections))
+    return <Denied page={page} signedIn path="/ems/kb" reason="Статья открыта другому отделу." />;
+  const [editable, names, all] = await Promise.all([
     editableKbSections(viewer),
     getEmsMemberNames(db, [a.authorId, a.updatedBy]),
+    a.related.length ? listEmsKbArticles(db) : [],
   ]);
   const name = (d: string) => names.get(d) ?? d;
-  const home = a.sections[0] ?? "ems";
+  const home = a.sections.find((s) => readable.includes(s)) ?? "ems";
+  const open = new Set(all.filter((x) => canReadKbArticle(readable, x.sections)).map((x) => x.id));
+  const related = a.related.filter((r) => open.has(r.id));
 
   return (
     <>
       <PageHead
         crumbs={[
           { href: "/ems/home", label: "EMS" },
-          { href: kbSectionPath(home), label: home === "ems" ? "База знаний" : `База знаний ${home}` },
+          {
+            href: kbSectionPath(home),
+            label: home === "ems" ? "База знаний" : `База знаний ${KB_SECTION_TITLE[home]}`,
+          },
           { label: a.title },
         ]}
         overline={a.category || "База знаний"}
@@ -69,7 +79,7 @@ export default async function KbArticlePage({ params }: Props) {
             <img
               src={mediaUrl(a.coverKey)}
               alt=""
-              className="max-h-80 w-full rounded-lg border object-cover"
+              className="aspect-video w-full rounded-lg border object-cover"
             />
           ) : null}
           <KbBody body={a.body} />
@@ -79,15 +89,17 @@ export default async function KbArticlePage({ params }: Props) {
           <div className="grid gap-1">
             <span className="overline text-[11px] text-muted-foreground">Разделы</span>
             <div className="flex flex-wrap gap-1.5">
-              {a.sections.map((s) => (
-                <Link
-                  key={s}
-                  href={kbSectionPath(s)}
-                  className="inline-flex h-7 items-center rounded-full border px-2.5 text-[13px] text-foreground no-underline hover:border-primary/60"
-                >
-                  {KB_SECTION_TITLE[s]}
-                </Link>
-              ))}
+              {a.sections
+                .filter((s) => readable.includes(s))
+                .map((s) => (
+                  <Link
+                    key={s}
+                    href={kbSectionPath(s)}
+                    className="inline-flex h-7 items-center rounded-full border px-2.5 text-[13px] text-foreground no-underline hover:border-primary/60"
+                  >
+                    {KB_SECTION_TITLE[s]}
+                  </Link>
+                ))}
             </div>
           </div>
           <div className="grid gap-1 text-muted-foreground">
@@ -97,10 +109,10 @@ export default async function KbArticlePage({ params }: Props) {
               {a.updatedBy !== a.authorId ? ` · ${name(a.updatedBy)}` : ""}
             </span>
           </div>
-          {a.related.length ? (
+          {related.length ? (
             <div className="grid gap-1">
               <span className="overline text-[11px] text-muted-foreground">Связанные статьи</span>
-              {a.related.map((r) => (
+              {related.map((r) => (
                 <Link
                   key={r.id}
                   href={`/ems/kb/${r.id}`}

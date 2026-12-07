@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { requestFeedbackUpload, submitFeedback } from "@/lib/feedback-actions";
 import { putFile } from "@/lib/put-file";
+import { dropOver, useFileDrop } from "@/lib/use-file-drop";
 
 const field =
   "w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground";
@@ -20,7 +21,7 @@ interface Shot {
 
 /**
  * Замечание о сайте: вид, страница (подставлена, можно поправить), текст и до 3 скриншотов — файлом или
- * вставкой из буфера (Ctrl+V в тексте). `onSent` — после отправки (закрыть окно).
+ * перетаскиванием, вставкой из буфера (Ctrl+V). `onSent` — после отправки (закрыть окно).
  */
 export function FeedbackForm({ page: initialPage, onSent }: { page: string; onSent?: () => void }) {
   const [kind, setKind] = useState<FeedbackKind>("bug");
@@ -58,6 +59,8 @@ export function FeedbackForm({ page: initialPage, onSent }: { page: string; onSe
     }
   }
 
+  const { zone, over } = useFileDrop((files) => files[0] && void upload(files[0]), uploading !== null);
+
   function send() {
     setError(null);
     startTransition(async () => {
@@ -93,7 +96,8 @@ export function FeedbackForm({ page: initialPage, onSent }: { page: string; onSe
 
   return (
     <form
-      className="grid gap-4"
+      {...zone}
+      className={cn("grid gap-4", over && dropOver)}
       onSubmit={(e) => {
         e.preventDefault();
         send();
@@ -143,18 +147,11 @@ export function FeedbackForm({ page: initialPage, onSent }: { page: string; onSe
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onPaste={(e) => {
-            const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
-            if (file) {
-              e.preventDefault();
-              void upload(file);
-            }
-          }}
           rows={6}
           maxLength={FEEDBACK_LIMITS.text}
           required
           placeholder={
-            "Что сделали → что ожидали → что получилось.\nСкриншот можно вставить сюда через Ctrl+V."
+            "Что сделали → что ожидали → что получилось.\nСкриншот можно перетащить сюда или вставить через Ctrl+V."
           }
           className={cn(field, "py-2")}
         />

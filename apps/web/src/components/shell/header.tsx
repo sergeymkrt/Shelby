@@ -2,7 +2,6 @@
 
 import type { SiteViewer } from "@shelby/core/site";
 import { Avatar } from "@shelby/ui/avatar";
-import { Button } from "@shelby/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +27,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { authClient } from "@/lib/auth-client";
-import { loginHref } from "@/lib/next-path";
+import { LoginButton } from "@/components/login-button";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import type { ViewerProfile } from "@/lib/viewer";
 import { Sidebar } from "./sidebar";
@@ -217,9 +216,9 @@ export function Header({
             </DropdownMenu>
           </>
         ) : (
-          <Button asChild size="sm" variant="secondary" className="ml-1">
-            <Link href={loginHref(pathname)}>Войти</Link>
-          </Button>
+          <LoginButton size="sm" variant="secondary" className="ml-1">
+            Войти
+          </LoginButton>
         )}
       </div>
     </header>

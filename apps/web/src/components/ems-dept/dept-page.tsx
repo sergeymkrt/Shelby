@@ -27,7 +27,7 @@ import { loadPageContent } from "@/lib/content";
 import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
 import { examRights } from "@/lib/exams";
-import { canReadKb } from "@/lib/kb";
+import { canReadKb, readableKbSections } from "@/lib/kb";
 import { pageByPath } from "@/lib/pages";
 import { psidRights } from "@/lib/psid-checks";
 import { myPromotion } from "@/lib/ranks";
@@ -125,13 +125,14 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
     holds(a, "instructor", dept) ||
     isLeadership(a) ||
     a.admin;
+  const kbOpen = (await readableKbSections(viewer)).includes(dept);
   const db = getDb();
   const [content, promotion, promoForm, forms, articles, exams, psid] = await Promise.all([
     loadPageContent(EMS_DEPT_PAGES[dept]!),
     member ? myPromotion(viewer) : null,
     findPromotionForm(db, dept),
     own ? listPublishedEmsForms(db) : [],
-    listEmsKbArticles(db, dept),
+    kbOpen ? listEmsKbArticles(db, dept) : [],
     examRights(viewer),
     dept === "PSID" ? psidWeek(viewer) : null,
   ]);
@@ -209,31 +210,33 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
           </Card>
         ) : null}
 
-        <Card title={`База знаний ${dept}`}>
-          {articles.length ? (
-            <ul className="m-0 grid list-none gap-0.5 p-0">
-              {articles.slice(0, 6).map((x) => (
-                <li key={x.id}>
-                  <Link
-                    href={`/ems/kb/${x.id}`}
-                    className="flex gap-3 rounded-md px-2 py-1.5 text-[15px] text-foreground no-underline hover:bg-accent"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{x.title}</span>
-                    <span className="text-sm text-muted-foreground">{formatMskDay(x.updatedAt)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-sm text-muted-foreground">Статей пока нет.</p>
-          )}
-          <Link
-            href={`${path}/kb`}
-            className="inline-flex items-center gap-1 justify-self-start text-sm text-amber-300 no-underline hover:underline"
-          >
-            Вся база знаний {dept} <ArrowRightIcon aria-hidden className="size-3.5" />
-          </Link>
-        </Card>
+        {kbOpen ? (
+          <Card title={`База знаний ${dept}`}>
+            {articles.length ? (
+              <ul className="m-0 grid list-none gap-0.5 p-0">
+                {articles.slice(0, 6).map((x) => (
+                  <li key={x.id}>
+                    <Link
+                      href={`/ems/kb/${x.id}`}
+                      className="flex gap-3 rounded-md px-2 py-1.5 text-[15px] text-foreground no-underline hover:bg-accent"
+                    >
+                      <span className="min-w-0 flex-1 truncate">{x.title}</span>
+                      <span className="text-sm text-muted-foreground">{formatMskDay(x.updatedAt)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-sm text-muted-foreground">Статей пока нет.</p>
+            )}
+            <Link
+              href={`${path}/kb`}
+              className="inline-flex items-center gap-1 justify-self-start text-sm text-amber-300 no-underline hover:underline"
+            >
+              Вся база знаний {dept} <ArrowRightIcon aria-hidden className="size-3.5" />
+            </Link>
+          </Card>
+        ) : null}
 
         <Card title="Сервисы отдела">
           {examTools.length ? (

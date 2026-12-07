@@ -1,15 +1,15 @@
 import { parseRich, SITE_MEDIA_KEY } from "./content";
-import { EMS_DEPARTMENTS, type EmsDepartment, isEmsDepartment } from "./ems-roles";
+import { EMS_DEPARTMENTS, isEmsDepartment } from "./ems-roles";
 
 /**
  * В5 «База знаний EMS» и Г6 «База знаний отдела» (решено 2026-12-04): одна система статей, статья
- * привязана к одному или нескольким разделам — общему (`ems`) и отделам — без копий. Общий раздел правит
- * руководство и те, кому выдано точечное право; раздел отдела — куратор отдела; техадминистратор — всё.
+ * привязана к одному или нескольким разделам — общему (`ems`), отделам и HighStaff (`hs`) — без копий.
+ * Кто читает и правит раздел — правила `kb` в `emsCan` (2026-12-08: отдел читает свой раздел).
  * Видео — только ссылки (YouTube встраивается), фото — картинки сайта (`site/…`). Комментариев и
  * счётчиков просмотров нет.
  */
 
-export const KB_SECTIONS = ["ems", ...EMS_DEPARTMENTS] as const;
+export const KB_SECTIONS = ["ems", ...EMS_DEPARTMENTS, "hs"] as const;
 export type KbSection = (typeof KB_SECTIONS)[number];
 export const isKbSection = (v: unknown): v is KbSection =>
   typeof v === "string" && (KB_SECTIONS as readonly string[]).includes(v);
@@ -21,10 +21,26 @@ export const KB_SECTION_TITLE: Record<KbSection, string> = {
   DI: "DI",
   PSID: "PSID",
   HAD: "HAD",
+  hs: "HighStaff",
 };
 
-/** Отдел раздела для функции прав: общий раздел — null. */
-export const kbDepartment = (s: KbSection): EmsDepartment | null => (isEmsDepartment(s) ? s : null);
+/** Раздел для функции прав: общий — без отдела, HighStaff — отдельный признак. */
+export const kbTarget = (s: KbSection) => ({
+  object: "kb" as const,
+  department: isEmsDepartment(s) ? s : null,
+  kbHighStaff: s === "hs",
+});
+
+/**
+ * Статью правит тот, кто правит хотя бы один её раздел; если она есть в общем разделе или в HighStaff —
+ * только тот, кто правит и его.
+ */
+export function canEditKbArticle(editable: readonly KbSection[], sections: readonly KbSection[]): boolean {
+  const guarded = sections.filter((s) => s === "ems" || s === "hs");
+  return guarded.length
+    ? guarded.every((s) => editable.includes(s))
+    : sections.some((s) => editable.includes(s));
+}
 
 /** Категории общей базы из ТЗ (В5) — подсказки в редакторе; в отделах категории свои. */
 export const KB_DEFAULT_CATEGORIES = [

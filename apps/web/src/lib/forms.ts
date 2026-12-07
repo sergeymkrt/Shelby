@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   canFillPromotion,
+  canSeeForm,
   type EmsActor,
   type EmsPermission,
   type EmsRightsRequest,
@@ -155,9 +156,14 @@ export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<Submi
     await getGrants(),
   );
   if (!d.allowed) return { ok: false, reason: d.reason };
+  if (!canSeeForm(viewer.actor, form, await getEmsRank(getDb(), viewer.discordId)))
+    return {
+      ok: false,
+      reason: form.department ? `Это форма отдела ${form.department}.` : "Этот отчёт подаёт старший состав.",
+    };
   if (isStaffFormKind(form.staffKind)) {
     const department = primaryDepartment(viewer.actor);
-    if (form.staffKind === "blat" && !department)
+    if (form.staffKind === "blat" && !department && !isLeadership(viewer.actor))
       return { ok: false, reason: "Блат запрашивает сотрудник отдела: роли отдела у вас нет." };
     return { ok: true, reason: "", staff: { rank: await getEmsRank(getDb(), viewer.discordId), department } };
   }

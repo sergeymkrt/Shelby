@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useRef, useState, useTransition } from "
 import { requestUpload, saveFillDraft, submissionCommand, submitForm } from "@/lib/form-actions";
 import { putFile } from "@/lib/put-file";
 import type { UploadTicket } from "@/lib/uploads";
+import { useFileDrop } from "@/lib/use-file-drop";
 
 /** Ответы в форме: как в FormAnswers, но число — строкой, пока его набирают. */
 type Draft = Record<string, unknown>;
@@ -446,7 +447,6 @@ export function FileField({
   const rules = FORM_MEDIA[q.type];
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
-  const [over, setOver] = useState(false);
   const [link, setLink] = useState("");
   const inputId = useId();
   const files = value.files;
@@ -473,9 +473,8 @@ export function FileField({
     }
   };
 
-  const add = (list: FileList | null) => {
-    if (!list) return;
-    const picked = [...list].slice(0, Math.max(left, 0));
+  const add = (list: File[]) => {
+    const picked = list.slice(0, Math.max(left, 0));
     const fresh = picked.map((file) => ({
       id: `${Date.now()}-${Math.random()}`,
       name: file.name,
@@ -500,20 +499,11 @@ export function FileField({
     setLink("");
   };
 
+  const { zone, over } = useFileDrop(add, left <= 0);
   const Icon = q.type === "video" ? FilmIcon : UploadIcon;
   return (
-    <div className="grid gap-3" aria-describedby={describedBy}>
+    <div {...zone} className="grid gap-3" aria-describedby={describedBy}>
       <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          add(e.dataTransfer.files);
-        }}
         className={cn(
           "grid justify-items-center gap-2 rounded-lg border border-dashed border-input bg-ink-900 px-4 py-6 text-center",
           over && "border-solid border-primary",
@@ -525,8 +515,8 @@ export function FileField({
           {over
             ? "Отпустите, чтобы добавить"
             : q.type === "video"
-              ? "Перетащите видео сюда"
-              : "Перетащите фото сюда"}
+              ? "Перетащите видео сюда или вставьте через Ctrl+V"
+              : "Перетащите фото сюда или вставьте через Ctrl+V"}
         </span>
         <span className="text-xs text-muted-foreground">{rules.label}</span>
         <div className="flex flex-wrap justify-center gap-2">
@@ -548,7 +538,7 @@ export function FileField({
             className="sr-only"
             disabled={left <= 0}
             onChange={(e) => {
-              add(e.target.files);
+              add([...(e.target.files ?? [])]);
               e.target.value = "";
             }}
           />

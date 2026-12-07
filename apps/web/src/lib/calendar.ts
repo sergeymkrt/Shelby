@@ -87,12 +87,16 @@ async function canSee(viewer: Viewer, e: CalendarEventRow, can: (r: EmsRightsReq
   );
 }
 
+/** Создавать события — только сотрудникам EMS: гостю, даже вошедшему, нельзя и личное (2026-12-08). */
+export const canCreateEvents = (viewer: Viewer) => viewer.access.ems || viewer.access.admin;
+
 /** Какие видимости человек может выбрать при создании и где без согласования. */
 export async function calendarOptions(viewer: Viewer) {
   const can = await rightsCheck(viewer);
   const signedIn = viewer.access.signedIn && !!viewer.discordId;
   const options: { scope: CalendarScope; department: EmsDepartment | null; publish: boolean }[] = [];
   if (!signedIn) return { signedIn, options };
+  if (!canCreateEvents(viewer)) return { signedIn, options };
   options.push({ scope: "personal", department: null, publish: true });
   for (const d of EMS_DEPARTMENTS) {
     const r = { object: "events" as const, eventScope: "department" as const, department: d };
@@ -160,7 +164,7 @@ export async function calendarAccess(viewer: Viewer, e: CalendarEventRow) {
   return {
     view: view || decide || manage,
     own,
-    edit: e.status !== "cancelled" && (own || manage),
+    edit: e.status !== "cancelled" && canCreateEvents(viewer) && (own || manage),
     cancel: e.status !== "cancelled" && (own || manage),
     decide,
     rsvp,

@@ -2,12 +2,11 @@
 
 import { CHARTER_LIMITS } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
+import { LoginButton } from "@/components/login-button";
 import { cn } from "@shelby/ui/utils";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { RichText } from "@/components/content/rich-text";
-import { loginHref } from "@/lib/next-path";
 import {
   articleVersion,
   type CharterResult,
@@ -47,9 +46,9 @@ export function Cheatsheets({ sheets }: { sheets: SheetView[] | null }) {
         <p className="m-0 text-sm text-muted-foreground">
           Личные шпаргалки по уставу: соберите нужные статьи и допишите свои заметки.
         </p>
-        <Button asChild size="sm" variant="secondary" className="ml-auto">
-          <Link href={loginHref("/ems/charter")}>Войти</Link>
-        </Button>
+        <LoginButton next="/ems/charter" size="sm" variant="secondary" className="ml-auto">
+          Войти
+        </LoginButton>
       </section>
     );
 

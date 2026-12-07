@@ -134,6 +134,8 @@ export interface EmsRightsRequest {
   authorId?: string | null;
   /** Роли автора: инструктор не проверяет инструкторов, отпуск HighStaff согласуют иначе. */
   author?: EmsActor | null;
+  /** База знаний: раздел HighStaff (без отдела, но не общий). */
+  kbHighStaff?: boolean;
   /** Перерыв, а не отпуск (объект absences). */
   absenceBreak?: boolean;
   /** О ком объект: наказанный, отпускник, назначаемый. */
@@ -723,11 +725,23 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "kb",
     source: "В5, Г6",
-    text: "Статьи общей базы знаний пишут и правят руководство (CD/DCD/ACD); базы отдела — куратор этого отдела.",
+    text: "Статьи общей базы знаний пишут и правят только CD/DCD; базы отдела — куратор этого отдела и ACD; раздела HighStaff — ACD.",
     allows: (a, r) => {
       if (r.object !== "kb" || r.permission !== "publish") return false;
       const d = dept(r);
-      return d ? holds(a, "curator", d) : isLeadership(a);
+      return d ? a.acd || holds(a, "curator", d) : !!r.kbHighStaff && a.acd;
+    },
+  },
+  {
+    id: "kb-view",
+    source: "В5, Г6",
+    text: "Базу знаний читают: общую — все сотрудники; отдела — его сотрудники и должности, IN — ещё HighStaff DI; раздел HighStaff — HighStaff, инструкторы и должности отделов. Руководство — всё.",
+    allows: (a, r) => {
+      if (r.object !== "kb" || r.permission !== "view") return false;
+      if (a.acd) return true;
+      const d = dept(r);
+      if (d) return a.departments.has(d) || a.positions.has(d) || (d === "IN" && isHighStaffOf(a, "DI"));
+      return r.kbHighStaff ? a.highStaff || a.positions.size > 0 : a.employee;
     },
   },
   {

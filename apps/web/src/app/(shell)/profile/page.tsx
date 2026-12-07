@@ -1,12 +1,5 @@
-import {
-  type EmsActor,
-  EMS_NICK_ISSUE_TEXT,
-  EMS_SITE_ROLE_INFO,
-  type EmsNickIssue,
-  hasDepartmentConflict,
-  REMINDERS,
-} from "@shelby/core/site";
-import { getReminderPrefs, listEmsRoles, getEmsRank } from "@shelby/db/site";
+import { EMS_NICK_ISSUE_TEXT, type EmsNickIssue, hasDepartmentConflict, REMINDERS } from "@shelby/core/site";
+import { getReminderPrefs, getEmsRank } from "@shelby/db/site";
 import { Avatar } from "@shelby/ui/avatar";
 import type { Metadata } from "next";
 import type * as React from "react";
@@ -58,18 +51,7 @@ function Field({
   );
 }
 
-/** Роли сайта человека строками: «Отдел PM», «Head PM», «HighStaff», «Chief Doctor». */
-function siteRoles(actor: EmsActor): string[] {
-  const out = [...actor.departments].map((d) => `Отдел ${d}`);
-  for (const [d, set] of actor.positions)
-    for (const p of set) out.push(`${EMS_SITE_ROLE_INFO[p].title} ${d}`);
-  if (actor.highStaff) out.push(EMS_SITE_ROLE_INFO.high_staff.title);
-  for (const r of ["cd", "dcd", "acd", "therapist"] as const)
-    if (actor[r]) out.push(EMS_SITE_ROLE_INFO[r].title);
-  return out;
-}
-
-/** А4 «Профиль»: всё из Discord и ника на сервере EMS (только чтение), роли сайта — по ролям там же (Ж2), настройки напоминаний. */
+/** А4 «Профиль»: всё из Discord и ника на сервере EMS (только чтение), отдел и должность — по ролям там же (Ж2), настройки напоминаний. */
 export default async function ProfilePage() {
   const viewer = await getViewer();
   if (!viewer.access.signedIn || !viewer.profile) {
@@ -77,15 +59,6 @@ export default async function ProfilePage() {
   }
   const { member, profile, access } = viewer;
   const onServer = member !== null && member.leftAt === null;
-  const roleNames = onServer
-    ? new Map((await listEmsRoles(getDb())).map((r) => [r.roleId, r] as const))
-    : new Map<string, never>();
-  const roles = onServer
-    ? member.roleIds
-        .map((id) => roleNames.get(id))
-        .filter((r) => r !== undefined)
-        .sort((a, b) => b.position - a.position)
-    : [];
   const issues = onServer && member.nickIssues ? (member.nickIssues.split(",") as EmsNickIssue[]) : [];
   const departments = viewer.actor ? [...viewer.actor.departments] : [];
   const titles = positionTitles(viewer);
@@ -132,99 +105,61 @@ export default async function ProfilePage() {
           </div>
         </Card>
 
-        <Card title="Сервер EMS">
-          {!member ? (
-            <p className="m-0 text-sm text-muted-foreground">
-              Вас нет на сервере EMS. Если вы сотрудник, зайдите на сервер: данные появятся здесь в течение
-              минуты.
-            </p>
-          ) : !onServer ? (
-            <p className="m-0 text-sm text-muted-foreground">
-              Вы вышли с сервера EMS {member.leftAt ? dateFmt.format(member.leftAt) : ""}. Доступ к кабинету
-              закрыт.
-            </p>
-          ) : (
-            <>
-              {issues.length ? (
-                <p role="note" className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm">
-                  Ник не по формату: {issues.map((i) => EMS_NICK_ISSUE_TEXT[i]).join(", ")}. Нужен вид{" "}
-                  <span className="font-mono">ОТДЕЛ | Имя Фамилия | Static</span>.
-                </p>
-              ) : null}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Имя" value={member.firstName} hint={hint} />
-                <Field label="Фамилия" value={member.lastName} hint={hint} />
-                <Field label="Static ID" value={member.staticId} hint={hint} mono />
-                <Field
-                  label="Отдел"
-                  value={departments.join(", ") || null}
-                  empty="роли отдела нет"
-                  hint="По ролям на сервере EMS"
-                />
-                <Field
-                  label="Должность"
-                  value={position}
-                  empty="роли сотрудника нет"
-                  hint="По ролям на сервере EMS"
-                />
-                <Field
-                  label="Ранг"
-                  value={rank === null ? null : String(rank)}
-                  empty="не выдан"
-                  hint="Выставляет старший состав после кадрового аудита"
-                  mono
-                />
-              </div>
-            </>
-          )}
-        </Card>
+        {member ? (
+          <Card title="Сервер EMS">
+            {!onServer ? (
+              <p className="m-0 text-sm text-muted-foreground">
+                Вы вышли с сервера EMS {member.leftAt ? dateFmt.format(member.leftAt) : ""}. Доступ к кабинету
+                закрыт.
+              </p>
+            ) : (
+              <>
+                {issues.length ? (
+                  <p
+                    role="note"
+                    className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm"
+                  >
+                    Ник не по формату: {issues.map((i) => EMS_NICK_ISSUE_TEXT[i]).join(", ")}. Нужен вид{" "}
+                    <span className="font-mono">ОТДЕЛ | Имя Фамилия | Static</span>.
+                  </p>
+                ) : null}
+                {viewer.actor && hasDepartmentConflict(viewer.actor) ? (
+                  <p
+                    role="note"
+                    className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm"
+                  >
+                    У вас роли двух отделов. Доступ открыт к обоим; попросите руководство оставить один.
+                  </p>
+                ) : null}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Имя" value={member.firstName} hint={hint} />
+                  <Field label="Фамилия" value={member.lastName} hint={hint} />
+                  <Field label="Static ID" value={member.staticId} hint={hint} mono />
+                  <Field
+                    label="Отдел"
+                    value={departments.join(", ") || null}
+                    empty="роли отдела нет"
+                    hint="По ролям на сервере EMS"
+                  />
+                  <Field
+                    label="Должность"
+                    value={position}
+                    empty="роли сотрудника нет"
+                    hint="По ролям на сервере EMS"
+                  />
+                  <Field
+                    label="Ранг"
+                    value={rank === null ? null : String(rank)}
+                    empty="не выдан"
+                    hint="Выставляет старший состав после кадрового аудита"
+                    mono
+                  />
+                </div>
+              </>
+            )}
+          </Card>
+        ) : null}
       </div>
-
-      {onServer ? (
-        <Card title="Роли на сервере EMS">
-          {roles.length ? (
-            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-              {roles.map((r) => (
-                <li key={r.roleId}>
-                  <span className="inline-flex h-7 items-center rounded-full border px-3 text-[13px]">
-                    {r.name}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 text-sm text-muted-foreground">Ролей нет.</p>
-          )}
-        </Card>
-      ) : null}
-
-      {onServer && viewer.actor ? (
-        <Card title="Роли на сайте">
-          {viewer.actor.employee && siteRoles(viewer.actor).length ? (
-            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-              {siteRoles(viewer.actor).map((r) => (
-                <li key={r}>
-                  <span className="inline-flex h-7 items-center rounded-full border border-primary/40 px-3 text-[13px]">
-                    {r}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {hasDepartmentConflict(viewer.actor) ? (
-            <p role="note" className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm">
-              У вас роли двух отделов. Доступ открыт к обоим; попросите руководство оставить один.
-            </p>
-          ) : null}
-          <p className="m-0 text-sm text-muted-foreground">
-            {!viewer.employeeRoleSet
-              ? "Роль сотрудника EMS ещё не сопоставлена с ролью Discord: техадминистратор настраивает это в «Ролях и правах»."
-              : !viewer.actor.employee
-                ? "У вас нет роли сотрудника EMS на сервере: кабинет EMS закрыт."
-                : "Отдел, должность и права берутся из ролей на сервере EMS. Снимут роль — доступ изменится сразу."}
-          </p>
-        </Card>
-      ) : null}
 
       <Card title="Уведомления">
         <ReminderPrefs prefs={prefs} />

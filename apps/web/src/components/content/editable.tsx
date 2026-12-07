@@ -5,6 +5,7 @@ import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { ImageIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
+import { dropOver, useFileDrop } from "@/lib/use-file-drop";
 import type * as React from "react";
 import { useId, useState } from "react";
 import { useBlock, useContentGetter } from "./edit-provider";
@@ -131,17 +132,6 @@ export function EImage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!editing) {
-    if (!value.src) return null;
-    return (
-      <div className={className}>
-        {/* Картинка отдаётся через /media/… с перенаправлением на бакет: next/image тут не помогает. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={mediaUrl(value.src)} alt={value.alt} className={imgClassName} />
-      </div>
-    );
-  }
-
   const upload = async (file: File) => {
     setBusy(true);
     setError(null);
@@ -158,9 +148,21 @@ export function EImage({
       setBusy(false);
     }
   };
+  const { zone, over } = useFileDrop((files) => files[0] && void upload(files[0]), busy || !media);
+
+  if (!editing) {
+    if (!value.src) return null;
+    return (
+      <div className={className}>
+        {/* Картинка отдаётся через /media/… с перенаправлением на бакет: next/image тут не помогает. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={mediaUrl(value.src)} alt={value.alt} className={imgClassName} />
+      </div>
+    );
+  }
 
   return (
-    <div className={cn("grid gap-2 p-2", editFrame, className)}>
+    <div {...zone} className={cn("grid gap-2 p-2", editFrame, className, over && dropOver)}>
       {value.src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={mediaUrl(value.src)} alt={value.alt} className={imgClassName} />
@@ -190,7 +192,9 @@ export function EImage({
               Убрать
             </Button>
           ) : null}
-          <span className="text-xs text-muted-foreground">PNG, JPEG или WebP до 5 МБ</span>
+          <span className="text-xs text-muted-foreground">
+            PNG, JPEG или WebP до 5 МБ — можно перетащить или вставить через Ctrl+V
+          </span>
         </div>
       ) : (
         <span className="text-xs text-muted-foreground">

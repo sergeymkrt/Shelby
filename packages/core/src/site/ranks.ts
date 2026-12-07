@@ -72,6 +72,32 @@ export function canFillPromotion(actor: EmsActor, department: string): boolean {
   return isHighStaffOf(actor, department) || (department === "IN" && isHighStaffOf(actor, "DI"));
 }
 
+/**
+ * Чьи формы сотрудников человек видит и подаёт (решено 2026-12-08): общие и своего отдела; HighStaff DI —
+ * и IN; отчёты High Staff — старший состав; руководство и техадминистратор — все. Заявление на
+ * квалификацию «Терапевт» — всем, отчёт терапевта — ещё и терапевтам.
+ */
+export function canSeeForm(
+  actor: EmsActor,
+  form: { slug: string; department: string; rightsObject: string; reportKind: string | null },
+  rank: number | null,
+): boolean {
+  if (actor.admin || isLeadership(actor)) return true;
+  const { department } = form;
+  if (!department) {
+    if (form.rightsObject !== "reports") return true;
+    return actor.highStaff || (form.reportKind === "promotion" && usesHighStaffPromotion(actor, rank ?? 0));
+  }
+  if (form.slug === "therapist-application") return true;
+  if (form.slug === "therapist-report" && actor.therapist) return true;
+  if (!isEmsDepartment(department)) return false;
+  return (
+    actor.departments.has(department) ||
+    actor.positions.has(department) ||
+    (department === "IN" && isHighStaffOf(actor, "DI"))
+  );
+}
+
 /** Отдел формы для трека: у отчёта High Staff отдела нет (пустая строка, как у общих форм). */
 export const trackDepartment = (t: PromotionTrack): string => (t.kind === "department" ? t.department : "");
 

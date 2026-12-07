@@ -2,11 +2,11 @@ import { EmptyState } from "@shelby/ui/empty-state";
 import { SettingsIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { LoginButton } from "@/components/login-button";
 import { PageHead } from "@/components/shell/page-head";
 import { missingEnv } from "@/lib/env";
 import { safeNext } from "@/lib/next-path";
 import { getViewer } from "@/lib/viewer";
-import { LoginButton } from "./login-button";
 
 export const metadata: Metadata = { title: "Вход" };
 
@@ -58,7 +58,7 @@ export default async function LoginPage({
               {errorText(error)} <span className="font-mono text-xs text-muted-foreground">{error}</span>
             </p>
           ) : null}
-          <LoginButton next={next} />
+          <LoginButton size="lg" next={next} />
         </section>
       )}
     </>
