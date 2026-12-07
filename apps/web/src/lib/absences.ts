@@ -133,6 +133,24 @@ export async function absenceAccess(viewer: Viewer, a: EmsAbsenceRow, approvals?
   return { ...out, decide: free, reject: turn, slot: free ? stage : null, stage, curatorNeeded };
 }
 
+/** Заявки, которые человек может решить: обычные — рассматривающим, отпуск HighStaff — у кого есть согласование. */
+export async function decidableAbsences(viewer: Viewer, rows: EmsAbsenceRow[]) {
+  const approvals = await listEmsAbsenceApprovals(
+    getDb(),
+    rows.map((r) => r.id),
+  );
+  const out: EmsAbsenceRow[] = [];
+  for (const a of rows) {
+    const access = await absenceAccess(
+      viewer,
+      a,
+      approvals.filter((x) => x.absenceId === a.id),
+    );
+    if (a.status === "pending" ? access.decide : access.reject) out.push(a);
+  }
+  return out;
+}
+
 /**
  * Кому сообщить о заявке или продлении: обычное — весь HAD; отпуск HighStaff — куратор отдела (нет его —
  * CD/DCD), продление такого отпуска — и куратор, и CD/DCD.

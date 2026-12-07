@@ -122,7 +122,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         : formatMskDay(from);
   const chip = (active: boolean) =>
     cn(
-      "rounded-full border px-3 py-1 text-sm no-underline",
+      "shrink-0 rounded-full border px-3 py-1 text-sm whitespace-nowrap no-underline",
       active ? "border-primary bg-glow text-foreground" : "text-muted-foreground hover:text-foreground",
     );
 
@@ -155,6 +155,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               </Link>
             ))}
           </div>
+          {signedIn && viewer.actor?.employee ? (
+            <div className="flex gap-1.5" aria-label="Чьи события">
+              {SOURCES.map((s) => (
+                <Link key={s.value} href={href({ src: s.value })} className={chip(s.value === src)}>
+                  {s.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
           <div className="flex items-center gap-3 text-sm">
             <Link href={href({ d: mskDateKey(shiftAnchor(view, anchor, -1)) })} className={link}>
               ← Раньше
@@ -174,13 +183,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </div>
         </div>
         {signedIn && viewer.actor?.employee ? (
-          <div className="flex flex-wrap items-center gap-1.5" aria-label="Фильтры">
-            {SOURCES.map((s) => (
-              <Link key={s.value} href={href({ src: s.value })} className={chip(s.value === src)}>
-                {s.label}
-              </Link>
-            ))}
-            <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+          <div className="flex gap-1.5 max-md:overflow-x-auto md:flex-wrap" aria-label="Вид записи">
             <Link href={href({ t: null })} className={chip(!kind)}>
               Все виды
             </Link>

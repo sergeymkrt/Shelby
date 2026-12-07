@@ -751,6 +751,17 @@ export async function listMyEmsSubmissions(
     .limit(opts.limit ?? 50);
 }
 
+/** Заявки всех форм, по которым нет решения, старые сверху: «Ждёт вас» (права — на сайте). */
+export async function listOpenEmsSubmissions(db: Db, limit = 500) {
+  return db
+    .select({ submission: emsSubmissions, form: emsForms })
+    .from(emsSubmissions)
+    .innerJoin(emsForms, eq(emsForms.id, emsSubmissions.formId))
+    .where(inArray(emsSubmissions.status, ["pending", "taken"]))
+    .orderBy(asc(emsSubmissions.id))
+    .limit(limit);
+}
+
 /** Заявки формы для страницы формы в Ж3: сначала ждущие и на рассмотрении. */
 export async function listEmsFormSubmissions(db: Db, formId: number, limit = 100) {
   return db

@@ -9,6 +9,7 @@ import { DeadlineList, UpcomingList } from "@/components/calendar/upcoming";
 import { OnDutyBoard } from "@/components/duty/on-duty";
 import { HomeBoard, type HomeBoardBlock } from "@/components/ems-home/home-board";
 import { HomeLinks } from "@/components/ems-home/home-links";
+import { TodoPanel } from "@/components/ems-home/todo-panel";
 import { HonorCard } from "@/components/ratings/honor-card";
 import { PageHead } from "@/components/shell/page-head";
 import { calendarItems, deadlinesOf, upcomingOf } from "@/lib/calendar";
@@ -18,6 +19,7 @@ import { getHomeLayout, homeBlocks, positionTitles } from "@/lib/home";
 import { pageByPath } from "@/lib/pages";
 import { listMemberDetails } from "@/lib/public-ems";
 import { myPromotion } from "@/lib/ranks";
+import { ownTodo, reviewTodo } from "@/lib/todo";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Главная EMS" };
@@ -38,7 +40,7 @@ function Widget({ title, href, children }: { title: string; href: string; childr
 }
 
 /**
- * В1 «Главная EMS»: приветствие с данными сервера; личные виджеты; ролевые блоки в порядке ТЗ, которые
+ * В1 «Главная EMS»: приветствие с данными сервера; «Ждёт вас» — дела человека; личные виджеты; ролевые блоки в порядке ТЗ, которые
  * человек переставляет и сворачивает; кто сейчас дежурит — по больницам (Д9); ближайшие события и мои
  * сроки (А2); победитель последней недели на доске почёта своего отдела (В6).
  */
@@ -51,7 +53,7 @@ export default async function EmsHomePage() {
   const db = getDb();
   const now = new Date();
   const departments = EMS_DEPARTMENTS.filter((d) => viewer.actor?.departments.has(d));
-  const [promotion, counts, history, layout, onDuty, soon, honors] = await Promise.all([
+  const [promotion, counts, history, layout, onDuty, soon, honors, review] = await Promise.all([
     myPromotion(viewer),
     countMyEmsSubmissions(db, viewer.discordId),
     listEmsRankHistory(db, viewer.discordId),
@@ -59,7 +61,9 @@ export default async function EmsHomePage() {
     listOpenEmsDuties(db),
     calendarItems(viewer, now, new Date(now.getTime() + 14 * 86_400_000)),
     Promise.all(departments.map((d) => latestHonor(db, d))),
+    reviewTodo(viewer, { now }),
   ]);
+  const todo = [...(await ownTodo(viewer, promotion.weekly, now)), ...review];
   const winners = honors.filter((h) => h !== null);
   const avatars = await listMemberDetails(winners.map((h) => h.userId));
   const m = viewer.member;
@@ -221,6 +225,7 @@ export default async function EmsHomePage() {
           </Link>
         }
       />
+      <TodoPanel groups={todo} />
       <HomeBoard blocks={blocks} initial={layout} />
     </>
   );

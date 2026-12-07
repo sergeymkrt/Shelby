@@ -60,7 +60,7 @@ export default async function ManagementPage({
   const types = filter === "all" ? SERVICE_AUDIT_TYPES : SERVICE_AUDIT[filter].types;
   const [summary, attention, audit] = await Promise.all([
     departmentSummary(now),
-    attentionItems(now),
+    attentionItems(viewer, now),
     listEmsAudit(db, { objectTypes: types, before, limit: PAGE_SIZE + 1 }),
   ]);
   const shown = audit.slice(0, PAGE_SIZE);
@@ -181,7 +181,7 @@ export default async function ManagementPage({
             ))}
           </div>
         ) : (
-          <p className="m-0 text-sm text-muted-foreground">Ничего не ждёт: всё рассмотрено вовремя.</p>
+          <p className="m-0 text-sm text-muted-foreground">Ничего не ждёт.</p>
         )}
       </section>
 

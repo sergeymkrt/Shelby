@@ -94,7 +94,7 @@ function Counter({
   return (
     <Link
       href={href}
-      className="grid gap-1 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
+      className="grid grid-cols-[minmax(0,1fr)] content-between gap-1 rounded-lg border bg-muted p-3 text-foreground sm:p-4 no-underline hover:border-primary/50"
     >
       <span className="overline text-[11px] text-muted-foreground">{label}</span>
       <span
@@ -319,7 +319,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
         }
       />
       {dash ? (
-        <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
           <Counter label="Действуют" value={dash.active} href="?tab=registry&status=active" />
           <Counter label="Ждут одобрения" value={dash.pending} href="?tab=attention" />
           <Counter label="Отработки и обжалования" value={dash.requests} href="?tab=attention" />

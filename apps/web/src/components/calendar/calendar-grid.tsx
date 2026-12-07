@@ -47,7 +47,7 @@ function Entry({ i, day, compact }: { i: CalendarItem; day: Date; compact?: bool
     </>
   );
   const cls = cn(
-    "flex items-baseline gap-1.5 rounded-sm border-l-2 bg-card px-1.5 py-0.5 text-[13px] text-foreground no-underline",
+    "flex min-w-0 items-baseline gap-1.5 rounded-sm border-l-2 bg-card px-1.5 py-0.5 text-[13px] text-foreground no-underline",
     KIND_BAR[i.kind],
     compact ? "" : "flex-wrap py-1.5 text-sm",
     i.status === "rejected" || i.status === "pending" ? "opacity-70" : "",
@@ -121,7 +121,7 @@ export function CalendarGrid({
             <li
               key={key}
               className={cn(
-                "grid min-h-24 content-start gap-1 rounded-lg border bg-muted p-1.5",
+                "grid min-h-24 min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1 rounded-lg border bg-muted p-1.5",
                 key === today && "border-primary/60",
                 other && "opacity-50",
                 view === "month" && !list.length && "max-md:hidden",

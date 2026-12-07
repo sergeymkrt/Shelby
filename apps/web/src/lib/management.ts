@@ -25,6 +25,7 @@ import { getDb } from "./db";
 import { formatMsk, formatMskDay } from "./format";
 import { staffActors } from "./punishments";
 import { getGrants } from "./rights";
+import { reviewTodo } from "./todo";
 import type { Viewer } from "./viewer";
 
 /** Панель руководства открыта CD, DCD и ACD (объект `management`). */
@@ -99,16 +100,22 @@ export interface AttentionItem {
   link: string;
 }
 
-/** «Требует внимания»: зависшие брони, просроченные отработки, отпуска HighStaff, события, премии. */
-export async function attentionItems(now = new Date()): Promise<AttentionItem[]> {
+const GROUP_SHOWN = 20;
+
+/**
+ * «Требует внимания»: зависшие брони, просроченные отработки, отпуска HighStaff, события, премии и всё,
+ * что ждёт решения (тот же список, что «Ждёт вас», плюс заявления, которые решают другие).
+ */
+export async function attentionItems(viewer: Viewer, now = new Date()): Promise<AttentionItem[]> {
   const db = getDb();
   const prev = shiftActionWeek(actionWeek(now), -1);
-  const [stale, overdue, absences, events, premium] = await Promise.all([
+  const [stale, overdue, absences, events, premium, review] = await Promise.all([
     listStaleReportTakes(db, new Date(now.getTime() - SUBMISSION_TAKE_TIMEOUT_MS)),
     listOverduePunishments(db),
     listPendingHighStaffAbsences(db),
     listPendingCalendarEvents(db),
     getPremiumWeek(db, prev.key),
+    reviewTodo(viewer, { visible: true, now }),
   ]);
   const names = await getEmsMemberNames(
     db,
@@ -155,6 +162,21 @@ export async function attentionItems(now = new Date()): Promise<AttentionItem[]>
       note: "",
       link: `/ems/work/ratings?week=${prev.key}`,
     });
+  // То, что уже есть выше (бронь, отпуск HighStaff, событие), второй раз не показываем.
+  const listed = new Set(items.map((i) => i.link));
+  for (const g of review) {
+    const rest = g.items.filter((i) => !listed.has(i.link));
+    for (const i of rest.slice(0, GROUP_SHOWN))
+      items.push({ key: `${g.id}-${i.key}`, group: g.title, title: i.title, note: i.note, link: i.link });
+    if (rest.length > GROUP_SHOWN)
+      items.push({
+        key: `${g.id}-more`,
+        group: g.title,
+        title: `Ещё ${rest.length - GROUP_SHOWN}`,
+        note: "",
+        link: g.href,
+      });
+  }
   return items;
 }
 

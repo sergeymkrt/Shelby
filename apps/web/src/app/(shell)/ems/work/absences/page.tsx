@@ -1,10 +1,5 @@
 import { ABSENCE_KIND_TITLE, ABSENCE_KINDS, ABSENCE_PHASE_TITLE, EMS_DEPARTMENTS } from "@shelby/core/site";
-import {
-  absenceDashboard,
-  type EmsAbsenceRow,
-  listEmsAbsenceApprovals,
-  listEmsAbsences,
-} from "@shelby/db/site";
+import { absenceDashboard, listEmsAbsences } from "@shelby/db/site";
 import { cn } from "@shelby/ui/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -12,10 +7,10 @@ import type * as React from "react";
 import { AbsenceTable } from "@/components/absences/absence-table";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
-import { absenceAccess, absenceRights } from "@/lib/absences";
+import { absenceRights, decidableAbsences } from "@/lib/absences";
 import { getDb } from "@/lib/db";
 import { pageByPath } from "@/lib/pages";
-import { getViewer, type Viewer } from "@/lib/viewer";
+import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Отпуска и перерывы" };
 
@@ -74,24 +69,6 @@ function Counter({ label, value, href }: { label: string; value: number; href: s
   );
 }
 
-/** Заявки, которые человек может решить: обычные — рассматривающим, отпуск HighStaff — у кого есть согласование. */
-async function decidable(viewer: Viewer, rows: EmsAbsenceRow[]) {
-  const approvals = await listEmsAbsenceApprovals(
-    getDb(),
-    rows.map((r) => r.id),
-  );
-  const out: EmsAbsenceRow[] = [];
-  for (const a of rows) {
-    const access = await absenceAccess(
-      viewer,
-      a,
-      approvals.filter((x) => x.absenceId === a.id),
-    );
-    if (a.status === "pending" ? access.decide : access.reject) out.push(a);
-  }
-  return out;
-}
-
 /**
  * Г5б «Отпуска и перерывы»: ждущие решения (заявки и продления), кто отсутствует сейчас, реестр
  * с архивом как фильтром. Видно по §7.4: HAD — все отделы, HighStaff — свой; куратор и CD/DCD
@@ -110,8 +87,8 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
     listEmsAbsences(db, { extension: true, limit: 200 }),
   ]);
   const [pending, extensions] = await Promise.all([
-    decidable(viewer, pendingAll),
-    decidable(viewer, extensionsAll),
+    decidableAbsences(viewer, pendingAll),
+    decidableAbsences(viewer, extensionsAll),
   ]);
   if (!rights.view.length && !pending.length && !extensions.length)
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;

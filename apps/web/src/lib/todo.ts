@@ -1,0 +1,318 @@
+import "server-only";
+
+import {
+  ABSENCE_KIND_TITLE,
+  type AbsenceKind,
+  canRequest,
+  type EmsActor,
+  emsCan,
+  isPunishmentOverdue,
+  isTakeStale,
+  PUNISHMENT_KIND_TITLE,
+  PUNISHMENT_REQUEST_TITLE,
+  type PunishmentKind,
+  type PunishmentRequestKind,
+  weeklyWindow,
+  workRequestPhase,
+} from "@shelby/core/site";
+import {
+  listEmsAbsences,
+  listEmsExams,
+  listEmsPunishmentRequests,
+  listEmsPunishments,
+  listEmsWorkReports,
+  listEmsWorkRequests,
+  listMyEmsSubmissions,
+  listOpenEmsSubmissions,
+  listPendingCalendarEvents,
+  listPendingPunishmentRequests,
+} from "@shelby/db/site";
+import { decidableAbsences } from "./absences";
+import { calendarAccess } from "./calendar";
+import { getDb } from "./db";
+import { examAccess, examRights } from "./exams";
+import { formatMsk, formatMskDay } from "./format";
+import { actorOf, formRequest, staffKindOf, staffRequestOf, submissionLink } from "./forms";
+import { personnelView } from "./personnel";
+import { punishmentAccess } from "./punishments";
+import type { WeeklyChoice } from "./ranks";
+import { getGrants } from "./rights";
+import type { Viewer } from "./viewer";
+import { workReportAccess } from "./work";
+
+export interface TodoItem {
+  key: string;
+  title: string;
+  note: string;
+  link: string;
+  /** Срок прошёл. */
+  late?: boolean;
+}
+
+export interface TodoGroup {
+  id: string;
+  title: string;
+  /** Весь список — куда ведёт «Ещё N». */
+  href: string;
+  items: TodoItem[];
+}
+
+const filled = (groups: TodoGroup[]) => groups.filter((g) => g.items.length > 0);
+const dept = (d: string | null) => (d ? ` (${d})` : "");
+
+/** Дела самого сотрудника: вернули заявление, недельник, отработка, запрос о работе. */
+export async function ownTodo(
+  viewer: Viewer,
+  weekly: readonly WeeklyChoice[],
+  now = new Date(),
+): Promise<TodoGroup[]> {
+  const me = viewer.discordId;
+  if (!me || !viewer.actor) return [];
+  const db = getDb();
+  const [submissions, punishments, requests] = await Promise.all([
+    listMyEmsSubmissions(db, me),
+    listEmsPunishments(db, { subjectId: me, statuses: ["active"] }),
+    listEmsWorkRequests(db, { subjectId: me, phase: "waiting" }),
+  ]);
+  const items: TodoItem[] = [];
+
+  for (const r of requests) {
+    const late = workRequestPhase(r, now) === "overdue";
+    items.push({
+      key: `work-${r.id}`,
+      title: `Ответить на запрос о работе №${r.id}`,
+      note: late ? `срок истёк ${formatMsk(r.dueAt)}` : `до ${formatMsk(r.dueAt)}`,
+      link: "/ems/me/work",
+      late,
+    });
+  }
+  for (const p of punishments) {
+    if (canRequest(p, "workoff")) continue;
+    // Отработку уже отправил — ждём не его.
+    const sent = await listEmsPunishmentRequests(db, p.id);
+    if (sent.some((r) => r.kind === "workoff" && r.status === "pending")) continue;
+    const late = isPunishmentOverdue(p, now);
+    items.push({
+      key: `pun-${p.id}`,
+      title: `Отработать взыскание №${p.id}`,
+      note: p.dueAt ? (late ? `срок истёк ${formatMsk(p.dueAt)}` : `до ${formatMsk(p.dueAt)}`) : "",
+      link: "/ems/me/discipline",
+      late,
+    });
+  }
+  for (const { submission: s, form } of submissions)
+    if (s.status === "revision")
+      items.push({
+        key: `rev-${s.id}`,
+        title: `Доработать: ${form.title} №${s.id}`,
+        note: "вернули на доработку",
+        link: submissionLink(s.token),
+      });
+  const win = weeklyWindow(now);
+  if (now >= win.start && now < win.end)
+    for (const w of weekly) {
+      if (!w.form) continue;
+      const done = submissions.some(
+        ({ submission: s, form }) =>
+          form.slug === w.form!.slug &&
+          s.createdAt >= win.start &&
+          s.status !== "withdrawn" &&
+          s.status !== "rejected",
+      );
+      if (!done)
+        items.push({
+          key: `weekly-${w.department}`,
+          title: `Сдать: ${w.title}`,
+          note: `до ${formatMsk(new Date(win.end.getTime() - 60_000))}`,
+          link: `/ems/forms/${w.form.slug}`,
+        });
+    }
+  return filled([{ id: "own", title: "Ваши дела", href: "/ems/me/applications", items }]);
+}
+
+/**
+ * Заявки всех форм, по которым пора действовать: ждут, чужая бронь истекла или взял сам. Право
+ * рассматривать — по каждой строке; `visible` — и те, что человек только видит (панель руководства).
+ */
+async function submissionTodo(viewer: Viewer, visible: boolean): Promise<TodoGroup[]> {
+  const a = viewer.actor!;
+  const [rows, grants] = await Promise.all([listOpenEmsSubmissions(getDb()), getGrants()]);
+  const authors = new Map<string, EmsActor | null>();
+  const reports: TodoItem[] = [];
+  const staff: TodoItem[] = [];
+  const other: TodoItem[] = [];
+  for (const { submission: s, form } of rows) {
+    const mine = s.reviewerId !== null && s.reviewerId === viewer.discordId;
+    if (s.status === "taken" && !mine && !isTakeStale(s.takenAt)) continue;
+    if (s.authorId === viewer.discordId && !visible) continue;
+    if (!authors.has(s.authorId)) authors.set(s.authorId, await actorOf(s.authorId));
+    const can = (permission: "review" | "view") =>
+      emsCan(
+        a,
+        formRequest(form, permission, {
+          authorId: s.authorId,
+          author: authors.get(s.authorId) ?? null,
+          createdAt: s.createdAt,
+          ...staffRequestOf(form, s),
+        }),
+        grants,
+      ).allowed;
+    if (!can("review") && !(visible && can("view"))) continue;
+    const isReport = form.rightsObject === "reports";
+    const isStaff = staffKindOf(form) !== null;
+    const name = form.anonymous && !viewer.access.admin ? "" : (s.authorName ?? "");
+    (isReport ? reports : isStaff ? staff : other).push({
+      key: `sub-${s.id}`,
+      title: `${form.title} №${s.id}`,
+      note: [
+        name,
+        isStaff && s.department ? `→ ${s.department}` : "",
+        mine && s.status === "taken" ? "взято вами" : `с ${formatMsk(s.createdAt)}`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      link: isReport ? `/ems/work/reports/${s.id}` : submissionLink(s.token),
+    });
+  }
+  return [
+    { id: "reports", title: "Отчёты на проверку", href: "/ems/work/reports", items: reports },
+    { id: "staff", title: "Кадровые заявления", href: "/ems/work/personnel", items: staff },
+    { id: "forms", title: "Другие заявления", href: other[0]?.link ?? "/ems/forms", items: other },
+  ];
+}
+
+async function punishmentTodo(viewer: Viewer): Promise<TodoGroup> {
+  const db = getDb();
+  const [pending, requests] = await Promise.all([
+    listEmsPunishments(db, { statuses: ["pending"], limit: 200 }),
+    listPendingPunishmentRequests(db),
+  ]);
+  const items: TodoItem[] = [];
+  for (const p of [...pending].reverse())
+    if ((await punishmentAccess(viewer, p)).decide)
+      items.push({
+        key: `pun-${p.id}`,
+        title: `${PUNISHMENT_KIND_TITLE[p.kind as PunishmentKind] ?? p.kind}: ${p.subjectName}`,
+        note: `проект №${p.id}${dept(p.department)}`,
+        link: `/ems/work/discipline/${p.id}`,
+      });
+  for (const { request: r, punishment: p } of requests) {
+    const access = await punishmentAccess(viewer, p);
+    if (r.kind === "appeal" ? access.appeal : access.workoff)
+      items.push({
+        key: `req-${r.id}`,
+        title: `${PUNISHMENT_REQUEST_TITLE[r.kind as PunishmentRequestKind] ?? r.kind}: ${p.subjectName}`,
+        note: `взыскание №${p.id}${dept(p.department)}`,
+        link: `/ems/work/discipline/${p.id}`,
+      });
+  }
+  return { id: "punishments", title: "Взыскания", href: "/ems/work/discipline", items };
+}
+
+async function absenceTodo(viewer: Viewer): Promise<TodoGroup> {
+  const db = getDb();
+  const [pending, extensions] = await Promise.all([
+    listEmsAbsences(db, { phase: "pending", limit: 200 }),
+    listEmsAbsences(db, { extension: true, limit: 200 }),
+  ]);
+  const rows = await decidableAbsences(viewer, [...pending, ...extensions]);
+  return {
+    id: "absences",
+    title: "Отпуска и перерывы",
+    href: "/ems/work/absences",
+    items: rows.reverse().map((x) => ({
+      key: `abs-${x.id}`,
+      title: `${x.status === "pending" ? "" : "Продление: "}${
+        ABSENCE_KIND_TITLE[x.kind as AbsenceKind] ?? x.kind
+      } — ${x.subjectName}`,
+      note:
+        x.kind === "break"
+          ? `с ${formatMsk(x.startsAt)}`
+          : `${formatMskDay(x.startsAt)} — ${formatMskDay(x.pendingEndsAt ?? x.endsAt)}`,
+      link: `/ems/work/absences/${x.id}`,
+    })),
+  };
+}
+
+async function workTodo(viewer: Viewer): Promise<TodoGroup> {
+  const items: TodoItem[] = [];
+  const rows = await listEmsWorkReports(getDb(), { status: "pending", limit: 200 });
+  for (const r of rows.reverse()) {
+    const held = r.takenBy && r.takenBy !== viewer.discordId && !isTakeStale(r.takenAt);
+    if (held || !(await workReportAccess(viewer, r)).decide) continue;
+    items.push({
+      key: `wr-${r.id}`,
+      title: `${r.kind === "request" ? "Проделанная работа" : "Брифинг"}: ${r.authorName}`,
+      note: `№${r.id} · с ${formatMsk(r.createdAt)}`,
+      link: `/ems/work/control/${r.id}`,
+    });
+  }
+  return { id: "work", title: "Отчёты о работе", href: "/ems/work/control", items };
+}
+
+/** Экзамены: без экзаменатора, взятые мной без времени и прошедшие без результата. */
+async function examTodo(viewer: Viewer, now: Date): Promise<TodoGroup> {
+  const items: TodoItem[] = [];
+  const { conduct } = await examRights(viewer);
+  const rows = conduct.length
+    ? await listEmsExams(getDb(), { departments: conduct, tab: "open", limit: 200 })
+    : [];
+  for (const e of rows) {
+    if (e.status === "scheduled" && e.scheduledAt && e.scheduledAt > now) continue;
+    if (!(await examAccess(viewer, e)).conduct) continue;
+    items.push({
+      key: `ex-${e.id}`,
+      title: `${e.examTitle}: ${e.subjectName}`,
+      note:
+        e.status === "scheduled"
+          ? "внесите результат"
+          : e.examinerId
+            ? "назначьте время"
+            : "нет экзаменатора",
+      link: `/ems/exams/${e.id}`,
+    });
+  }
+  return { id: "exams", title: "Экзамены и лекции", href: "/ems/work/exams", items };
+}
+
+async function eventTodo(viewer: Viewer): Promise<TodoGroup> {
+  const items: TodoItem[] = [];
+  for (const e of await listPendingCalendarEvents(getDb()))
+    if (e.authorId !== viewer.discordId && (await calendarAccess(viewer, e)).decide)
+      items.push({
+        key: `ev-${e.id}`,
+        title: e.title,
+        note: `${e.authorName} · ${formatMsk(e.startsAt)}`,
+        link: `/calendar/${e.id}`,
+      });
+  return { id: "events", title: "События на согласовании", href: "/calendar", items };
+}
+
+/** Что ждёт решения этого человека — по тем же правам, что и на страницах разделов. */
+export async function reviewTodo(
+  viewer: Viewer,
+  { visible = false, now = new Date() }: { visible?: boolean; now?: Date } = {},
+): Promise<TodoGroup[]> {
+  if (!viewer.actor || !viewer.discordId || !viewer.access.signedIn) return [];
+  const [submissions, personnel, ...rest] = await Promise.all([
+    submissionTodo(viewer, visible),
+    personnelView(viewer),
+    punishmentTodo(viewer),
+    absenceTodo(viewer),
+    workTodo(viewer),
+    examTodo(viewer, now),
+    eventTodo(viewer),
+  ]);
+  const executions: TodoGroup = {
+    id: "executions",
+    title: "Переводы ждут исполнения",
+    href: "/ems/work/personnel",
+    items: personnel.executions.map((x) => ({
+      key: `tr-${x.submissionId}`,
+      title: x.userName,
+      note: x.kind === "transfer" ? `${x.from || "—"} → ${x.to}` : "перевод из EMS",
+      link: "/ems/work/personnel",
+    })),
+  };
+  return filled([...submissions, executions, ...rest]);
+}

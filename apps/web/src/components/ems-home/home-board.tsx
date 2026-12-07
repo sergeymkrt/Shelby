@@ -48,7 +48,7 @@ export function HomeBoard({ blocks, initial }: { blocks: HomeBoardBlock[]; initi
     });
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {visible.map((id, i) => {
         const b = byId.get(id)!;
         const open = !layout.collapsed.includes(id);
@@ -57,7 +57,10 @@ export function HomeBoard({ blocks, initial }: { blocks: HomeBoardBlock[]; initi
           <section
             key={id}
             aria-labelledby={`${bodyId}-title`}
-            className={cn("grid rounded-xl border bg-card", b.accent && "border-primary/40")}
+            className={cn(
+              "grid grid-cols-[minmax(0,1fr)] rounded-xl border bg-card",
+              b.accent && "border-primary/40",
+            )}
           >
             <div className="flex items-center gap-1 py-2 pr-2 pl-4">
               <button
