@@ -115,9 +115,9 @@
 
 **Компоненты (`custom_id`)**
 
-Эфемерные панели и поля форм: `json`, `limit`, `minutes`, `name`, `text`, `time`, `timeout`, `words`
+Эфемерные панели и поля форм: `json`, `limit`, `minutes`, `name`, `query`, `text`, `time`, `timeout`, `words`
 
-Модалки: `WelcomeDmModal`, `VerifyCooldownModal`, `VehicleModal`, `TransportLimitModal`, `TempVoiceModal`, `BirthdayModal`, `PunishModal`, `WordFilterModal`, `RulesModal`
+Модалки: `SettingsSearchModal`, `WelcomeDmModal`, `VerifyCooldownModal`, `VehicleModal`, `TransportLimitModal`, `TempVoiceModal`, `BirthdayModal`, `PunishModal`, `WordFilterModal`, `RulesModal`
 
 **Ключи настроек**: `autorole_ids`, `birthday_channel_id`, `birthday_text`, `birthday_time`, `blacklist_channel_id`, `blacklist_message_ids`, `blacklist_notify_channel_id`, `blacklist_ping`, `blacklist_role_ids`, `blacklist_show_reason`, `bp_help_forum_id`, `bp_help_panel_id`, `change_requests_channel_id`, `chief_recruiter_id`, `command_access`, `faction_roles`, `family_extra_role_ids`, `family_role_id`, `high_staff_role_ids`, `low_points_role_ids`, `management_alert_channel_id`, `management_role_ids`, `news_channel_id`, `punishments`, `punish_alert_channel_id`, `recruiter_role_ids`, `roster_roles`, `roster_channel_id`, `roster_message_ids`, `rules_messages`, `rules_text`, `suggestions_channel_id`, `tasks_forum_id`, `task_assignee_role_ids`, `task_assignee_user_ids`, `temp_voice_category_id`, `temp_voice_creator_id`, `temp_voice_limit`, `temp_voice_name`, `transport_channel_id`, `transport_limit`, `transport_message_id`, `verify_channel_id`, `verify_cooldown_minutes`, `warnings_list_channel_id`, `warnings_list_message_ids`, `welcome_channel_id`, `welcome_dm_enabled`, `welcome_dm_text`, `word_filter`, `word_filter_exempt_role_ids`
 
@@ -127,6 +127,7 @@
 
 **Особенности**
 
+- Первый пункт списка разделов — «🔎 Поиск раздела»: форма ищет по названиям и описаниям (`settings/search.ts`). Найден один раздел — открывается сразу, несколько — в списке остаются только они («◀ Обзор» возвращает все).
 - Каждое действие в панели перепроверяет права (`interaction_check`): не руководство — «Менять настройки может только руководство.».
 - До коммита `0290381` (2026-12-02) панель была только у владельца.
 - Если сообщения панели уже нет (закрыли или удалили канал/ветку, где её открыли), результат действия приходит отдельным эфемерным ответом (`1e765bd`).

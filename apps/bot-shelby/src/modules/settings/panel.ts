@@ -25,11 +25,16 @@ import {
   selectValues,
   type PanelInteraction,
 } from "../../framework/panel";
+import { showModal } from "../../framework/modals";
 import type { BotContext } from "../../framework/types";
 import { checkRole, rolesText } from "./format";
+import { searchSections } from "./search";
 import { SECTION_BUILDERS } from "./sections";
 
 export const PANEL_TIMEOUT = 600;
+
+/** Пункт «Поиск» в списке разделов (не раздел). */
+const SEARCH_VALUE = "search";
 
 /** Группы разделов в списке и их порядок. */
 export const SECTION_GROUPS: [string, string[]][] = [
@@ -103,6 +108,10 @@ export class SettingsPanel {
   /** Свободное состояние разделов (выбранная категория логов, фракция, команда и т. п.). */
   state: Record<string, unknown> = {};
   items = new PanelItems("settings");
+  /** Разделы, найденные поиском: пока не выбран раздел, в списке только они. */
+  private found: string[] | null = null;
+  /** Номер открытия поиска: меняет custom_id списка разделов. */
+  private searches = 0;
 
   constructor(
     readonly ctx: BotContext,
@@ -136,9 +145,12 @@ export class SettingsPanel {
     // Ряд 0 — список разделов (в разделе первым пунктом идёт «Обзор»), разделы используют ряды 1–4.
     this.items.select(
       this.sectionSelect(),
-      (i) => this.onSection(i, selectValues(i)[0]!),
+      (i) => {
+        const value = selectValues(i)[0]!;
+        return value === SEARCH_VALUE ? this.onSearch(i) : this.onSection(i, value);
+      },
       0,
-      "settings:section",
+      `settings:section:${this.searches}`,
     );
     const embed = await SECTION_BUILDERS[this.section]!(this);
     const title = this.section === "overview" ? "Настройки" : `Настройки · ${SECTIONS[this.section]![0]}`;
@@ -149,22 +161,36 @@ export class SettingsPanel {
   /** Список разделов по группам: группа — в описании под названием. */
   private sectionSelect(): StringSelectMenuBuilder {
     const options = [];
-    if (this.section !== "overview") {
+    options.push({
+      label: "Поиск раздела",
+      value: SEARCH_VALUE,
+      description: "Найти по названию или описанию",
+      emoji: "🔎",
+    });
+    if (this.section !== "overview" || this.found) {
       options.push({ label: "◀ Обзор", value: "overview", description: "Что настроено, а чего не хватает" });
     }
     for (const [group, keys] of SECTION_GROUPS) {
       for (const key of keys) {
+        if (this.found && !this.found.includes(key)) continue;
         const [label, description] = SECTIONS[key]!;
         options.push({
           label,
           value: key,
           description: sliceChars(`${group} · ${description}`, 100),
-          default: key === this.section,
+          // В найденном ничего не отмечено: иначе открытый раздел скрыл бы подпись «Найдено разделов».
+          default: !this.found && key === this.section,
         });
       }
     }
     return new StringSelectMenuBuilder()
-      .setPlaceholder(this.section === "overview" ? "Выбери раздел…" : "Другой раздел…")
+      .setPlaceholder(
+        this.found
+          ? `Найдено разделов: ${this.found.length}`
+          : this.section === "overview"
+            ? "Выбери раздел…"
+            : "Другой раздел…",
+      )
       .addOptions(options);
   }
 
@@ -173,10 +199,63 @@ export class SettingsPanel {
     await this.onSection(interaction, section);
   }
 
-  private async onSection(interaction: MessageComponentInteraction, section: string) {
+  private async onSection(interaction: PanelInteraction, section: string) {
     this.section = section;
     this.confirm = null;
+    this.found = null;
     await this.rerender(interaction);
+  }
+
+  /** Форма поиска: один найденный раздел открывается сразу, несколько — остаются в списке. */
+  private async onSearch(interaction: MessageComponentInteraction): Promise<void> {
+    const submitted = showModal(this.ctx, interaction, {
+      owner: "SettingsSearchModal",
+      title: "Поиск раздела",
+      fields: [
+        {
+          customId: "query",
+          label: "Что найти",
+          placeholder: "Например: выговоры, роли, канал",
+          maxLength: 100,
+        },
+      ],
+      onSubmit: async (i) => {
+        const query = i.fields.getTextInputValue("query").trim();
+        const sections = SECTION_GROUPS.flatMap(([, keys]) =>
+          keys.map((key): [string, string, string] => [key, ...SECTIONS[key]!]),
+        );
+        const found = searchSections(query, sections);
+        if (found.length === 0) {
+          await i.reply({
+            content: `По запросу «${query}» разделов не нашлось.`,
+            flags: MessageFlags.Ephemeral,
+          });
+          return;
+        }
+        if (found.length === 1) return this.onSection(i, found[0]!);
+        this.found = found;
+        const names = found.map((key) => SECTIONS[key]![0]).join(", ");
+        await this.rerender(i, `🔎 «${query}» — выбери в списке разделов: ${names}.`);
+      },
+    });
+    await Promise.all([submitted, this.resetSectionSelect()]);
+  }
+
+  /**
+   * Discord оставляет в списке выбранным «Поиск», и после закрытия формы его нельзя нажать ещё раз.
+   * Новый custom_id сбрасывает выбор.
+   */
+  private async resetSectionSelect(): Promise<void> {
+    this.searches++;
+    const embed = await this.build();
+    try {
+      await this.origin.editReply({ embeds: [embed], components: this.items.build() });
+    } catch (error) {
+      // Токен команды живёт 15 минут; тогда список останется прежним, и его обработчик нужен.
+      if (!(error instanceof DiscordAPIError)) throw error;
+      this.searches--;
+      await this.build();
+    }
   }
 
   // ---------- общие действия разделов ----------
