@@ -20,7 +20,7 @@ import type * as React from "react";
 import { EditProvider } from "@/components/content/edit-provider";
 import { ERich, EText } from "@/components/content/editable";
 import { Denied } from "@/components/denied";
-import { ToolForm, ToolPage } from "@/components/ems-home/tool-link";
+import { ToolPage } from "@/components/ems-home/tool-link";
 import { occKey, PsidWeekGrid } from "@/components/psid/week-grid";
 import { PageHead } from "@/components/shell/page-head";
 import { EMS_DEPT_PAGES } from "@/content/pages";
@@ -136,7 +136,6 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
   const deptForms = forms.filter(
     (f) => f.form.department === dept && f.form.id !== promoForm?.id && f.form.reportKind !== "promotion",
   );
-  const formKeys = Object.keys(EMS_DEPT_PAGES[dept]!.blocks).filter((k) => k.startsWith("form."));
 
   return (
     <EditProvider {...content}>
@@ -195,9 +194,6 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
                   Отчёт на повышение {dept} ещё не создан.
                 </div>
               )}
-              {formKeys.map((k) => (
-                <ToolForm key={k} k={k} />
-              ))}
               {deptForms.map((f) => (
                 <ToolPage key={f.form.id} href={`/ems/forms/${f.form.slug}`} label={f.version.title} />
               ))}

@@ -13,8 +13,8 @@ import {
 import { cn } from "@shelby/ui/utils";
 import {
   CheckIcon,
-  EyeIcon,
-  EyeOffIcon,
+  UnfoldVerticalIcon,
+  FoldVerticalIcon,
   LinkIcon,
   PencilIcon,
   PlusIcon,
@@ -22,7 +22,7 @@ import {
   StarIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   addToSheet,
   type CharterResult,
@@ -74,13 +74,22 @@ export function CharterView({
 }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
-  // Примечания, пояснения и исключения — скрыть все разом.
+  const root = useRef<HTMLDivElement>(null);
+  // Примечания, пояснения и исключения — свернуть или развернуть все разом; по одному — нажатием на блок.
+  const foldMarks = (fold: boolean) =>
+    root.current?.querySelectorAll<HTMLDetailsElement>("details[data-charter-mark]").forEach((d) => {
+      d.open = !fold;
+    });
   const [hideMarks, setHideMarks] = useState(false);
   const hasMarks = useMemo(
     () => articles.some((a) => splitCharterBody(a.body).some((p) => p.mark)),
     [articles],
   );
   const q = query.trim();
+  // Статьи, появившиеся после поиска или правки, — тоже свёрнутыми.
+  useEffect(() => {
+    if (hideMarks) foldMarks(true);
+  }, [hideMarks, q, articles]);
   const byChapter = useMemo(() => new Map(chapters.map((c) => [c.id, c])), [chapters]);
   const found = useMemo(
     () => articles.filter((a) => matches(q, a, byChapter.get(a.chapterId))),
@@ -105,7 +114,7 @@ export function CharterView({
         </div>
       </nav>
 
-      <div className={cn("grid min-w-0 content-start gap-6", hideMarks && "[&_[data-charter-mark]]:hidden")}>
+      <div ref={root} className="grid min-w-0 content-start gap-6">
         <Cheatsheets sheets={sheets} />
 
         <div className="flex flex-wrap items-center gap-3">
@@ -124,9 +133,16 @@ export function CharterView({
             />
           </label>
           {hasMarks ? (
-            <Button variant="secondary" aria-pressed={hideMarks} onClick={() => setHideMarks((h) => !h)}>
-              {hideMarks ? <EyeIcon /> : <EyeOffIcon />}
-              {hideMarks ? "Показать примечания" : "Скрыть примечания"}
+            <Button
+              variant="secondary"
+              aria-pressed={hideMarks}
+              onClick={() => {
+                setHideMarks(!hideMarks);
+                foldMarks(!hideMarks);
+              }}
+            >
+              {hideMarks ? <UnfoldVerticalIcon /> : <FoldVerticalIcon />}
+              {hideMarks ? "Развернуть примечания" : "Свернуть примечания"}
             </Button>
           ) : null}
           {canEdit ? (

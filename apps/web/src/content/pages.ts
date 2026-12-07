@@ -1,3 +1,4 @@
+import { EMS_DEPARTMENTS } from "@shelby/core/site";
 import { faq, image, link, type PageContentDef, rich, text } from "./types";
 
 /**
@@ -94,46 +95,9 @@ export const EMS_INFO: PageContentDef = {
   },
 };
 
-/**
- * В2 «Инструменты EMS»: группы из ТЗ. Формы — ссылки ✎: адрес вписывает техадминистратор, когда форма
- * готова (как на Б1); пока адреса нет — «Форма появится позже». Страницы сайта — постоянные ссылки в коде.
- */
-export const EMS_TOOLS: PageContentDef = {
-  page: "/ems/tools",
-  blocks: {
-    "info.ideas": link("Идеи и предложения", ""),
-    "hr.position": link("Заявление на должность", ""),
-    "hr.transfer": link("Перевод в другой отдел", ""),
-    "hr.leave": link("Одобрение перевода из EMS", ""),
-    "hr.qualification": link("Квалификация «Терапевт»", ""),
-    "hr.reattestation": link("Запись на переаттестацию", ""),
-    "hr.blat": link("Запрос на блат", ""),
-    "time.break": link("Перерыв / обед", ""),
-    "time.ic": link("IC-отпуск", ""),
-    "time.ooc": link("OOC-отпуск", ""),
-    "reports.help": link("Отчёт о помощи старшего состава", ""),
-    "reports.briefing": link("Отчёт после брифинга", ""),
-    "reports.work": link("Отчёт о проделанной работе", ""),
-    "discipline.workoff": link("Отработка", ""),
-    "discipline.appeal": link("Обжалование", ""),
-  },
-};
-
-/**
- * Ссылки на формы отдела с главной отдела (Г1–Г5), кроме отчёта на повышение — он из конструктора.
- * Запись на экзамен и лекцию — свой сервис (/ems/me/exams), не ссылка.
- */
-const DEPT_FORMS: Record<string, Record<string, string>> = {
-  PM: { weekly: "Еженедельный отчёт PM" },
-  IN: {},
-  DI: { weekly: "Недельный отчёт DI" },
-  PSID: { weekly: "Недельник PSID" },
-  HAD: {},
-};
-
-/** Г1–Г5: об отделе (✎) и ссылки на его формы. */
+/** Г1–Г5: об отделе (✎) (формы отдела — из конструктора). */
 export const EMS_DEPT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  Object.entries(DEPT_FORMS).map(([dept, forms]) => [
+  EMS_DEPARTMENTS.map((dept) => [
     dept,
     {
       page: `/ems/${dept.toLowerCase()}`,
@@ -142,7 +106,6 @@ export const EMS_DEPT_PAGES: Record<string, PageContentDef> = Object.fromEntries
         "about.body": rich(
           `Чем занимается отдел ${dept}, кого принимают и к кому обращаться. Текст добавит редактор.`,
         ),
-        ...Object.fromEntries(Object.entries(forms).map(([k, label]) => [`form.${k}`, link(label, "")])),
       },
     } satisfies PageContentDef,
   ]),
@@ -178,7 +141,8 @@ export const EMS_THERAPIST: PageContentDef = {
 
 /** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
 export const CONTENT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_TOOLS, EMS_THERAPIST, ...Object.values(EMS_DEPT_PAGES)].map(
-    (p) => [p.page, p],
-  ),
+  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_THERAPIST, ...Object.values(EMS_DEPT_PAGES)].map((p) => [
+    p.page,
+    p,
+  ]),
 );

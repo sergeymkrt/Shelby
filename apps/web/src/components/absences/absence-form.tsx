@@ -48,13 +48,16 @@ export function AbsenceForm({
   presets,
   note,
   highStaff,
+  initialKind = "break",
 }: {
   presets: number[];
   note: string;
   highStaff: boolean;
+  /** Вид из ссылки («Инструменты»). */
+  initialKind?: AbsenceKind;
 }) {
   const router = useRouter();
-  const [kind, setKind] = useState<AbsenceKind>("break");
+  const [kind, setKind] = useState<AbsenceKind>(initialKind);
   const [startsAt, setStartsAt] = useState(() => toMskLocal(new Date()));
   const [endsAt, setEndsAt] = useState("");
   const [minutes, setMinutes] = useState<number | null>(presets[0] ?? null);

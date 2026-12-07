@@ -1,12 +1,11 @@
-import { canOpen } from "@shelby/core/site";
+import { canOpen, canSeeForm } from "@shelby/core/site";
+import { getEmsRank, listPublishedEmsForms } from "@shelby/db/site";
 import type { Metadata } from "next";
 import type * as React from "react";
-import { EditProvider } from "@/components/content/edit-provider";
 import { Denied } from "@/components/denied";
-import { ToolForm, ToolPage } from "@/components/ems-home/tool-link";
+import { ToolPage } from "@/components/ems-home/tool-link";
 import { PageHead } from "@/components/shell/page-head";
-import { EMS_TOOLS } from "@/content/pages";
-import { loadPageContent } from "@/lib/content";
+import { getDb } from "@/lib/db";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 
@@ -22,17 +21,29 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /**
- * В2 «Инструменты EMS» — пять групп из ТЗ. Формы — ссылки ✎ на конструктор (адрес вписывает
- * техадминистратор), разделы сайта — постоянные ссылки.
+ * В2 «Инструменты EMS» — группы из ТЗ. Формы — опубликованные в конструкторе, только те, что человек может
+ * подать (`canSeeForm`: отдел, ранг, должность); остальное — разделы сайта.
  */
 export default async function ToolsPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/tools");
   if (!canOpen(viewer.access, page.audience))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
-  const content = await loadPageContent(EMS_TOOLS);
+  const { actor, discordId } = viewer;
+  const [published, rank] = await Promise.all([
+    actor ? listPublishedEmsForms(getDb()) : [],
+    discordId ? getEmsRank(getDb(), discordId) : null,
+  ]);
+  const forms = published
+    .filter(({ form }) => form.audience !== "ems" || (actor && canSeeForm(actor, form, rank)))
+    .map(({ form, version }) => ({ form, title: version.title }));
+  const link = ({ form, title }: (typeof forms)[number]) => (
+    <ToolPage key={form.id} href={`/ems/forms/${form.slug}`} label={title} />
+  );
+  const therapist = (slug: string) => slug.startsWith("therapist-");
+  const duty = pageByPath("/ems/work/duty");
   return (
-    <EditProvider {...content}>
+    <>
       <PageHead
         crumbs={[{ href: "/ems/home", label: "EMS" }, { label: "Инструменты" }]}
         title="Инструменты EMS"
@@ -42,38 +53,48 @@ export default async function ToolsPage() {
         <Group title="Информация">
           <ToolPage href="/ems/kb" label="База знаний" hint="Статьи EMS и отделов" />
           <ToolPage href="/ems/honor" label="Доска почёта" hint="Лучшие сотрудники отделов" />
-          <ToolForm k="info.ideas" />
         </Group>
         <Group title="Кадровые">
-          <ToolForm k="hr.position" />
-          <ToolForm k="hr.transfer" />
-          <ToolForm k="hr.leave" />
-          <ToolForm k="hr.qualification" />
-          <ToolForm k="hr.reattestation" />
-          <ToolForm k="hr.blat" />
+          <ToolPage href="/ems/vacancies" label="Вакансии" hint="Открытые должности отделов" />
+          {forms
+            .filter(
+              ({ form }) =>
+                (form.staffKind && form.staffKind !== "hs_help") || form.slug === "therapist-application",
+            )
+            .map(link)}
         </Group>
         <Group title="Рабочее время">
-          <ToolForm k="time.break" />
-          <ToolForm k="time.ic" />
-          <ToolForm k="time.ooc" />
-          <ToolPage href="/ems/me/absences" label="Мои отпуска и перерывы" />
+          <ToolPage href="/ems/me/absences?kind=break" label="Перерыв / обед" />
+          <ToolPage href="/ems/me/absences?kind=ic" label="IC-отпуск" />
+          <ToolPage href="/ems/me/absences?kind=ooc" label="OOC-отпуск" />
+          {canOpen(viewer.access, duty.audience) ? (
+            <ToolPage href={duty.path} label="Дежурства" hint="Начать и завершить смену" />
+          ) : null}
         </Group>
         <Group title="Отчётность">
           <ToolPage href="/ems/me/rank" label="Отчётность и мой ранг" hint="Отчёт на повышение" />
-          <ToolForm k="reports.help" />
-          <ToolForm k="reports.briefing" />
-          <ToolForm k="reports.work" />
+          {forms
+            .filter(
+              ({ form }) =>
+                form.reportKind === "weekly" ||
+                form.staffKind === "hs_help" ||
+                (therapist(form.slug) && form.slug !== "therapist-application"),
+            )
+            .map(link)}
+          <ToolPage
+            href="/ems/me/work"
+            label="Отчёты о работе"
+            hint="После брифинга и по запросу проделанной работы"
+          />
         </Group>
         <Group title="Дисциплина">
-          <ToolPage href="/ems/me/discipline" label="Мои взыскания" hint="И информация о переаттестации" />
-          <ToolForm k="discipline.workoff" />
-          <ToolForm k="discipline.appeal" />
+          <ToolPage href="/ems/me/discipline" label="Мои взыскания" hint="Отработка и обжалование" />
         </Group>
         <Group title="Все заявления">
           <ToolPage href="/ems/me/applications" label="Мои заявления" hint="Черновики и поданные" />
-          <ToolPage href="/ems/forms" label="Заявления и услуги" hint="Все опубликованные формы" />
+          <ToolPage href="/ems/forms" label="Заявления и услуги" hint="Все формы, которые вам доступны" />
         </Group>
       </div>
-    </EditProvider>
+    </>
   );
 }

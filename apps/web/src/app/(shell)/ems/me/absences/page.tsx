@@ -1,4 +1,4 @@
-import { BREAK_MAX_MINUTES, absencePhase, canOpen, toMskLocal } from "@shelby/core/site";
+import { BREAK_MAX_MINUTES, absencePhase, canOpen, isAbsenceKind, toMskLocal } from "@shelby/core/site";
 import { type EmsAbsenceRow, listEmsAbsences } from "@shelby/db/site";
 import type { Metadata } from "next";
 import { AbsenceForm } from "@/components/absences/absence-form";
@@ -19,7 +19,9 @@ export const metadata: Metadata = { title: "Мои отпуска и перер�
  * В8 «Мои отпуска и перерывы»: подать перерыв или отпуск, свои текущие (отменить, завершить досрочно,
  * продлить) и архив. Время — МСК.
  */
-export default async function MyAbsencesPage() {
+export default async function MyAbsencesPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  const { kind } = await searchParams;
+  const initialKind = isAbsenceKind(kind) ? kind : undefined;
   const viewer = await getViewer();
   const page = pageByPath("/ems/me/absences");
   if (!canOpen(viewer.access, page.audience) || !viewer.discordId)
@@ -76,6 +78,8 @@ export default async function MyAbsencesPage() {
         <section className="grid gap-3">
           <h2 className="m-0 font-display text-xl font-semibold tracking-[-0.015em]">Подать</h2>
           <AbsenceForm
+            key={initialKind}
+            initialKind={initialKind}
             presets={rules.breakPresets.filter((m) => m <= BREAK_MAX_MINUTES)}
             note={rules.note}
             highStaff={viewer.actor.highStaff}
