@@ -12,10 +12,15 @@ import { type EmsActor, type EmsDepartment, isEmsDepartment, isLeadership } from
 import type { FormMediaAnswer } from "./forms";
 import { EMS_RANK } from "./ranks";
 
-export const PUNISHMENT_KINDS = ["strict", "recert", "dismissal"] as const;
+/**
+ * strict2 — два строгих выговора сразу (решено 2026-12-08): вид только у проекта. Вступая в силу, он
+ * становится двумя записями strict: каждая отрабатывается отдельно.
+ */
+export const PUNISHMENT_KINDS = ["strict", "strict2", "recert", "dismissal"] as const;
 export type PunishmentKind = (typeof PUNISHMENT_KINDS)[number];
 export const PUNISHMENT_KIND_TITLE: Record<PunishmentKind, string> = {
   strict: "Строгий выговор",
+  strict2: "Строгий выговор 2/3",
   recert: "Переаттестация",
   dismissal: "Увольнение",
 };
@@ -185,6 +190,23 @@ export function punishmentStep(
     final,
     dueAt: final ? null : new Date(at.getTime() + rules.hours[track] * 3_600_000),
   };
+}
+
+/**
+ * Ступени всех записей, которые создаст вид: у strict2 — две подряд; если предел уже на первой, второй
+ * нет. Не строгий выговор — пусто.
+ */
+export function punishmentSteps(
+  kind: PunishmentKind,
+  track: PunishmentTrack,
+  activeStrict: number,
+  rules: PunishmentRules,
+  at: Date,
+): PunishmentStep[] {
+  if (kind !== "strict" && kind !== "strict2") return [];
+  const first = punishmentStep("strict", track, activeStrict, rules, at)!;
+  if (kind === "strict" || first.final) return [first];
+  return [first, punishmentStep("strict", track, activeStrict + 1, rules, at)!];
 }
 
 /** Что отработать на ступени (текст настройки) или null. */

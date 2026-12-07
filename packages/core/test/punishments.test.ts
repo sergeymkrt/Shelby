@@ -12,6 +12,7 @@ import {
   isPunishmentOverdue,
   parsePunishmentRules,
   punishmentStep,
+  punishmentSteps,
   punishmentTrack,
   resolveEmsActor,
   stepLabel,
@@ -60,6 +61,19 @@ describe("взыскания", () => {
     });
     expect(punishmentStep("strict", "senior", 0, R, T)?.dueAt).toEqual(new Date("2026-12-07T10:00:00Z"));
     expect(punishmentStep("strict", "intern", 1, R, T)?.final).toBe(true);
+    // «2/3» — два выговора подряд; предел уже на первом — второго нет.
+    const steps = (track: "ordinary" | "intern", active: number) =>
+      punishmentSteps("strict2", track, active, R, T).map((s) => [s.step, s.final]);
+    expect(steps("ordinary", 0)).toEqual([
+      [1, false],
+      [2, false],
+    ]);
+    expect(steps("intern", 0)).toEqual([
+      [1, false],
+      [2, true],
+    ]);
+    expect(steps("ordinary", 2)).toEqual([[3, true]]);
+    expect(punishmentSteps("recert", "ordinary", 0, R, T)).toEqual([]);
     // Переаттестация и увольнение — вне счёта.
     expect(punishmentStep("recert", "ordinary", 2, R, T)).toBeNull();
     expect(punishmentStep("dismissal", "ordinary", 0, R, T)).toBeNull();

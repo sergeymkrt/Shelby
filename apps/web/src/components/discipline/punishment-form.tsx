@@ -192,7 +192,7 @@ export function PunishmentForm({
   const canCreate = create.includes(department);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid max-w-3xl gap-5">
       <section className="grid gap-4 rounded-xl border bg-card p-5">
         <div className="grid gap-2">
           <span className="text-sm font-medium">{mass ? "Сотрудники" : "Сотрудник"}</span>
@@ -308,6 +308,11 @@ export function PunishmentForm({
                 </option>
               ))}
             </select>
+            {kind === "strict2" ? (
+              <span className="text-xs text-muted-foreground">
+                Два строгих выговора сразу, каждый отрабатывается отдельно.
+              </span>
+            ) : null}
           </label>
         </div>
 

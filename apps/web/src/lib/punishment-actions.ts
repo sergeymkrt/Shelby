@@ -15,7 +15,7 @@ import {
   type PunishmentDraft,
   type PunishmentKind,
   type PunishmentTrack,
-  punishmentStep,
+  punishmentSteps,
   stepLabel,
 } from "@shelby/core/site";
 import {
@@ -116,8 +116,13 @@ async function resolveDraft(
   };
 }
 
-/** Уведомление сотруднику о вступившем в силу взыскании. */
-async function noticeSubject(p: EmsPunishmentRow) {
+/** Уведомление сотруднику о вступившем в силу взыскании; о втором выговоре («2/3») — отдельное. */
+async function noticeSubject(p: EmsPunishmentRow, secondId: number | null) {
+  const second = secondId ? await getEmsPunishment(getDb(), secondId) : null;
+  for (const row of second ? [p, second] : [p]) await noticeOne(row);
+}
+
+async function noticeOne(p: EmsPunishmentRow) {
   if (!p.subjectId) return;
   const { rules } = await currentPunishmentRules();
   const step = stepLabel(p, rules);
@@ -166,7 +171,7 @@ export async function createPunishment(raw: unknown, issueNow: boolean): Promise
     kindTitle: kindTitle(r.draft.kind),
   });
   if (!p) return fail("Взыскание не записалось. Обновите страницу.");
-  if (issueNow) await noticeSubject(p);
+  if (issueNow) await noticeSubject(p, p.secondId);
   else
     await notify(getDb(), {
       recipients: (await projectReviewerIds(r.who.senior)).filter((x) => x !== me),
@@ -179,7 +184,11 @@ export async function createPunishment(raw: unknown, issueNow: boolean): Promise
   refresh(p.id);
   return {
     ok: true,
-    message: issueNow ? `Взыскание №${p.id} выдано.` : `Проект №${p.id} отправлен на одобрение.`,
+    message: issueNow
+      ? p.secondId
+        ? `Взыскания №${p.id} и №${p.secondId} выданы.`
+        : `Взыскание №${p.id} выдано.`
+      : `Проект №${p.id} отправлен на одобрение.`,
     id: p.id,
   };
 }
@@ -209,7 +218,8 @@ export async function previewMass(subjectIds: unknown, kind: unknown): Promise<M
   return people.map((p) => {
     if (p.discordId === viewer.discordId)
       return { discordId: p.discordId, name: p.name, result: "Себе нельзя — пропущен" };
-    const step = punishmentStep(k, p.track, active.get(p.discordId) ?? 0, rules, now);
+    const steps = punishmentSteps(k, p.track, active.get(p.discordId) ?? 0, rules, now);
+    const step = steps.at(-1);
     return {
       discordId: p.discordId,
       name: p.name,
@@ -217,7 +227,7 @@ export async function previewMass(subjectIds: unknown, kind: unknown): Promise<M
         ? kindTitle(k)
         : step.final
           ? `${step.step}/${step.limit} · ${rules.finalMeasure[p.track]}`
-          : `${step.step}/${step.limit}, отработать за ${rules.hours[p.track]} ч`,
+          : `${step.step}/${step.limit}, отработать${steps.length > 1 ? " оба" : ""} за ${rules.hours[p.track]} ч`,
     };
   });
 }
@@ -273,7 +283,8 @@ export async function issueMass(
     });
     if (p) {
       issued.push(p.id);
-      await noticeSubject(p);
+      if (p.secondId) issued.push(p.secondId);
+      await noticeSubject(p, p.secondId);
     }
   }
   refresh();
@@ -306,7 +317,7 @@ export async function decidePunishment(
     kindTitle: kindTitle(p.kind),
   });
   if (!row) return fail("Решение уже приняли. Обновите страницу.");
-  if (approve) await noticeSubject(row);
+  if (approve) await noticeSubject(row, row.secondId);
   if (row.authorId !== me)
     await notify(db, {
       recipients: [row.authorId],
@@ -319,7 +330,11 @@ export async function decidePunishment(
   refresh(id);
   return {
     ok: true,
-    message: approve ? "Взыскание вступило в силу." : "Проект отклонён: автор может исправить.",
+    message: approve
+      ? row.secondId
+        ? `Вступили в силу два выговора: №${id} и №${row.secondId}.`
+        : "Взыскание вступило в силу."
+      : "Проект отклонён: автор может исправить.",
   };
 }
 

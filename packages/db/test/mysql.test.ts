@@ -53,6 +53,7 @@ import {
   listEmsActions,
   createEmsPunishment,
   decideEmsPunishment,
+  getEmsPunishment,
   resubmitEmsPunishment,
   cancelEmsPunishment,
   createEmsPunishmentRequest,
@@ -1540,6 +1541,43 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       );
       expect(m1).not.toBeNull();
       expect(m2).toBeNull();
+
+      // «2/3»: выдача и одобрение проекта дают два выговора; повтор массовой операции — ничего.
+      const pair = { ...base, kind: "strict2" as const, subjectId: "222222222222222222" };
+      const d1 = (await createEmsPunishment(db(), { ...pair, issue, batchKey: "batch-0002" }, T1))!;
+      expect([d1.kind, d1.step, d1.final]).toEqual(["strict", 1, false]);
+      expect(await getEmsPunishment(db(), d1.secondId!)).toMatchObject({
+        kind: "strict",
+        status: "active",
+        step: 2,
+        final: false,
+        dueAt: d1.dueAt,
+      });
+      expect(await createEmsPunishment(db(), { ...pair, issue, batchKey: "batch-0002" }, T1)).toBeNull();
+      // Осталась одна ступень до предела — выговор один.
+      const d2 = (await createEmsPunishment(db(), { ...pair, issue }, T1))!;
+      expect([d2.step, d2.final, d2.secondId]).toEqual([3, true, null]);
+      const proj = (await createEmsPunishment(
+        db(),
+        { ...pair, subjectId: "333333333333333333", issue: null },
+        T1,
+      ))!;
+      expect([proj.kind, proj.secondId]).toEqual(["strict2", null]);
+      const ok = (await decideEmsPunishment(
+        db(),
+        {
+          id: proj.id,
+          actorId: boss,
+          approve: true,
+          comment: null,
+          rules,
+          rulesVersion: null,
+          kindTitle: "x",
+        },
+        T1,
+      ))!;
+      expect([ok.kind, ok.step]).toEqual(["strict", 1]);
+      expect(await getEmsPunishment(db(), ok.secondId!)).toMatchObject({ step: 2, decidedBy: boss });
     });
 
     it("отсутствия (Г5б): перерыв сразу, пересечения, отпуск HighStaff — куратор, потом CD/DCD, продление", async () => {

@@ -238,7 +238,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
             Вид
             <select name="kind" defaultValue={sp.kind ?? ""} className={field}>
               <option value="">Все</option>
-              {PUNISHMENT_KINDS.map((k) => (
+              {PUNISHMENT_KINDS.filter((k) => k !== "strict2").map((k) => (
                 <option key={k} value={k}>
                   {PUNISHMENT_KIND_TITLE[k]}
                 </option>

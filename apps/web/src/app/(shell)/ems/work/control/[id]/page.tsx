@@ -119,6 +119,11 @@ export default async function WorkReportPage({ params }: { params: Promise<{ id:
               </p>
             ) : null}
             {r.decisionComment ? <p className="m-0 text-[15px]">{r.decisionComment}</p> : null}
+            {access.own && r.status === "pending" ? (
+              <p className="m-0 text-sm text-muted-foreground">
+                Это подали вы, решение принимает другой человек.
+              </p>
+            ) : null}
             {review ? <WorkReviewActions {...review} /> : null}
             {punish ? (
               <Link

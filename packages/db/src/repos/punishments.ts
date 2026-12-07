@@ -11,7 +11,7 @@ import {
   type PunishmentTrack,
   punishmentActionKey,
   punishmentRequestActionKey,
-  punishmentStep,
+  punishmentSteps,
 } from "@shelby/core/site";
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
@@ -55,7 +55,8 @@ const summaryOf = (p: { id: number; subjectName: string; kind: string }, kindTit
 
 /**
  * Ввести в силу: ступень по действующим строгим выговорам того же сотрудника (по Discord ID, введённого
- * вручную — по Static ID). Блокировка строк не даёт двум одновременным выдачам получить одну ступень.
+ * вручную — по Static ID). strict2 становится strict, а второй выговор — отдельной действующей записью
+ * (её id — в ответе; null — второй нет). Блокировка строк не даёт двум одновременным выдачам получить одну ступень.
  */
 async function activate(
   tx: Db,
@@ -63,7 +64,7 @@ async function activate(
   rules: PunishmentRules,
   rulesVersion: number | null,
   now: Date,
-) {
+): Promise<number | null> {
   const who = p.subjectId
     ? eq(emsPunishments.subjectId, p.subjectId)
     : p.staticId
@@ -76,7 +77,7 @@ async function activate(
         .where(and(who, eq(emsPunishments.status, "active"), eq(emsPunishments.kind, "strict")))
         .for("update")
     : [];
-  const step = punishmentStep(
+  const [step, second] = punishmentSteps(
     p.kind as PunishmentKind,
     p.track as PunishmentTrack,
     active.length,
@@ -86,6 +87,7 @@ async function activate(
   await tx
     .update(emsPunishments)
     .set({
+      ...(p.kind === "strict2" ? { kind: "strict" } : {}),
       status: "active",
       activatedAt: now,
       step: step?.step ?? null,
@@ -96,7 +98,34 @@ async function activate(
       updatedAt: now,
     })
     .where(eq(emsPunishments.id, p.id));
+  if (!second) return null;
+  const [row] = await tx.select().from(emsPunishments).where(eq(emsPunishments.id, p.id));
+  const { id: _, ...copy } = row!;
+  const [res] = await tx.insert(emsPunishments).values({
+    ...copy,
+    step: second.step,
+    stepLimit: second.limit,
+    final: second.final,
+    dueAt: second.dueAt,
+    // Ключ массовой операции — у первой записи: повтор отсекает она.
+    batchKey: null,
+  });
+  await event(
+    tx,
+    {
+      punishmentId: res.insertId,
+      actorId: row!.decidedBy,
+      action: "issue",
+      to: "active",
+      comment: `Вместе с №${p.id}`,
+    },
+    now,
+  );
+  return res.insertId;
 }
+
+/** Взыскание и второй выговор, выданный вместе с ним (strict2). */
+export type EmsPunishmentResult = EmsPunishmentRow & { secondId: number | null };
 
 export interface NewEmsPunishment {
   subjectId: string | null;
@@ -123,7 +152,7 @@ export async function createEmsPunishment(
   db: Db,
   input: NewEmsPunishment,
   now = new Date(),
-): Promise<EmsPunishmentRow | null> {
+): Promise<EmsPunishmentResult | null> {
   return db.transaction(async (tx) => {
     const [res] = await tx
       .insert(emsPunishments)
@@ -159,7 +188,9 @@ export async function createEmsPunishment(
       },
       now,
     );
-    if (input.issue) await activate(tx, { id, ...input }, input.issue.rules, input.issue.rulesVersion, now);
+    const secondId = input.issue
+      ? await activate(tx, { id, ...input }, input.issue.rules, input.issue.rulesVersion, now)
+      : null;
     await recordEmsAction(
       tx,
       {
@@ -175,7 +206,7 @@ export async function createEmsPunishment(
       now,
     );
     const [row] = await tx.select().from(emsPunishments).where(eq(emsPunishments.id, id));
-    return row!;
+    return { ...row!, secondId };
   });
 }
 
@@ -197,7 +228,7 @@ export async function decideEmsPunishment(
     kindTitle: string;
   },
   now = new Date(),
-): Promise<EmsPunishmentRow | null> {
+): Promise<EmsPunishmentResult | null> {
   return db.transaction(async (tx) => {
     const [p] = await tx.select().from(emsPunishments).where(eq(emsPunishments.id, input.id)).for("update");
     if (!p || p.status !== "pending") return null;
@@ -213,7 +244,7 @@ export async function decideEmsPunishment(
         updatedAt: now,
       })
       .where(eq(emsPunishments.id, p.id));
-    if (input.approve) await activate(tx, p, input.rules, input.rulesVersion, now);
+    const secondId = input.approve ? await activate(tx, p, input.rules, input.rulesVersion, now) : null;
     await event(
       tx,
       {
@@ -247,7 +278,7 @@ export async function decideEmsPunishment(
       now,
     );
     const [row] = await tx.select().from(emsPunishments).where(eq(emsPunishments.id, p.id));
-    return row!;
+    return { ...row!, secondId };
   });
 }
 
@@ -568,7 +599,10 @@ export async function listEmsPunishments(db: Db, f: PunishmentFilters = {}, now 
             : sql`false`
           : undefined,
         f.subjectId ? eq(emsPunishments.subjectId, f.subjectId) : undefined,
-        f.kind ? eq(emsPunishments.kind, f.kind) : undefined,
+        // Проект «2/3» — тоже строгий выговор.
+        f.kind
+          ? inArray(emsPunishments.kind, f.kind === "strict" ? ["strict", "strict2"] : [f.kind])
+          : undefined,
         f.article ? eq(emsPunishments.articleNumber, f.article) : undefined,
         q ? or(like(emsPunishments.subjectName, `%${q}%`), eq(emsPunishments.staticId, q)) : undefined,
         f.from ? gte(emsPunishments.createdAt, f.from) : undefined,

@@ -492,8 +492,8 @@ export function FileField({
     void Promise.all([worker(), worker(), worker()]);
   };
 
-  const addLink = () => {
-    const l = link.trim();
+  const addLink = (raw = link) => {
+    const l = raw.trim();
     if (!/^https:\/\/\S+$/i.test(l)) return;
     update((v) => ({ ...v, links: [...new Set([...v.links, l])] }));
     setLink("");
@@ -547,7 +547,7 @@ export function FileField({
 
       <p className="m-0 font-mono text-xs text-muted-foreground">
         {q.type === "video" ? "Видео" : "Фото"} {files.length} / {q.maxFiles}
-        {q.links ? ` · Ссылок ${value.links.length}` : ""}
+        {q.links ? ` · Ссылок ${value.links.length} · достаточно чего-то одного` : ""}
       </p>
 
       {files.length || uploads.length ? (
@@ -641,6 +641,14 @@ export function FileField({
               placeholder="https://…"
               value={link}
               onChange={(e) => setLink(e.target.value)}
+              // Ссылка добавляется сама: вставили адрес или ушли из поля, не нажав «Добавить ссылку».
+              onPaste={(e) => {
+                const l = e.clipboardData.getData("text").trim();
+                if (link.trim() || !/^https:\/\/\S+$/i.test(l)) return;
+                e.preventDefault();
+                addLink(l);
+              }}
+              onBlur={() => addLink()}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -653,7 +661,7 @@ export function FileField({
               type="button"
               size="sm"
               variant="ghost"
-              onClick={addLink}
+              onClick={() => addLink()}
               disabled={!/^https:\/\/\S+$/i.test(link.trim())}
             >
               Добавить ссылку
