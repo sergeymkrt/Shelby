@@ -131,7 +131,9 @@ import {
   getEmsKbArticle,
   listEmsKbArticles,
   listEmsKbTitles,
+  publishChangelog,
   renameEmsKbCategories,
+  setChangelogChannel,
   getUserPref,
   setUserPref,
   countMyEmsSubmissions,
@@ -2871,6 +2873,30 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect((await getEmsDoc(db(), pub))!.deletedAt).toEqual(T1);
       expect(await deleteEmsDoc(db(), pub, BIG, T1)).toBeNull();
       expect(await listPublishedEmsDocs(db())).toEqual([]);
+    });
+  });
+
+  describe("список изменений", () => {
+    it("без канала молчит; с каналом — каждая запись один раз; перерыв без канала не копит", async () => {
+      const e = (...ids: string[]) => ids.map((id) => ({ id, added: ["Новое"] }));
+      const one = e("2026-01-01", "2026-01-02");
+      expect(await publishChangelog(db(), one)).toBe(0);
+      expect(await setChangelogChannel(db(), BIG, BIG2, one)).toBe(true);
+      expect(await publishChangelog(db(), one)).toBe(1);
+      expect(await publishChangelog(db(), one)).toBe(0);
+      const two = [...one, ...e("2026-01-03", "2026-01-04")];
+      expect(await publishChangelog(db(), two)).toBe(2);
+      expect(await setChangelogChannel(db(), null, BIG2, two)).toBe(true);
+      const three = [...two, ...e("2026-01-05", "2026-01-06")];
+      expect(await publishChangelog(db(), three)).toBe(0);
+      expect(await setChangelogChannel(db(), BIG, BIG2, three)).toBe(true);
+      expect(await publishChangelog(db(), three)).toBe(1);
+      const [rows] = await database.pool.query<RowDataPacket[]>(
+        "SELECT dedupe_key FROM ems_outbox WHERE dedupe_key LIKE 'changelog:%' ORDER BY id",
+      );
+      expect(rows.map((x) => x.dedupe_key)).toEqual(
+        ["02", "03", "04", "06"].map((d) => `changelog:2026-01-${d}`),
+      );
     });
   });
 

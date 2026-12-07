@@ -1,11 +1,14 @@
 import {
   canOpen,
+  CHANGELOG,
+  changelogMessage,
   emsPanelMessage,
   notificationMessage,
   type OutboxMessage,
   submissionEmbed,
 } from "@shelby/core/site";
 import {
+  getChangelogSettings,
   getEmsMemberNames,
   listEmsChannels,
   listEmsForms,
@@ -28,7 +31,7 @@ import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { currentPsidRules } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
-import { publishPanel, retryDelivery } from "./actions";
+import { publishPanel, retryDelivery, saveChangelogChannel } from "./actions";
 
 export const metadata: Metadata = { title: "Discord" };
 
@@ -120,12 +123,13 @@ export default async function DiscordPage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   }
   const db = getDb();
-  const [stats, rows, channels, forms, psid] = await Promise.all([
+  const [stats, rows, channels, forms, psid, changelog] = await Promise.all([
     outboxStats(db),
     listOutbox(db, ["failed", "pending", "sending"], 100),
     listEmsChannels(db),
     listEmsForms(db),
     currentPsidRules(),
+    getChangelogSettings(db),
   ]);
   const channelName = new Map(channels.map((c) => [c.channelId, c.name]));
   const routes = [
@@ -144,6 +148,13 @@ export default async function DiscordPage() {
       dept: "PSID",
       link: "/admin/norms?scope=psid",
       channelId: psid.rules.channelId,
+    },
+    {
+      key: "changelog",
+      what: "Список изменений сайта",
+      dept: "—",
+      link: "#changelog",
+      channelId: changelog.channelId,
     },
   ];
   const names = await getEmsMemberNames(
@@ -244,6 +255,45 @@ export default async function DiscordPage() {
               <EmbedPreview message={m.example} />
             </article>
           ))}
+        </div>
+      </section>
+
+      <section id="changelog" className="grid scroll-mt-20 gap-3" aria-labelledby="changelog-h">
+        <h2 id="changelog-h" className="m-0 font-display text-lg font-semibold">
+          Список изменений
+        </h2>
+        <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
+          После обновления сайта бот EMS публикует в канал, что нового, — один раз на обновление. Ниже —
+          последняя запись. Без канала ничего не публикуется.
+        </p>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <EmbedPreview message={changelogMessage(CHANGELOG.at(-1)!)} />
+          <form action={saveChangelogChannel} className="grid gap-3 rounded-xl border bg-card p-4">
+            <label className="grid gap-1.5">
+              <span className="text-sm font-medium">Канал</span>
+              <select
+                key={changelog.version}
+                name="channelId"
+                className="h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground"
+                defaultValue={changelog.channelId ?? ""}
+              >
+                <option value="">Не публиковать</option>
+                {changelog.channelId && !channelName.has(changelog.channelId) ? (
+                  <option value={changelog.channelId} disabled>
+                    Канал удалён ({changelog.channelId})
+                  </option>
+                ) : null}
+                {channels.map((c) => (
+                  <option key={c.channelId} value={c.channelId}>
+                    {c.parentName ? `${c.parentName} / ` : ""}#{c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" className="justify-self-start">
+              Сохранить
+            </Button>
+          </form>
         </div>
       </section>
 

@@ -1,7 +1,13 @@
 "use server";
 
 import { canOpen, emsPanelMessage } from "@shelby/core/site";
-import { enqueueOutbox, listEmsChannels, retryOutbox, writeEmsAudit } from "@shelby/db/site";
+import {
+  enqueueOutbox,
+  listEmsChannels,
+  retryOutbox,
+  setChangelogChannel,
+  writeEmsAudit,
+} from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { getViewer } from "@/lib/viewer";
@@ -55,6 +61,25 @@ export async function publishPanel(form: FormData): Promise<void> {
       objectType: "outbox",
       objectId: channelId,
       summary: `Панель сайта — в #${channel.name}`,
+    });
+  revalidatePath("/admin/discord");
+}
+
+/** Канал списка изменений; пусто — не публиковать. Только техадминистратор. */
+export async function saveChangelogChannel(form: FormData): Promise<void> {
+  const viewer = await getViewer();
+  if (!canOpen(viewer.access, "admin") || !viewer.discordId) return;
+  const channelId = String(form.get("channelId") ?? "") || null;
+  const db = getDb();
+  const channel = (await listEmsChannels(db)).find((c) => c.channelId === channelId);
+  if (channelId && !channel) return;
+  if (await setChangelogChannel(db, channelId, viewer.discordId))
+    await writeEmsAudit(db, {
+      actorId: viewer.discordId,
+      action: "changelog.channel",
+      objectType: "outbox",
+      objectId: channelId ?? "",
+      summary: channel ? `Список изменений — в #${channel.name}` : "Список изменений не публикуется",
     });
   revalidatePath("/admin/discord");
 }

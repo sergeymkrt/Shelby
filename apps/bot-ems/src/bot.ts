@@ -23,6 +23,7 @@ import {
   markEmsChannelDeleted,
   markEmsMemberLeft,
   markEmsRoleDeleted,
+  publishChangelog,
   schemaRevision,
   syncEmsChannels,
   syncEmsMembers,
@@ -223,6 +224,9 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
         if (n) log.info(`Напоминаний об экзаменах: ${n}`);
         const p = await remindEmsPsidChecks(db);
         if (p) log.info(`Напоминаний о проверках PSID: ${p}`);
+        // Список изменений сайта: новые записи этой сборки — в канал из Ж5.
+        const u = await publishChangelog(db);
+        if (u) log.info(`Записей списка изменений: ${u}`);
         const c = await remindCalendarEvents(db);
         if (c) log.info(`Напоминаний о событиях календаря: ${c}`);
       });

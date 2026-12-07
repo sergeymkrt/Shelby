@@ -38,6 +38,7 @@ export * from "./repos/docs";
 export * from "./repos/kb";
 export * from "./repos/reports";
 export * from "./repos/norms";
+export * from "./repos/changelog";
 export * from "./repos/actions";
 export * from "./repos/punishments";
 export * from "./repos/absences";
