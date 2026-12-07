@@ -4,9 +4,8 @@ import {
   checkDutyFix,
   checkDutyRules,
   checkDutyStart,
-  DUTY_HOSPITAL_TITLE,
   DUTY_RULES_SCOPE,
-  type DutyHospital,
+  dutyTitle,
   emsCan,
 } from "@shelby/core/site";
 import {
@@ -55,7 +54,7 @@ export async function startDuty(raw: unknown): Promise<DutyActionResult> {
   });
   if (res === "open") return fail("У вас уже идёт дежурство: сначала завершите его.");
   refresh();
-  return { ok: true, message: `Дежурство в ${DUTY_HOSPITAL_TITLE[draft.hospital]} началось.` };
+  return { ok: true, message: `Дежурство началось: ${dutyTitle(draft)}.` };
 }
 
 /** Завершить своё идущее дежурство. */
@@ -94,7 +93,7 @@ export async function fixDuty(id: number, raw: unknown): Promise<DutyActionResul
     objectId: String(id),
     oldValue: { startedAt: d.startedAt, endedAt: d.endedAt },
     newValue: { startedAt: fix.startedAt, endedAt: fix.endedAt },
-    summary: `Дежурство ${d.userName} (${DUTY_HOSPITAL_TITLE[d.hospital as DutyHospital] ?? d.hospital}): ${formatMsk(fix.startedAt)} – ${formatMsk(fix.endedAt)}. ${fix.reason}`,
+    summary: `Дежурство ${d.userName} (${dutyTitle(d)}): ${formatMsk(fix.startedAt)} – ${formatMsk(fix.endedAt)}. ${fix.reason}`,
   });
   refresh();
   return { ok: true, message: "Время исправлено, сотрудник получит уведомление." };

@@ -119,7 +119,6 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
-        overline="Ж4"
         title={page.title}
         lead="Требования к повышению и недельнику по отделам. Каждое сохранение — новая версия; отчёт помнит версию, по которой подан."
       />

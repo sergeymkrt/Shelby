@@ -33,7 +33,6 @@ export default async function VacanciesPage() {
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Открытые должности отделов. Заявление на должность откроется, когда будут готовы его вопросы."
       />

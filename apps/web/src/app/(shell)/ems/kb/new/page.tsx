@@ -30,7 +30,6 @@ export default async function NewKbArticlePage({
           { href: "/ems/kb", label: "База знаний" },
           { label: "Новая статья" },
         ]}
-        overline="В5"
         title="Новая статья"
       />
       <KbEditorData

@@ -90,6 +90,8 @@ export function emsMappingError(m: { siteRole: string; department: string | null
 /** Кем человек является на сайте EMS: всё, что нужно функции прав. */
 export interface EmsActor {
   discordId: string;
+  /** Нет на сервере EMS (ушёл или не был): прав нет, даже точечных. */
+  offServer?: boolean;
   /** Роли Discord на сервере EMS: по ним действуют точечные права, выданные роли. */
   roleIds: ReadonlySet<string>;
   /** Есть роль «Сотрудник EMS». */
@@ -112,8 +114,10 @@ export function resolveEmsActor(input: {
   roleIds: readonly string[];
   mappings: readonly EmsRoleMapping[];
   admin?: boolean;
+  /** Нет на сервере EMS: роли не учитываются. */
+  offServer?: boolean;
 }): EmsActor {
-  const has = new Set(input.roleIds);
+  const has = new Set(input.offServer ? [] : input.roleIds);
   const mine = input.mappings.filter((m) => has.has(m.discordRoleId));
   const employee = mine.some((m) => m.siteRole === "employee");
   const own = employee ? mine : [];
@@ -145,6 +149,7 @@ export function resolveEmsActor(input: {
     acd: flag("acd"),
     therapist: flag("therapist"),
     admin: input.admin ?? false,
+    ...(input.offServer ? { offServer: true } : {}),
   };
 }
 

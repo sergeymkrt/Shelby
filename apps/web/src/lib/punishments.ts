@@ -90,7 +90,8 @@ export async function punishmentAccess(viewer: Viewer, p: EmsPunishmentRow) {
   const department = dep(p.department);
   const base = { object: "punishments" as const, department, authorId: p.authorId, subjectId: p.subjectId };
   const own = p.subjectId === me;
-  const author = p.authorId === me;
+  // Ушедший с сервера свои проекты больше не ведёт.
+  const author = p.authorId === me && (a.employee || a.admin);
   const [view, decide, cancel, workoff, appeal] = await Promise.all([
     can(a, { ...base, permission: "view" }),
     can(a, { ...base, permission: "approve" }),

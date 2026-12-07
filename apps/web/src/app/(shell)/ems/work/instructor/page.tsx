@@ -1,3 +1,4 @@
+import { canOpen } from "@shelby/core/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Denied } from "@/components/denied";
@@ -7,15 +8,17 @@ import { pageByPath } from "@/lib/pages";
 import { reportRegistry } from "@/lib/reports";
 import { getViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Инструктор" };
+export const metadata: Metadata = { title: "Отчёты на повышение" };
 
-/** Д1 «Инструктор»: отчёты на повышение обычного состава своего отдела (§7.2), недельников нет. */
+/**
+ * Д1 «Отчёты на повышение» (раньше «Инструктор»): очередь для инструкторов, HighStaff и руководства — отчёты,
+ * которые им видны по §7.2, без недельников.
+ */
 export default async function InstructorPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/work/instructor");
   const a = viewer.actor;
-  const instructor = !!a && [...a.positions.values()].some((p) => p.has("instructor"));
-  if (!a || !viewer.access.signedIn || !(a.admin || instructor))
+  if (!a || !viewer.access.signedIn || !canOpen(viewer.access, page.audience))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const rows = await reportRegistry(viewer, {
     statuses: ["pending", "taken"],
@@ -24,9 +27,8 @@ export default async function InstructorPage() {
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
-        lead="Отчёты на повышение, которые вы вправе рассмотреть."
+        lead="Отчёты сотрудников, которые ждут проверки."
         actions={
           <span className="flex flex-wrap gap-4">
             <Link href="/ems/work/actions" className="text-sm text-amber-300 no-underline hover:underline">

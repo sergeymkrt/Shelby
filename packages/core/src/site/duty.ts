@@ -1,7 +1,8 @@
 /**
  * Дежурства (Д9, Q06; решено 2026-12-05, этап 10, часть 3).
  *
- * - Сотрудник сам нажимает «Начать»: больница (ELSH, Sandy Shores, Paleto Bay) и тип (ПМП или больница),
+ * - Сотрудник сам нажимает «Начать»: тип — ПМП (без больницы, решено 2026-12-07) или больница (ELSH, Sandy Shores,
+ *   Paleto Bay),
  *   потом «Завершить». Присутствие не проверяется. Одновременно — одно дежурство у человека.
  * - Забытое дежурство бот EMS закрывает сам через N часов (настройка, по умолчанию 6) с пометкой.
  * - Время исправляют HAD и HighStaff отдела сотрудника — с причиной, в журнал.
@@ -25,6 +26,13 @@ export type DutyKind = (typeof DUTY_KINDS)[number];
 export const DUTY_KIND_TITLE: Record<DutyKind, string> = { fa: "ПМП", hospital: "Больница" };
 export const isDutyKind = (v: unknown): v is DutyKind =>
   typeof v === "string" && (DUTY_KINDS as readonly string[]).includes(v);
+
+/** Где и какое дежурство: «ПМП», «ELSH · Больница»; у старых ПМП больница записана — «ELSH · ПМП». */
+export function dutyTitle(d: { hospital: string; kind: string }): string {
+  const kind = isDutyKind(d.kind) ? DUTY_KIND_TITLE[d.kind] : d.kind;
+  const place = isDutyHospital(d.hospital) ? DUTY_HOSPITAL_TITLE[d.hospital] : d.hospital;
+  return [place, kind].filter(Boolean).join(" · ");
+}
 
 // ---------------- Настройки (Ж4) ----------------
 
@@ -63,10 +71,12 @@ export function parseDutyRules(json: string | null | undefined): DutyRules {
 
 // ---------------- Проверка ввода ----------------
 
-export function checkDutyStart(raw: unknown): { hospital: DutyHospital; kind: DutyKind } | string {
+/** Начало дежурства. ПМП — без больницы (hospital пустой). */
+export function checkDutyStart(raw: unknown): { hospital: DutyHospital | ""; kind: DutyKind } | string {
   if (!isObj(raw)) return "Форма не прочитана.";
-  if (!isDutyHospital(raw.hospital)) return "Выберите больницу.";
   if (!isDutyKind(raw.kind)) return "Выберите тип: ПМП или больница.";
+  if (raw.kind === "fa") return { hospital: "", kind: "fa" };
+  if (!isDutyHospital(raw.hospital)) return "Выберите больницу.";
   return { hospital: raw.hospital, kind: raw.kind };
 }
 

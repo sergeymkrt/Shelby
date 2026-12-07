@@ -111,7 +111,7 @@ async function psidWeek(viewer: Awaited<ReturnType<typeof getViewer>>) {
  * Главная отдела (Г1–Г5): об отделе (✎), мой ранг и отчёт на повышение, формы отдела, база знаний и
  * сервисы. Открыта любому сотруднику EMS; формы видят сотрудники отдела, его старший состав и руководство.
  */
-export async function DeptPage({ dept, code, name }: { dept: EmsDepartment; code: string; name: string }) {
+export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: string }) {
   const viewer = await getViewer();
   const path = `/ems/${dept.toLowerCase()}`;
   const page = pageByPath(path);
@@ -146,7 +146,6 @@ export async function DeptPage({ dept, code, name }: { dept: EmsDepartment; code
     <EditProvider {...content}>
       <PageHead
         crumbs={[{ href: "/ems/home", label: "EMS" }, { label: dept }]}
-        overline={code}
         title={dept === name ? `Отдел ${dept}` : `${dept} · ${name}`}
         lead={member ? "Ваш отдел." : undefined}
       />

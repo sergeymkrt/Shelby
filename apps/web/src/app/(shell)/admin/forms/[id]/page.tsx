@@ -56,7 +56,7 @@ export default async function FormAdminPage({ params }: { params: Promise<{ id: 
           { href: "/admin/forms", label: "Конструктор форм" },
           { label: form.title },
         ]}
-        overline={form.publishedVersion ? `Ж3 · версия ${form.publishedVersion}` : "Ж3 · черновик"}
+        overline={form.publishedVersion ? `Версия ${form.publishedVersion}` : "Черновик"}
         title={form.title}
         lead={
           <>

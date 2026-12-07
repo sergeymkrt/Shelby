@@ -65,7 +65,6 @@ export default async function MyApplicationsPage({
   return (
     <>
       <PageHead
-        overline="В3"
         title={page.title}
         lead="Пока заявление не взяли на рассмотрение, его можно изменить или отозвать."
         actions={

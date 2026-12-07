@@ -9,8 +9,7 @@ export const TEST_MAX_MEMBERS = 30;
 
 export const TEST_ROLE = {
   chief: "Chief",
-  vice: "Vice Chief Doctor",
-  deputy: "Deputy Chief",
+  deputy: "Deputy Chief Doctor",
   acd: "Assistant Chief Doctor",
   curator: "Curator of Department",
   head: "Head of Department",
@@ -32,8 +31,7 @@ export const TEST_DEPARTMENT_ROLE: Record<EmsDepartment, string> = {
 /** Роли сверху вниз. `site` — какая роль сайта ей сопоставляется в /admin/roles (для отчёта). */
 export const TEST_ROLES: { name: string; color: number; site: string }[] = [
   { name: TEST_ROLE.chief, color: 0x8e44ad, site: "Chief Doctor (CD)" },
-  { name: TEST_ROLE.vice, color: 0x7b2fbe, site: "Deputy Chief Doctor (DCD)" },
-  { name: TEST_ROLE.deputy, color: 0xe84393, site: "не сопоставлена" },
+  { name: TEST_ROLE.deputy, color: 0xe84393, site: "Deputy Chief Doctor (DCD)" },
   { name: TEST_ROLE.acd, color: 0xd291bc, site: "Assistant Chief Doctor (ACD)" },
   { name: TEST_ROLE.curator, color: 0x16a085, site: "Куратор (без отдела)" },
   { name: TEST_ROLE.head, color: 0x2e7d5b, site: "Head (без отдела)" },

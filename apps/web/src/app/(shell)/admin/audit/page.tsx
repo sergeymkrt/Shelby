@@ -64,7 +64,6 @@ export default async function AuditPage({
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
-        overline="Ж6"
         title={page.title}
         lead="Кто, когда и что изменил. Время — московское. Заявки, решения и кадровые действия появятся здесь вместе со своими разделами."
       />

@@ -79,6 +79,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const actor = resolveEmsActor({
     discordId,
     roleIds: onServer ? member.roleIds : [],
+    offServer: !onServer,
     mappings: roleMap,
     admin,
   });

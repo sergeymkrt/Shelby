@@ -4,12 +4,12 @@
  * - Перерыв (обед) — начало и длительность (готовый вариант или «от–до») и скриншот планшета; действует
  *   сразу, HAD может отклонить. IC- и OOC-отпуск (OOC включает прежнюю «OOC-командировку») — причина,
  *   начало, конец; через рассмотрение: обычный — средний или старший HAD, CD/DCD.
- * - Отпуск HighStaff — три согласования в любом порядке: HighStaff HAD, куратор отдела, CD/DCD; отказ
- *   любого — отказ всей заявки, одобрено — когда собраны все три.
+ * - Отпуск HighStaff — по очереди (решено 2026-12-07): сначала куратор отдела, после него CD/DCD; отказ в свою
+ *   очередь — отказ заявки. Куратора у отдела нет или отпуск берёт он сам — сразу CD/DCD.
  * - Пересечения своих отсутствий (на рассмотрении и одобренных) запрещены. Лимиты — настройка, по
  *   умолчанию пустая. «Завершено» — само по времени: одобренное после окончания уходит в архив.
  */
-import { type EmsActor, type EmsDepartment, holds, isChief, isHighStaffOf } from "./ems-roles";
+import { type EmsActor, type EmsDepartment, holds, isChief } from "./ems-roles";
 
 export const ABSENCE_KINDS = ["break", "ic", "ooc"] as const;
 export type AbsenceKind = (typeof ABSENCE_KINDS)[number];
@@ -184,6 +184,17 @@ export function checkAbsenceDraft(
   return { kind, startsAt, endsAt, reason, files };
 }
 
+/** Сколько дней длится отсутствие: неполные сутки — день. */
+export const absenceDays = (a: { startsAt: Date; endsAt: Date }): number =>
+  Math.max(0, Math.ceil((a.endsAt.getTime() - a.startsAt.getTime()) / 86_400_000));
+
+/** «1 день», «3 дня», «11 дней». */
+export function daysText(n: number): string {
+  const d = n % 10;
+  const teen = n % 100 >= 11 && n % 100 <= 14;
+  return `${n} ${!teen && d === 1 ? "день" : !teen && d >= 2 && d <= 4 ? "дня" : "дней"}`;
+}
+
 /** Пересекаются ли периоды [a, b) и [c, d). */
 export const overlaps = (a: { startsAt: Date; endsAt: Date }, b: { startsAt: Date; endsAt: Date }) =>
   a.startsAt.getTime() < b.endsAt.getTime() && b.startsAt.getTime() < a.endsAt.getTime();
@@ -206,35 +217,34 @@ export function checkExtension(
 
 // ---------------- Согласования ----------------
 
-/** Согласования отпуска HighStaff (§10.3, Q07): все три, в любом порядке. */
-export const ABSENCE_SLOTS = ["had", "curator", "chief"] as const;
+/** Согласования отпуска HighStaff по порядку: куратор отдела, потом CD/DCD. */
+export const ABSENCE_SLOTS = ["curator", "chief"] as const;
 export type AbsenceSlot = (typeof ABSENCE_SLOTS)[number];
-export const ABSENCE_SLOT_TITLE: Record<AbsenceSlot, string> = {
+/** had — только в истории: до 2026-12-07 отпуск согласовывал и HighStaff HAD. */
+export const ABSENCE_SLOT_TITLE: Record<AbsenceSlot | "had", string> = {
   had: "HighStaff HAD",
   curator: "Куратор отдела",
   chief: "CD/DCD",
 };
 
-/** Нужны ли три согласования: отпуск (не перерыв) HighStaff. */
-export const needsTripleApproval = (author: Pick<EmsActor, "highStaff"> | null, kind: string): boolean =>
+/** Нужны ли согласования по очереди: отпуск (не перерыв) HighStaff. */
+export const needsStagedApproval = (author: Pick<EmsActor, "highStaff"> | null, kind: string): boolean =>
   kind !== "break" && !!author?.highStaff;
 
 /**
- * Какие согласования может дать человек отпуску HighStaff: HighStaff HAD, куратор одного из отделов
- * автора, CD/DCD. Техадминистратор без этих ролей — за CD/DCD.
+ * Какие согласования может дать человек отпуску HighStaff: куратор отдела автора, CD/DCD.
+ * Техадминистратор без этих ролей — за CD/DCD.
  */
 export function absenceSlotsOf(actor: EmsActor, departments: readonly EmsDepartment[]): AbsenceSlot[] {
   const out: AbsenceSlot[] = [];
-  if (isHighStaffOf(actor, "HAD")) out.push("had");
   if (departments.some((d) => holds(actor, "curator", d))) out.push("curator");
   if (isChief(actor) || actor.admin) out.push("chief");
   return out;
 }
 
-/** Первое свободное согласование, которое может дать человек; null — нечего давать. */
-export function nextSlot(mine: readonly AbsenceSlot[], given: readonly string[]): AbsenceSlot | null {
-  return mine.find((s) => !given.includes(s)) ?? null;
-}
+/** Чья сейчас очередь. curatorNeeded — у отдела есть куратор, и это не сам отпускник. */
+export const absenceStage = (given: readonly string[], curatorNeeded: boolean): AbsenceSlot =>
+  curatorNeeded && !given.includes("curator") ? "curator" : "chief";
 
 export const ABSENCE_ACTION_TITLE: Record<string, string> = {
   create: "Подано",

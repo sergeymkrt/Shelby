@@ -23,7 +23,7 @@ export default async function HelpPage() {
   const mine = viewer.discordId ? await listFeedbackOf(getDb(), viewer.discordId) : [];
   return (
     <EditProvider {...content}>
-      <PageHead overline="А3" title="Помощь" />
+      <PageHead title="Помощь" />
       <HelpView />
 
       <section id="feedback" className="grid gap-3 rounded-xl border bg-card p-6">

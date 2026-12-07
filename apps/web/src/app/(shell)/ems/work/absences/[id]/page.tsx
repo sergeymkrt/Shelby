@@ -4,7 +4,7 @@ import {
   ABSENCE_SLOTS,
   type AbsenceSlot,
   absencePhase,
-  needsTripleApproval,
+  needsStagedApproval,
 } from "@shelby/core/site";
 import {
   getEmsAbsence,
@@ -15,7 +15,7 @@ import {
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import type * as React from "react";
-import { AbsenceBadge, absenceKind } from "@/components/absences/absence-table";
+import { AbsenceBadge, absenceKind, absenceLength } from "@/components/absences/absence-table";
 import { Denied } from "@/components/denied";
 import { type CommentAction, CommentActions } from "@/components/discipline/comment-actions";
 import { EvidenceView } from "@/components/discipline/evidence-view";
@@ -51,11 +51,7 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
     listEmsAbsenceApprovals(db, [id]),
     listEmsAbsenceEvents(db, id),
   ]);
-  const access = await absenceAccess(
-    viewer,
-    a,
-    approvals.map((x) => (x.actorId === viewer.discordId ? "*" : x.slot)),
-  );
+  const access = await absenceAccess(viewer, a, approvals);
   if (!access.view && !access.reject)
     return <Denied page={page} signedIn={viewer.access.signedIn} path={`/ems/work/absences/${id}`} />;
   // Своё сотрудник ведёт в В8.
@@ -69,13 +65,13 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
   );
   const nameOf = (x: string | null) => (x ? (names.get(x) ?? x) : "—");
   const phase = absencePhase(a);
-  const triple = needsTripleApproval(a, a.kind);
+  const staged = needsStagedApproval(a, a.kind);
   const given = new Map(approvals.map((x) => [x.slot as AbsenceSlot, x]));
 
   const decision: CommentAction[] = [];
   if (a.status === "pending" && access.decide)
     decision.push({
-      label: triple && access.slot ? `Согласовать (${ABSENCE_SLOT_TITLE[access.slot]})` : "Одобрить",
+      label: staged && access.slot ? `Согласовать (${ABSENCE_SLOT_TITLE[access.slot]})` : "Одобрить",
       run: decideAbsence.bind(null, id, true),
     });
   const canReject =
@@ -125,6 +121,7 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
               </span>
             ) : null}
           </Row>
+          {absenceLength(a) ? <Row label="Длительность">{absenceLength(a)}</Row> : null}
           {a.decidedBy ? (
             <Row label={a.status === "rejected" ? "Отклонил" : "Одобрил"}>
               {nameOf(a.decidedBy)}
@@ -153,16 +150,24 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
         </section>
       ) : null}
 
-      {triple ? (
+      {staged ? (
         <section className="grid gap-3 rounded-xl border bg-card p-5">
           <h2 className="m-0 text-sm font-medium">Согласования отпуска HighStaff</h2>
-          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-3">
+          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
             {ABSENCE_SLOTS.map((s) => {
               const g = given.get(s);
               return (
                 <li key={s} className="grid gap-0.5 rounded-lg border bg-muted p-3">
                   <span className="text-xs text-muted-foreground">{ABSENCE_SLOT_TITLE[s]}</span>
-                  <span className={g ? "text-success" : ""}>{g ? `✓ ${nameOf(g.actorId)}` : "ждём"}</span>
+                  <span className={g ? "text-success" : ""}>
+                    {g
+                      ? `✓ ${nameOf(g.actorId)}`
+                      : a.status !== "pending" || (s === "curator" && !access.curatorNeeded)
+                        ? "—"
+                        : s === access.stage
+                          ? "ждём"
+                          : "после куратора"}
+                  </span>
                   {g ? (
                     <span className="font-mono text-xs text-muted-foreground">{formatMsk(g.at)}</span>
                   ) : null}
@@ -177,8 +182,8 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
         <section className="rounded-xl border bg-card p-5">
           <CommentActions title="Решение" placeholder="Почему отказ" actions={decision} />
         </section>
-      ) : a.status === "pending" && triple && access.mine.length ? (
-        <p className="m-0 text-sm text-muted-foreground">Ваше согласование уже учтено — ждём остальных.</p>
+      ) : a.status === "pending" && access.stage ? (
+        <p className="m-0 text-sm text-muted-foreground">Сейчас решает {ABSENCE_SLOT_TITLE[access.stage]}.</p>
       ) : null}
 
       {a.status === "approved" && a.pendingEndsAt && phase !== "finished" ? (

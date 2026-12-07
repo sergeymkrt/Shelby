@@ -2,7 +2,7 @@ import { absencePhase, canOpen, toMskLocal } from "@shelby/core/site";
 import { type EmsAbsenceRow, listEmsAbsences } from "@shelby/db/site";
 import type { Metadata } from "next";
 import { AbsenceForm } from "@/components/absences/absence-form";
-import { AbsenceBadge, absenceKind, absencePeriod } from "@/components/absences/absence-table";
+import { AbsenceBadge, absenceKind, absenceLength, absencePeriod } from "@/components/absences/absence-table";
 import { AbsenceOwnActions } from "@/components/absences/own-actions";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
@@ -41,7 +41,9 @@ export default async function MyAbsencesPage() {
             №{a.id} · {absenceKind(a.kind)}
           </h3>
           <AbsenceBadge a={a} now={now} />
-          <span className="ml-auto font-mono text-xs text-muted-foreground">{absencePeriod(a)} МСК</span>
+          <span className="ml-auto font-mono text-xs text-muted-foreground">
+            {absencePeriod(a)} МСК{absenceLength(a) ? ` · ${absenceLength(a)}` : ""}
+          </span>
         </div>
         {a.reason ? <p className="m-0 text-[15px] whitespace-pre-line">{a.reason}</p> : null}
         {a.pendingEndsAt ? (
@@ -67,9 +69,8 @@ export default async function MyAbsencesPage() {
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
-        lead="Перерыв действует сразу после отправки. IC- и OOC-отпуск — после одобрения HAD; отпуск HighStaff одобряют HighStaff HAD, куратор отдела и CD/DCD."
+        lead="Перерыв действует сразу после отправки. IC- и OOC-отпуск — после одобрения HAD; отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
       />
       {viewer.actor?.employee ? (
         <section className="grid gap-3">

@@ -95,6 +95,8 @@ export async function updateFeedback(form: FormData): Promise<{ ok: boolean; mes
       title: `Ваше замечание №${id}: ${FEEDBACK_STATUS_TITLE[status].toLowerCase()}`,
       body: newReply ?? before.text.slice(0, 200),
       link: `/help#f${id}`,
+      // Автор мог уйти с сервера EMS: тогда ответ только на сайте.
+      dmMembersOnly: true,
     });
   revalidatePath("/admin/feedback");
   revalidatePath("/help");

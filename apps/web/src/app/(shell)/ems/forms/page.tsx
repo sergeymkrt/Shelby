@@ -31,11 +31,7 @@ export default async function FormsPage() {
 
   return (
     <>
-      <PageHead
-        overline="Б6"
-        title={page.title}
-        lead="Выберите форму. Подать можно после входа через Discord."
-      />
+      <PageHead title={page.title} lead="Выберите форму. Подать можно после входа через Discord." />
       {groups.length ? (
         groups.map((g) => (
           <section key={g.title} className="grid gap-3">

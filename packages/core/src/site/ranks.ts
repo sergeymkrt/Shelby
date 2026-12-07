@@ -8,7 +8,7 @@
  * - Ранг меняют вручную после кадрового аудита (ссылка обязательна); одобрение отчёта ранг не меняет.
  */
 import type { FormQuestion, FormSchema } from "./forms";
-import { type EmsActor, type EmsDepartment, isLeadership } from "./ems-roles";
+import { type EmsActor, type EmsDepartment, isEmsDepartment, isHighStaffOf, isLeadership } from "./ems-roles";
 
 export const EMS_RANK = { min: 1, max: 16, ordinaryMax: 9, internMax: 3 } as const;
 
@@ -59,6 +59,17 @@ export function promotionOptions(actor: EmsActor, rank: number | null): Promotio
           : `${EMS_RANK.ordinaryMax + 1} ранг — назначение старшим составом, не отчёт на повышение.`,
     };
   });
+}
+
+/**
+ * Кто подаёт отчёт на повышение и вне своего трека (решено 2026-12-08): руководство — любой, HighStaff —
+ * отчёт своего отдела (DI — и IN, который ведёт) и High Staff. Целевого ранга у такого отчёта нет.
+ */
+export function canFillPromotion(actor: EmsActor, department: string): boolean {
+  if (isLeadership(actor)) return true;
+  if (!department) return actor.highStaff;
+  if (!isEmsDepartment(department)) return false;
+  return isHighStaffOf(actor, department) || (department === "IN" && isHighStaffOf(actor, "DI"));
 }
 
 /** Отдел формы для трека: у отчёта High Staff отдела нет (пустая строка, как у общих форм). */

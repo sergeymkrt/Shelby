@@ -55,7 +55,7 @@ export function DutyPanel({
   start,
   end,
 }: {
-  open: { hospital: DutyHospital; kind: DutyKind; startedAt: number; startedText: string } | null;
+  open: { title: string; startedAt: number; startedText: string } | null;
   start: (raw: unknown) => Promise<DutyActionResult>;
   end: () => Promise<DutyActionResult>;
 }) {
@@ -68,7 +68,7 @@ export function DutyPanel({
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
           <div className="grid gap-1">
             <span className="text-sm text-muted-foreground">
-              {DUTY_HOSPITAL_TITLE[open.hospital]} · {DUTY_KIND_TITLE[open.kind]} · с {open.startedText} МСК
+              {open.title} · с {open.startedText} МСК
             </span>
             <Timer since={open.startedAt} />
           </div>
@@ -89,23 +89,6 @@ export function DutyPanel({
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
-        <span className="text-sm font-medium">Больница</span>
-        <div role="radiogroup" aria-label="Больница" className="flex flex-wrap gap-2">
-          {DUTY_HOSPITALS.map((h) => (
-            <button
-              key={h}
-              type="button"
-              role="radio"
-              aria-checked={hospital === h}
-              onClick={() => setHospital(h)}
-              className={pill(hospital === h)}
-            >
-              {DUTY_HOSPITAL_TITLE[h]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-1.5">
         <span className="text-sm font-medium">Тип</span>
         <div role="radiogroup" aria-label="Тип" className="flex flex-wrap gap-2">
           {DUTY_KINDS.map((k) => (
@@ -122,6 +105,25 @@ export function DutyPanel({
           ))}
         </div>
       </div>
+      {kind === "hospital" ? (
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">Больница</span>
+          <div role="radiogroup" aria-label="Больница" className="flex flex-wrap gap-2">
+            {DUTY_HOSPITALS.map((h) => (
+              <button
+                key={h}
+                type="button"
+                role="radio"
+                aria-checked={hospital === h}
+                onClick={() => setHospital(h)}
+                className={pill(hospital === h)}
+              >
+                {DUTY_HOSPITAL_TITLE[h]}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div>
         <Button type="button" disabled={pending} onClick={() => run(() => start({ hospital, kind }))}>
           Начать дежурство

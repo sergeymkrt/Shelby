@@ -47,7 +47,6 @@ export default async function LicensesPage() {
     <EditProvider {...content}>
       <PageHead
         crumbs={[{ href: "/ems/info", label: "EMS" }, { label: "Лицензии" }]}
-        overline="Б5"
         title="Лицензии парамедика"
         lead="Как получить лицензию, проверка по реестру и скачивание своей электронной лицензии."
       />

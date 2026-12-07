@@ -82,10 +82,11 @@ async function decidable(viewer: Viewer, rows: EmsAbsenceRow[]) {
   );
   const out: EmsAbsenceRow[] = [];
   for (const a of rows) {
-    const given = approvals
-      .filter((x) => x.absenceId === a.id)
-      .map((x) => (x.actorId === viewer.discordId ? "*" : x.slot));
-    const access = await absenceAccess(viewer, a, given);
+    const access = await absenceAccess(
+      viewer,
+      a,
+      approvals.filter((x) => x.absenceId === a.id),
+    );
     if (a.status === "pending" ? access.decide : access.reject) out.push(a);
   }
   return out;
@@ -120,14 +121,24 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
 
   let body: React.ReactNode;
   if (tab === "attention") {
+    // Остальные видимые заявки (и свои: по своему решает другой), чтобы список сходился со счётчиками.
+    const mine = new Set([...pending, ...extensions].map((a) => a.id));
+    const others = [...pendingAll, ...extensionsAll].filter(
+      (a) => !mine.has(a.id) && (!departments || departments.includes(a.department)),
+    );
     body = (
       <>
         <Section title="Заявки">
           <AbsenceTable rows={pending} empty="Заявок, которые ждут вашего решения, нет." />
         </Section>
         <Section title="Продления">
-          <AbsenceTable rows={extensions} empty="Запросов на продление нет." />
+          <AbsenceTable rows={extensions} empty="Запросов на продление, которые ждут вашего решения, нет." />
         </Section>
+        {others.length ? (
+          <Section title="Ждут решения других">
+            <AbsenceTable rows={others} empty="" />
+          </Section>
+        ) : null}
       </>
     );
   } else if (tab === "now") {
@@ -220,9 +231,8 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
-        lead="Перерывы действуют сразу — HAD может отклонить. Отпуска рассматривает HAD; отпуск HighStaff — HighStaff HAD, куратор отдела и CD/DCD, отказ любого — отказ."
+        lead="Перерывы действуют сразу — HAD может отклонить. Отпуска рассматривает HAD; отпуск HighStaff — сначала куратор отдела, потом CD/DCD."
         actions={
           <Link href="/ems/me/absences" className="text-sm text-amber-300 no-underline hover:underline">
             Мои отпуска

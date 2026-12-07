@@ -134,6 +134,8 @@ export interface EmsRightsRequest {
   authorId?: string | null;
   /** Роли автора: инструктор не проверяет инструкторов, отпуск HighStaff согласуют иначе. */
   author?: EmsActor | null;
+  /** Перерыв, а не отпуск (объект absences). */
+  absenceBreak?: boolean;
   /** О ком объект: наказанный, отпускник, назначаемый. */
   subjectId?: string | null;
   /** Вид отчёта (§7.2): на повышение или недельник. */
@@ -376,13 +378,13 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "absences-review",
     source: "§7.4",
-    text: "Обычный отпуск или перерыв рассматривают средний состав и HighStaff HAD. Отпуск HighStaff — HighStaff HAD, куратор отдела и CD/DCD (три одобрения).",
+    text: "Обычный отпуск или перерыв рассматривают средний состав и HighStaff HAD. Отпуск HighStaff — сначала куратор отдела, потом CD/DCD; перерыв HighStaff — HighStaff HAD, куратор отдела и CD/DCD.",
     allows: (a, r) => {
       if (r.object !== "absences" || !["review", "approve", "reject"].includes(r.permission)) return false;
       if (!r.author) return false;
       if (!r.author.highStaff) return inHad(a);
       const d = dept(r);
-      return isHighStaffOf(a, "HAD") || (!!d && holds(a, "curator", d));
+      return (!!r.absenceBreak && isHighStaffOf(a, "HAD")) || (!!d && holds(a, "curator", d));
     },
   },
   {
@@ -785,6 +787,7 @@ export function emsCan(
     if (reason) return { allowed: false, by: "hard", reason };
   }
   if (actor.admin) return { allowed: true, by: "admin", reason: "Технический администратор." };
+  if (actor.offServer) return { allowed: false, by: "default", reason: "Нет на сервере EMS." };
 
   const matching = grants.filter((g) => grantMatches(g, actor, request));
   const forUser = matching.filter((g) => g.subject === "user" && g.subjectId === actor.discordId);

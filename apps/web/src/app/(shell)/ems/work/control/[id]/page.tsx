@@ -60,7 +60,6 @@ export default async function WorkReportPage({ params }: { params: Promise<{ id:
           { label: "Контроль работы", href: `/ems/work/control?kind=${r.kind}` },
           { label: `№${r.id}` },
         ]}
-        overline={page.code}
         title={`${workTitle(r.kind)} №${r.id}`}
         lead={r.authorName}
       />

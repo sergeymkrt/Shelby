@@ -41,9 +41,8 @@ export const TEST_POSITION_ROLES: { role: string; label: string }[] = [
   { role: TEST_ROLE.curator, label: "Куратор" },
   { role: TEST_ROLE.therapist, label: "Терапевт" },
   { role: TEST_ROLE.acd, label: "ACD — Assistant Chief Doctor" },
-  { role: TEST_ROLE.vice, label: "DCD — Vice Chief Doctor" },
+  { role: TEST_ROLE.deputy, label: "DCD — Deputy Chief Doctor" },
   { role: TEST_ROLE.chief, label: "CD — Chief" },
-  { role: TEST_ROLE.deputy, label: "Deputy Chief (не сопоставлена)" },
 ];
 
 const DEPARTMENT_ROLES = new Set(Object.values(TEST_DEPARTMENT_ROLE));
@@ -142,7 +141,7 @@ export function applyTestChange(state: TestState, change: TestChange): TestState
 export function testNickPrefix(roles: ReadonlySet<string>): string | null {
   if (!roles.has(TEST_ROLE.staff)) return null;
   if (roles.has(TEST_ROLE.chief)) return "CD";
-  if (roles.has(TEST_ROLE.vice)) return "DCD";
+  if (roles.has(TEST_ROLE.deputy)) return "DCD";
   if (roles.has(TEST_ROLE.acd)) return "ACD";
   return EMS_DEPARTMENTS.find((d) => roles.has(TEST_DEPARTMENT_ROLE[d])) ?? null;
 }

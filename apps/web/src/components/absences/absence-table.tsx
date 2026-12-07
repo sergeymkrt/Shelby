@@ -3,7 +3,9 @@ import {
   ABSENCE_PHASE_TITLE,
   type AbsenceKind,
   type AbsencePhase,
+  absenceDays,
   absencePhase,
+  daysText,
 } from "@shelby/core/site";
 import type { EmsAbsenceRow } from "@shelby/db/site";
 import { cn } from "@shelby/ui/utils";
@@ -40,6 +42,10 @@ export function AbsenceBadge({ a, now = new Date() }: { a: EmsAbsenceRow; now?: 
 export const absenceKind = (k: string) => ABSENCE_KIND_TITLE[k as AbsenceKind] ?? k;
 export const absencePeriod = (a: { startsAt: Date; endsAt: Date }) =>
   `${formatMsk(a.startsAt)} — ${formatMsk(a.endsAt)}`;
+
+/** Длительность отпуска в днях; у перерыва (минуты) — null. */
+export const absenceLength = (a: { kind: string; startsAt: Date; endsAt: Date }) =>
+  a.kind === "break" ? null : daysText(absenceDays(a));
 
 /** Реестр отсутствий: сотрудник (Static · отдел · ранг), вид, период, статус. */
 export function AbsenceTable({ rows, empty }: { rows: EmsAbsenceRow[]; empty: string }) {
@@ -87,7 +93,12 @@ export function AbsenceTable({ rows, empty }: { rows: EmsAbsenceRow[]; empty: st
                 </span>
               </td>
               <td className="px-3 py-2">{absenceKind(a.kind)}</td>
-              <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">{absencePeriod(a)}</td>
+              <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">
+                {absencePeriod(a)}
+                {absenceLength(a) ? (
+                  <span className="block text-muted-foreground">{absenceLength(a)}</span>
+                ) : null}
+              </td>
               <td className="px-3 py-2">
                 <AbsenceBadge a={a} now={now} />
               </td>

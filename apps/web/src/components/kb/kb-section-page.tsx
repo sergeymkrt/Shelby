@@ -47,7 +47,6 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
                 { label: "База знаний" },
               ]
         }
-        overline={general ? "В5" : "Г6"}
         title={general ? "База знаний EMS" : `База знаний ${section}`}
         lead={
           general

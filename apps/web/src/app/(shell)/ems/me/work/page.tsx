@@ -36,7 +36,6 @@ export default async function MyWorkPage() {
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Отчёт после брифинга проверяет организатор или HighStaff HAD. На запрос проделанной работы ответьте до срока."
       />

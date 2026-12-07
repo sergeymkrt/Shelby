@@ -61,7 +61,6 @@ export default async function TherapistPage() {
   return (
     <EditProvider {...content}>
       <PageHead
-        overline={page.code}
         title="Квалификация «Терапевт»"
         lead={
           mine

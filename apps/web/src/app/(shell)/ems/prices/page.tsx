@@ -18,7 +18,6 @@ export default async function PricesPage() {
     <>
       <PageHead
         crumbs={[{ href: "/ems/info", label: "EMS" }, { label: "Прейскурант" }]}
-        overline="Б4"
         title="Прейскурант"
         lead="Цены на услуги EMS."
       />

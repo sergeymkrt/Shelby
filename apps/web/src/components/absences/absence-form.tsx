@@ -5,8 +5,11 @@ import {
   ABSENCE_KINDS,
   ABSENCE_LIMITS,
   type AbsenceKind,
+  absenceDays,
+  daysText,
   type FormMediaAnswer,
   type FormQuestion,
+  parseMskLocal,
   toMskLocal,
 } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
@@ -61,6 +64,9 @@ export function AbsenceForm({
   const [pending, start] = useTransition();
 
   const isBreak = kind === "break";
+  const from = parseMskLocal(startsAt);
+  const to = parseMskLocal(endsAt);
+  const days = !isBreak && from && to ? absenceDays({ startsAt: from, endsAt: to }) : 0;
   const submit = () =>
     start(async () => {
       const r = await createAbsence({
@@ -109,7 +115,7 @@ export function AbsenceForm({
         {isBreak
           ? "Перерыв начинается сразу после отправки; HAD может его отклонить."
           : highStaff
-            ? "Отпуск HighStaff одобряют трое: HighStaff HAD, куратор отдела и CD/DCD."
+            ? "Отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
             : "Отпуск начнётся после одобрения HAD."}
         {note ? ` ${note}` : ""}
       </p>
@@ -136,6 +142,12 @@ export function AbsenceForm({
           </label>
         ) : null}
       </div>
+
+      {days > 0 ? (
+        <p aria-live="polite" className="m-0 text-sm text-muted-foreground">
+          Отпуск на <span className="font-medium text-foreground">{daysText(days)}</span>
+        </p>
+      ) : null}
 
       {isBreak ? (
         <div className="grid gap-2">

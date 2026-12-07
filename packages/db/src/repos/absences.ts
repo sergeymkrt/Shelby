@@ -3,7 +3,7 @@
  * (SELECT … FOR UPDATE), пересечения своих отсутствий проверяются под блокировкой строк сотрудника.
  * Каждое решение — в историю (ems_absence_events) и журнал служебных действий (ems_actions).
  */
-import { ABSENCE_SLOTS, type AbsenceSlot, absenceActionKey, toMskLocal } from "@shelby/core/site";
+import { type AbsenceSlot, absenceActionKey, absenceStage, toMskLocal } from "@shelby/core/site";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { emsAbsenceApprovals, emsAbsenceEvents, emsAbsences } from "../schema";
@@ -126,9 +126,7 @@ export async function createEmsAbsence(
           recipients: reviewers,
           category: "absences",
           title: `Заявка: ${summaryOf({ id, subjectName: input.subjectName }, input.kindTitle)}`,
-          body: input.highStaff
-            ? "Отпуск HighStaff: нужны согласования HighStaff HAD, куратора отдела и CD/DCD."
-            : "Ждёт рассмотрения.",
+          body: input.highStaff ? "Отпуск HighStaff: ждёт вашего согласования." : "Ждёт рассмотрения.",
           link: link(id),
           dedupeKey: `absence:${id}:new`,
         },
@@ -143,8 +141,8 @@ export type AbsenceDecision =
 
 /**
  * Решение по отсутствию. Отклонить можно заявку на рассмотрении и одобренный перерыв (HAD отклоняет
- * перерыв, который уже действует). Одобрить: обычное — сразу; отпуск HighStaff — согласование slot,
- * одобрено — когда собраны все три. Отказ любого — отказ всей заявки.
+ * перерыв, который уже действует). Одобрить: обычное — сразу; отпуск HighStaff — согласование slot по
+ * очереди: куратор отдела (если нужен), потом CD/DCD — и одобрено. Отказ — отказ всей заявки.
  */
 export async function decideEmsAbsence(
   db: Db,
@@ -155,6 +153,10 @@ export async function decideEmsAbsence(
     comment: string | null;
     /** Отпуск HighStaff: какое согласование даёт человек. */
     slot: AbsenceSlot | null;
+    /** Отпуск HighStaff: первым согласует куратор отдела. */
+    curatorNeeded?: boolean;
+    /** Кому сообщить, когда куратор согласовал: CD/DCD. */
+    nextReviewers?: readonly string[];
     kindTitle: string;
   },
   now = new Date(),
@@ -173,16 +175,21 @@ export async function decideEmsAbsence(
     let result: string = input.approve ? "approved" : "rejected";
     if (input.approve && a.highStaff && a.kind !== "break") {
       if (!input.slot) return { ok: false, error: "slot" } as const;
+      const curatorNeeded = input.curatorNeeded ?? false;
+      const given = (
+        await tx
+          .select({ slot: emsAbsenceApprovals.slot })
+          .from(emsAbsenceApprovals)
+          .where(eq(emsAbsenceApprovals.absenceId, a.id))
+      ).map((x) => x.slot);
+      if (absenceStage(given, curatorNeeded) !== input.slot) return { ok: false, error: "slot" } as const;
       const [res] = await tx
         .insert(emsAbsenceApprovals)
         .ignore()
         .values({ absenceId: a.id, slot: input.slot, actorId: input.actorId, at: now });
       if (!res.affectedRows) return { ok: false, error: "slot" } as const;
-      const [n] = await tx
-        .select({ n: count() })
-        .from(emsAbsenceApprovals)
-        .where(eq(emsAbsenceApprovals.absenceId, a.id));
-      done = Number(n?.n ?? 0) >= ABSENCE_SLOTS.length;
+      // CD/DCD уже могли согласовать до 2026-12-07, когда порядка не было.
+      done = input.slot === "chief" || given.includes("chief");
       result = done ? "approved" : "agreed";
       await event(tx, { absenceId: a.id, actorId: input.actorId, action: "slot", comment: input.slot }, now);
     }
@@ -237,6 +244,20 @@ export async function decideEmsAbsence(
           body: input.comment ?? (to === "approved" ? "Заявка одобрена." : "Заявка отклонена."),
           link: `/ems/me/absences`,
           dedupeKey: `absence:${a.id}:${to}`,
+        },
+        now,
+      );
+    const next = (input.nextReviewers ?? []).filter((r) => r !== a.subjectId && r !== input.actorId);
+    if (to === "pending" && next.length)
+      await notify(
+        tx,
+        {
+          recipients: next,
+          category: "absences",
+          title: `Заявка: ${summaryOf(a, input.kindTitle)}`,
+          body: "Куратор отдела согласовал отпуск HighStaff: ждёт вашего решения.",
+          link: link(a.id),
+          dedupeKey: `absence:${a.id}:chief`,
         },
         now,
       );

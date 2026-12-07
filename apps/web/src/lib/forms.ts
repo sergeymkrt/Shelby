@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  canFillPromotion,
   type EmsActor,
   type EmsPermission,
   type EmsRightsRequest,
@@ -113,17 +114,20 @@ export interface SubmitCheck {
 
 /**
  * Отчёт на повышение (§9.1): подаёт только тот, чей это отчёт — по рангу, отделу и должности
- * (`promotionOptions`); ранги в заявку пишет сайт.
+ * (`promotionOptions`); ранги в заявку пишет сайт. HighStaff отдела и руководство подают и без своего
+ * трека (`canFillPromotion`) — тогда без рангов.
  */
 async function promotionCheck(viewer: Viewer, form: EmsFormRow): Promise<SubmitCheck> {
   const rank = await getEmsRank(getDb(), viewer.discordId!);
+  const options = promotionOptions(viewer.actor!, rank);
+  const mine = options.find((o) => trackDepartment(o.track) === form.department);
+  if (mine && mine.to !== null) return { ok: true, reason: "", rank: { from: mine.from, to: mine.to } };
+  if (canFillPromotion(viewer.actor!, form.department)) return { ok: true, reason: "" };
   if (rank === null)
     return {
       ok: false,
       reason: "Ранг на сайте ещё не выдан: попросите старший состав отдела его поставить.",
     };
-  const options = promotionOptions(viewer.actor!, rank);
-  const mine = options.find((o) => trackDepartment(o.track) === form.department);
   if (!mine) {
     const other = options[0];
     return {
@@ -133,9 +137,7 @@ async function promotionCheck(viewer: Viewer, form: EmsFormRow): Promise<SubmitC
         : "Отчёт на повышение подаёт сотрудник отдела.",
     };
   }
-  if (mine.to === null)
-    return { ok: false, reason: mine.blocked ?? "Повышаться дальше этим отчётом нельзя." };
-  return { ok: true, reason: "", rank: { from: mine.from, to: mine.to } };
+  return { ok: false, reason: mine.blocked ?? "Повышаться дальше этим отчётом нельзя." };
 }
 
 /** Можно ли подать форму: войти нужно всегда; форма сотрудников — по правам на создание. */

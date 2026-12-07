@@ -14,7 +14,7 @@ import {
   isEmsSiteRole,
   parseEmsNick,
 } from "@shelby/core/site";
-import { and, asc, desc, eq, inArray, isNull, lt, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   emsAuditLog,
@@ -151,7 +151,47 @@ export async function upsertEmsMember(
   return changes[0] ?? null;
 }
 
-/** Участник ушёл с сервера: помечаем, роли снимаем, запись оставляем. */
+/**
+ * Снять личные точечные разрешения ушедших с сервера (всех или одного), с записью в журнал: вернётся —
+ * выдать заново. Запреты остаются, чтобы их нельзя было сбросить выходом с сервера.
+ */
+async function dropLeftMemberGrants(db: Db, now: Date, discordId?: string): Promise<void> {
+  const rows = (
+    await db
+      .select({ grant: emsGrants })
+      .from(emsGrants)
+      .innerJoin(emsMembers, eq(emsMembers.discordId, emsGrants.subjectId))
+      .where(
+        and(
+          eq(emsGrants.subject, "user"),
+          eq(emsGrants.effect, "allow"),
+          isNotNull(emsMembers.leftAt),
+          discordId ? eq(emsMembers.discordId, discordId) : undefined,
+        ),
+      )
+  ).map((r) => r.grant);
+  if (!rows.length) return;
+  const names = await getEmsMemberNames(
+    db,
+    rows.map((g) => g.subjectId),
+  );
+  for (const part of chunks(rows.map((g) => g.id)))
+    await db.delete(emsGrants).where(inArray(emsGrants.id, part));
+  await writeEmsAudit(
+    db,
+    rows.map((g) => ({
+      actorId: null,
+      action: "grant.remove",
+      objectType: "grant",
+      objectId: String(g.id),
+      oldValue: { ...g, createdAt: undefined },
+      summary: `Снято точечное право ${names.get(g.subjectId) ?? g.subjectId}: ушёл с сервера EMS`,
+    })),
+    now,
+  );
+}
+
+/** Участник ушёл с сервера: помечаем, роли и личные точечные разрешения снимаем, запись оставляем. */
 export async function markEmsMemberLeft(
   db: Db,
   discordId: string,
@@ -164,6 +204,7 @@ export async function markEmsMemberLeft(
       .set({ leftAt: now, updatedAt: now })
       .where(and(eq(emsMembers.discordId, discordId), isNull(emsMembers.leftAt)));
     await tx.delete(emsMemberRoles).where(eq(emsMemberRoles.discordId, discordId));
+    await dropLeftMemberGrants(tx, now, discordId);
     return removed.length ? { discordId, added: [], removed } : null;
   });
 }
@@ -198,6 +239,7 @@ export async function syncEmsMembers(
         .where(inArray(emsMembers.discordId, part));
       await tx.delete(emsMemberRoles).where(inArray(emsMemberRoles.discordId, part));
     }
+    await dropLeftMemberGrants(tx, now);
     return { written: members.length, left: goneIds.length, changes };
   });
 }

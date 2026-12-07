@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   absenceSlotsOf,
+  absenceStage,
   canRequest,
   checkPunishmentRules,
   DEFAULT_PUNISHMENT_RULES,
@@ -9,8 +10,7 @@ import {
   type EmsRoleMapping,
   emsCan,
   isPunishmentOverdue,
-  needsTripleApproval,
-  nextSlot,
+  needsStagedApproval,
   punishmentStep,
   punishmentTrack,
   resolveEmsActor,
@@ -121,20 +121,21 @@ describe("приёмка 18: отпуска и чужие периоды", () =>
 
   it("обычный отпуск одобряет HAD одним решением", () => {
     const pm = who("pm");
-    expect(needsTripleApproval(pm, "ic")).toBe(false);
+    expect(needsStagedApproval(pm, "ic")).toBe(false);
     expect(can(who("had"), abs("approve", pm))).toBe(true);
     expect(can(who("pm", "hs"), abs("approve", pm))).toBe(false);
   });
 
-  it("отпуск HighStaff — три согласования: HighStaff HAD, куратор отдела, CD/DCD", () => {
+  it("отпуск HighStaff — куратор отдела, потом CD/DCD; HAD не согласует", () => {
     const author = who("pm", "hs");
-    expect(needsTripleApproval(author, "ooc")).toBe(true);
+    expect(needsStagedApproval(author, "ooc")).toBe(true);
     expect(can(who("had"), abs("approve", author))).toBe(false);
-    expect(absenceSlotsOf(who("had", "hs"), ["PM"])).toEqual(["had"]);
+    expect(can(who("had", "hs"), abs("approve", author))).toBe(false);
+    expect(absenceSlotsOf(who("had", "hs"), ["PM"])).toEqual([]);
     expect(absenceSlotsOf(who("pm", "curator"), ["PM"])).toEqual(["curator"]);
     expect(absenceSlotsOf(who("cd"), ["PM"])).toEqual(["chief"]);
-    expect(nextSlot(["had"], ["had"])).toBeNull();
-    expect(nextSlot(["had", "chief"], ["had"])).toBe("chief");
+    expect(absenceStage([], true)).toBe("curator");
+    expect(absenceStage(["curator"], true)).toBe("chief");
   });
 
   it("сотрудник видит свои периоды, чужие — нет", () => {

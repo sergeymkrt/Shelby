@@ -44,7 +44,6 @@ export default async function ActionsPage({
   return (
     <>
       <PageHead
-        overline={page.code}
         title={own ? page.title : `Служебные действия: ${whoName}`}
         lead="Проверки отчётов и заявок, изменённые решения, выданные и изменённые ранги — сайт записывает их сам. Недельник показывает проверяющему действия за свою неделю."
       />

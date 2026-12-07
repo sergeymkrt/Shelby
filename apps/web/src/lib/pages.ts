@@ -371,8 +371,8 @@ export const PAGES: SitePage[] = [
   {
     path: "/ems/work/instructor",
     code: "Д1",
-    title: "Инструктор",
-    lead: "Отчёты стажёров и их проверка.",
+    title: "Отчёты на повышение",
+    lead: "Отчёты сотрудников на повышение и их проверка.",
     audience: "ems-staff",
     section: "ems",
     stage: 8,

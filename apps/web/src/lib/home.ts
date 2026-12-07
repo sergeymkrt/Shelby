@@ -100,7 +100,7 @@ export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
       id: "instructor",
       title: `Инструктор ${instructor.join(", ")}`,
       links: [
-        page("/ems/work/instructor", "Отчёты стажёров"),
+        page("/ems/work/instructor", "Проверить отчёты отдела"),
         ...instructor.map((d) => ({
           href: `/ems/${deptSlug(d)}/kb`,
           label: `База знаний ${d}`,

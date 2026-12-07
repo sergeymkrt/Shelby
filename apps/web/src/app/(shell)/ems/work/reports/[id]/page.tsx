@@ -234,7 +234,7 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
             </p>
           </div>
           <p className="m-0 text-[15px]">
-            <span className="text-muted-foreground">Дежурства за неделю (Д9): </span>
+            <span className="text-muted-foreground">Дежурства за неделю: </span>
             <Link href="/ems/work/duty" className="font-mono text-foreground">
               {minutesText(weekDuty ?? 0)}
             </Link>

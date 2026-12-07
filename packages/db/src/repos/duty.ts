@@ -4,12 +4,12 @@
  * проверку прав и запись в журнал делает сайт.
  */
 import {
-  DUTY_HOSPITAL_TITLE,
   DUTY_RULES_SCOPE,
   type DutyHospital,
   type DutyKind,
   type DutyRules,
   dutyMinutes,
+  dutyTitle,
   isDutyHospital,
   minutesText,
   parseDutyRules,
@@ -38,7 +38,13 @@ export const getOpenEmsDuty = async (db: Db, userId: string): Promise<EmsDutyRow
 /** Начать: если уже идёт своё дежурство — «open». */
 export async function startEmsDuty(
   db: Db,
-  input: { userId: string; userName: string; department: string; hospital: DutyHospital; kind: DutyKind },
+  input: {
+    userId: string;
+    userName: string;
+    department: string;
+    hospital: DutyHospital | "";
+    kind: DutyKind;
+  },
   now = new Date(),
 ): Promise<EmsDutyRow | "open"> {
   const [res] = await db
@@ -79,6 +85,7 @@ export interface DutyFilters {
   userId?: string;
   departments?: readonly string[];
   hospital?: string;
+  kind?: DutyKind;
   from?: Date;
   to?: Date;
   limit?: number;
@@ -93,6 +100,7 @@ export async function listEmsDuties(db: Db, f: DutyFilters = {}): Promise<EmsDut
     where.push(inArray(emsDuties.department, [...f.departments]));
   }
   if (f.hospital && isDutyHospital(f.hospital)) where.push(eq(emsDuties.hospital, f.hospital));
+  if (f.kind) where.push(eq(emsDuties.kind, f.kind));
   if (f.to) where.push(lt(emsDuties.startedAt, f.to));
   if (f.from) where.push(or(isNull(emsDuties.endedAt), gt(emsDuties.endedAt, f.from))!);
   return db
@@ -155,7 +163,7 @@ export async function fixEmsDuty(
       {
         recipients: [d.userId],
         category: "system",
-        title: `Время дежурства исправлено: ${DUTY_HOSPITAL_TITLE[d.hospital as DutyHospital] ?? d.hospital}`,
+        title: `Время дежурства исправлено: ${dutyTitle(d)}`,
         body: `Исправил(а) ${input.actorName}. Причина: ${input.reason}`,
         link: DUTY_LINK,
       },

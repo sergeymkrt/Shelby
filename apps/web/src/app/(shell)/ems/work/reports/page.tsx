@@ -68,7 +68,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHead
         crumbs={[{ href: "/ems/home", label: "EMS" }, { label: "Реестр отчётов" }]}
-        overline="Д3"
         title="Реестр отчётов"
         lead="Отчёты на повышение и недельники, которые вы видите и проверяете. Бронь на рассмотрении — 30 минут."
       />

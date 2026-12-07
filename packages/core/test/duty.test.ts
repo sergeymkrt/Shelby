@@ -8,6 +8,7 @@ import {
   DEFAULT_DUTY_RULES,
   DUTY_RULES_SCOPE,
   dutyMinutes,
+  dutyTitle,
   type EmsActor,
   type EmsRightsRequest,
   type EmsRoleMapping,
@@ -46,9 +47,19 @@ describe("дежурства: настройки и ввод", () => {
   });
 
   it("начало: больница и тип из списка", () => {
-    expect(checkDutyStart({ hospital: "sandy", kind: "fa" })).toEqual({ hospital: "sandy", kind: "fa" });
-    expect(checkDutyStart({ hospital: "lsmc", kind: "fa" })).toMatch(/больницу/);
+    expect(checkDutyStart({ hospital: "sandy", kind: "hospital" })).toEqual({
+      hospital: "sandy",
+      kind: "hospital",
+    });
+    expect(checkDutyStart({ hospital: "lsmc", kind: "hospital" })).toMatch(/больницу/);
     expect(checkDutyStart({ hospital: "elsh", kind: "x" })).toMatch(/тип/);
+  });
+
+  it("ПМП — без больницы", () => {
+    expect(checkDutyStart({ kind: "fa" })).toEqual({ hospital: "", kind: "fa" });
+    expect(checkDutyStart({ hospital: "elsh", kind: "fa" })).toEqual({ hospital: "", kind: "fa" });
+    expect(dutyTitle({ hospital: "", kind: "fa" })).toBe("ПМП");
+    expect(dutyTitle({ hospital: "elsh", kind: "hospital" })).toBe("ELSH · Больница");
   });
 
   it("исправление: МСК, конец позже начала, не дольше суток, не в будущем, с причиной", () => {

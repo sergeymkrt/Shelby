@@ -275,7 +275,7 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(a, pun("view", "PM"))).toBe(false);
   });
 
-  it("обычный отпуск — средний и старший HAD; отпуск HighStaff — HighStaff HAD, куратор, CD/DCD", () => {
+  it("обычный отпуск — средний и старший HAD; отпуск HighStaff — куратор, CD/DCD", () => {
     const abs = (author: EmsActor, department: EmsDepartment) =>
       ({
         permission: "approve",
@@ -290,7 +290,8 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(who("pm", "hs"), abs(who("pm"), "PM"))).toBe(false);
     const hsAuthor = who("pm", "hs");
     expect(can(who("had"), abs(hsAuthor, "PM"))).toBe(false);
-    expect(can(who("had", "hs"), abs(hsAuthor, "PM"))).toBe(true);
+    expect(can(who("had", "hs"), abs(hsAuthor, "PM"))).toBe(false);
+    expect(can(who("had", "hs"), { ...abs(hsAuthor, "PM"), absenceBreak: true })).toBe(true);
     expect(can(who("pm", "curator"), abs(hsAuthor, "PM"))).toBe(true);
     expect(can(who("cd"), abs(hsAuthor, "PM"))).toBe(true);
     expect(can(who("pm", "hs"), { ...abs(hsAuthor, "PM"), permission: "view" })).toBe(true);
@@ -362,6 +363,16 @@ describe("§7.5 точечные права", () => {
     const di = g({ subjectId: a.discordId, permission: "view", scope: "department", department: "DI" });
     expect(can(a, view("DI"), [di])).toBe(true);
     expect(can(a, view("PM"), [di])).toBe(false);
+  });
+
+  it("нет на сервере EMS: ни ролей, ни точечных прав; техадминистратор — по списку сайта", () => {
+    const gone = (admin = false) =>
+      resolveEmsActor({ discordId: "gone", roleIds: ["ems", "cd"], mappings: MAP, offServer: true, admin });
+    expect(gone()).toMatchObject({ employee: false, cd: false });
+    expect(can(gone(), base, [g({ subjectId: "gone" }), g({ subject: "role", subjectId: "ems" })])).toBe(
+      false,
+    );
+    expect(can(gone(true), base)).toBe(true);
   });
 
   it("точечное право не обходит жёсткий запрет", () => {

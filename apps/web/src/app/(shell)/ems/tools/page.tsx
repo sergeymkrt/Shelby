@@ -35,7 +35,6 @@ export default async function ToolsPage() {
     <EditProvider {...content}>
       <PageHead
         crumbs={[{ href: "/ems/home", label: "EMS" }, { label: "Инструменты" }]}
-        overline="В2"
         title="Инструменты EMS"
         lead="Кадровые заявления, рабочее время, отчётность и дисциплина."
       />

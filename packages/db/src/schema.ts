@@ -1596,7 +1596,7 @@ export const emsPunishmentRequests = mysqlTable(
 
 /**
  * Г5б/В8 «Отсутствия» (§10.3): перерыв, IC- и OOC-отпуск — одна запись. Перерыв одобрен сразу (HAD может
- * отклонить), отпуск — через рассмотрение; отпуск HighStaff — три согласования (ems_absence_approvals).
+ * отклонить), отпуск — через рассмотрение; отпуск HighStaff — куратор, потом CD/DCD (ems_absence_approvals).
  * «Завершено» не хранится: одобренное, у которого прошло ends_at. pending_ends_at — запрошенное продление
  * отпуска до решения; original_ends_at — окончание до досрочного завершения или продления.
  */
@@ -1631,7 +1631,7 @@ export const emsAbsences = mysqlTable(
   ],
 );
 
-/** Согласования отпуска HighStaff: слот (had/curator/chief) — один раз, человек — один раз. */
+/** Согласования отпуска HighStaff: слот (curator/chief; had — до 2026-12-07) — один раз, человек — один раз. */
 export const emsAbsenceApprovals = mysqlTable(
   "ems_absence_approvals",
   {

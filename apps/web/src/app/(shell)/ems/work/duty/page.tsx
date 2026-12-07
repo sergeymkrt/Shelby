@@ -1,10 +1,8 @@
 import {
   DUTY_HOSPITAL_TITLE,
   DUTY_HOSPITALS,
-  DUTY_KIND_TITLE,
-  type DutyHospital,
-  type DutyKind,
   dutyMinutes,
+  dutyTitle,
   EMS_DEPARTMENTS,
   type EmsDepartment,
   minutesText,
@@ -77,7 +75,8 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
     sp.dept && (rights.departments as readonly string[]).includes(sp.dept)
       ? (sp.dept as EmsDepartment)
       : null;
-  const hospital = sp.h && (DUTY_HOSPITALS as readonly string[]).includes(sp.h) ? sp.h : undefined;
+  const hospital =
+    sp.h && (sp.h === "fa" || (DUTY_HOSPITALS as readonly string[]).includes(sp.h)) ? sp.h : undefined;
   const db = getDb();
   const [{ rules }, open, onDuty, mine, registry] = await Promise.all([
     currentDutyRules(),
@@ -87,7 +86,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
     rights.departments.length
       ? listEmsDuties(db, {
           departments: dept ? [dept] : rights.all ? undefined : rights.departments,
-          hospital,
+          ...(hospital === "fa" ? { kind: "fa" as const } : { hospital }),
           from: weekStart,
           to: weekEnd,
           limit: 500,
@@ -117,7 +116,6 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead={`Начните дежурство, когда заступаете, и завершите, когда уходите. Забытое закроется само через ${rules.autoCloseHours} ч с пометкой.`}
         actions={
@@ -143,8 +141,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
             open={
               open
                 ? {
-                    hospital: open.hospital as DutyHospital,
-                    kind: open.kind as DutyKind,
+                    title: dutyTitle(open),
                     startedAt: open.startedAt.getTime(),
                     startedText: formatMsk(open.startedAt),
                   }
@@ -171,8 +168,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
             {mine.map((d) => (
               <li key={d.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
                 <span className="font-mono">{formatMsk(d.startedAt)}</span>
-                <span>{DUTY_HOSPITAL_TITLE[d.hospital as DutyHospital] ?? d.hospital}</span>
-                <span className="text-muted-foreground">{DUTY_KIND_TITLE[d.kind as DutyKind] ?? d.kind}</span>
+                <span>{dutyTitle(d)}</span>
                 <span className="font-mono">{d.endedAt ? length(d, now) : "идёт"}</span>
                 <Flags d={d} />
               </li>
@@ -214,9 +210,10 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
               </select>
             </label>
             <label className="grid gap-1 text-xs text-muted-foreground">
-              Больница
+              Где
               <select name="h" defaultValue={hospital ?? ""} className={field}>
                 <option value="">Все</option>
+                <option value="fa">ПМП</option>
                 {DUTY_HOSPITALS.map((h) => (
                   <option key={h} value={h}>
                     {DUTY_HOSPITAL_TITLE[h]}
@@ -244,10 +241,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
                     <span className="font-semibold">{d.userName}</span>
                     {d.department ? <span className="text-muted-foreground">{d.department}</span> : null}
-                    <span>{DUTY_HOSPITAL_TITLE[d.hospital as DutyHospital] ?? d.hospital}</span>
-                    <span className="text-muted-foreground">
-                      {DUTY_KIND_TITLE[d.kind as DutyKind] ?? d.kind}
-                    </span>
+                    <span>{dutyTitle(d)}</span>
                     <span className="font-mono">
                       {formatMsk(d.startedAt)} – {d.endedAt ? formatMsk(d.endedAt) : "идёт"}
                     </span>

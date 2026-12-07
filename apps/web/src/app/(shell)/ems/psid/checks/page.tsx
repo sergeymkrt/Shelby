@@ -62,7 +62,6 @@ export default async function PsidChecksPage({ searchParams }: { searchParams: P
           { href: "/ems/psid", label: "PSID" },
           { label: "График проверок" },
         ]}
-        overline={page.code}
         title={page.title}
         lead="Проверка повторяется каждую неделю, пока её не изменят. Время — МСК."
         actions={

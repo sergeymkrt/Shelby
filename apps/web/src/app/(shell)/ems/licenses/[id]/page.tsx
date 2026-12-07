@@ -49,7 +49,6 @@ export default async function LicensePage({ params }: { params: Promise<{ id: st
           { href: "/ems/licenses", label: "Лицензии" },
           { label: `№ ${v.number}` },
         ]}
-        overline="Б5"
         title={`Лицензия № ${v.number}`}
       />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)]">

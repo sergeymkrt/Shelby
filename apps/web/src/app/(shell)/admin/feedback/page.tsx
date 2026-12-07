@@ -61,7 +61,6 @@ export default async function FeedbackAdminPage({
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
-        overline={page.code}
         title={page.title}
         lead="Ошибки, поправки и идеи от тестеров и пользователей. Статус и ответ увидит автор — придёт уведомление."
       />

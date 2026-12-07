@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canFillPromotion,
   checkAuditUrl,
   type EmsActor,
   type EmsRoleMapping,
@@ -40,6 +41,16 @@ describe("ранги", () => {
 
   it("без ранга отчёта на повышение нет", () => {
     expect(promotionOptions(who("pm"), null)).toEqual([]);
+  });
+
+  it("вне своего трека: руководство — любой отчёт, HighStaff — своего отдела и High Staff", () => {
+    for (const d of ["PM", "IN", "DI", ""]) {
+      expect(canFillPromotion(who("acd"), d)).toBe(true);
+      expect(canFillPromotion(who("pm", "instr"), d)).toBe(false);
+    }
+    const pm = who("pm", "hs");
+    expect(["PM", "", "IN", "DI"].map((d) => canFillPromotion(pm, d))).toEqual([true, true, false, false]);
+    expect(canFillPromotion(who("di", "hs"), "IN")).toBe(true);
   });
 
   it("обычный состав: отчёт своего отдела на следующий ранг", () => {

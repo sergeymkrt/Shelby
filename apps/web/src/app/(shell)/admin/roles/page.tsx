@@ -151,7 +151,6 @@ export default async function AdminRolesPage() {
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
-        overline="Ж2"
         title={page.title}
         lead="Какая роль Discord на сервере EMS что значит на сайте, точечные права людям и ролям, и что разрешено по умолчанию."
       />

@@ -30,6 +30,7 @@ import {
   absenceProfile,
   absenceReviewers,
   absenceRights,
+  chiefIds,
   currentAbsenceRules,
 } from "./absences";
 import { getDb } from "./db";
@@ -110,6 +111,8 @@ export async function decideAbsence(id: number, approve: boolean, raw: unknown):
     approve,
     comment: text,
     slot: approve ? access.slot : null,
+    curatorNeeded: access.curatorNeeded,
+    nextReviewers: approve && access.slot === "curator" ? await chiefIds() : [],
     kindTitle: kindTitle(a.kind),
   });
   if (!r.ok)
@@ -117,13 +120,13 @@ export async function decideAbsence(id: number, approve: boolean, raw: unknown):
       r.error === "overlap"
         ? "Период пересекается с другим отсутствием сотрудника."
         : r.error === "slot"
-          ? "Ваше согласование уже учтено."
+          ? "Сейчас очередь другого согласующего или ваше согласование уже учтено."
           : "Статус уже изменился. Обновите страницу.",
     );
   refresh(id);
   return {
     ok: true,
-    message: !approve ? "Отклонено." : r.done ? "Одобрено." : "Согласовано — ждём остальных.",
+    message: !approve ? "Отклонено." : r.done ? "Одобрено." : "Согласовано — теперь решает CD/DCD.",
   };
 }
 
@@ -160,7 +163,7 @@ export async function extendAbsence(id: number, endsAt: unknown): Promise<Absenc
   const newEnd = parseMskLocal(endsAt);
   const err = checkExtension(a, newEnd, rules);
   if (err) return fail(err);
-  const reviewers = a.kind === "break" ? [] : await absenceReviewers(a);
+  const reviewers = a.kind === "break" ? [] : await absenceReviewers(a, true);
   const r = await extendEmsAbsence(db, {
     id,
     subjectId: me,
@@ -182,7 +185,7 @@ export async function decideExtension(id: number, approve: boolean, raw: unknown
   const db = getDb();
   const a = await getEmsAbsence(db, id);
   if (!a) return fail("Отсутствие не найдено.");
-  // Продление решает любой, кто может рассматривать такое отсутствие (для HighStaff — одно решение).
+  // Продление решает любой, кто может рассматривать такое отсутствие (для HighStaff — куратор или CD/DCD, одно решение).
   const access = await absenceAccess(viewer, a);
   if (!access.reject) return fail("Решение по продлению вам недоступно.");
   const text = comment(raw);

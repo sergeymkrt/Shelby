@@ -325,7 +325,6 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead={
           rights.all

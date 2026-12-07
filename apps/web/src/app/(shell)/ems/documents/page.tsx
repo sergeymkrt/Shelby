@@ -27,7 +27,6 @@ export default async function DocumentsPage() {
     <>
       <PageHead
         crumbs={[{ href: "/ems/info", label: "EMS" }, { label: "Документы" }]}
-        overline="Б3"
         title="Официальные документы"
         lead="Приказы, протоколы и другие документы EMS: открыть, скачать, поделиться ссылкой."
       />

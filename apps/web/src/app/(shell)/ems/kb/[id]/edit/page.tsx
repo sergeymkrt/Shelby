@@ -31,7 +31,6 @@ export default async function EditKbArticlePage({ params }: { params: Promise<{ 
           { href: `/ems/kb/${a.id}`, label: a.title },
           { label: "Правка" },
         ]}
-        overline="В5"
         title="Правка статьи"
       />
       <KbEditorData

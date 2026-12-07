@@ -274,7 +274,7 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
             label="Комментарий (необязательно)"
             actions={[
               {
-                label: "Отозвать проект",
+                label: p.status === "pending" ? "Отозвать с рассмотрения" : "Отозвать проект",
                 variant: "ghost",
                 confirm: "Отозвать проект? Вернуть его будет нельзя.",
                 run: withdrawPunishment.bind(null, id),
@@ -333,7 +333,7 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
                   />
                 ) : r.status === "pending" && r.kind === "appeal" && access.author ? (
                   <p className="m-0 text-sm text-muted-foreground">
-                    Обжалование вашего взыскания рассматривает другой HighStaff HAD.
+                    Обжалование вашего взыскания рассматривает другой HighStaff HAD или CD/DCD.
                   </p>
                 ) : null}
               </article>

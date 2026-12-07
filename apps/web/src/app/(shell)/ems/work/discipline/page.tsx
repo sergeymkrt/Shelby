@@ -304,7 +304,6 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Строгий выговор, переаттестация, увольнение. Проект одобряет HighStaff HAD; он же выдаёт сразу, принимает отработку и рассматривает обжалование."
         actions={

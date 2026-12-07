@@ -13,9 +13,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormFill } from "@/components/forms/form-fill";
+import { FormPreview } from "@/components/forms/form-preview";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
-import { answersOf, authorIdentity, canSubmit, schemaOf, staffKindOf } from "@/lib/forms";
+import { answersOf, authorIdentity, canSubmit, isPromotionForm, schemaOf, staffKindOf } from "@/lib/forms";
 import { loginHref } from "@/lib/next-path";
 import { seniorStaffOptions } from "@/lib/personnel";
 import { getViewer } from "@/lib/viewer";
@@ -60,6 +61,14 @@ export default async function FillPage({ params, searchParams }: Props) {
 
   const allowed = await canSubmit(viewer, form);
   if (!allowed.ok) {
+    // Техадминистратор без должности смотрит вопросы отчётов на повышение, но не подаёт их.
+    if (viewer.access.admin && isPromotionForm(form) && !form.archivedAt)
+      return (
+        <>
+          {head}
+          <FormPreview schema={schemaOf(version.schema)} />
+        </>
+      );
     return (
       <>
         {head}

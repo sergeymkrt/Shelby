@@ -92,7 +92,6 @@ export default async function ManagementPage({
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Сводка по отделам, что требует внимания, разделы и служебный аудит. Решения принимаются на страницах разделов — по вашим правам."
       />

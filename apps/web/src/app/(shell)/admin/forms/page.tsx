@@ -50,7 +50,6 @@ export default async function FormsAdminPage() {
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
-        overline="Ж3"
         title={page.title}
         lead="Вопросы формы, кто подаёт и кто рассматривает, канал Discord. Новая версия не меняет поданные заявки."
       />

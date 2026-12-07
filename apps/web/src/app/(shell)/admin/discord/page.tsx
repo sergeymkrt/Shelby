@@ -153,7 +153,6 @@ export default async function DiscordPage() {
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
-        overline="Ж5"
         title={page.title}
         lead="Очередь сообщений в Discord: сайт ставит их сюда, бот EMS отправляет. Недоставленные можно повторить."
       />

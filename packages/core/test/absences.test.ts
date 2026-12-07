@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  absenceDays,
   absencePhase,
   absenceSlotsOf,
+  absenceStage,
   checkAbsenceDraft,
   checkAbsenceRules,
   checkExtension,
+  daysText,
   DEFAULT_ABSENCE_RULES,
-  needsTripleApproval,
-  nextSlot,
+  needsStagedApproval,
   parseAbsenceRules,
   parseMskLocal,
   resolveEmsActor,
@@ -24,6 +26,27 @@ describe("отсутствия: время МСК", () => {
     expect(toMskLocal(NOW)).toBe("2026-12-04T13:00");
     expect(parseMskLocal("2026-12-04")).toBeNull();
     expect(parseMskLocal(5)).toBeNull();
+  });
+});
+
+describe("отсутствия: сколько дней", () => {
+  it("неполные сутки — день", () => {
+    const days = (ms: number) => absenceDays({ startsAt: NOW, endsAt: new Date(NOW.getTime() + ms) });
+    expect(days(3_600_000)).toBe(1);
+    expect(days(86_400_000)).toBe(1);
+    expect(days(86_400_001)).toBe(2);
+    expect(days(-1)).toBe(0);
+  });
+  it("склонение", () => {
+    expect([1, 2, 5, 11, 14, 21, 112].map(daysText)).toEqual([
+      "1 день",
+      "2 дня",
+      "5 дней",
+      "11 дней",
+      "14 дней",
+      "21 день",
+      "112 дней",
+    ]);
   });
 });
 
@@ -118,18 +141,23 @@ describe("отсутствия: отпуск HighStaff", () => {
   ];
   const actor = (...roleIds: string[]) => resolveEmsActor({ discordId: "1", roleIds, mappings: map });
 
-  it("три согласования нужны только отпуску HighStaff", () => {
-    expect(needsTripleApproval({ highStaff: true }, "ic")).toBe(true);
-    expect(needsTripleApproval({ highStaff: true }, "break")).toBe(false);
-    expect(needsTripleApproval({ highStaff: false }, "ooc")).toBe(false);
+  it("согласования по очереди нужны только отпуску HighStaff", () => {
+    expect(needsStagedApproval({ highStaff: true }, "ic")).toBe(true);
+    expect(needsStagedApproval({ highStaff: true }, "break")).toBe(false);
+    expect(needsStagedApproval({ highStaff: false }, "ooc")).toBe(false);
   });
 
   it("кто какое согласование даёт", () => {
-    expect(absenceSlotsOf(actor("e", "hs", "had"), ["PM"])).toEqual(["had"]);
+    expect(absenceSlotsOf(actor("e", "hs", "had"), ["PM"])).toEqual([]);
     expect(absenceSlotsOf(actor("e", "pm", "cur"), ["PM"])).toEqual(["curator"]);
     expect(absenceSlotsOf(actor("e", "pm", "cur"), ["DI"])).toEqual([]);
     expect(absenceSlotsOf(actor("e", "cd"), ["PM"])).toEqual(["chief"]);
-    expect(nextSlot(["had", "chief"], ["had"])).toBe("chief");
-    expect(nextSlot(["had"], ["had"])).toBeNull();
+  });
+
+  it("сначала куратор, потом CD/DCD; без куратора — сразу CD/DCD", () => {
+    expect(absenceStage([], true)).toBe("curator");
+    expect(absenceStage(["chief"], true)).toBe("curator");
+    expect(absenceStage(["curator"], true)).toBe("chief");
+    expect(absenceStage([], false)).toBe("chief");
   });
 });

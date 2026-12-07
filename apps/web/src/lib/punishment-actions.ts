@@ -362,6 +362,8 @@ export async function resubmitPunishment(id: number, raw: unknown): Promise<Puni
 export async function withdrawPunishment(id: number): Promise<PunishmentResult> {
   const viewer = await getViewer();
   if (!viewer.discordId) return fail("Войдите через Discord.");
+  if (!viewer.actor?.employee && !viewer.access.admin)
+    return fail("Отозвать проект может только сотрудник EMS.");
   if (!(await withdrawEmsPunishment(getDb(), id, viewer.discordId)))
     return fail("Отозвать можно только свой проект, пока он не вступил в силу.");
   refresh(id);

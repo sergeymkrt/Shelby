@@ -41,7 +41,6 @@ export default async function HonorPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Лучший сотрудник недели в каждом отделе — его выбирает куратор отдела по рейтингу недели."
         actions={

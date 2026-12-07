@@ -110,7 +110,6 @@ export default async function MyRankPage() {
     <>
       <PageHead
         crumbs={[{ label: "Моё" }, { label: page.title }]}
-        overline="В4"
         title={page.title}
         lead="Ранг выставляет старший состав после кадрового аудита. Одобренный отчёт сам ранг не меняет: сначала повышение в игре."
       />

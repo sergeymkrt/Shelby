@@ -10,12 +10,7 @@ export function StubPage({ page }: { page: SitePage }) {
     page.section === "general" ? undefined : [{ label: SECTION_TITLE[page.section] }, { label: page.title }];
   return (
     <>
-      <PageHead
-        crumbs={crumbs}
-        overline={page.code === "—" ? undefined : page.code}
-        title={page.title}
-        lead={page.lead}
-      />
+      <PageHead crumbs={crumbs} title={page.title} lead={page.lead} />
       <EmptyState icon={<HammerIcon strokeWidth={1.75} />} title={`Раздел появится на этапе ${page.stage}`}>
         Сейчас здесь только место под раздел. Что и когда появится — в плане сайта.
       </EmptyState>

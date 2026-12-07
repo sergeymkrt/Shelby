@@ -79,7 +79,6 @@ export default async function PersonnelPage() {
   const head = (
     <PageHead
       crumbs={[{ label: "Служебное" }, { label: page.title }]}
-      overline="Д5"
       title={page.title}
       lead="Кадровые заявления, исполнение переводов, назначения и ранги — со ссылкой на кадровый аудит. Роли Discord сайт не меняет: расхождения видны в журнале."
     />

@@ -21,7 +21,6 @@ export default async function CharterPage() {
     <>
       <PageHead
         crumbs={[{ href: "/ems/info", label: "EMS" }, { label: "Устав" }]}
-        overline="Б2"
         title="Устав EMS"
         lead="Поиск по номеру, тексту и главе. Соберите свои шпаргалки — устав они не меняют."
       />

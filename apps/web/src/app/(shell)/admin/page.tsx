@@ -151,7 +151,6 @@ export default async function AdminPage() {
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
-        overline={page.code}
         title="Администрирование"
         lead="Состояние сайта, бота EMS и очереди Discord; разделы администрирования."
       />
@@ -189,9 +188,7 @@ export default async function AdminPage() {
                 href={s.path}
                 className="grid gap-0.5 rounded-lg border bg-muted px-4 py-3 text-foreground no-underline hover:border-primary/50"
               >
-                <span className="text-[15px] font-medium">
-                  {s.page.code} · {s.page.nav ?? s.page.title}
-                </span>
+                <span className="text-[15px] font-medium">{s.page.nav ?? s.page.title}</span>
                 <span className="text-xs text-muted-foreground">{s.label ?? s.page.lead}</span>
               </Link>
             </li>

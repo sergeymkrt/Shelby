@@ -23,7 +23,6 @@ export default async function HighStaffPage() {
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Отчёты на повышение и недельники, которые вы вправе рассмотреть."
         actions={

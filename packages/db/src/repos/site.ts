@@ -20,7 +20,14 @@ import {
 } from "@shelby/core/site";
 import { and, asc, count, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { emsOutbox, siteContent, siteNotificationPrefs, siteNotifications, siteUserPrefs } from "../schema";
+import {
+  emsMembers,
+  emsOutbox,
+  siteContent,
+  siteNotificationPrefs,
+  siteNotifications,
+  siteUserPrefs,
+} from "../schema";
 import { type EmsRoleChange, listEmsMembersWithRoles, listEmsRoleMap, writeEmsAudit } from "./ems";
 
 // ---------------- Контент (✎) ----------------
@@ -286,6 +293,8 @@ export interface NotifyInput {
   link?: string | null;
   /** Повтор с тем же ключом тому же человеку не создаёт дубль. */
   dedupeKey?: string | null;
+  /** В ЛС — только тем, кто сейчас на сервере EMS; остальным — лишь уведомление на сайте. */
+  dmMembersOnly?: boolean;
 }
 
 /**
@@ -299,10 +308,22 @@ export async function notify(db: Db, input: NotifyInput, now = new Date()): Prom
   const prefs = reminder
     ? await getReminderPrefsFor(db, recipients, reminder)
     : new Map<string, ReminderPref>();
+  // null — в ЛС можно всем.
+  const members = input.dmMembersOnly
+    ? new Set(
+        (
+          await db
+            .select({ id: emsMembers.discordId })
+            .from(emsMembers)
+            .where(and(inArray(emsMembers.discordId, recipients), isNull(emsMembers.leftAt)))
+        ).map((m) => m.id),
+      )
+    : null;
   const link = input.link ?? null;
   let reached = 0;
   for (const recipientId of recipients) {
-    const to = deliveryFor(reminder, prefs.get(recipientId));
+    const pref = deliveryFor(reminder, prefs.get(recipientId));
+    const to = { site: pref.site, discord: pref.discord && (!members || members.has(recipientId)) };
     let notificationId: number | null = null;
     if (to.site) {
       const [res] = await db

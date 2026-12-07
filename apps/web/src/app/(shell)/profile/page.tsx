@@ -14,6 +14,7 @@ import { Denied } from "@/components/denied";
 import { ReminderPrefs } from "@/components/profile/reminder-prefs";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
+import { positionTitles } from "@/lib/home";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 
@@ -33,11 +34,13 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 function Field({
   label,
   value,
+  empty = "не указано в нике",
   hint,
   mono,
 }: {
   label: string;
   value: string | null;
+  empty?: string;
   hint?: string;
   mono?: boolean;
 }) {
@@ -48,7 +51,7 @@ function Field({
         className={`flex min-h-10 items-center rounded-md border border-input bg-muted px-3 text-[15px] ${mono ? "font-mono" : ""} ${value ? "" : "text-muted-foreground"}`}
         aria-readonly="true"
       >
-        {value ?? "не указано в нике"}
+        {value ?? empty}
       </div>
       {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
@@ -84,6 +87,13 @@ export default async function ProfilePage() {
         .sort((a, b) => b.position - a.position)
     : [];
   const issues = onServer && member.nickIssues ? (member.nickIssues.split(",") as EmsNickIssue[]) : [];
+  const departments = viewer.actor ? [...viewer.actor.departments] : [];
+  const titles = positionTitles(viewer);
+  const position = titles.length
+    ? titles.join(", ")
+    : viewer.actor?.employee
+      ? `Сотрудник ${departments.join(", ") || "EMS"}`
+      : null;
   const hint = "Меняется в нике на сервере EMS";
   const [stored, rank] = await Promise.all([
     getReminderPrefs(getDb(), viewer.discordId!),
@@ -96,7 +106,6 @@ export default async function ProfilePage() {
   return (
     <>
       <PageHead
-        overline="А4"
         title="Профиль"
         lead="Имя и Static берутся из вашего ника на сервере EMS, доступ — из ролей там же. На сайте их не изменить."
       />
@@ -147,13 +156,21 @@ export default async function ProfilePage() {
                 <Field label="Фамилия" value={member.lastName} hint={hint} />
                 <Field label="Static ID" value={member.staticId} hint={hint} mono />
                 <Field
-                  label="Отдел в нике"
-                  value={member.nickPrefix}
-                  hint="Отдел и права определяют роли, не ник"
+                  label="Отдел"
+                  value={departments.join(", ") || null}
+                  empty="роли отдела нет"
+                  hint="По ролям на сервере EMS"
+                />
+                <Field
+                  label="Должность"
+                  value={position}
+                  empty="роли сотрудника нет"
+                  hint="По ролям на сервере EMS"
                 />
                 <Field
                   label="Ранг"
                   value={rank === null ? null : String(rank)}
+                  empty="не выдан"
                   hint="Выставляет старший состав после кадрового аудита"
                   mono
                 />

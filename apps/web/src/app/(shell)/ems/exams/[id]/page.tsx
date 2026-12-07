@@ -64,7 +64,6 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
             : { label: "Экзамены", href: "/ems/work/exams" },
           { label: `№${e.id}` },
         ]}
-        overline={page.code}
         title={`${examKindLabel(e)}: ${e.examTitle}`}
         lead={e.subjectName}
       />

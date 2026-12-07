@@ -73,7 +73,6 @@ export default async function NotificationsPage({
   return (
     <>
       <PageHead
-        overline="А5"
         title={page.title}
         lead="Решения по вашим заявлениям, кадровые изменения и напоминания. Напоминания можно отключить в профиле."
         actions={

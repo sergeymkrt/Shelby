@@ -40,7 +40,6 @@ export default async function MyExamsPage({
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Запишитесь — экзаменатор назначит время и голосовой канал, придёт уведомление. Ссылку на сданный экзамен вставьте в отчёт на повышение."
         actions={

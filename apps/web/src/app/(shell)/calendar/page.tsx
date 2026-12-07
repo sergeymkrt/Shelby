@@ -129,7 +129,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead
-        overline={page.code}
         title={page.title}
         lead="Служебные и личные события, сроки и проверки. Время — МСК."
         actions={

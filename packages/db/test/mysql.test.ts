@@ -12,7 +12,7 @@ import {
   approve,
   type ContractsNotifier,
 } from "@shelby/core";
-import { DEFAULT_PUNISHMENT_RULES } from "@shelby/core/site";
+import { DEFAULT_PUNISHMENT_RULES, type EmsGrant } from "@shelby/core/site";
 import { sql } from "drizzle-orm";
 import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -756,6 +756,33 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect((await getEmsMember(db(), BIG))!.leftAt).toBeNull();
   });
 
+  it("уход снимает личные точечные разрешения, запреты и чужие права остаются", async () => {
+    const allow = (subjectId: string): EmsGrant => ({
+      subject: "user",
+      subjectId,
+      permission: "export",
+      object: "reports",
+      scope: "all",
+      department: null,
+      effect: "allow",
+    });
+    const left = async () => (await listEmsGrants(db())).map((g) => [g.subjectId, g.effect]);
+    await syncEmsMembers(db(), [member(), member({ discordId: BIG2 })], T0);
+    await addEmsGrant(db(), allow(BIG), "", "выдано", null, T0);
+    await addEmsGrant(db(), { ...allow(BIG), permission: "view", effect: "deny" }, "", "запрет", null, T0);
+    await addEmsGrant(db(), allow(BIG2), "", "выдано", null, T0);
+    await markEmsMemberLeft(db(), BIG, T1);
+    expect(await left()).toEqual([
+      [BIG, "deny"],
+      [BIG2, "allow"],
+    ]);
+    const audit = await listEmsAudit(db(), { objectTypes: ["grant"] });
+    expect(audit.filter((e) => e.action === "grant.remove")).toHaveLength(1);
+    // Выход без события (бот лежал) ловит сверка.
+    await syncEmsMembers(db(), [member()], T1);
+    expect(await left()).toEqual([[BIG, "deny"]]);
+  });
+
   it("полная сверка помечает ушедших", async () => {
     await syncEmsMembers(db(), [member(), member({ discordId: BIG2, roleIds: [] })], T0);
     expect(await countEmsMembers(db())).toBe(2);
@@ -912,6 +939,23 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await readNotification(db(), BIG, n!.id, T1)).toEqual({ found: true, link: "/profile" });
     expect(await countUnreadNotifications(db(), BIG)).toBe(0);
     expect(await readAllNotifications(db(), BIG2, T1)).toBe(1);
+  });
+
+  it("dmMembersOnly: в ЛС — только тем, кто на сервере EMS; на сайте — всем", async () => {
+    const send = () =>
+      notify(
+        db(),
+        { recipients: [BIG, BIG2], category: "system", title: "Ответ", body: "", dmMembersOnly: true },
+        T1,
+      );
+    await upsertEmsMember(db(), member(), T0);
+    await send();
+    expect((await listOutbox(db(), ["pending"])).map((d) => d.target)).toEqual([BIG]);
+    await markEmsMemberLeft(db(), BIG, T1);
+    await send();
+    expect(await listOutbox(db(), ["pending"])).toHaveLength(1);
+    expect(await countUnreadNotifications(db(), BIG)).toBe(2);
+    expect(await countUnreadNotifications(db(), BIG2)).toBe(2);
   });
 
   it("отключённое напоминание не приходит, обязательное — всё равно", async () => {
@@ -1498,7 +1542,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect(m2).toBeNull();
     });
 
-    it("отсутствия (Г5б): перерыв сразу, пересечения, отпуск HighStaff — три согласования, продление", async () => {
+    it("отсутствия (Г5б): перерыв сразу, пересечения, отпуск HighStaff — куратор, потом CD/DCD, продление", async () => {
       const H = 3_600_000;
       const base = {
         subjectId: BIG,
@@ -1602,7 +1646,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect(await endEmsAbsence(db(), { id: leave.id, subjectId: BIG }, mid)).toMatchObject({ endsAt: mid });
       expect(await listEmsAbsences(db(), { phase: "archive" }, mid)).toHaveLength(2);
 
-      // Отпуск HighStaff: три согласования, человек — одно; отказ любого — отказ.
+      // Отпуск HighStaff: куратор, потом CD/DCD; человек — одно; отказ — отказ.
       const hs = {
         ...base,
         subjectId: "222222222222222222",
@@ -1618,26 +1662,40 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         T0,
       );
       if (a1 === "overlap") throw new Error("overlap");
-      const vote = (actorId: string, slot: "had" | "curator" | "chief") =>
+      const vote = (actorId: string, slot: "curator" | "chief") =>
         decideEmsAbsence(
           db(),
-          { id: a1.id, actorId, approve: true, comment: null, slot, kindTitle: "x" },
+          {
+            id: a1.id,
+            actorId,
+            approve: true,
+            comment: null,
+            slot,
+            curatorNeeded: true,
+            nextReviewers: ["555555555555555555"],
+            kindTitle: "x",
+          },
           T0,
         );
-      expect(await vote("333333333333333333", "had")).toMatchObject({
+      const toChief = async () =>
+        (await listNotifications(db(), "555555555555555555")).filter((n) => n.title.startsWith("Заявка"));
+      // CD/DCD раньше куратора — нельзя.
+      expect(await vote("555555555555555555", "chief")).toEqual({ ok: false, error: "slot" });
+      expect(await toChief()).toHaveLength(0);
+      expect(await vote("444444444444444444", "curator")).toMatchObject({
         ok: true,
         done: false,
         row: { status: "pending" },
       });
+      expect(await toChief()).toHaveLength(1);
       expect(await vote("333333333333333333", "curator")).toEqual({ ok: false, error: "slot" });
-      expect(await vote("444444444444444444", "had")).toEqual({ ok: false, error: "slot" });
-      expect(await vote("444444444444444444", "curator")).toMatchObject({ ok: true, done: false });
+      expect(await vote("444444444444444444", "chief")).toEqual({ ok: false, error: "slot" });
       expect(await vote("555555555555555555", "chief")).toMatchObject({
         ok: true,
         done: true,
         row: { status: "approved" },
       });
-      expect(await listEmsAbsenceApprovals(db(), [a1.id])).toHaveLength(3);
+      expect(await listEmsAbsenceApprovals(db(), [a1.id])).toHaveLength(2);
       const a2 = await createEmsAbsence(
         db(),
         { ...hs, startsAt: new Date(T0.getTime() + 5 * day), endsAt: new Date(T0.getTime() + 6 * day) },
@@ -1651,7 +1709,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
           actorId: "333333333333333333",
           approve: true,
           comment: null,
-          slot: "had",
+          slot: "curator",
+          curatorNeeded: true,
           kindTitle: "x",
         },
         T0,
@@ -1675,13 +1734,12 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "SELECT result, COUNT(*) n FROM ems_actions WHERE kind = 'absence_review' GROUP BY result ORDER BY result",
       );
       expect(acts[0].map((r) => [r.result, Number(r.n)])).toEqual([
-        ["agreed", 3],
+        ["agreed", 2],
         ["approved", 3],
         ["rejected", 2],
       ]);
       expect((await listEmsAbsenceEvents(db(), a1.id)).map((e) => e.action)).toEqual([
         "create",
-        "slot",
         "slot",
         "slot",
         "approve",
