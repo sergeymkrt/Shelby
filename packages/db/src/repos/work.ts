@@ -4,7 +4,7 @@
  * действий (ems_actions). Просрочку ответа помечает бот EMS (flagOverdueWorkRequests); взыскание
  * само не выдаётся — инициатор получает уведомление и решает сам.
  */
-import { isTakeStale, workActionKey, workRequestActionKey } from "@shelby/core/site";
+import { decisionTone, isTakeStale, workActionKey, workRequestActionKey } from "@shelby/core/site";
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { emsWorkReports, emsWorkRequests } from "../schema";
@@ -309,6 +309,7 @@ export async function decideEmsWorkReport(
       {
         recipients: [r.authorId],
         category: "discipline",
+        tone: decisionTone(input.approve),
         title: `${KIND_TITLE[r.kind] ?? "Отчёт"} №${r.id}: ${input.approve ? "принят" : "отклонён"}`,
         body: input.comment ?? (input.approve ? "Отчёт принят." : "Отчёт отклонён."),
         link: MY_LINK,
@@ -322,6 +323,7 @@ export async function decideEmsWorkReport(
         {
           recipients: [r.organizerId],
           category: "discipline",
+          tone: "bad",
           title: `Ответ на запрос работы отклонён — ${r.authorName}`,
           body: "Решите, создавать ли взыскание.",
           link: reportLink(r.id),
@@ -508,6 +510,7 @@ export async function flagOverdueWorkRequests(db: Db, now = new Date()): Promise
         {
           recipients: [r.initiatorId],
           category: "discipline",
+          tone: "bad",
           title: `Нет ответа на запрос работы — ${r.subjectName}`,
           body: "Срок ответа истёк. Решите, создавать ли взыскание.",
           link: REQUESTS_LINK,
@@ -520,6 +523,7 @@ export async function flagOverdueWorkRequests(db: Db, now = new Date()): Promise
         {
           recipients: [r.subjectId],
           category: "discipline",
+          tone: "bad",
           title: "Истёк срок ответа на запрос работы",
           body: "Ответить ещё можно — отчёт будет помечен «Поздно».",
           link: MY_LINK,

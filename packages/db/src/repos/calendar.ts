@@ -3,6 +3,7 @@
  * автоматических событий из других таблиц. Права — на сайте (`emsCan`, объект `events`).
  */
 import {
+  decisionTone,
   CALENDAR_SCOPE_TITLE,
   type CalendarDraft,
   type CalendarScope,
@@ -143,6 +144,7 @@ export async function decideCalendarEvent(
     {
       recipients: [row.authorId],
       category: "calendar",
+      tone: decisionTone(input.approve),
       title: input.approve ? `Событие опубликовано: ${row.title}` : `Событие не согласовано: ${row.title}`,
       body: input.approve
         ? `Видно: ${scopeText(row)}.${input.comment ? `\n${input.comment}` : ""}`

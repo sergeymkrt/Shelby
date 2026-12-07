@@ -1,6 +1,6 @@
 "use server";
 
-import { checkAuditUrl, EMS_RANK, isEmsRank } from "@shelby/core/site";
+import { decisionTone, checkAuditUrl, EMS_RANK, isEmsRank } from "@shelby/core/site";
 import { getEmsMember, notify, setEmsRank } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
@@ -75,6 +75,7 @@ export async function setRank(
   await notify(getDb(), {
     recipients: [discordId],
     category: "promotions",
+    tone: expectedFrom === null ? null : decisionTone(to > expectedFrom),
     title: expectedFrom === null ? `Вам выдан ранг ${to}` : `Ваш ранг: ${expectedFrom} → ${to}`,
     body: expectedFrom === null ? "Ранг выставлен на сайте." : "Ранг изменён после кадрового аудита.",
     link: "/ems/me/rank",

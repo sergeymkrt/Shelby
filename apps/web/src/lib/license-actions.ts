@@ -55,6 +55,7 @@ export async function issueLicense(raw: {
     await notify(getDb(), {
       recipients: [input.discordId],
       category: "applications",
+      tone: "good",
       title: `Выдана лицензия парамедика №${licenseNumber(id)}`,
       body: `Действует ${term} дн. Электронную лицензию можно скачать на сайте.`,
       link: `/ems/licenses/${id}`,
@@ -99,6 +100,7 @@ export async function revokeLicense(id: number, reason: unknown): Promise<Licens
     await notify(getDb(), {
       recipients: [license.holderId],
       category: "applications",
+      tone: "bad",
       title: `Лицензия парамедика №${licenseNumber(id)} отозвана`,
       body: `Причина: ${text}`,
       link: `/ems/licenses/${id}`,

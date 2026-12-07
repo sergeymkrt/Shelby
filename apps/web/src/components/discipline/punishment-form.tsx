@@ -194,8 +194,8 @@ export function PunishmentForm({
   const canCreate = create.includes(department);
 
   return (
-    <div className="grid max-w-3xl gap-5">
-      <section className="grid gap-4 rounded-xl border bg-card p-5">
+    <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-xl border bg-card p-5">
         <div className="grid gap-2">
           <span className="text-sm font-medium">{mass ? "Сотрудники" : "Сотрудник"}</span>
           {mass ? (
@@ -280,20 +280,22 @@ export function PunishmentForm({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1.5">
-            <span className="text-sm font-medium">Отдел взыскания</span>
-            <select
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              className={cn(control, "h-10")}
-            >
-              {allowed.map((d) => (
-                <option key={d} value={d}>
-                  {deptTitle(d)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {mass ? null : (
+            <label className="grid gap-1.5">
+              <span className="text-sm font-medium">Отдел взыскания</span>
+              <select
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className={cn(control, "h-10")}
+              >
+                {allowed.map((d) => (
+                  <option key={d} value={d}>
+                    {deptTitle(d)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="grid gap-1.5">
             <span className="text-sm font-medium">Вид взыскания</span>
             <select
@@ -318,7 +320,7 @@ export function PunishmentForm({
           </label>
         </div>
 
-        <div className="grid gap-1.5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
           <span className="text-sm font-medium">Статья устава</span>
           {article ? (
             <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted px-3 py-2 text-sm">

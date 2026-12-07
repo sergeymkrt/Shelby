@@ -126,15 +126,32 @@ describe("уведомления и очередь", () => {
   });
 
   it("ссылка в сообщении — путь сайта, бот подставляет адрес", () => {
-    const m = notificationMessage({ title: "Два отдела", body: "PM и DI", link: "/admin/roles#conflicts" });
+    const m = notificationMessage({
+      category: "system",
+      title: "Два отдела",
+      body: "PM и DI",
+      link: "/admin/roles#conflicts",
+    });
+    const embed = {
+      author: { name: "🔔 Служебные" },
+      title: "Два отдела",
+      description: "PM и DI",
+      color: 0xe8a33d,
+      footer: { text: "Сайт EMS" },
+    };
+    const url = "https://shelby.example/admin/roles#conflicts";
     expect(absoluteOutboxUrls(m, "https://shelby.example")).toEqual({
-      embeds: [
-        { title: "Два отдела", description: "PM и DI", url: "https://shelby.example/admin/roles#conflicts" },
-      ],
+      embeds: [{ ...embed, url }],
+      buttons: [{ label: "Открыть на сайте", url }],
     });
-    expect(absoluteOutboxUrls(m, null)).toEqual({
-      embeds: [{ title: "Два отдела", description: "PM и DI" }],
-    });
+    expect(absoluteOutboxUrls(m, null)).toEqual({ embeds: [embed], buttons: [] });
+    // Цвет — по тону; без ссылки кнопки нет.
+    const tones = [null, "good", "bad"] as const;
+    const plain = { category: "discipline" as const, title: "Т", body: "", link: null };
+    expect(new Set(tones.map((tone) => notificationMessage({ ...plain, tone }).embeds![0]!.color)).size).toBe(
+      3,
+    );
+    expect(notificationMessage(plain).buttons).toBeUndefined();
   });
 
   it("панель сайта: кнопки — пути сайта, без адреса сайта кнопок нет", () => {

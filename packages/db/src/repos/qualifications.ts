@@ -66,6 +66,7 @@ export async function grantEmsQualification(
       {
         recipients: [input.userId],
         category: "promotions",
+        tone: "good",
         title: `Вам выдана квалификация «${QUALIFICATION_TITLE[input.qualification]}»`,
         body: input.comment || "Роль квалификации в Discord выдаст руководство.",
         link: THERAPIST_LINK,
@@ -103,6 +104,7 @@ export async function revokeEmsQualification(
       {
         recipients: [q.userId],
         category: "promotions",
+        tone: "bad",
         title: `Квалификация «${QUALIFICATION_TITLE[q.qualification as Qualification] ?? q.qualification}» отозвана`,
         body: input.reason,
         link: THERAPIST_LINK,

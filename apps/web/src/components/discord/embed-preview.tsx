@@ -23,6 +23,7 @@ export function EmbedPreview({ message }: { message: OutboxMessage }) {
           className="grid gap-1.5 rounded-md border-l-4 bg-muted px-3 py-2"
           style={e.color ? { borderLeftColor: `#${e.color.toString(16).padStart(6, "0")}` } : undefined}
         >
+          {e.author ? <span className="text-xs font-semibold">{e.author.name}</span> : null}
           {e.title ? (
             <span className={e.url ? "font-semibold text-info" : "font-semibold"}>{mentions(e.title)}</span>
           ) : null}
@@ -37,6 +38,7 @@ export function EmbedPreview({ message }: { message: OutboxMessage }) {
               ))}
             </dl>
           ) : null}
+          {e.footer ? <span className="text-xs text-muted-foreground">{e.footer.text}</span> : null}
         </div>
       ))}
       {message.buttons?.length ? (

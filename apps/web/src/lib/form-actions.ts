@@ -247,6 +247,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
   const decisionNotice = (to: SubmissionStatus, comment: string | null) => ({
     recipients: [s.authorId],
     category: categoryOf(form),
+    tone: to === "approved" ? ("good" as const) : to === "rejected" ? ("bad" as const) : null,
     title: `${title} №${s.id}: ${SUBMISSION_STATUS_TITLE[to].toLowerCase()}`,
     body: comment ? `Комментарий: ${comment}` : "",
     link,

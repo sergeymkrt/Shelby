@@ -3,7 +3,14 @@
  * (SELECT … FOR UPDATE), пересечения своих отсутствий проверяются под блокировкой строк сотрудника.
  * Каждое решение — в историю (ems_absence_events) и журнал служебных действий (ems_actions).
  */
-import { type AbsenceSlot, absenceActionKey, absenceStage, isLongBreak, toMskLocal } from "@shelby/core/site";
+import {
+  decisionTone,
+  type AbsenceSlot,
+  absenceActionKey,
+  absenceStage,
+  isLongBreak,
+  toMskLocal,
+} from "@shelby/core/site";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { emsAbsenceApprovals, emsAbsenceEvents, emsAbsences } from "../schema";
@@ -243,6 +250,7 @@ export async function decideEmsAbsence(
         {
           recipients: [a.subjectId],
           category: "absences",
+          tone: decisionTone(to === "approved"),
           title: `${input.kindTitle} №${a.id}: ${to === "approved" ? "одобрено" : "отклонено"}`,
           body: input.comment ?? (to === "approved" ? "Заявка одобрена." : "Заявка отклонена."),
           link: `/ems/me/absences`,
@@ -414,6 +422,7 @@ export async function decideEmsExtension(
       {
         recipients: [a.subjectId],
         category: "absences",
+        tone: decisionTone(input.approve),
         title: `${input.kindTitle} №${a.id}: продление ${input.approve ? "одобрено" : "отклонено"}`,
         body: input.comment ?? (input.approve ? "Продлено." : "Продление отклонено."),
         link: "/ems/me/absences",

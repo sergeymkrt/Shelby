@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  decisionTone,
   checkEvidence,
   checkPunishmentDraft,
   checkPunishmentRules,
@@ -129,6 +130,7 @@ async function noticeOne(p: EmsPunishmentRow) {
   await notify(getDb(), {
     recipients: [p.subjectId],
     category: "discipline",
+    tone: "bad",
     title: `Взыскание №${p.id}: ${kindTitle(p.kind)}${step ? ` (${step})` : ""}`,
     body: [
       p.articleNumber ? `Статья ${p.articleNumber}.` : "",
@@ -193,6 +195,10 @@ export async function createPunishment(raw: unknown, issueNow: boolean): Promise
   };
 }
 
+/** Отдел взыскания при массовой выдаче — из профиля: первый, где можно выдать; нет отдела — без отдела. */
+const massDepartment = (who: EmployeeOption, issue: readonly string[]) =>
+  who.departments.find((d) => issue.includes(d)) ?? "";
+
 export interface MassPreviewRow {
   discordId: string;
   name: string;
@@ -202,8 +208,8 @@ export interface MassPreviewRow {
 /** Предпросмотр массового взыскания: какая ступень и мера выйдет у каждого (§10.2). */
 export async function previewMass(subjectIds: unknown, kind: unknown): Promise<MassPreviewRow[] | string> {
   const viewer = await getViewer();
-  if (!viewer.discordId || !(await disciplineRights(viewer)).issue.length)
-    return "Массовое взыскание вам недоступно.";
+  const { issue } = await disciplineRights(viewer);
+  if (!viewer.discordId || !issue.length) return "Массовое взыскание вам недоступно.";
   if (!Array.isArray(subjectIds) || !subjectIds.length) return "Выберите сотрудников.";
   if (subjectIds.length > 50) return "Не больше 50 сотрудников за раз.";
   const k = (typeof kind === "string" ? kind : "") as PunishmentKind;
@@ -222,7 +228,7 @@ export async function previewMass(subjectIds: unknown, kind: unknown): Promise<M
     const step = steps.at(-1);
     return {
       discordId: p.discordId,
-      name: p.name,
+      name: [p.name, massDepartment(p, issue)].filter(Boolean).join(" · "),
       result: !step
         ? kindTitle(k)
         : step.final
@@ -254,17 +260,19 @@ export async function issueMass(
   if (!people.length) return fail("Сотрудники не найдены.");
   const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   // До первой выдачи: всем сразу или никому.
-  const department = typeof base.department === "string" ? base.department : "";
+  const { issue } = await disciplineRights(viewer);
   for (const who of people) {
-    const denied = await punishDenied(viewer, "assign", department, who);
+    const denied = await punishDenied(viewer, "assign", massDepartment(who, issue), who);
     if (denied) return fail(`${who.name}: ${denied}`);
   }
   const { rules, version } = await currentPunishmentRules();
   const issued: number[] = [];
   for (const who of people) {
-    const r = await resolveDraft({ ...base, subjectId: who.discordId }, me);
+    const r = await resolveDraft(
+      { ...base, subjectId: who.discordId, department: massDepartment(who, issue) },
+      me,
+    );
     if (typeof r === "string") return fail(issued.length ? `${r} Выдано: ${issued.length}.` : r);
-    if (r.draft.department !== department) return fail("Обновите страницу.");
     const p = await createEmsPunishment(getDb(), {
       subjectId: who.discordId,
       subjectName: r.subjectName,
@@ -322,6 +330,7 @@ export async function decidePunishment(
     await notify(db, {
       recipients: [row.authorId],
       category: "discipline",
+      tone: decisionTone(approve),
       title: `Взыскание №${id}: ${approve ? "одобрено" : "проект отклонён"}`,
       body: c ? `Комментарий: ${c}` : "",
       link: cardLink(id),
@@ -414,6 +423,7 @@ export async function cancelPunishment(id: number, comment: string): Promise<Pun
     await notify(db, {
       recipients: [row.subjectId],
       category: "discipline",
+      tone: "good",
       title: `Взыскание №${id} отменено`,
       body: `Причина: ${c}`,
       link: "/ems/me/discipline",
@@ -503,6 +513,7 @@ export async function decidePunishmentRequest(
   await notify(db, {
     recipients: [r.authorId],
     category: "discipline",
+    tone: decisionTone(approve),
     title: `${what} взыскания №${p.id}: ${approve ? "принято" : "отклонено"}`,
     body: approve ? (r.kind === "workoff" ? "Взыскание снято." : "Взыскание аннулировано.") : `Причина: ${c}`,
     link: "/ems/me/discipline",

@@ -5,6 +5,7 @@
  * (remindEmsExams).
  */
 import {
+  decisionTone,
   EXAM_REMIND_MINUTES,
   type ExamRules,
   examActionKey,
@@ -266,6 +267,7 @@ export async function resultEmsExam(
       {
         recipients: [e.subjectId],
         category: "applications",
+        tone: decisionTone(input.passed),
         title: `${what(e)}: ${examStatusTitle(e.kind, status).toLowerCase()}`,
         body: input.comment || (input.passed ? "Поздравляем!" : "Результат на сайте."),
         link: examLink(e.id),

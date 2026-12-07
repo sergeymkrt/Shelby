@@ -26,6 +26,22 @@ export const NOTIFICATION_CATEGORY_TITLE: Record<NotificationCategory, string> =
   system: "Служебные",
 };
 
+/** Значок раздела в личных сообщениях Discord. */
+const NOTIFICATION_CATEGORY_EMOJI: Record<NotificationCategory, string> = {
+  applications: "📝",
+  promotions: "📈",
+  absences: "🏖️",
+  discipline: "⚖️",
+  calendar: "📅",
+  system: "🔔",
+};
+
+/** Тон уведомления — цвет полосы в Discord: good — одобрено, bad — отказ или взыскание. */
+export type NotificationTone = "good" | "bad";
+
+/** Тон решения: одобрено или отказ. */
+export const decisionTone = (ok: boolean): NotificationTone => (ok ? "good" : "bad");
+
 export const isNotificationCategory = (v: unknown): v is NotificationCategory =>
   typeof v === "string" && (NOTIFICATION_CATEGORIES as readonly string[]).includes(v);
 
@@ -70,6 +86,9 @@ export interface OutboxMessage {
     description?: string;
     url?: string;
     color?: number;
+    /** Строка над заголовком. */
+    author?: { name: string };
+    footer?: { text: string };
     fields?: { name: string; value: string; inline?: boolean }[];
   }[];
   /** Кнопки-ссылки под сообщением (до 25, по 5 в ряд): открывают сайт, бот их не обрабатывает. */
@@ -92,19 +111,41 @@ export const OUTBOX_PERMANENT_CODES: ReadonlySet<number> = new Set([
   10003, 10013, 50001, 50007, 50013, 50035,
 ]);
 
+/** Цвета полосы: янтарный, зелёный и красный дизайн-системы. */
+const TONE_COLOR: Record<NotificationTone | "plain", number> = {
+  plain: 0xe8a33d,
+  good: 0x5fc28a,
+  bad: 0xd32f25,
+};
+
 /**
- * Embed уведомления для личных сообщений: заголовок, текст и ссылка на объект на сайте.
+ * Уведомление в личные сообщения (решено 2026-12-08): раздел со значком, заголовок, текст, цвет по тону
+ * и кнопка на объект сайта.
  * Ссылка — путь сайта (`/…`): полный адрес подставляет бот при отправке (`absoluteOutboxUrls`).
  */
-export function notificationMessage(n: { title: string; body: string; link: string | null }): OutboxMessage {
+export function notificationMessage(n: {
+  category: NotificationCategory;
+  tone?: NotificationTone | null;
+  title: string;
+  body: string;
+  link: string | null;
+}): OutboxMessage {
   return {
     embeds: [
       {
+        author: {
+          name: `${NOTIFICATION_CATEGORY_EMOJI[n.category]} ${NOTIFICATION_CATEGORY_TITLE[n.category]}`,
+        },
         title: n.title.slice(0, 256),
         description: n.body.slice(0, 4000) || undefined,
         url: n.link ?? undefined,
+        color: TONE_COLOR[n.tone ?? "plain"],
+        footer: { text: "Сайт EMS" },
       },
     ],
+    buttons: n.link
+      ? [{ label: n.link.startsWith("/") ? "Открыть на сайте" : "Открыть", url: n.link }]
+      : undefined,
   };
 }
 

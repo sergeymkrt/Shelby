@@ -99,6 +99,8 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
       "Личные сообщения: решения по заявлениям, отчётам, отпускам и взысканиям, кадровые изменения, служебные предупреждения, напоминания.",
     setup: <>Напоминания человек отключает в профиле; обязательные уведомления не отключаются.</>,
     example: notificationMessage({
+      category: "promotions",
+      tone: "good",
       title: "Отчёт на повышение одобрен",
       body: "Отчёт №42 одобрен. Повышение выдаст кадровый бот.",
       link: "/r/example",

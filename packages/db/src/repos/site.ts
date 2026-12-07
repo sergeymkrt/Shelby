@@ -10,6 +10,7 @@ import {
   isReminder,
   type NotificationCategory,
   notificationMessage,
+  type NotificationTone,
   OUTBOX_MAX_ATTEMPTS,
   type OutboxMessage,
   outboxRetryDelayMs,
@@ -287,6 +288,8 @@ export interface NotifyInput {
   category: NotificationCategory;
   /** Вид напоминания — отключаемое; null — обязательное. */
   reminder?: Reminder | null;
+  /** Цвет в личных сообщениях: одобрено — good, отказ или взыскание — bad. */
+  tone?: NotificationTone | null;
   title: string;
   body: string;
   /** Путь сайта к объекту. */
@@ -348,7 +351,13 @@ export async function notify(db: Db, input: NotifyInput, now = new Date()): Prom
         {
           kind: "dm",
           target: recipientId,
-          message: notificationMessage({ title: input.title, body: input.body, link }),
+          message: notificationMessage({
+            category: input.category,
+            tone: input.tone,
+            title: input.title,
+            body: input.body,
+            link,
+          }),
           dedupeKey: input.dedupeKey ? `n:${recipientId}:${input.dedupeKey}` : null,
           notificationId,
         },
