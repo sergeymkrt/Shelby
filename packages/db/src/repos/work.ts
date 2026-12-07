@@ -9,7 +9,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, like, lte, or, type S
 import type { Db } from "../client";
 import { emsWorkReports, emsWorkRequests } from "../schema";
 import { recordEmsAction } from "./actions";
-import { notify } from "./site";
+import { notify, settleNotifications } from "./site";
 
 export type EmsWorkReportRow = typeof emsWorkReports.$inferSelect;
 export type EmsWorkRequestRow = typeof emsWorkRequests.$inferSelect;
@@ -167,6 +167,11 @@ export async function cancelEmsWorkRequest(
       .update(emsWorkRequests)
       .set({ status: "cancelled", cancelledBy: input.actorId, updatedAt: now })
       .where(eq(emsWorkRequests.id, r.id));
+    await settleNotifications(
+      tx,
+      { keys: [`work-request:${r.id}:new`, `work-request:${r.id}:overdue`] },
+      now,
+    );
     await notify(
       tx,
       {
@@ -224,6 +229,11 @@ export async function answerEmsWorkRequest(
       .update(emsWorkRequests)
       .set({ status: "answered", reportId: id, updatedAt: now })
       .where(eq(emsWorkRequests.id, r.id));
+    await settleNotifications(
+      tx,
+      { keys: [`work-request:${r.id}:new`, `work-request:${r.id}:overdue`] },
+      now,
+    );
     await notify(
       tx,
       {
@@ -290,6 +300,7 @@ export async function decideEmsWorkReport(
         updatedAt: now,
       })
       .where(eq(emsWorkReports.id, r.id));
+    await settleNotifications(tx, { keys: [`work:${r.id}:new`] }, now);
     await recordEmsAction(
       tx,
       {

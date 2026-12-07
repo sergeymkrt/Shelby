@@ -15,6 +15,7 @@ import {
   getFeedback,
   notify,
   setFeedbackStatus,
+  settleNotifications,
   writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
@@ -22,6 +23,9 @@ import { getDb } from "./db";
 import { readEnv } from "./env";
 import { issueMediaUpload, type UploadTicket } from "./uploads";
 import { getViewer } from "./viewer";
+
+/** Карточка замечания в админке — она же ключ, по которому гаснут уведомления о закрытом. */
+const adminLink = (id: number) => `/admin/feedback#f${id}`;
 
 export type FeedbackResult = { ok: true; id: number } | { ok: false; message: string };
 
@@ -53,7 +57,7 @@ export async function submitFeedback(raw: {
     category: "system",
     title: `${FEEDBACK_KIND_TITLE[input.kind].title} №${id} от ${authorName}`,
     body: `${input.page ? `Страница ${input.page}\n` : ""}${input.text.slice(0, 500)}`,
-    link: `/admin/feedback#f${id}`,
+    link: adminLink(id),
   });
   revalidatePath("/help");
   revalidatePath("/admin/feedback");
@@ -79,6 +83,7 @@ export async function updateFeedback(form: FormData): Promise<{ ok: boolean; mes
   const newReply = reply || null;
   if (before.status === status && (before.reply ?? null) === newReply) return { ok: true };
   await setFeedbackStatus(db, id, { status, reply: newReply }, viewer.discordId);
+  if (status === "done" || status === "wontfix") await settleNotifications(db, { link: adminLink(id) });
   await writeEmsAudit(db, {
     actorId: viewer.discordId,
     action: "feedback.status",

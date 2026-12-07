@@ -15,7 +15,7 @@ import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Уведомления" };
 
-/** Фильтры А5 из ТЗ. Служебные видны во «Всех». */
+/** Фильтры А5: из ТЗ и «Служебные» (решено 2026-12-08). */
 const FILTERS = [
   "all",
   "unread",
@@ -24,6 +24,7 @@ const FILTERS = [
   "absences",
   "discipline",
   "calendar",
+  "system",
 ] as const;
 type Filter = (typeof FILTERS)[number];
 const FILTER_TITLE: Record<Filter, string> = {
@@ -34,6 +35,7 @@ const FILTER_TITLE: Record<Filter, string> = {
   absences: NOTIFICATION_CATEGORY_TITLE.absences,
   discipline: NOTIFICATION_CATEGORY_TITLE.discipline,
   calendar: NOTIFICATION_CATEGORY_TITLE.calendar,
+  system: NOTIFICATION_CATEGORY_TITLE.system,
 };
 
 const PAGE_SIZE = 30;

@@ -21,7 +21,7 @@ import {
   siteCalendarReminders,
   siteCalendarRsvps,
 } from "../schema";
-import { notify } from "./site";
+import { notify, settleNotifications } from "./site";
 
 export type CalendarEventRow = typeof siteCalendarEvents.$inferSelect;
 export const calendarEventLink = (id: number) => `/calendar/${id}`;
@@ -138,6 +138,7 @@ export async function decideCalendarEvent(
     })
     .where(and(eq(siteCalendarEvents.id, input.id), eq(siteCalendarEvents.status, "pending")));
   if (!res.affectedRows) return "missing";
+  await settleNotifications(db, { prefixes: [`cal:${input.id}:review:`] }, now);
   const row = (await getCalendarEvent(db, input.id))!;
   await notify(
     db,
@@ -170,6 +171,7 @@ export async function cancelCalendarEvent(
       and(eq(siteCalendarEvents.id, input.id), inArray(siteCalendarEvents.status, ["published", "pending"])),
     );
   if (!res.affectedRows) return "missing";
+  await settleNotifications(db, { prefixes: [`cal:${input.id}:review:`] }, now);
   const row = (await getCalendarEvent(db, input.id))!;
   const going = (await listCalendarRsvps(db, row.id)).map((r) => r.userId).filter((u) => u !== input.actorId);
   if (going.length)

@@ -19,7 +19,7 @@ import {
   resolveEmsActor,
   type SiteBlock,
 } from "@shelby/core/site";
-import { and, asc, count, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   emsMembers,
@@ -415,6 +415,82 @@ export async function readNotification(
   if (!row.readAt)
     await db.update(siteNotifications).set({ readAt: now }).where(eq(siteNotifications.id, id));
   return { found: true, link: row.link };
+}
+
+/**
+ * Дело решено: уведомления «ждёт решения» о нём прочитаны у всех. Ищем по ключам дублей (`keys` — точно,
+ * `prefixes` — с начала) или по ссылке; `except` — кому не гасить (автору приходят ключи с тем же началом).
+ */
+export async function settleNotifications(
+  db: Db,
+  what: { keys?: readonly string[]; prefixes?: readonly string[]; link?: string; except?: string | null },
+  now = new Date(),
+): Promise<number> {
+  const match = or(
+    what.keys?.length ? inArray(siteNotifications.dedupeKey, [...what.keys]) : undefined,
+    ...(what.prefixes ?? []).map((p) => like(siteNotifications.dedupeKey, `${p}%`)),
+    what.link ? eq(siteNotifications.link, what.link) : undefined,
+  );
+  if (!match) return 0;
+  // Сначала найти, потом обновить по id: UPDATE без индекса заблокировал бы всю таблицу.
+  const rows = await db
+    .select({ id: siteNotifications.id })
+    .from(siteNotifications)
+    .where(
+      and(
+        isNull(siteNotifications.readAt),
+        match,
+        what.except ? ne(siteNotifications.recipientId, what.except) : undefined,
+      ),
+    );
+  if (!rows.length) return 0;
+  const [res] = await db
+    .update(siteNotifications)
+    .set({ readAt: now })
+    .where(
+      inArray(
+        siteNotifications.id,
+        rows.map((r) => r.id),
+      ),
+    );
+  return res.affectedRows;
+}
+
+/** Страницы сайта, о которых у человека есть непрочитанные уведомления. */
+export async function listUnreadLinks(db: Db, recipientId: string, limit = 200): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ link: siteNotifications.link })
+    .from(siteNotifications)
+    .where(
+      and(
+        eq(siteNotifications.recipientId, recipientId),
+        isNull(siteNotifications.readAt),
+        like(siteNotifications.link, "/%"),
+      ),
+    )
+    .limit(limit);
+  return rows.flatMap((r) => (r.link ? [r.link] : []));
+}
+
+/** Человек открыл эти страницы: его уведомления о них прочитаны. */
+export async function readNotificationsByLink(
+  db: Db,
+  recipientId: string,
+  links: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  if (!links.length) return 0;
+  const [res] = await db
+    .update(siteNotifications)
+    .set({ readAt: now })
+    .where(
+      and(
+        eq(siteNotifications.recipientId, recipientId),
+        isNull(siteNotifications.readAt),
+        inArray(siteNotifications.link, [...links]),
+      ),
+    );
+  return res.affectedRows;
 }
 
 export async function readAllNotifications(db: Db, recipientId: string, now = new Date()): Promise<number> {

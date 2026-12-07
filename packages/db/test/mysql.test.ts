@@ -40,7 +40,10 @@ import {
   notify,
   outboxStats,
   readAllNotifications,
+  listUnreadLinks,
   readNotification,
+  readNotificationsByLink,
+  settleNotifications,
   retryOutbox,
   savePageContent,
   setReminderPref,
@@ -940,6 +943,34 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await readNotification(db(), BIG, n!.id, T1)).toEqual({ found: true, link: "/profile" });
     expect(await countUnreadNotifications(db(), BIG)).toBe(0);
     expect(await readAllNotifications(db(), BIG2, T1)).toBe(1);
+  });
+
+  it("уведомления гаснут: дело решено — у всех, страница открыта — у себя", async () => {
+    const send = (dedupeKey: string | null, link: string) =>
+      notify(
+        db(),
+        { recipients: [BIG, BIG2], category: "system", title: "x", body: "", link, dedupeKey },
+        T0,
+      );
+    await send("absence:1:new", "/a/1");
+    await send("absence:1:ext:5:ok", "/me");
+    await send("absence:11:new", "/a/11");
+    await send(null, "/admin/feedback#f7");
+    expect(
+      await settleNotifications(
+        db(),
+        { keys: ["absence:1:new"], prefixes: ["absence:1:ext:"], except: BIG2 },
+        T1,
+      ),
+    ).toBe(2);
+    expect(await settleNotifications(db(), {}, T1)).toBe(0);
+    expect((await listUnreadLinks(db(), BIG)).sort()).toEqual(["/a/11", "/admin/feedback#f7"]);
+    expect(await countUnreadNotifications(db(), BIG2)).toBe(4);
+    expect(await settleNotifications(db(), { link: "/admin/feedback#f7" }, T1)).toBe(2);
+    expect(await readNotificationsByLink(db(), BIG, ["/a/11", "/nope"], T1)).toBe(1);
+    expect(await readNotificationsByLink(db(), BIG, [], T1)).toBe(0);
+    expect(await countUnreadNotifications(db(), BIG)).toBe(0);
+    expect((await listUnreadLinks(db(), BIG2)).sort()).toEqual(["/a/1", "/a/11", "/me"]);
   });
 
   it("dmMembersOnly: в ЛС — только тем, кто на сервере EMS; на сайте — всем", async () => {

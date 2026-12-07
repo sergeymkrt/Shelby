@@ -1,7 +1,7 @@
 "use server";
 
 import { isReminder } from "@shelby/core/site";
-import { readAllNotifications, setReminderPref } from "@shelby/db/site";
+import { readAllNotifications, readNotificationsByLink, setReminderPref } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { getViewer } from "@/lib/viewer";
@@ -12,6 +12,14 @@ export async function readAll(): Promise<void> {
   if (!discordId) return;
   await readAllNotifications(getDb(), discordId);
   revalidatePath("/", "layout");
+}
+
+/** Человек открыл страницу, о которой были уведомления: они прочитаны, число на колокольчике обновится. */
+export async function readVisited(links: string[]): Promise<void> {
+  const { discordId } = await getViewer();
+  if (!discordId || !Array.isArray(links)) return;
+  const own = links.filter((l) => typeof l === "string").slice(0, 200);
+  if (await readNotificationsByLink(getDb(), discordId, own)) revalidatePath("/", "layout");
 }
 
 export type PrefsState = { ok: boolean; message: string } | null;

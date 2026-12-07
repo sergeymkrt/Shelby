@@ -1,10 +1,11 @@
-import { countUnreadNotifications } from "@shelby/db/site";
+import { countUnreadNotifications, listUnreadLinks } from "@shelby/db/site";
 import { cookies } from "next/headers";
 import type * as React from "react";
 import { getDb } from "@/lib/db";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import { getViewer } from "@/lib/viewer";
 import { Header } from "./header";
+import { ReadOnVisit } from "./read-on-visit";
 import { Sidebar } from "./sidebar";
 import { SIDEBAR_COOKIE } from "./sidebar-cookie";
 import { ShellFrame } from "./sidebar-state";
@@ -19,7 +20,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     getViewer(),
     cookies(),
   ]);
-  const unread = discordId ? await countUnreadNotifications(getDb(), discordId) : 0;
+  const [unread, unreadLinks] = discordId
+    ? await Promise.all([countUnreadNotifications(getDb(), discordId), listUnreadLinks(getDb(), discordId)])
+    : [0, []];
   return (
     <ShellFrame initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}>
       <a
@@ -28,6 +31,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         Перейти к содержимому
       </a>
+      <ReadOnVisit links={unreadLinks} />
       <Header
         viewer={access}
         profile={profile}

@@ -17,7 +17,7 @@ import { and, count, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, o
 import type { Db } from "../client";
 import { emsPunishmentEvents, emsPunishmentRequests, emsPunishments } from "../schema";
 import { recordEmsAction } from "./actions";
-import { notify } from "./site";
+import { notify, settleNotifications } from "./site";
 
 export type EmsPunishmentRow = typeof emsPunishments.$inferSelect;
 export type EmsPunishmentEventRow = typeof emsPunishmentEvents.$inferSelect;
@@ -244,6 +244,7 @@ export async function decideEmsPunishment(
         updatedAt: now,
       })
       .where(eq(emsPunishments.id, p.id));
+    await settleProject(tx, p.id, now);
     const secondId = input.approve ? await activate(tx, p, input.rules, input.rulesVersion, now) : null;
     await event(
       tx,
@@ -354,6 +355,7 @@ export async function withdrawEmsPunishment(
       .update(emsPunishments)
       .set({ status: "withdrawn", updatedAt: now })
       .where(eq(emsPunishments.id, id));
+    await settleProject(tx, id, now);
     await event(
       tx,
       { punishmentId: id, actorId: authorId, action: "withdraw", from: p.status, to: "withdrawn" },
@@ -363,8 +365,27 @@ export async function withdrawEmsPunishment(
   });
 }
 
+/** Проект решён или отозван: уведомления «ждёт одобрения» больше не новые. */
+const settleProject = (tx: Db, id: number, now: Date) =>
+  settleNotifications(
+    tx,
+    { keys: [`punishment:${id}:pending`], prefixes: [`punishment:${id}:resubmit:`] },
+    now,
+  );
+
 /** Закрыть открытые отработку и обжалование взыскания (оно перестало действовать). */
 async function closeRequests(tx: Db, punishmentId: number, comment: string, now: Date) {
+  const open = await tx
+    .select({ id: emsPunishmentRequests.id })
+    .from(emsPunishmentRequests)
+    .where(
+      and(eq(emsPunishmentRequests.punishmentId, punishmentId), eq(emsPunishmentRequests.status, "pending")),
+    );
+  await settleNotifications(
+    tx,
+    { keys: [`punishment:${punishmentId}:overdue`, ...open.map((r) => `punishment-request:${r.id}`)] },
+    now,
+  );
   await tx
     .update(emsPunishmentRequests)
     .set({ status: "withdrawn", pendingKey: null, decidedAt: now, comment })
@@ -509,6 +530,7 @@ export async function decideEmsPunishmentRequest(
         comment: input.comment?.slice(0, 1000) ?? null,
       })
       .where(eq(emsPunishmentRequests.id, r.id));
+    await settleNotifications(tx, { keys: [`punishment-request:${r.id}`] }, now);
     const to: PunishmentStatus | null = input.approve
       ? r.kind === "workoff"
         ? "worked_off"

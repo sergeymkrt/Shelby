@@ -15,7 +15,7 @@ import { and, asc, count, desc, eq, gt, inArray, isNotNull, like, lt, lte, ne, o
 import type { Db } from "../client";
 import { emsAbsenceApprovals, emsAbsenceEvents, emsAbsences } from "../schema";
 import { recordEmsAction } from "./actions";
-import { notify } from "./site";
+import { notify, settleNotifications } from "./site";
 
 export type EmsAbsenceRow = typeof emsAbsences.$inferSelect;
 export type EmsAbsenceEventRow = typeof emsAbsenceEvents.$inferSelect;
@@ -258,6 +258,8 @@ export async function decideEmsAbsence(
         },
         now,
       );
+    // Решение или согласование куратора: просьбы, отправленные раньше, больше не новые.
+    await settleRequests(tx, a, now);
     const next = (input.nextReviewers ?? []).filter((r) => r !== a.subjectId && r !== input.actorId);
     if (to === "pending" && next.length)
       await notify(
@@ -276,6 +278,18 @@ export async function decideEmsAbsence(
   });
 }
 
+/** Заявка или продление решены либо отменены: уведомления рассматривающим больше не новые. */
+const settleRequests = (tx: Db, a: { id: number; subjectId: string }, now: Date) =>
+  settleNotifications(
+    tx,
+    {
+      keys: [`absence:${a.id}:new`, `absence:${a.id}:chief`],
+      prefixes: [`absence:${a.id}:ext:`],
+      except: a.subjectId,
+    },
+    now,
+  );
+
 type OwnResult = EmsAbsenceRow | "status" | "overlap";
 
 /** Сотрудник отменяет своё: заявку на рассмотрении или одобренное, которое ещё не началось. */
@@ -293,6 +307,7 @@ export async function cancelEmsAbsence(
       .update(emsAbsences)
       .set({ status: "cancelled", pendingEndsAt: null, updatedAt: now })
       .where(eq(emsAbsences.id, a.id));
+    await settleRequests(tx, a, now);
     await event(
       tx,
       { absenceId: a.id, actorId: input.subjectId, action: "cancel", from: a.status, to: "cancelled" },
@@ -317,6 +332,7 @@ export async function endEmsAbsence(
       .update(emsAbsences)
       .set({ endsAt: now, originalEndsAt: a.originalEndsAt ?? a.endsAt, pendingEndsAt: null, updatedAt: now })
       .where(eq(emsAbsences.id, a.id));
+    await settleRequests(tx, a, now);
     await event(tx, { absenceId: a.id, actorId: input.subjectId, action: "end" }, now);
     return (await getEmsAbsence(tx, a.id))!;
   });
@@ -393,6 +409,7 @@ export async function decideEmsExtension(
           : { pendingEndsAt: null, updatedAt: now },
       )
       .where(eq(emsAbsences.id, a.id));
+    await settleRequests(tx, a, now);
     await event(
       tx,
       {
