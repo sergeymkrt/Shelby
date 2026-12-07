@@ -71,6 +71,18 @@ export async function getEmsKbArticle(db: Db, id: number): Promise<EmsKbArticleF
   return { ...article!, related };
 }
 
+/** Категорию переименовали: поправить её в этих статьях. */
+export async function renameEmsKbCategories(
+  db: Db,
+  renamed: readonly { articleId: number; from: string; to: string }[],
+): Promise<void> {
+  for (const r of renamed)
+    await db
+      .update(emsKbArticles)
+      .set({ category: r.to })
+      .where(and(eq(emsKbArticles.id, r.articleId), eq(emsKbArticles.category, r.from)));
+}
+
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 async function writeLinks(tx: Tx, id: number, input: KbArticleInput) {

@@ -8,10 +8,18 @@ import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
-import { canReadKb, editableKbSections, readableKbSections } from "@/lib/kb";
+import {
+  canReadKb,
+  categoryKbSections,
+  editableKbSections,
+  kbCategories,
+  readableKbSections,
+} from "@/lib/kb";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { saveKbCategories } from "@/lib/kb-actions";
 import { KbCatalog } from "./kb-catalog";
+import { KbCategories } from "./kb-categories";
 
 export const kbSectionPath = (s: KbSection) =>
   s === "ems"
@@ -43,15 +51,17 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
         }
       />
     );
-  const [articles, editable] = await Promise.all([
+  const [articles, editable, categories, managed] = await Promise.all([
     listEmsKbArticles(getDb(), section),
     editableKbSections(viewer),
+    kbCategories(section),
+    categoryKbSections(viewer),
   ]);
   const cards = articles.map((a) => ({
     id: a.id,
     title: a.title,
     summary: a.summary,
-    category: a.category,
+    category: categories.list.includes(a.category) ? a.category : "",
     coverKey: a.coverKey,
     sections: a.sections.map((s) => KB_SECTION_TITLE[s]),
     updated: formatMskDay(a.updatedAt),
@@ -114,8 +124,16 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
           </Link>
         ))}
       </nav>
+      {managed.includes(section) ? (
+        <KbCategories
+          key={categories.version}
+          list={categories.list}
+          save={saveKbCategories.bind(null, section, categories.version)}
+        />
+      ) : null}
       <KbCatalog
         articles={cards}
+        categories={categories.list}
         empty={
           editable.includes(section)
             ? "Статей пока нет. Нажмите «Новая статья», чтобы добавить первую."

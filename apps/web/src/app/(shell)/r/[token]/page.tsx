@@ -87,6 +87,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
             <StatusBadge
               status={status}
               changed={changed}
+              label={form.staffKind === "hs_help" && status === "approved" ? "Отправлено" : undefined}
               meta={access.internal && status === "taken" ? nameOf(s.reviewerId) : null}
             />
             {s.late ? <LateBadge /> : null}
@@ -102,8 +103,9 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
             Заявление №{s.id} отправлено
           </p>
           <p className="m-0 text-sm text-muted-foreground">
-            Сохраните ссылку на эту страницу: по ней видно статус и решение. Когда решение примут, придёт
-            уведомление на сайте и в личные сообщения Discord.
+            {form.staffKind === "hs_help"
+              ? "Спасибо! Руководство увидит ваш отчёт, решения ждать не нужно."
+              : "Сохраните ссылку на эту страницу: по ней видно статус и решение. Когда решение примут, придёт уведомление на сайте и в личные сообщения Discord."}
           </p>
           <div className="flex flex-wrap gap-2">
             {viewer.access.ems || viewer.access.admin ? (

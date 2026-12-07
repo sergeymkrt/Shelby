@@ -259,7 +259,7 @@ export async function submissionAccess(
     approve: status === "taken" && mine && can("approve"),
     reject: status === "taken" && mine && can("reject"),
     return: status === "taken" && mine && can("return_for_revision"),
-    override,
+    override: override && !help,
     ownReview:
       isAuthor &&
       (status === "pending" || status === "taken") &&

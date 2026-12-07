@@ -123,7 +123,10 @@ export default async function MyApplicationsPage({
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-mono text-sm text-muted-foreground">№{s.id}</span>
                   <span className="font-medium">{form.title}</span>
-                  <StatusBadge status={s.status as SubmissionStatus} />
+                  <StatusBadge
+                    status={s.status as SubmissionStatus}
+                    label={form.staffKind === "hs_help" && s.status === "approved" ? "Отправлено" : undefined}
+                  />
                   {s.late ? <LateBadge /> : null}
                   <span className="ml-auto font-mono text-xs text-muted-foreground">
                     {formatMsk(s.createdAt)}

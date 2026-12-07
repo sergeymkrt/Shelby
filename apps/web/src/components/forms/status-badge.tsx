@@ -14,10 +14,13 @@ const LOOK: Record<SubmissionStatus | "draft", { dot: string; box: string }> = {
 
 export function StatusBadge({
   status,
+  label,
   meta,
   changed,
 }: {
   status: SubmissionStatus | "draft";
+  /** Слово вместо названия статуса. */
+  label?: string;
   /** Проверяющий или время — моно, приглушённо. */
   meta?: string | null;
   /** Решение изменено старшим. */
@@ -33,7 +36,7 @@ export function StatusBadge({
       )}
     >
       <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", look.dot)} />
-      {status === "draft" ? "Черновик" : SUBMISSION_STATUS_TITLE[status]}
+      {label ?? (status === "draft" ? "Черновик" : SUBMISSION_STATUS_TITLE[status])}
       {changed ? <span className="text-muted-foreground">· изменено</span> : null}
       {meta ? <span className="font-mono font-normal text-muted-foreground">{meta}</span> : null}
     </span>

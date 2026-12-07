@@ -11,7 +11,13 @@ import { kbSectionPath } from "@/components/kb/kb-section-page";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
-import { canReadKb, canReadKbArticle, editableKbSections, readableKbSections } from "@/lib/kb";
+import {
+  canReadKb,
+  canReadKbArticle,
+  editableKbSections,
+  kbCategoriesOf,
+  readableKbSections,
+} from "@/lib/kb";
 import { mediaUrl } from "@/lib/media-url";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
@@ -37,10 +43,11 @@ export default async function KbArticlePage({ params }: Props) {
   const readable = await readableKbSections(viewer);
   if (!canReadKbArticle(readable, a.sections))
     return <Denied page={page} signedIn path="/ems/kb" reason="Статья открыта другому отделу." />;
-  const [editable, names, all] = await Promise.all([
+  const [editable, names, all, categories] = await Promise.all([
     editableKbSections(viewer),
     getEmsMemberNames(db, [a.authorId, a.updatedBy]),
     a.related.length ? listEmsKbArticles(db) : [],
+    kbCategoriesOf(a.sections.filter((s) => readable.includes(s))),
   ]);
   const name = (d: string) => names.get(d) ?? d;
   const home = a.sections.find((s) => readable.includes(s)) ?? "ems";
@@ -63,7 +70,7 @@ export default async function KbArticlePage({ params }: Props) {
           },
           { label: a.title },
         ]}
-        overline={a.category || "База знаний"}
+        overline={Object.values(categories).flat().includes(a.category) ? a.category : "База знаний"}
         title={a.title}
         lead={a.summary || undefined}
         actions={

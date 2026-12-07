@@ -1,10 +1,28 @@
 "use server";
 
-import { canEditKbArticle, checkKbArticle, KB_SECTIONS, type KbSection } from "@shelby/core/site";
-import { createEmsKbArticle, deleteEmsKbArticle, getEmsKbArticle, updateEmsKbArticle } from "@shelby/db/site";
+import {
+  canEditKbArticle,
+  checkKbArticle,
+  checkKbCategories,
+  isKbSection,
+  KB_SECTION_TITLE,
+  KB_SECTIONS,
+  kbCategoryScope,
+  type KbSection,
+} from "@shelby/core/site";
+import {
+  createEmsKbArticle,
+  deleteEmsKbArticle,
+  getEmsKbArticle,
+  listEmsKbArticles,
+  renameEmsKbCategories,
+  saveEmsNorms,
+  updateEmsKbArticle,
+  writeEmsAudit,
+} from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
-import { editableKbSections } from "./kb";
+import { categoryKbSections, editableKbSections, kbCategories, kbCategoriesOf } from "./kb";
 import { getViewer } from "./viewer";
 
 export type KbResult = { ok: true; id: number; message: string } | { ok: false; message: string };
@@ -53,6 +71,18 @@ export async function saveKbArticle(
   const input = checkKbArticle({ ...draft, sections });
   if (typeof input === "string") return { ok: false, message: input };
 
+  // Категория — из списков разделов статьи; прежнюю, которой в списке уже нет, убираем.
+  if (
+    input.category &&
+    !Object.values(await kbCategoriesOf(sections))
+      .flat()
+      .includes(input.category)
+  ) {
+    if (input.category !== existing?.category)
+      return { ok: false, message: "Такой категории в разделах статьи нет: выберите из списка." };
+    input.category = "";
+  }
+
   const db = getDb();
   if (!existing) {
     const newId = await createEmsKbArticle(db, input, viewer.discordId);
@@ -70,6 +100,57 @@ export async function saveKbArticle(
     };
   refresh(existing.id);
   return { ok: true, id: existing.id, message: "Сохранено." };
+}
+
+/** Категории раздела: новый список целиком; переименованные меняются и в статьях этого раздела. */
+export async function saveKbCategories(
+  section: string,
+  base: number,
+  raw: unknown,
+): Promise<{ ok: boolean; message: string }> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  const managed = await categoryKbSections(viewer);
+  if (!me || !isKbSection(section) || !managed.includes(section))
+    return { ok: false, message: "Категории отдела ведёт его старший состав, остальные — руководство." };
+  const now = await kbCategories(section);
+  if (now.version !== base)
+    return { ok: false, message: "Категории уже изменил кто-то другой. Обновите страницу." };
+  const edit = checkKbCategories(raw, now.list);
+  if (typeof edit === "string") return { ok: false, message: edit };
+  const db = getDb();
+  const version = await saveEmsNorms(db, {
+    scope: kbCategoryScope(section),
+    base,
+    data: JSON.stringify(edit.list),
+    authorId: me,
+  });
+  if (version === null)
+    return { ok: false, message: "Категории уже изменил кто-то другой. Обновите страницу." };
+  if (edit.renamed.length) {
+    // Статью, которая есть и в чужом разделе, не трогаем: там категории ведут другие.
+    const own = (await listEmsKbArticles(db, section)).filter((a) =>
+      a.sections.every((s) => managed.includes(s)),
+    );
+    await renameEmsKbCategories(
+      db,
+      own.flatMap((a) => {
+        const r = edit.renamed.find((x) => x.from === a.category);
+        return r ? [{ articleId: a.id, ...r }] : [];
+      }),
+    );
+  }
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: "kb.categories",
+    objectType: "kb",
+    objectId: kbCategoryScope(section),
+    oldValue: now.list,
+    newValue: edit.list,
+    summary: `Категории базы знаний «${KB_SECTION_TITLE[section]}» изменены`,
+  });
+  refresh();
+  return { ok: true, message: "Категории сохранены." };
 }
 
 export async function deleteKbArticle(id: number): Promise<KbResult> {

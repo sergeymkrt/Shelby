@@ -29,6 +29,7 @@ export async function listStaffSubmissions(
   db: Db,
   statuses: readonly SubmissionStatus[],
   limit = 300,
+  kind?: string,
 ): Promise<StaffSubmissionRow[]> {
   const rows = await db
     .select({
@@ -37,7 +38,12 @@ export async function listStaffSubmissions(
     })
     .from(emsSubmissions)
     .innerJoin(emsForms, eq(emsForms.id, emsSubmissions.formId))
-    .where(and(isNotNull(emsForms.staffKind), inArray(emsSubmissions.status, [...statuses])))
+    .where(
+      and(
+        kind ? eq(emsForms.staffKind, kind) : isNotNull(emsForms.staffKind),
+        inArray(emsSubmissions.status, [...statuses]),
+      ),
+    )
     .orderBy(desc(emsSubmissions.id))
     .limit(Math.min(limit, 1000));
   return rows.map((r) => ({ ...r, form: { ...r.form, staffKind: r.form.staffKind ?? "" } }));

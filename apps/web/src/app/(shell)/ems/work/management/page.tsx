@@ -1,11 +1,13 @@
 import { canOpen } from "@shelby/core/site";
-import { getEmsMemberNames, listEmsAudit } from "@shelby/db/site";
+import { getEmsMemberNames, listEmsAudit, listStaffSubmissions } from "@shelby/db/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuditTable } from "@/components/audit/audit-table";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
+import { formatMsk } from "@/lib/format";
+import { answersOf, submissionLink } from "@/lib/forms";
 import {
   attentionItems,
   canSeeManagement,
@@ -20,6 +22,7 @@ import { getViewer } from "@/lib/viewer";
 export const metadata: Metadata = { title: "Руководство EMS" };
 
 const PAGE_SIZE = 30;
+const HELP_SHOWN = 20;
 const link = "text-amber-300 no-underline hover:underline";
 
 /** Разделы, куда ведёт панель; показываются те, что зрителю открыты. */
@@ -58,10 +61,11 @@ export default async function ManagementPage({
   const db = getDb();
   const now = new Date();
   const types = filter === "all" ? SERVICE_AUDIT_TYPES : SERVICE_AUDIT[filter].types;
-  const [summary, attention, audit] = await Promise.all([
+  const [summary, attention, audit, help] = await Promise.all([
     departmentSummary(now),
     attentionItems(viewer, now),
     listEmsAudit(db, { objectTypes: types, before, limit: PAGE_SIZE + 1 }),
+    listStaffSubmissions(db, ["approved"], HELP_SHOWN, "hs_help"),
   ]);
   const shown = audit.slice(0, PAGE_SIZE);
   const more = audit.length > PAGE_SIZE;
@@ -182,6 +186,35 @@ export default async function ManagementPage({
           </div>
         ) : (
           <p className="m-0 text-sm text-muted-foreground">Ничего не ждёт.</p>
+        )}
+      </section>
+
+      <section className="grid gap-3" aria-labelledby="help-h">
+        <h2 id="help-h" className="m-0 text-lg font-semibold">
+          Помощь старшего состава
+        </h2>
+        {help.length ? (
+          <ul className="m-0 grid list-none gap-2 p-0 text-sm">
+            {help.map(({ s }) => (
+              <li key={s.id} className="grid gap-1 rounded-lg border bg-card px-4 py-3">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <Link href={submissionLink(s.token)} className={link}>
+                    {s.subjectName ?? `№${s.id}`}
+                  </Link>
+                  <span className="text-xs text-muted-foreground">
+                    благодарит {s.authorName ?? s.authorId} · {formatMsk(s.createdAt)}
+                  </span>
+                </span>
+                <span className="line-clamp-3 break-words whitespace-pre-line">
+                  {Object.values(answersOf(s.answers))
+                    .filter((v) => typeof v === "string")
+                    .join("\n")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-sm text-muted-foreground">Отчётов о помощи пока нет.</p>
         )}
       </section>
 

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
-import { useId, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { type KbArticleDraft, deleteKbArticle, saveKbArticle } from "@/lib/kb-actions";
 import { mediaUrl } from "@/lib/media-url";
 import { dropOver, useFileDrop } from "@/lib/use-file-drop";
@@ -58,14 +58,14 @@ export interface KbEditorProps {
   initial: KbArticleDraft;
   /** Разделы, которые человек правит; остальные показаны, но не переключаются. */
   editable: KbSection[];
-  categories: string[];
+  /** Категории по разделам. */
+  categories: Partial<Record<KbSection, string[]>>;
   titles: { id: number; title: string }[];
 }
 
 /** Редактор статьи: поля, разделы, обложка, текст с панелью разметки и предпросмотром, связанные статьи. */
 export function KbEditor({ id, version, initial, editable, categories, titles }: KbEditorProps) {
   const router = useRouter();
-  const listId = useId();
   const area = useRef<HTMLTextAreaElement>(null);
   const [d, setD] = useState<KbArticleDraft>(initial);
   const [preview, setPreview] = useState(false);
@@ -73,6 +73,11 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Категории разделов, куда попадёт статья; выбранная, которой там нет, не сохраняется.
+  const options = [
+    ...new Set(KB_SECTIONS.filter((s) => d.sections.includes(s)).flatMap((s) => categories[s] ?? [])),
+  ];
+  const category = options.includes(d.category) ? d.category : "";
   const set = (patch: Partial<KbArticleDraft>) => setD((x) => ({ ...x, ...patch }));
 
   /** Вставить в текст: вокруг выделения (before/after) или отдельной строкой. */
@@ -121,7 +126,7 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
   function save() {
     setError(null);
     start(async () => {
-      const r = await saveKbArticle(id, d, version);
+      const r = await saveKbArticle(id, { ...d, category }, version);
       if (!r.ok) return setError(r.message);
       router.push(`/ems/kb/${r.id}`);
       router.refresh();
@@ -146,18 +151,17 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
         </label>
         <label className="grid content-start gap-1.5">
           <span className={label}>Категория</span>
-          <input
-            value={d.category}
-            onChange={(e) => set({ category: e.target.value })}
-            maxLength={KB_LIMITS.category}
-            list={listId}
-            className={field}
-          />
-          <datalist id={listId}>
-            {categories.map((c) => (
-              <option key={c} value={c} />
+          <select value={category} onChange={(e) => set({ category: e.target.value })} className={field}>
+            <option value="">Без категории</option>
+            {options.map((c) => (
+              <option key={c}>{c}</option>
             ))}
-          </datalist>
+          </select>
+          {options.length ? null : (
+            <span className="text-xs text-muted-foreground">
+              Категорий в разделе пока нет: их создают на странице раздела.
+            </span>
+          )}
         </label>
         <fieldset className="m-0 grid content-start gap-1.5 border-0 p-0">
           <legend className={cn(label, "mb-1.5")}>Разделы</legend>
@@ -421,7 +425,7 @@ export function KbEditor({ id, version, initial, editable, categories, titles }:
           url={picked.url}
           target={picked.target}
           title={d.title}
-          category={d.category}
+          category={category}
           onDone={(file) => placeImage(file, picked.target)}
           onClose={closeCrop}
         />

@@ -736,6 +736,20 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     },
   },
   {
+    id: "kb-categories",
+    source: "№70",
+    text: "Категории базы знаний отдела ведут HighStaff, куратор, Head и Dep Head отдела; ACD — всех разделов.",
+    allows: (a, r) => {
+      if (r.object !== "kb" || r.permission !== "configure") return false;
+      if (a.acd) return true;
+      const d = dept(r);
+      return (
+        !!d &&
+        (isHighStaffOf(a, d) || holds(a, "curator", d) || holds(a, "head", d) || holds(a, "dep_head", d))
+      );
+    },
+  },
+  {
     id: "kb-view",
     source: "В5, Г6",
     text: "Базу знаний читают: общую — все сотрудники; отдела — его сотрудники и должности, IN — ещё HighStaff DI; раздел «Инструкторы» — инструкторы, HighStaff и должности отделов; раздел HighStaff — они же без инструкторов. Руководство — всё.",

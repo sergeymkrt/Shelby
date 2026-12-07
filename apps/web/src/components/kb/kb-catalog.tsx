@@ -27,12 +27,21 @@ const chip = (active: boolean) =>
   );
 
 /** Каталог статей раздела: поиск по заголовку и тексту, категории — фильтром. */
-export function KbCatalog({ articles, empty }: { articles: KbCardView[]; empty: string }) {
+export function KbCatalog({
+  articles,
+  categories: order,
+  empty,
+}: {
+  articles: KbCardView[];
+  /** Категории раздела по порядку; пустые не показываем. */
+  categories: string[];
+  empty: string;
+}) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
-  const categories = [...new Set(articles.map((a) => a.category).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, "ru"),
-  );
+  const [picked, setCategory] = useState<string | null>(null);
+  const categories = order.filter((c) => articles.some((a) => a.category === c));
+  // Категорию переименовали или убрали — фильтр сбрасывается.
+  const category = picked && categories.includes(picked) ? picked : null;
   const q = query.trim().toLowerCase();
   const found = articles.filter(
     (a) =>

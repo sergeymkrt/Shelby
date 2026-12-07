@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   checkKbArticle,
+  checkKbCategories,
+  parseKbCategories,
   DEFAULT_EMS_HOME_LAYOUT,
   type EmsActor,
   type EmsRoleMapping,
@@ -39,6 +41,26 @@ const base = {
 };
 
 describe("база знаний", () => {
+  it("категории: список, переименования, повторы; ведёт старший состав отдела и ACD", () => {
+    expect(
+      checkKbCategories(
+        [{ title: " Гайды ", was: "Гайд" }, { title: "Новая" }, { title: "Б", was: "чужая" }],
+        ["Гайд"],
+      ),
+    ).toEqual({ list: ["Гайды", "Новая", "Б"], renamed: [{ from: "Гайд", to: "Гайды" }] });
+    expect(checkKbCategories([{ title: "А" }, { title: "а" }], [])).toMatch(/повторяется/);
+    expect(checkKbCategories([{ title: " " }], [])).toMatch(/пустое/);
+    expect(parseKbCategories("не json")).toEqual([]);
+    const can = (a: EmsActor, s: KbSection) =>
+      emsCan(a, { permission: "configure", ...kbTarget(s) }, []).allowed;
+    expect(can(who("pm", "hs"), "PM")).toBe(true);
+    expect(can(who("pm", "hs"), "HAD")).toBe(false);
+    expect(can(who("pm", "hs"), "ems")).toBe(false);
+    expect(can(who("pm"), "PM")).toBe(false);
+    expect(can(who("acd"), "ems")).toBe(true);
+    expect(can(who("acd"), "hs")).toBe(true);
+  });
+
   it("статья: разделы по порядку, связанные без повторов", () => {
     expect(checkKbArticle(base)).toEqual({
       title: "Статья",

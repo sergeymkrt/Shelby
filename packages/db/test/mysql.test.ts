@@ -131,6 +131,7 @@ import {
   getEmsKbArticle,
   listEmsKbArticles,
   listEmsKbTitles,
+  renameEmsKbCategories,
   getUserPref,
   setUserPref,
   countMyEmsSubmissions,
@@ -2459,6 +2460,18 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         ),
       ).toBe(true);
       expect((await helped())[0]!.cancelled_at).not.toBeNull();
+
+      // №69: помощь принимается сразу при подаче и засчитывается помогавшему.
+      const thanks = await submit(helpForm, "st3", {
+        department: "HAD",
+        subjectId: BIG2,
+        subjectName: "Артур",
+        accepted: () => credit,
+      });
+      expect((await listStaffSubmissions(db(), ["approved"], 20, "hs_help")).map((q) => q.s.id)).toEqual([
+        thanks,
+      ]);
+      expect((await helped()).map((x) => x.cancelled_at === null)).toEqual([false, true]);
       const [kinds] = await database.pool.query<RowDataPacket[]>(
         "SELECT kind, result FROM ems_actions WHERE actor_id = ? ORDER BY id",
         [REV],
@@ -2898,6 +2911,13 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       });
       expect(edited.related).toEqual([{ id: b, title: "Только IN" }]);
       expect(await listEmsKbArticles(db(), "ems")).toEqual([]);
+
+      await renameEmsKbCategories(db(), [
+        { articleId: a, from: "Отделы", to: "Гайды" },
+        { articleId: b, from: "Чужая", to: "Гайды" },
+      ]);
+      expect((await getEmsKbArticle(db(), a))!.category).toBe("Гайды");
+      expect((await getEmsKbArticle(db(), b))!.category).toBe("Отделы");
 
       expect(await deleteEmsKbArticle(db(), a, BIG, T1)).toBe(true);
       expect(await deleteEmsKbArticle(db(), a, BIG, T1)).toBe(false);

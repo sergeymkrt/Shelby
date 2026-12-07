@@ -162,6 +162,7 @@ export async function submitForm(
     }
   }
   const identity = authorIdentity(viewer);
+  const helperId = kind === "hs_help" ? staff.subjectId : null;
   const result = await createEmsSubmission(getDb(), {
     formId: form.id,
     formVersion: version.version,
@@ -180,6 +181,17 @@ export async function submitForm(
       form.rightsObject === "reports"
         ? ((await getEmsNorms(getDb(), form.department))?.version ?? null)
         : null,
+    // Отчёт о помощи — благодарность: решения не ждёт, засчитывается помогавшему сразу (№69).
+    accepted: helperId
+      ? (id, token) => ({
+          actorId: helperId,
+          kind: "hs_help",
+          summary: `${STAFF_FORM_KIND_TITLE.hs_help} — ${identity.name ?? "сотрудник"} (отчёт №${id})`,
+          link: submissionLink(token),
+          department: staff.department ?? "HAD",
+          subjectId: viewer.discordId,
+        })
+      : undefined,
     channelId: form.channelId,
     embed: (number, token) =>
       submissionEmbed({
@@ -262,7 +274,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
     department: s.department ?? form.department,
     subjectId: s.authorId,
   };
-  // Помощь старшего состава: одобренная засчитывается помогавшему (§9.6).
+  // Помощь старшего состава, поданная до №69: одобренная засчитывается помогавшему (§9.6).
   const credit =
     staffKindOf(form) === "hs_help" && s.subjectId
       ? {

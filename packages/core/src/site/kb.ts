@@ -43,22 +43,51 @@ export function canEditKbArticle(editable: readonly KbSection[], sections: reado
     : sections.some((s) => editable.includes(s));
 }
 
-/** Категории общей базы из ТЗ (В5) — подсказки в редакторе; в отделах категории свои. */
-export const KB_DEFAULT_CATEGORIES = [
-  "Экскурсии по больницам",
-  "Устав и ПГО",
-  "Путеводитель по сайту и игре",
-  "Лекарства, вакцины, ПМП, справки",
-  "Вступительная лекция",
-  "Отделы",
-  "Полезные ссылки",
-  "Руководство",
-] as const;
+/**
+ * Категории раздела (№70): список ведёт старший состав отдела, руководство — всех разделов. Лежит в
+ * ems_norms (область не длиннее 8 знаков). Категория статьи, которой нет в списке, не показывается.
+ */
+export const kbCategoryScope = (s: KbSection): string => `KB:${s}`;
+
+export function parseKbCategories(data: string | null | undefined): string[] {
+  try {
+    const v: unknown = JSON.parse(data ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [];
+  } catch {
+    return [];
+  }
+}
+
+export interface KbCategoryEdit {
+  list: string[];
+  /** Переименования: прежнее название → новое. */
+  renamed: { from: string; to: string }[];
+}
+
+/** Новый список категорий: строки по порядку, `was` — прежнее название строки. Строка — ошибка. */
+export function checkKbCategories(raw: unknown, current: readonly string[]): KbCategoryEdit | string {
+  if (!Array.isArray(raw)) return "Форма не прочитана.";
+  if (raw.length > KB_LIMITS.categories) return `Категорий — не больше ${KB_LIMITS.categories}.`;
+  const list: string[] = [];
+  const renamed: KbCategoryEdit["renamed"] = [];
+  for (const x of raw as unknown[]) {
+    const row = (typeof x === "object" && x !== null ? x : {}) as { title?: unknown; was?: unknown };
+    const title = clean(row.title);
+    if (!title) return "Название категории пустое.";
+    if (title.length > KB_LIMITS.category) return `Категория — не больше ${KB_LIMITS.category} знаков.`;
+    if (list.some((t) => t.toLowerCase() === title.toLowerCase())) return `Категория «${title}» повторяется.`;
+    list.push(title);
+    if (typeof row.was === "string" && row.was !== title && current.includes(row.was))
+      renamed.push({ from: row.was, to: title });
+  }
+  return { list, renamed };
+}
 
 export const KB_LIMITS = {
   title: 200,
   summary: 500,
   category: 64,
+  categories: 30,
   body: 30000,
   related: 10,
   url: 500,

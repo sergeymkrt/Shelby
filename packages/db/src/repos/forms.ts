@@ -624,6 +624,14 @@ export interface NewSubmission {
   department?: string | null;
   subjectId?: string | null;
   subjectName?: string | null;
+  /**
+   * Решение не нужно (помощь старшего состава, №69): заявка сразу принята и засчитана помогавшему
+   * действием в журнале.
+   */
+  accepted?: (
+    id: number,
+    token: string,
+  ) => Omit<Parameters<typeof recordEmsAction>[1], "objectKey" | "result">;
   /** Канал формы: туда уйдёт копия. */
   channelId: string | null;
   /** Копия в канал по номеру и ссылке заявки. */
@@ -654,7 +662,8 @@ export async function createEmsSubmission(
         authorName: input.authorName?.slice(0, 100) ?? null,
         staticId: input.staticId?.slice(0, 16) ?? null,
         answers: JSON.stringify(input.answers),
-        status: "pending",
+        status: input.accepted ? "approved" : "pending",
+        decidedAt: input.accepted ? now : null,
         token,
         submitKey: input.submitKey,
         parentId: input.parentId,
@@ -688,9 +697,19 @@ export async function createEmsSubmission(
             isNull(emsMedia.submissionId),
           ),
         );
-    await tx
-      .insert(emsSubmissionEvents)
-      .values({ submissionId: id, at: now, actorId: input.authorId, action: "submit", toStatus: "pending" });
+    await tx.insert(emsSubmissionEvents).values({
+      submissionId: id,
+      at: now,
+      actorId: input.authorId,
+      action: "submit",
+      toStatus: input.accepted ? "approved" : "pending",
+    });
+    if (input.accepted)
+      await recordEmsAction(
+        tx,
+        { ...input.accepted(id, token), objectKey: `credit:${id}`, result: "approved" },
+        now,
+      );
     await tx
       .delete(emsFormDrafts)
       .where(and(eq(emsFormDrafts.formId, input.formId), eq(emsFormDrafts.authorId, input.authorId)));
