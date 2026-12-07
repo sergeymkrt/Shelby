@@ -696,7 +696,14 @@
       "contexts": null,
       "dm_permission": true,
       "description": "Панель управления ботом Shelby",
-      "options": []
+      "options": [
+        {
+          "name": "раздел",
+          "description": "Какой раздел открыть",
+          "type": 3,
+          "autocomplete": true
+        }
+      ]
     },
     {
       "type": 1,

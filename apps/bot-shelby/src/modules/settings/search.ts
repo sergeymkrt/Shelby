@@ -6,14 +6,11 @@ const normalize = (text: string) => text.toLowerCase().replaceAll("ё", "е");
 const stem = (word: string) => (word.length >= 4 ? word.replace(/[аеиоуыэюяйь]{1,2}$/, "") : word);
 
 /**
- * Ключи разделов, где есть все слова запроса. Сначала те, где они в названии; точное название — только оно.
+ * Ключи разделов, где есть все слова запроса. Сначала те, где они в названии; пустой запрос — все.
  * sections — ключ, название и описание в порядке списка.
  */
 export function searchSections(query: string, sections: [string, string, string][]): string[] {
   const words = normalize(query).match(/[\p{L}\p{N}]+/gu) ?? [];
-  if (words.length === 0) return [];
-  const exact = sections.find(([, label]) => normalize(label) === normalize(query.trim()));
-  if (exact) return [exact[0]];
   const stems = words.map(stem);
   const matches = (text: string) => stems.every((word) => normalize(text).includes(word));
   const byLabel = sections.filter(([, label]) => matches(label));

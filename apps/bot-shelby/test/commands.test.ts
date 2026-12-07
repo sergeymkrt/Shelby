@@ -1,6 +1,7 @@
 /**
  * JSON регистрации команд старого бота не меняется: fixtures/old-commands.json выгружен из medicine-bot
  * (bot.slash_commands[*].body.to_dict()). Команды, добавленные после перехода, — в NEW_COMMANDS.
+ * Изменено намеренно: у /настройки появился параметр «раздел».
  */
 import { describe, expect, it } from "vitest";
 import { commandPayload } from "../src/framework/commands";
