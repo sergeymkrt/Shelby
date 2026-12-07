@@ -10,7 +10,7 @@ import {
   isExamOpen,
   parseExamRules,
 } from "@shelby/core/site";
-import { type EmsExamRow, getEmsNorms, listEmsChannels } from "@shelby/db/site";
+import { type EmsExamRow, getEmsNorms, listEmsChannels, listMyEmsSubmissions } from "@shelby/db/site";
 import { cache } from "react";
 import { getDb } from "./db";
 import { emsServerId } from "./env";
@@ -36,6 +36,22 @@ export async function allExamRules(): Promise<Record<ExamDepartment, ExamRules>>
 
 async function can(actor: EmsActor, request: Parameters<typeof emsCan>[1]) {
   return emsCan(actor, request, await getGrants()).allowed;
+}
+
+/**
+ * Куда человек записывается (№67): только экзамены своего отдела. Устный экзамен «Терапевта» принимает
+ * PSID, поэтому подавшему заявление на квалификацию открыт и PSID.
+ */
+export async function examSignupDepartments(viewer: Viewer): Promise<ExamDepartment[]> {
+  const a = viewer.actor;
+  if (!a || !viewer.discordId) return [];
+  const own = EXAM_DEPARTMENTS.filter((d) => a.departments.has(d));
+  if (own.includes("PSID")) return own;
+  const mine = await listMyEmsSubmissions(getDb(), viewer.discordId, {
+    statuses: ["pending", "taken", "revision", "approved"],
+    limit: 500,
+  });
+  return mine.some((x) => x.form.slug === "therapist-application") ? [...own, "PSID"] : own;
 }
 
 /**

@@ -140,6 +140,7 @@ async function submissionTodo(viewer: Viewer, visible: boolean): Promise<TodoGro
   const authors = new Map<string, EmsActor | null>();
   const reports: TodoItem[] = [];
   const staff: TodoItem[] = [];
+  const help: TodoItem[] = [];
   const other: TodoItem[] = [];
   for (const { submission: s, form } of rows) {
     const mine = s.reviewerId !== null && s.reviewerId === viewer.discordId;
@@ -159,13 +160,15 @@ async function submissionTodo(viewer: Viewer, visible: boolean): Promise<TodoGro
       ).allowed;
     if (!can("review") && !(visible && can("view"))) continue;
     const isReport = form.rightsObject === "reports";
-    const isStaff = staffKindOf(form) !== null;
+    const isHelp = staffKindOf(form) === "hs_help";
+    const isStaff = staffKindOf(form) !== null && !isHelp;
     const name = form.anonymous && !viewer.access.admin ? "" : (s.authorName ?? "");
-    (isReport ? reports : isStaff ? staff : other).push({
+    (isReport ? reports : isHelp ? help : isStaff ? staff : other).push({
       key: `sub-${s.id}`,
       title: `${form.title} №${s.id}`,
       note: [
         name,
+        isHelp && s.subjectName ? `помог: ${s.subjectName}` : "",
         isStaff && s.department ? `→ ${s.department}` : "",
         mine && s.status === "taken" ? "взято вами" : `с ${formatMsk(s.createdAt)}`,
       ]
@@ -177,6 +180,7 @@ async function submissionTodo(viewer: Viewer, visible: boolean): Promise<TodoGro
   return [
     { id: "reports", title: "Отчёты на проверку", href: "/ems/work/reports", items: reports },
     { id: "staff", title: "Кадровые заявления", href: "/ems/work/personnel", items: staff },
+    { id: "help", title: "Помощь старшего состава", href: "/ems/work/management", items: help },
     { id: "forms", title: "Другие заявления", href: other[0]?.link ?? "/ems/forms", items: other },
   ];
 }

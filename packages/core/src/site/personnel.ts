@@ -7,7 +7,7 @@
  *   выбранной ветки. Рассматривают HighStaff и куратор отдела, куда переводятся, и CD/DCD; исходный отдел
  *   видит. После одобрения в Д5 — команда `/перевод` и ссылка на кадровый аудит.
  * - Одобрение перевода из EMS — CD/DCD; переаттестация — HighStaff HAD; блат — HighStaff отдела
- *   сотрудника и CD/DCD; помощь старшего состава — HighStaff HAD и руководство, не сам помогавший;
+ *   сотрудника и CD/DCD; помощь старшего состава — только руководство (№68), не сам помогавший;
  *   одобренная помощь засчитывается помогавшему служебным действием.
  * - Назначения и снятия (§7.3) — запись со ссылкой на кадровый аудит; команды `/назначение на должность`
  *   пока нет (синтаксис ждём от владельца кадрового бота). Роли Discord сайт не меняет: Д5 показывает
@@ -45,7 +45,7 @@ export const STAFF_FORM_REVIEWERS: Record<StaffFormKind, string> = {
   transfer_out: "CD/DCD",
   recert: "HighStaff HAD и CD/DCD",
   blat: "HighStaff отдела сотрудника и CD/DCD",
-  hs_help: "HighStaff HAD и руководство",
+  hs_help: "руководство (CD, DCD, ACD)",
 };
 
 /** Куда можно перевестись: ветка IN закрыта до подтверждения (§10.1). */
@@ -65,7 +65,6 @@ export const primaryDepartment = (a: EmsActor): EmsDepartment | null =>
 
 export const STAFF_LIMITS = {
   note: 500,
-  vacancyTitle: 100,
   vacancyDescription: 2000,
 } as const;
 
@@ -116,7 +115,7 @@ export function transferCommand(input: {
   toRoleId: string | null;
   link: string;
 }): string {
-  const role = (id: string | null) => id ?? "<ID роли не задан>";
+  const role = (id: string | null) => (id ? `<@&${id}>` : "<ID роли не задан>");
   return `/перевод пользователь: <@${input.userId}> был: ${role(input.fromRoleId)} стал: ${role(input.toRoleId)} причина: ${input.link}`;
 }
 
@@ -211,16 +210,23 @@ export function staffRoleMismatch(
   return out;
 }
 
-/** Вакансия: отдел, название должности, описание. */
+/** Должности вакансий: только из списка (замечание №65). */
+export const VACANCY_TITLES = [
+  "Assistant Chief Doctor",
+  "Curator of Department",
+  "Head of Department",
+  "Deputy Head of Department",
+  "Instructor",
+] as const;
+
+/** Вакансия: отдел, должность из списка, описание. */
 export function checkVacancy(
   raw: unknown,
 ): { department: EmsDepartment; title: string; description: string } | string {
   if (!isObj(raw)) return "Форма не прочитана.";
   if (!isEmsDepartment(raw.department)) return "Выберите отдел.";
   const title = text(raw.title);
-  if (!title) return "Укажите должность.";
-  if (title.length > STAFF_LIMITS.vacancyTitle)
-    return `Должность не длиннее ${STAFF_LIMITS.vacancyTitle} знаков.`;
+  if (!(VACANCY_TITLES as readonly string[]).includes(title)) return "Выберите должность из списка.";
   const description = text(raw.description);
   if (description.length > STAFF_LIMITS.vacancyDescription)
     return `Описание не длиннее ${STAFF_LIMITS.vacancyDescription} знаков.`;

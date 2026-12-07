@@ -158,7 +158,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
                   </Row>
                 </>
               ) : (
-                <Row label="Заявитель">Анонимно</Row>
+                <Row label="Заявитель">{form.anonymous ? "Анонимно" : "Скрыт"}</Row>
               )}
               {s.rankFrom !== null && s.rankTo !== null ? (
                 <Row label="Ранг">
@@ -174,7 +174,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
               {s.department && form.staffKind === "transfer" ? (
                 <Row label="Перевод в отдел">{s.department}</Row>
               ) : null}
-              {s.subjectName ? <Row label="Помог">{s.subjectName}</Row> : null}
+              {s.subjectName && access.answers ? <Row label="Помог">{s.subjectName}</Row> : null}
               {access.internal && s.reviewerId ? <Row label="Проверяющий">{nameOf(s.reviewerId)}</Row> : null}
               {parent ? (
                 <Row label="Прошлая попытка">
@@ -192,7 +192,9 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
               <AnswersView schema={schema} answers={answersOf(s.answers)} />
             ) : (
               <p className="m-0 text-sm text-muted-foreground">
-                Анонимное заявление: ответы видят только проверяющие.
+                {form.anonymous
+                  ? "Анонимное заявление: ответы видят только проверяющие."
+                  : "Ответы видят только автор и руководство."}
               </p>
             )}
           </section>

@@ -1,4 +1,4 @@
-import { EXAM_DEPARTMENTS, isExamDepartment } from "@shelby/core/site";
+import { isExamDepartment } from "@shelby/core/site";
 import { listEmsExams } from "@shelby/db/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,14 +8,14 @@ import { ExamSignupForm } from "@/components/exams/signup-form";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { signUpExam } from "@/lib/exam-actions";
-import { allExamRules, examRights } from "@/lib/exams";
+import { allExamRules, examRights, examSignupDepartments } from "@/lib/exams";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Мои экзамены" };
 
 /**
- * Мои экзамены и лекции: запись (отдел и экзамен из списка отдела, лекция — только IN), текущие записи
+ * Мои экзамены и лекции: запись (экзамен своего отдела, лекция — только IN), текущие записи
  * со временем и каналом, результаты — постоянные ссылки для отчёта на повышение.
  */
 export default async function MyExamsPage({
@@ -30,11 +30,12 @@ export default async function MyExamsPage({
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const sp = await searchParams;
   const db = getDb();
-  const [rules, open, done, rights] = await Promise.all([
+  const [rules, open, done, rights, departments] = await Promise.all([
     allExamRules(),
     listEmsExams(db, { subjectId: me, tab: "open" }),
     listEmsExams(db, { subjectId: me, tab: "archive", limit: 50 }),
     examRights(viewer),
+    examSignupDepartments(viewer),
   ]);
 
   return (
@@ -52,18 +53,22 @@ export default async function MyExamsPage({
       />
       <section className="grid gap-3">
         <h2 className="m-0 font-display text-xl font-semibold tracking-[-0.015em]">Записаться</h2>
-        <ExamSignupForm
-          options={EXAM_DEPARTMENTS.map((d) => ({
-            department: d,
-            exams: rules[d].exams,
-            note: rules[d].note,
-          }))}
-          initial={{
-            department: isExamDepartment(sp.dept) ? sp.dept : undefined,
-            kind: sp.kind === "lecture" ? "lecture" : "exam",
-          }}
-          signUp={signUpExam}
-        />
+        {departments.length ? (
+          <ExamSignupForm
+            options={departments.map((d) => ({
+              department: d,
+              exams: rules[d].exams,
+              note: rules[d].note,
+            }))}
+            initial={{
+              department: isExamDepartment(sp.dept) && departments.includes(sp.dept) ? sp.dept : undefined,
+              kind: sp.kind === "lecture" ? "lecture" : "exam",
+            }}
+            signUp={signUpExam}
+          />
+        ) : (
+          <p className="m-0 text-sm text-muted-foreground">В вашем отделе экзаменов нет.</p>
+        )}
       </section>
       <section className="grid gap-3">
         <h2 className="m-0 font-display text-xl font-semibold tracking-[-0.015em]">Текущие записи</h2>

@@ -10,6 +10,7 @@ import { ToolPage } from "@/components/ems-home/tool-link";
 import { PageHead } from "@/components/shell/page-head";
 import { GrantTherapistForm, RevokeTherapistButton } from "@/components/therapist/therapist-forms";
 import { EMS_THERAPIST } from "@/content/pages";
+import { examSignupDepartments } from "@/lib/exams";
 import { loadPageContent } from "@/lib/content";
 import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
@@ -44,11 +45,12 @@ export default async function TherapistPage() {
   const rights = await qualificationRights(viewer);
   if (!me || !rights.view) return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const db = getDb();
-  const [content, registry, forms, people] = await Promise.all([
+  const [content, registry, forms, people, signup] = await Promise.all([
     loadPageContent(EMS_THERAPIST),
     therapistRegistry(),
     Promise.all(QUALIFICATION_FORM_PRESETS.map((p) => getEmsFormBySlug(db, p.slug))),
     rights.manage ? employeeOptions() : [],
+    examSignupDepartments(viewer),
   ]);
   const [application, report] = forms;
   const live = (f: (typeof forms)[number] | undefined) =>
@@ -87,7 +89,17 @@ export default async function TherapistPage() {
                 Заявление ещё не создано: его добавляют в конструкторе форм.
               </div>
             )}
-            <ToolPage href="/ems/me/exams?dept=PSID" label="Запись на устный экзамен" hint="Экзамены PSID" />
+            {signup.includes("PSID") ? (
+              <ToolPage
+                href="/ems/me/exams?dept=PSID"
+                label="Запись на устный экзамен"
+                hint="Экзамены PSID"
+              />
+            ) : (
+              <div className="rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
+                Запись на устный экзамен откроется, когда подадите заявление.
+              </div>
+            )}
             {mine && live(report) ? (
               <ToolPage
                 href={`/ems/forms/${report!.slug}`}

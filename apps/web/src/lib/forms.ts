@@ -243,10 +243,13 @@ export async function submissionAccess(
       : false;
   const internal = isAuthor || admin || reviewer || can("view") || override;
 
+  // Отчёт о помощи старшего состава по ссылке видят только автор и руководство (№68).
+  const help = staffKindOf(form) === "hs_help";
+
   return {
     isAuthor,
-    answers: !form.anonymous || internal,
-    author: !form.anonymous || isAuthor || admin,
+    answers: (!form.anonymous && !help) || internal,
+    author: form.anonymous ? isAuthor || admin : !help || internal,
     internal,
     take: status === "pending" && can("review"),
     takeover: status === "taken" && !mine && isTakeStale(s.takenAt) && can("review"),

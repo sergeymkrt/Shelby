@@ -27,7 +27,7 @@ import { EMS_DEPT_PAGES } from "@/content/pages";
 import { loadPageContent } from "@/lib/content";
 import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
-import { examRights } from "@/lib/exams";
+import { examRights, examSignupDepartments } from "@/lib/exams";
 import { canReadKb, readableKbSections } from "@/lib/kb";
 import { navLabel, pageByPath } from "@/lib/pages";
 import { psidRights } from "@/lib/psid-checks";
@@ -46,16 +46,17 @@ const SERVICES: Partial<Record<EmsDepartment, string[]>> = {
 /** Экзамены отдела: запись — сотруднику, сервис — тем, кто принимает (экзамены IN ведёт DI). */
 function examLinks(
   dept: EmsDepartment,
+  signup: readonly string[],
   conduct: readonly string[],
 ): { href: string; label: string; hint?: string }[] {
   const out: { href: string; label: string; hint?: string }[] = [];
-  if (dept === "PM" || dept === "PSID")
+  if ((dept === "PM" || dept === "PSID") && signup.includes(dept))
     out.push({
       href: `/ems/me/exams?dept=${dept}`,
       label: `Запись на экзамен ${dept}`,
       hint: "Мои экзамены",
     });
-  if (dept === "IN") {
+  if (dept === "IN" && signup.includes(dept)) {
     out.push({ href: "/ems/me/exams?dept=IN&kind=lecture", label: "Запись на лекцию IN" });
     out.push({
       href: "/ems/me/exams?dept=IN",
@@ -121,7 +122,7 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
     a.admin;
   const kbOpen = (await readableKbSections(viewer)).includes(dept);
   const db = getDb();
-  const [content, promotion, promoForm, forms, articles, exams, psid] = await Promise.all([
+  const [content, promotion, promoForm, forms, articles, exams, psid, signup] = await Promise.all([
     loadPageContent(EMS_DEPT_PAGES[dept]!),
     member ? myPromotion(viewer) : null,
     findPromotionForm(db, dept),
@@ -129,9 +130,10 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
     kbOpen ? listEmsKbArticles(db, dept) : [],
     examRights(viewer),
     dept === "PSID" ? psidWeek(viewer) : null,
+    examSignupDepartments(viewer),
   ]);
   const services = (SERVICES[dept] ?? []).map(pageByPath).filter((x) => canOpen(viewer.access, x.audience));
-  const examTools = examLinks(dept, exams.conduct);
+  const examTools = examLinks(dept, signup, exams.conduct);
   const choice = promotion?.choices.find((c) => c.track.kind === "department" && c.track.department === dept);
   const deptForms = forms.filter(
     (f) => f.form.department === dept && f.form.id !== promoForm?.id && f.form.reportKind !== "promotion",

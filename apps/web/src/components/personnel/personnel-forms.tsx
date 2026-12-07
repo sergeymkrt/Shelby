@@ -1,6 +1,12 @@
 "use client";
 
-import { EMS_DEPARTMENTS, EMS_POSITION_TITLE, EMS_POSITIONS, STAFF_LIMITS } from "@shelby/core/site";
+import {
+  EMS_DEPARTMENTS,
+  EMS_POSITION_TITLE,
+  EMS_POSITIONS,
+  STAFF_LIMITS,
+  VACANCY_TITLES,
+} from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -201,13 +207,12 @@ export function VacancyForm({
           </select>
         </Field>
         <Field label="Должность">
-          <input
-            value={title}
-            maxLength={STAFF_LIMITS.vacancyTitle}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Например, инструктор"
-            className={control}
-          />
+          <select value={title} onChange={(e) => setTitle(e.target.value)} className={control}>
+            <option value="">Выберите</option>
+            {VACANCY_TITLES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
         </Field>
       </div>
       <Field label="Описание">

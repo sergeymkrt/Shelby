@@ -71,7 +71,7 @@ describe("кадровые формы: пресеты и маршрут", () => 
 
   it("команда /перевод — без скобок; пустая роль видна сразу", () => {
     expect(transferCommand({ userId: "1", fromRoleId: "10", toRoleId: "20", link: "https://x/r/a" })).toBe(
-      "/перевод пользователь: <@1> был: 10 стал: 20 причина: https://x/r/a",
+      "/перевод пользователь: <@1> был: <@&10> стал: <@&20> причина: https://x/r/a",
     );
     expect(transferCommand({ userId: "1", fromRoleId: null, toRoleId: "20", link: "l" })).toContain(
       "был: <ID роли не задан>",
@@ -115,15 +115,18 @@ describe("кадровые формы: права", () => {
     expect(can(who("di", "hs"), r("blat", { department: "PM" }))).toBe(false);
   });
 
-  it("помощь старшего состава: HighStaff HAD и руководство, но не сам помогавший", () => {
+  it("помощь старшего состава: только руководство, помогавший не видит", () => {
     const helper = who("had", "hs");
     const req = r("hs_help", { department: "HAD", subjectId: helper.discordId, authorId: "a" });
-    expect(can(who("had", "hs"), req)).toBe(true);
+    expect(can(who("had", "hs"), req)).toBe(false);
+    expect(can(who("had", "hs"), { ...req, permission: "view" })).toBe(false);
     expect(can(who("acd"), req)).toBe(true);
     expect(can(who("pm", "hs"), req)).toBe(false);
     expect(can(helper, req)).toBe(false);
-    // Помогавший видит заявку о себе.
-    expect(can(helper, { ...req, permission: "view" })).toBe(true);
+    expect(can(helper, { ...req, permission: "view" })).toBe(false);
+    // Автор свою видит.
+    const author = who("pm");
+    expect(can(author, { ...req, permission: "view", authorId: author.discordId })).toBe(true);
   });
 
   it("подать кадровое заявление может любой сотрудник; вакансии — HighStaff и куратор отдела, ACD", () => {
@@ -166,13 +169,14 @@ describe("Д5: исполнение, назначения, вакансии, с�
   });
 
   it("вакансия: отдел и должность обязательны", () => {
-    expect(checkVacancy({ department: "PM", title: " Инструктор ", description: "" })).toEqual({
+    expect(checkVacancy({ department: "PM", title: " Instructor ", description: "" })).toEqual({
       department: "PM",
-      title: "Инструктор",
+      title: "Instructor",
       description: "",
     });
     expect(checkVacancy({ department: "XX", title: "a" })).toMatch(/отдел/);
     expect(checkVacancy({ department: "PM", title: "" })).toMatch(/должность/);
+    expect(checkVacancy({ department: "PM", title: "Санитар" })).toMatch(/из списка/);
   });
 
   it("сверка ролей: перевод, назначение, снятие, уход из EMS", () => {

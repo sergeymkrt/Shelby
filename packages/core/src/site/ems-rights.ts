@@ -278,10 +278,10 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "own",
     source: "§7.2, §7.4",
-    text: "Своё: смотреть свои отчёты, взыскания, отпуска и заявления; править то, что подал сам.",
+    text: "Своё: смотреть свои отчёты, взыскания, отпуска и заявления; править то, что подал сам. Отчёт о помощи старшего состава помогавший не видит.",
     allows: (a, r) =>
       ["reports", "punishments", "absences", "forms", "work", "exams", "duty", "staff"].includes(r.object) &&
-      ((r.permission === "view" && isOwn(a, r)) ||
+      ((r.permission === "view" && (r.staffForm === "hs_help" ? r.authorId === a.discordId : isOwn(a, r))) ||
         (r.permission === "modify_own" && r.authorId === a.discordId)),
   },
   {
@@ -447,7 +447,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "staff-forms",
     source: "Д5, §10.1",
-    text: "Кадровые заявления: перевод — HighStaff и куратор отдела, куда переводятся (исходный отдел видит); переаттестация — HighStaff HAD; блат — HighStaff отдела сотрудника; помощь старшего состава — HighStaff HAD и руководство; перевод из EMS — CD/DCD. Одобренный перевод исполняют те же, кто его рассматривает.",
+    text: "Кадровые заявления: перевод — HighStaff и куратор отдела, куда переводятся (исходный отдел видит); переаттестация — HighStaff HAD; блат — HighStaff отдела сотрудника; помощь старшего состава — руководство; перевод из EMS — CD/DCD. Одобренный перевод исполняют те же, кто его рассматривает.",
     allows: (a, r) => {
       if (r.object !== "staff" || !r.staffForm) return false;
       const d = dept(r);
@@ -463,7 +463,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
         case "blat":
           return decide && !!d && isHighStaffOf(a, d);
         case "hs_help":
-          return decide && (isHighStaffOf(a, "HAD") || isLeadership(a));
+          return decide && isLeadership(a);
         default:
           return false;
       }

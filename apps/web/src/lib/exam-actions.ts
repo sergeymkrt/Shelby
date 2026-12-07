@@ -27,7 +27,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { absenceProfile } from "./absences";
 import { getDb } from "./db";
-import { allExamRules, examAccess, voiceChannels } from "./exams";
+import { allExamRules, examAccess, examSignupDepartments, voiceChannels } from "./exams";
 import { formatMsk } from "./format";
 import { getGrants } from "./rights";
 import { getViewer } from "./viewer";
@@ -59,6 +59,8 @@ export async function signUpExam(raw: unknown): Promise<ExamActionResult> {
   ]);
   const draft = checkExamSignup(raw, (d) => rules[d], history);
   if (typeof draft === "string") return fail(draft);
+  if (!(await examSignupDepartments(viewer)).includes(draft.department))
+    return fail("Записаться можно только на экзамены своего отдела.");
   if (!profile) return fail("Обновите страницу.");
   const row = await createEmsExam(db, {
     subjectId: me,

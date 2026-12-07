@@ -135,7 +135,8 @@ export async function personnelView(viewer: Viewer): Promise<PersonnelView> {
 
   const queue: StaffQueueItem[] = [];
   for (const row of open) {
-    if (!isStaffFormKind(row.form.staffKind)) continue;
+    // Отчёты о помощи старшего состава — на панели руководства (№68).
+    if (!isStaffFormKind(row.form.staffKind) || row.form.staffKind === "hs_help") continue;
     const author = authorOf(row);
     const decide = can(staffRequest(row, "review", author));
     if (!decide && !can(staffRequest(row, "view", author))) continue;
