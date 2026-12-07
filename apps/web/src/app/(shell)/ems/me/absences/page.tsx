@@ -1,4 +1,4 @@
-import { absencePhase, canOpen, toMskLocal } from "@shelby/core/site";
+import { BREAK_MAX_MINUTES, absencePhase, canOpen, toMskLocal } from "@shelby/core/site";
 import { type EmsAbsenceRow, listEmsAbsences } from "@shelby/db/site";
 import type { Metadata } from "next";
 import { AbsenceForm } from "@/components/absences/absence-form";
@@ -70,12 +70,16 @@ export default async function MyAbsencesPage() {
     <>
       <PageHead
         title={page.title}
-        lead="Перерыв действует сразу после отправки. IC- и OOC-отпуск — после одобрения HAD; отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
+        lead="Перерыв короче часа действует сразу, от часа до двух — после одобрения HAD. IC- и OOC-отпуск — после одобрения HAD; отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
       />
       {viewer.actor?.employee ? (
         <section className="grid gap-3">
           <h2 className="m-0 font-display text-xl font-semibold tracking-[-0.015em]">Подать</h2>
-          <AbsenceForm presets={rules.breakPresets} note={rules.note} highStaff={viewer.actor.highStaff} />
+          <AbsenceForm
+            presets={rules.breakPresets.filter((m) => m <= BREAK_MAX_MINUTES)}
+            note={rules.note}
+            highStaff={viewer.actor.highStaff}
+          />
         </section>
       ) : null}
       <section className="grid gap-3">

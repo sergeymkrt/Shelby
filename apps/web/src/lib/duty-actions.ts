@@ -7,6 +7,7 @@ import {
   DUTY_RULES_SCOPE,
   dutyTitle,
   emsCan,
+  isIntern,
 } from "@shelby/core/site";
 import {
   endEmsDuty,
@@ -43,6 +44,7 @@ export async function startDuty(raw: unknown): Promise<DutyActionResult> {
     return fail("Отмечать дежурства вы не можете.");
   const draft = checkDutyStart(raw);
   if (typeof draft === "string") return fail(draft);
+  if (draft.kind === "fa" && isIntern(a)) return fail("Интерн не дежурит на ПМП: выберите больницу.");
   const profile = await absenceProfile(viewer);
   if (!profile) return fail("Обновите страницу.");
   const res = await startEmsDuty(getDb(), {

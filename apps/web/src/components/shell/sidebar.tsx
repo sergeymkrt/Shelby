@@ -16,12 +16,19 @@ import { usePathname } from "next/navigation";
 import type * as React from "react";
 import { useMemo } from "react";
 import { findPage, navLabel, sectionOf, type SiteSection } from "@/lib/pages";
-import { flatItems, isActive, isGroup, type NavGroup, navTree, type NavItem } from "./nav";
+import { flatItems, isActive, isGroup, type NavGroup, navPath, navTree, type NavItem } from "./nav";
 import { usePins } from "./pins";
 import { useSidebar } from "./sidebar-state";
 
 const ALL_SECTIONS: SiteSection[] = ["general", "ems", "famq", "admin"];
-const ADMIN: SiteViewer = { signedIn: true, ems: true, emsStaff: true, family: true, admin: true };
+const ADMIN: SiteViewer = {
+  signedIn: true,
+  ems: true,
+  emsStaff: true,
+  emsHad: true,
+  family: true,
+  admin: true,
+};
 
 /** Иконки всех пунктов: закреплённый пункт показывается со своей иконкой из любого раздела. */
 const ICONS = new Map(
@@ -72,7 +79,7 @@ export function Sidebar({
 
   // Активный — самый длинный подходящий адрес: «Кабинет» FAMQ, а не «О семье».
   const active = [...items, ...pins.map((href) => ({ href }))]
-    .filter((i) => isActive(i.href, pathname))
+    .filter((i) => isActive(i.href, navPath(pathname)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   const pinned: NavItem[] = pins.flatMap((href) => {

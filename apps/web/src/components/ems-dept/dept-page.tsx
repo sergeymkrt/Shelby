@@ -1,4 +1,5 @@
 import {
+  canOpen,
   type EmsDepartment,
   holds,
   isHighStaffOf,
@@ -28,7 +29,7 @@ import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
 import { examRights } from "@/lib/exams";
 import { canReadKb, readableKbSections } from "@/lib/kb";
-import { pageByPath } from "@/lib/pages";
+import { navLabel, pageByPath } from "@/lib/pages";
 import { psidRights } from "@/lib/psid-checks";
 import { myPromotion } from "@/lib/ranks";
 import { getViewer } from "@/lib/viewer";
@@ -36,17 +37,10 @@ import { getViewer } from "@/lib/viewer";
 const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
 const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
-/** Сервисы отделов из ТЗ, которые появятся на следующих этапах. */
-const SERVICES: Record<EmsDepartment, { title: string; stage: number }[]> = {
-  PM: [],
-  IN: [],
-  DI: [{ title: "Отчёты IN и DI по разрешениям", stage: 8 }],
-  PSID: [],
-  HAD: [
-    { title: "Дисциплина: взыскания, отработка, обжалование", stage: 9 },
-    { title: "Отпуска и перерывы", stage: 9 },
-    { title: "Контроль работы", stage: 9 },
-  ],
+/** Служебные страницы отдела; видит тот, кому они открыты. */
+const SERVICES: Partial<Record<EmsDepartment, string[]>> = {
+  DI: ["/ems/work/reports"],
+  HAD: ["/ems/work/discipline", "/ems/work/absences", "/ems/work/control", "/ems/work/reports"],
 };
 
 /** Экзамены отдела: запись — сотруднику, сервис — тем, кто принимает (экзамены IN ведёт DI). */
@@ -136,6 +130,7 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
     examRights(viewer),
     dept === "PSID" ? psidWeek(viewer) : null,
   ]);
+  const services = (SERVICES[dept] ?? []).map(pageByPath).filter((x) => canOpen(viewer.access, x.audience));
   const examTools = examLinks(dept, exams.conduct);
   const choice = promotion?.choices.find((c) => c.track.kind === "department" && c.track.department === dept);
   const deptForms = forms.filter(
@@ -239,24 +234,18 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
         ) : null}
 
         <Card title="Сервисы отдела">
-          {examTools.length ? (
+          {examTools.length || services.length ? (
             <div className="grid gap-2">
               {examTools.map((t) => (
                 <ToolPage key={t.href} href={t.href} label={t.label} hint={t.hint} />
               ))}
+              {services.map((s) => (
+                <ToolPage key={s.path} href={s.path} label={navLabel(s)} hint={s.lead} />
+              ))}
             </div>
-          ) : null}
-          <ul className="m-0 grid list-none gap-2 p-0">
-            {SERVICES[dept].map((s) => (
-              <li
-                key={s.title}
-                className="flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 text-sm"
-              >
-                <span>{s.title}</span>
-                <span className="text-muted-foreground">скоро</span>
-              </li>
-            ))}
-          </ul>
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">Пока пусто.</p>
+          )}
         </Card>
       </div>
     </EditProvider>

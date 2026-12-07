@@ -6,7 +6,6 @@ import { LoginButton } from "@/components/login-button";
 import { cn } from "@shelby/ui/utils";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { RichText } from "@/components/content/rich-text";
 import {
   articleVersion,
   type CharterResult,
@@ -20,6 +19,7 @@ import {
   saveNote,
 } from "@/lib/charter-actions";
 import { articleAnchor, field, type SheetItemView, type SheetView } from "./types";
+import { CharterBody } from "./charter-body";
 
 const move = <T,>(list: T[], i: number, d: -1 | 1): T[] => {
   const j = i + d;
@@ -341,7 +341,7 @@ function Item({
         </span>
       </div>
 
-      <RichText text={item.body} className="text-sm text-muted-foreground" />
+      <CharterBody text={item.body} className="text-sm text-muted-foreground" />
 
       {changed ? (
         <div className="grid gap-2 rounded-md bg-muted p-3">
@@ -367,7 +367,7 @@ function Item({
           {old ? (
             <div className="grid gap-1">
               <span className="text-xs text-muted-foreground">Так статья выглядела, когда вы её видели:</span>
-              <RichText text={old.body} className="text-sm" />
+              <CharterBody text={old.body} className="text-sm" />
             </div>
           ) : null}
         </div>

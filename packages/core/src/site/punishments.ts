@@ -64,6 +64,16 @@ export function punishmentTrack(actor: EmsActor | null, rank: number | null): Pu
   return "ordinary";
 }
 
+/**
+ * Старший состав для прав на выдачу (решено 2026-12-08): как у категории, но инструктор без HighStaff —
+ * не старший состав, даже если его ранг 10+.
+ */
+export function isSeniorSubject(actor: EmsActor, rank: number | null): boolean {
+  if (actor.highStaff || isLeadership(actor)) return true;
+  const instructor = [...actor.positions.values()].some((s) => s.has("instructor"));
+  return !instructor && punishmentTrack(actor, rank) === "senior";
+}
+
 // ---------------- Настройки (Ж4) ----------------
 
 export interface PunishmentRules {

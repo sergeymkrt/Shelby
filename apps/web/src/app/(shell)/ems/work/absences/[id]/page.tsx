@@ -137,10 +137,10 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
 
       <section className="grid gap-3 rounded-xl border bg-card p-5">
         <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">
-          {a.kind === "break" ? "Комментарий и скриншот" : "Причина"}
+          {a.kind === "break" ? "Комментарий и доказательства" : "Причина"}
         </h2>
         {a.reason ? <p className="m-0 text-[15px] whitespace-pre-line">{a.reason}</p> : null}
-        {a.kind === "break" ? <EvidenceView json={a.evidence} empty="Скриншота нет." /> : null}
+        {a.kind === "break" ? <EvidenceView json={a.evidence} empty="Файлов нет." /> : null}
       </section>
 
       {a.decisionComment ? (

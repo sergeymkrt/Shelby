@@ -235,3 +235,15 @@ export function isActive(href: string, pathname: string): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(href + "/");
 }
+
+/** Страницы без своего пункта: какой пункт подсветить. Базы знаний отделов — «База знаний». */
+const NAV_PARENT: [RegExp, string][] = [
+  [/^\/ems\/(pm|in|di|psid|had)\/kb(\/|$)/, "/ems/kb"],
+  [/^\/ems\/(work\/)?exams(\/|$)/, "/ems/me/exams"],
+  [/^\/ems\/work\/actions(\/|$)/, "/ems/work/reports"],
+  [/^\/ems\/vacancies(\/|$)/, "/ems/tools"],
+];
+
+/** Адрес, по которому искать активный пункт. */
+export const navPath = (pathname: string): string =>
+  NAV_PARENT.find(([re]) => re.test(pathname))?.[1] ?? pathname;

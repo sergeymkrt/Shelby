@@ -56,17 +56,11 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
         crumbs={
           general
             ? [{ href: "/ems/home", label: "EMS" }, { label: "База знаний" }]
-            : section === "hs"
-              ? [
-                  { href: "/ems/home", label: "EMS" },
-                  { href: "/ems/kb", label: "База знаний" },
-                  { label: "HighStaff" },
-                ]
-              : [
-                  { href: "/ems/home", label: "EMS" },
-                  { href: `/ems/${section.toLowerCase()}`, label: section },
-                  { label: "База знаний" },
-                ]
+            : [
+                { href: "/ems/home", label: "EMS" },
+                { href: "/ems/kb", label: "База знаний" },
+                { label: KB_SECTION_TITLE[section] },
+              ]
         }
         title={general ? "База знаний EMS" : `База знаний ${KB_SECTION_TITLE[section]}`}
         lead={

@@ -65,6 +65,7 @@ describe("ранги", () => {
       department,
       rightsObject,
       reportKind,
+      staffKind: null as string | null,
     });
     const weekly = form("", "high-staff-weekly", "reports", "weekly");
     const promotion = form("", "high-staff-promotion", "reports", "promotion");
@@ -74,7 +75,11 @@ describe("ранги", () => {
     expect(canSeeForm(intern, form("PM"), 2)).toBe(false);
     expect(canSeeForm(intern, weekly, 2)).toBe(false);
     expect(canSeeForm(intern, promotion, 2)).toBe(false);
-    expect(canSeeForm(intern, form("PSID", "therapist-application"), 2)).toBe(true);
+    expect(canSeeForm(intern, form("PSID", "therapist-application"), 3)).toBe(false);
+    expect(canSeeForm(who("pm"), form("PSID", "therapist-application"), 5)).toBe(true);
+    const transfer = { ...form("", "transfer"), staffKind: "transfer" };
+    expect([null, 2, 3].map((r) => canSeeForm(intern, transfer, r))).toEqual([false, false, true]);
+    expect(canSeeForm(who("pm"), transfer, 2)).toBe(true);
     expect(canSeeForm(intern, form("PSID", "therapist-report"), 2)).toBe(false);
     expect(canSeeForm({ ...intern, therapist: true }, form("PSID", "therapist-report"), 2)).toBe(true);
     expect(canSeeForm(who("pm"), promotion, 10)).toBe(true);
@@ -126,6 +131,8 @@ describe("ранги", () => {
       expect(options[0]!.to).toBe(rank + 1);
     }
     expect(promotionOptions(who("hs", "pm"), 16)[0]!.to).toBeNull();
+    expect(promotionOptions({ ...who("hs"), dcd: true }, 14)[0]!.to).toBeNull();
+    expect(promotionOptions({ ...who("hs"), cd: true }, 15)[0]!.to).toBeNull();
   });
 
   it("ссылка на кадровый аудит — только http(s)", () => {

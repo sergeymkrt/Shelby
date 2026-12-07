@@ -8,7 +8,15 @@
  * - Ранг меняют вручную после кадрового аудита (ссылка обязательна); одобрение отчёта ранг не меняет.
  */
 import type { FormQuestion, FormSchema } from "./forms";
-import { type EmsActor, type EmsDepartment, isEmsDepartment, isHighStaffOf, isLeadership } from "./ems-roles";
+import {
+  type EmsActor,
+  type EmsDepartment,
+  isChief,
+  isEmsDepartment,
+  isIntern,
+  isHighStaffOf,
+  isLeadership,
+} from "./ems-roles";
 
 export const EMS_RANK = { min: 1, max: 16, ordinaryMax: 9, internMax: 3 } as const;
 
@@ -36,6 +44,10 @@ export const usesHighStaffPromotion = (actor: EmsActor, rank: number): boolean =
  */
 export function promotionOptions(actor: EmsActor, rank: number | null): PromotionOption[] {
   if (rank === null || !isEmsRank(rank)) return [];
+  if (isChief(actor))
+    return [
+      { track: { kind: "high_staff" }, from: rank, to: null, blocked: "CD и DCD — высшие должности EMS." },
+    ];
   if (usesHighStaffPromotion(actor, rank))
     return [
       {
@@ -75,15 +87,26 @@ export function canFillPromotion(actor: EmsActor, department: string): boolean {
 /**
  * Чьи формы сотрудников человек видит и подаёт (решено 2026-12-08): общие и своего отдела; HighStaff DI —
  * и IN; отчёты High Staff — старший состав; руководство и техадминистратор — все. Заявление на
- * квалификацию «Терапевт» — всем, отчёт терапевта — ещё и терапевтам.
+ * квалификацию «Терапевт» — всем, кроме интернов, отчёт терапевта — ещё и терапевтам. Заявление на
+ * перевод интерн подаёт с 3 ранга.
  */
 export function canSeeForm(
   actor: EmsActor,
-  form: { slug: string; department: string; rightsObject: string; reportKind: string | null },
+  form: {
+    slug: string;
+    department: string;
+    rightsObject: string;
+    reportKind: string | null;
+    staffKind: string | null;
+  },
   rank: number | null,
 ): boolean {
   if (actor.admin || isLeadership(actor)) return true;
   const { department } = form;
+  if (isIntern(actor)) {
+    if (form.slug === "therapist-application") return false;
+    if (form.staffKind === "transfer") return (rank ?? 0) >= EMS_RANK.internMax;
+  }
   if (!department) {
     if (form.rightsObject !== "reports") return true;
     return actor.highStaff || (form.reportKind === "promotion" && usesHighStaffPromotion(actor, rank ?? 0));

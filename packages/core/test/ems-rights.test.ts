@@ -262,6 +262,18 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(who("pm", "hs"), pun("approve", "PM"))).toBe(false);
   });
 
+  it("старшему составу: проект — только HAD, решают CD/DCD", () => {
+    const senior = { seniorSubject: true, authorId: "author" };
+    expect(can(who("pm", "hs"), pun("create", "PM", senior))).toBe(false);
+    expect(can(who("pm", "instr"), pun("create", "PM", senior))).toBe(false);
+    expect(can(who("had"), pun("create", "PM", senior))).toBe(true);
+    for (const p of ["assign", "approve", "reject"] as const) {
+      expect(can(who("had", "hs"), pun(p, "PM", senior))).toBe(false);
+      expect(can(who("cd"), pun(p, "PM", senior))).toBe(true);
+      expect(can(who("acd"), pun(p, "PM", senior))).toBe(false);
+    }
+  });
+
   it("обжалование — HighStaff HAD, не автор взыскания; ACD — нет", () => {
     const hs = who("had", "hs");
     expect(can(hs, pun("review", "PM", { authorId: "other" }))).toBe(true);

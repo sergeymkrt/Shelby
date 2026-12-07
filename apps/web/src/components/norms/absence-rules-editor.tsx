@@ -1,6 +1,6 @@
 "use client";
 
-import { ABSENCE_LIMITS, type AbsenceRules } from "@shelby/core/site";
+import { ABSENCE_LIMITS, BREAK_MAX_MINUTES, type AbsenceRules } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { useRouter } from "next/navigation";
@@ -62,10 +62,10 @@ export function AbsenceRulesEditor({ version, initial }: { version: number; init
           <input
             type="number"
             min={1}
-            max={ABSENCE_LIMITS.breakMinutes}
+            max={BREAK_MAX_MINUTES}
             value={breakMax}
             onChange={(e) => setBreakMax(e.target.value)}
-            placeholder="без ограничения"
+            placeholder={String(BREAK_MAX_MINUTES)}
             className={cn(field, "font-mono")}
           />
         </label>

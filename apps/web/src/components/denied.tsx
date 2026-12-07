@@ -11,6 +11,7 @@ const WHO: Record<Exclude<SiteAudience, "public">, string> = {
   "signed-in": "всем, кто вошёл",
   ems: "сотрудникам EMS",
   "ems-staff": "сотрудникам EMS с нужной ролью",
+  "ems-had": "отделу HAD, старшему составу и инструкторам",
   family: "участникам семьи",
   admin: "техническим администраторам",
 };

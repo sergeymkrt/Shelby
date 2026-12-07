@@ -13,6 +13,7 @@ import {
   holds,
   isChief,
   isEmsDepartment,
+  isHighStaffOf,
   needsStagedApproval,
   parseAbsenceRules,
 } from "@shelby/core/site";
@@ -140,9 +141,15 @@ export async function absenceReviewers(
   a: { subjectId: string; department: string; highStaff: boolean; kind: string },
   extension = false,
 ) {
+  const d = dep(a.department);
   if (!needsStagedApproval(a, a.kind))
     return (await staffActors())
-      .filter(({ actor }) => actor.departments.has("HAD"))
+      .filter(({ actor }) =>
+        // Перерыв HighStaff средний состав HAD не решает.
+        a.highStaff
+          ? isHighStaffOf(actor, "HAD") || isChief(actor) || (!!d && holds(actor, "curator", d))
+          : actor.departments.has("HAD"),
+      )
       .map(({ m }) => m.discordId);
   const curators = await curatorsFor(a);
   if (curators.length && !extension) return curators;

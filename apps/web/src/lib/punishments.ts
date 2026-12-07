@@ -5,8 +5,10 @@ import {
   type EmsActor,
   type EmsDepartment,
   emsCan,
+  isChief,
   isEmsDepartment,
   isHighStaffOf,
+  isSeniorSubject,
   PUNISHMENT_RULES_SCOPE,
   type PunishmentRules,
   type PunishmentTrack,
@@ -81,6 +83,7 @@ export async function punishmentAccess(viewer: Viewer, p: EmsPunishmentRow) {
     view: false,
     own: false,
     author: false,
+    senior: false,
     decide: false,
     cancel: false,
     workoff: false,
@@ -90,18 +93,19 @@ export async function punishmentAccess(viewer: Viewer, p: EmsPunishmentRow) {
   const department = dep(p.department);
   const base = { object: "punishments" as const, department, authorId: p.authorId, subjectId: p.subjectId };
   const own = p.subjectId === me;
+  const senior = await isSeniorRow(p);
   // Ушедший с сервера свои проекты больше не ведёт.
   const author = p.authorId === me && (a.employee || a.admin);
   const [view, decide, cancel, workoff, appeal] = await Promise.all([
     can(a, { ...base, permission: "view" }),
-    can(a, { ...base, permission: "approve" }),
+    can(a, { ...base, permission: "approve", seniorSubject: senior }),
     can(a, { ...base, permission: "revoke" }),
     // Отработку рассматривает HighStaff HAD — может и автор взыскания; самому себе — нельзя.
     can(a, { ...base, authorId: null, permission: "review" }),
     // Обжалование — не автор взыскания (жёсткий запрет «своё»).
     can(a, { ...base, permission: "review" }),
   ]);
-  return { view: view || own || author, own, author, decide, cancel, workoff, appeal };
+  return { view: view || own || author, own, author, senior, decide, cancel, workoff, appeal };
 }
 
 export interface EmployeeOption {
@@ -111,6 +115,8 @@ export interface EmployeeOption {
   departments: EmsDepartment[];
   rank: number | null;
   track: PunishmentTrack;
+  /** Старший состав: взыскание решают CD/DCD. */
+  senior: boolean;
 }
 
 /** Сотрудники EMS (роль «Сотрудник EMS») с их правами — один раз на запрос. */
@@ -130,7 +136,70 @@ export const staffActors = cache(async () => {
     .filter(({ actor }) => actor.employee);
 });
 
-/** Кому сообщить о новом проекте, отработке и обжаловании: HighStaff HAD. */
+/** Взыскание старшему составу: по ролям сейчас, у ушедшего — по категории в записи. */
+async function isSeniorRow(p: { subjectId: string | null; track: string }): Promise<boolean> {
+  const found = (await staffActors()).find(({ m }) => m.discordId === p.subjectId);
+  if (!found) return p.track === "senior";
+  return isSeniorSubject(found.actor, (await listEmsRanks(getDb())).get(found.m.discordId) ?? null);
+}
+
+/** Выдаёт кому угодно: HAD, CD/DCD, техадминистратор. Остальные — только сотрудникам своего отдела. */
+const punishesAnyone = (a: EmsActor) => a.admin || isChief(a) || a.departments.has("HAD");
+
+/**
+ * Почему этому сотруднику нельзя создать проект (create) или выдать сразу (assign); null — можно
+ * (решено 2026-12-08).
+ */
+export async function punishDenied(
+  viewer: Viewer,
+  permission: "create" | "assign",
+  department: string,
+  subject: Pick<EmployeeOption, "discordId" | "departments" | "senior">,
+): Promise<string | null> {
+  const a = viewer.actor;
+  if (!a || !viewer.access.signedIn) return "Войдите через Discord.";
+  if (!punishesAnyone(a) && !subject.departments.some((d) => d === department))
+    return "Взыскание — только сотруднику своего отдела.";
+  const ok = await can(a, {
+    permission,
+    object: "punishments",
+    department: dep(department),
+    subjectId: subject.discordId,
+    seniorSubject: subject.senior,
+  });
+  if (ok) return null;
+  if (subject.senior)
+    return permission === "assign"
+      ? "Старшему составу — только после одобрения CD/DCD: отправьте на одобрение."
+      : "Старшему составу взыскание создаёт HAD.";
+  return permission === "assign"
+    ? "Выдать сразу в этом отделе вы не можете — отправьте на одобрение."
+    : "Создать взыскание в этом отделе вы не можете.";
+}
+
+/** Кого показать в форме: HAD и руководству — всех, остальным — свой отдел без старшего состава. */
+export async function punishableEmployees(viewer: Viewer): Promise<EmployeeOption[]> {
+  const a = viewer.actor;
+  if (!a) return [];
+  const { create } = await disciplineRights(viewer);
+  return (await employeeOptions()).filter(
+    (e) =>
+      e.discordId !== viewer.discordId &&
+      (punishesAnyone(a) || (!e.senior && e.departments.some((d) => create.includes(d)))),
+  );
+}
+
+/** Может ли выдать старшему составу сразу: CD/DCD и техадминистратор. */
+export const issuesToSenior = (viewer: Viewer) =>
+  !!viewer.actor && (viewer.actor.admin || isChief(viewer.actor));
+
+/** Кому сообщить о проекте: обычное — HighStaff HAD, старшему составу — CD/DCD. */
+export async function projectReviewerIds(senior: boolean): Promise<string[]> {
+  if (!senior) return hadHighStaffIds();
+  return (await staffActors()).filter(({ actor }) => isChief(actor)).map(({ m }) => m.discordId);
+}
+
+/** HighStaff HAD: проекты, отработки и обжалования. */
 export async function hadHighStaffIds(): Promise<string[]> {
   return (await staffActors()).filter(({ actor }) => isHighStaffOf(actor, "HAD")).map(({ m }) => m.discordId);
 }
@@ -150,6 +219,7 @@ export async function employeeOptions(): Promise<EmployeeOption[]> {
         departments: EMS_DEPARTMENTS.filter((x) => actor.departments.has(x)),
         rank,
         track: punishmentTrack(actor, rank),
+        senior: isSeniorSubject(actor, rank),
       };
     })
     .sort((x, y) => x.name.localeCompare(y.name, "ru"));

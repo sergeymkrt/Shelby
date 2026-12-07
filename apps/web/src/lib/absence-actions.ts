@@ -10,6 +10,7 @@ import {
   checkExtension,
   emsCan,
   FORM_MEDIA_KEY,
+  isLongBreak,
   parseMskLocal,
 } from "@shelby/core/site";
 import {
@@ -55,7 +56,7 @@ const comment = (c: unknown): string | null => {
   return s ? s.slice(0, ABSENCE_LIMITS.comment) : null;
 };
 
-/** Подать перерыв (действует сразу) или отпуск (на рассмотрение). */
+/** Подать перерыв (короче часа действует сразу) или отпуск (на рассмотрение). */
 export async function createAbsence(raw: unknown): Promise<AbsenceResult> {
   const viewer = await getViewer();
   const me = viewer.discordId;
@@ -71,7 +72,7 @@ export async function createAbsence(raw: unknown): Promise<AbsenceResult> {
     return fail("Часть файлов не найдена: загрузите их заново.");
   const profile = await absenceProfile(viewer);
   if (!profile) return fail("Обновите страницу.");
-  const immediate = draft.kind === "break";
+  const immediate = draft.kind === "break" && !isLongBreak(draft);
   const reviewers = immediate ? [] : await absenceReviewers({ ...profile, kind: draft.kind });
   const row = await createEmsAbsence(db, {
     ...profile,
@@ -150,7 +151,7 @@ export async function endAbsence(id: number): Promise<AbsenceResult> {
   return { ok: true, message: "Завершено. С возвращением!" };
 }
 
-/** Своё: продлить — перерыв сразу, отпуск — запрос на рассмотрение. */
+/** Своё: продлить — перерыв короче часа сразу, остальное — запрос на рассмотрение. */
 export async function extendAbsence(id: number, endsAt: unknown): Promise<AbsenceResult> {
   const viewer = await getViewer();
   const me = viewer.discordId;
@@ -163,7 +164,8 @@ export async function extendAbsence(id: number, endsAt: unknown): Promise<Absenc
   const newEnd = parseMskLocal(endsAt);
   const err = checkExtension(a, newEnd, rules);
   if (err) return fail(err);
-  const reviewers = a.kind === "break" ? [] : await absenceReviewers(a, true);
+  const now = a.kind === "break" && !isLongBreak({ ...a, endsAt: newEnd! });
+  const reviewers = now ? [] : await absenceReviewers(a, true);
   const r = await extendEmsAbsence(db, {
     id,
     subjectId: me,
@@ -174,7 +176,7 @@ export async function extendAbsence(id: number, endsAt: unknown): Promise<Absenc
   if (r === "overlap") return fail(OVERLAP);
   if (typeof r === "string") return fail("Продлить нельзя: статус изменился.");
   refresh(id);
-  return { ok: true, message: a.kind === "break" ? "Перерыв продлён." : "Запрос на продление отправлен." };
+  return { ok: true, message: now ? "Перерыв продлён." : "Запрос на продление отправлен." };
 }
 
 /** Решение по продлению отпуска. */

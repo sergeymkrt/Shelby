@@ -7,7 +7,7 @@ const staff: SiteViewer = { ...ems, emsStaff: true };
 const family: SiteViewer = { ...signedIn, family: true };
 const admin: SiteViewer = { ...signedIn, admin: true };
 
-const ALL: SiteAudience[] = ["public", "signed-in", "ems", "ems-staff", "family", "admin"];
+const ALL: SiteAudience[] = ["public", "signed-in", "ems", "ems-staff", "ems-had", "family", "admin"];
 const open = (v: SiteViewer) => ALL.filter((a) => canOpen(v, a));
 
 describe("canOpen", () => {
@@ -16,7 +16,9 @@ describe("canOpen", () => {
   });
 
   it("флаги без входа ничего не открывают", () => {
-    expect(open({ ...GUEST, ems: true, emsStaff: true, family: true, admin: true })).toEqual(["public"]);
+    expect(open({ ...GUEST, ems: true, emsStaff: true, emsHad: true, family: true, admin: true })).toEqual([
+      "public",
+    ]);
   });
 
   it("вошедший без ролей — публичное и личное", () => {
@@ -28,7 +30,17 @@ describe("canOpen", () => {
   });
 
   it("служебные роли открывают и кабинет", () => {
-    expect(open({ ...signedIn, emsStaff: true })).toEqual(["public", "signed-in", "ems", "ems-staff"]);
+    expect(open({ ...signedIn, emsStaff: true })).toEqual([
+      "public",
+      "signed-in",
+      "ems",
+      "ems-staff",
+      "ems-had",
+    ]);
+  });
+
+  it("средний состав HAD — только служебное HAD", () => {
+    expect(open({ ...ems, emsHad: true })).toEqual(["public", "signed-in", "ems", "ems-had"]);
   });
 
   it("семья не открывает EMS", () => {

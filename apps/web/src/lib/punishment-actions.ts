@@ -42,8 +42,11 @@ import { formatMsk } from "./format";
 import {
   currentPunishmentRules,
   disciplineRights,
+  type EmployeeOption,
   employeeOptions,
   hadHighStaffIds,
+  projectReviewerIds,
+  punishDenied,
   punishmentAccess,
 } from "./punishments";
 import { issueMediaUpload, type UploadTicket } from "./uploads";
@@ -83,6 +86,7 @@ async function resolveDraft(
       subjectName: string;
       staticId: string | null;
       track: PunishmentTrack;
+      who: EmployeeOption;
       articleNumber: string;
       evidence: string;
     }
@@ -106,6 +110,7 @@ async function resolveDraft(
     subjectName: who.name,
     staticId: who.staticId,
     track: who.track,
+    who,
     articleNumber,
     evidence: JSON.stringify(draft.evidence),
   };
@@ -142,13 +147,8 @@ export async function createPunishment(raw: unknown, issueNow: boolean): Promise
   if (!me) return fail("Войдите через Discord.");
   const r = await resolveDraft(raw, me);
   if (typeof r === "string") return fail(r);
-  const rights = await disciplineRights(viewer);
-  if (!(issueNow ? rights.issue : rights.create).includes(r.draft.department))
-    return fail(
-      issueNow
-        ? "Выдать сразу в этом отделе вы не можете — отправьте на одобрение."
-        : "Создать взыскание в этом отделе вы не можете.",
-    );
+  const denied = await punishDenied(viewer, issueNow ? "assign" : "create", r.draft.department, r.who);
+  if (denied) return fail(denied);
   const { rules, version } = await currentPunishmentRules();
   const p = await createEmsPunishment(getDb(), {
     subjectId: r.draft.subjectId,
@@ -169,7 +169,7 @@ export async function createPunishment(raw: unknown, issueNow: boolean): Promise
   if (issueNow) await noticeSubject(p);
   else
     await notify(getDb(), {
-      recipients: (await hadHighStaffIds()).filter((x) => x !== me),
+      recipients: (await projectReviewerIds(r.who.senior)).filter((x) => x !== me),
       category: "discipline",
       title: `Взыскание №${p.id} ждёт одобрения`,
       body: `${kindTitle(p.kind)} — ${p.subjectName}`,
@@ -238,18 +238,23 @@ export async function issueMass(
     return fail("Обновите страницу.");
   if (!Array.isArray(subjectIds) || !subjectIds.length || subjectIds.length > 50)
     return fail("Выберите от 1 до 50 сотрудников.");
-  const rights = await disciplineRights(viewer);
   const people = (await employeeOptions()).filter(
     (e) => subjectIds.includes(e.discordId) && e.discordId !== me,
   );
   if (!people.length) return fail("Сотрудники не найдены.");
   const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  // До первой выдачи: всем сразу или никому.
+  const department = typeof base.department === "string" ? base.department : "";
+  for (const who of people) {
+    const denied = await punishDenied(viewer, "assign", department, who);
+    if (denied) return fail(`${who.name}: ${denied}`);
+  }
   const { rules, version } = await currentPunishmentRules();
   const issued: number[] = [];
   for (const who of people) {
     const r = await resolveDraft({ ...base, subjectId: who.discordId }, me);
     if (typeof r === "string") return fail(issued.length ? `${r} Выдано: ${issued.length}.` : r);
-    if (!rights.issue.includes(r.draft.department)) return fail("Выдать сразу в этом отделе вы не можете.");
+    if (r.draft.department !== department) return fail("Обновите страницу.");
     const p = await createEmsPunishment(getDb(), {
       subjectId: who.discordId,
       subjectName: r.subjectName,
@@ -275,7 +280,7 @@ export async function issueMass(
   return { ok: true, message: `Выдано взысканий: ${issued.length}.`, issued };
 }
 
-/** Одобрить или отклонить проект (HighStaff HAD; CD/DCD). Отказ — с причиной. */
+/** Одобрить или отклонить проект (HighStaff HAD; старшему составу — только CD/DCD). Отказ — с причиной. */
 export async function decidePunishment(
   id: number,
   approve: boolean,
@@ -327,8 +332,8 @@ export async function resubmitPunishment(id: number, raw: unknown): Promise<Puni
   if (!me || !p || p.authorId !== me) return fail("Взыскание не найдено.");
   const r = await resolveDraft(raw, me);
   if (typeof r === "string") return fail(r);
-  if (!(await disciplineRights(viewer)).create.includes(r.draft.department))
-    return fail("Создать взыскание в этом отделе вы не можете.");
+  const denied = await punishDenied(viewer, "create", r.draft.department, r.who);
+  if (denied) return fail(denied);
   const ok = await resubmitEmsPunishment(db, {
     id,
     authorId: me,
@@ -347,7 +352,7 @@ export async function resubmitPunishment(id: number, raw: unknown): Promise<Puni
   });
   if (!ok) return fail("Исправить можно только отклонённый проект.");
   await notify(db, {
-    recipients: (await hadHighStaffIds()).filter((x) => x !== me),
+    recipients: (await projectReviewerIds(r.who.senior)).filter((x) => x !== me),
     category: "discipline",
     title: `Взыскание №${id} исправлено и ждёт одобрения`,
     body: `${kindTitle(r.draft.kind)} — ${r.subjectName}`,

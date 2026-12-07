@@ -134,6 +134,8 @@ export interface EmsRightsRequest {
   authorId?: string | null;
   /** Роли автора: инструктор не проверяет инструкторов, отпуск HighStaff согласуют иначе. */
   author?: EmsActor | null;
+  /** Взыскание старшему составу (объект punishments). */
+  seniorSubject?: boolean;
   /** База знаний: раздел HighStaff (без отдела, но не общий). */
   kbHighStaff?: boolean;
   /** Перерыв, а не отпуск (объект absences). */
@@ -351,21 +353,22 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "punishments-draft",
     source: "§7.4",
-    text: "Проект взыскания создают: средний состав и HighStaff HAD — по всем отделам, HighStaff и инструкторы — по своему.",
+    text: "Проект взыскания создают: средний состав и HighStaff HAD — кому угодно, HighStaff и инструкторы отдела — только своему отделу и не старшему составу.",
     allows: (a, r) => {
       if (r.object !== "punishments" || r.permission !== "create") return false;
       const d = dept(r);
-      return inHad(a) || (!!d && (isHighStaffOf(a, d) || isInstructorOf(a, d)));
+      return inHad(a) || (!r.seniorSubject && !!d && (isHighStaffOf(a, d) || isInstructorOf(a, d)));
     },
   },
   {
     id: "punishments-had",
     source: "§7.4",
-    text: "HighStaff HAD выдаёт взыскание сразу, одобряет и отклоняет проекты, рассматривает отработку и обжалование, отменяет действующее.",
+    text: "HighStaff HAD выдаёт взыскание сразу, одобряет и отклоняет проекты — кроме взысканий старшему составу, их решают CD/DCD; рассматривает отработку и обжалование, отменяет действующее.",
     allows: (a, r) =>
       r.object === "punishments" &&
       isHighStaffOf(a, "HAD") &&
-      ["assign", "approve", "reject", "review", "return_for_revision", "revoke"].includes(r.permission),
+      (["review", "return_for_revision", "revoke"].includes(r.permission) ||
+        (!r.seniorSubject && ["assign", "approve", "reject"].includes(r.permission))),
   },
   {
     id: "absences-view",

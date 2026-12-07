@@ -1,6 +1,8 @@
 import {
   DUTY_HOSPITAL_TITLE,
   DUTY_HOSPITALS,
+  DUTY_KINDS,
+  isIntern,
   dutyMinutes,
   dutyTitle,
   EMS_DEPARTMENTS,
@@ -147,6 +149,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
                   }
                 : null
             }
+            kinds={isIntern(viewer.actor) ? ["hospital"] : DUTY_KINDS}
             start={startDuty}
             end={endDuty}
           />

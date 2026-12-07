@@ -89,7 +89,14 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     onServer && member.firstName ? [member.firstName, member.lastName].filter(Boolean).join(" ") : nick;
 
   return {
-    access: { signedIn: true, ems: actor.employee, emsStaff: isEmsStaff(actor), family: false, admin },
+    access: {
+      signedIn: true,
+      ems: actor.employee,
+      emsStaff: isEmsStaff(actor),
+      emsHad: actor.employee && actor.departments.has("HAD"),
+      family: false,
+      admin,
+    },
     profile: {
       nick,
       initials: initialsOf(nameForInitials),

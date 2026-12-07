@@ -3,6 +3,7 @@ import "server-only";
 import {
   canFillPromotion,
   canSeeForm,
+  EMS_RANK,
   type EmsActor,
   type EmsPermission,
   type EmsRightsRequest,
@@ -12,6 +13,7 @@ import {
   type FormRightsObject,
   type FormSchema,
   isEmsDepartment,
+  isIntern,
   isLeadership,
   isStaffFormKind,
   isTakeStale,
@@ -159,7 +161,14 @@ export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<Submi
   if (!canSeeForm(viewer.actor, form, await getEmsRank(getDb(), viewer.discordId)))
     return {
       ok: false,
-      reason: form.department ? `Это форма отдела ${form.department}.` : "Этот отчёт подаёт старший состав.",
+      reason:
+        form.slug === "therapist-application" && isIntern(viewer.actor)
+          ? "Интерн не подаёт на квалификацию «Терапевт»."
+          : form.staffKind === "transfer"
+            ? `Интерн подаёт на перевод с ${EMS_RANK.internMax} ранга.`
+            : form.department
+              ? `Это форма отдела ${form.department}.`
+              : "Этот отчёт подаёт старший состав.",
     };
   if (isStaffFormKind(form.staffKind)) {
     const department = primaryDepartment(viewer.actor);
@@ -194,6 +203,8 @@ export interface SubmissionAccess {
   release: boolean;
   /** Оценивать доказательства 👍/👎: свой проверяющий, пока заявка на рассмотрении. */
   rate: boolean;
+  /** Своё, а чужое такое человек рассматривает: подсказать, почему нет кнопок решения. */
+  ownReview: boolean;
   /** Подать новую связанную попытку после отказа. */
   retry: boolean;
 }
@@ -246,6 +257,11 @@ export async function submissionAccess(
     reject: status === "taken" && mine && can("reject"),
     return: status === "taken" && mine && can("return_for_revision"),
     override,
+    ownReview:
+      isAuthor &&
+      (status === "pending" || status === "taken") &&
+      !reviewer &&
+      can("review", { authorId: "0", subjectId: undefined }),
     edit: isAuthor && status === "pending",
     withdraw: isAuthor && status === "pending",
     resubmit: isAuthor && status === "revision",

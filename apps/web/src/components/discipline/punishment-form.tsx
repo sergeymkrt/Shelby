@@ -36,6 +36,7 @@ export interface EmployeeChoice {
   departments: string[];
   rank: number | null;
   track: PunishmentTrack;
+  senior: boolean;
 }
 
 export interface ArticleChoice {
@@ -80,6 +81,7 @@ export function PunishmentForm({
   articles,
   create,
   issue,
+  issueSenior = false,
   mode,
   preset,
 }: {
@@ -88,6 +90,8 @@ export function PunishmentForm({
   /** Отделы, где можно создать проект и выдать сразу ("" — без отдела). */
   create: string[];
   issue: string[];
+  /** Выдаёт сразу и старшему составу (CD/DCD); остальным — через одобрение. */
+  issueSenior?: boolean;
   mode: { kind: "new" } | { kind: "mass" } | { kind: "resubmit"; id: number; initial: PunishmentInitial };
   /** Сотрудник, выбранный заранее («Создать взыскание» из контроля работы). */
   preset?: string;
@@ -184,7 +188,7 @@ export function PunishmentForm({
       }
     });
 
-  const canIssue = issue.includes(department);
+  const canIssue = issue.includes(department) && (issueSenior || !subject?.senior);
   const canCreate = create.includes(department);
 
   return (
@@ -446,6 +450,9 @@ export function PunishmentForm({
             ) : null}
           </>
         )}
+        {!mass && subject?.senior && !issueSenior ? (
+          <span className="text-sm text-muted-foreground">Старшему составу — после одобрения CD/DCD.</span>
+        ) : null}
         {uploading > 0 ? <span className="text-sm text-muted-foreground">Загружаются файлы…</span> : null}
       </div>
       {result ? (

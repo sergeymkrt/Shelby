@@ -1,8 +1,9 @@
 /**
  * Отсутствия (Г5б, В8, §10.3; решено 2026-12-04, этап 9).
  *
- * - Перерыв (обед) — начало и длительность (готовый вариант или «от–до») и скриншот планшета; действует
- *   сразу, HAD может отклонить. IC- и OOC-отпуск (OOC включает прежнюю «OOC-командировку») — причина,
+ * - Перерыв (обед) — начало и длительность (готовый вариант или «от–до»). Меньше часа — скриншот планшета,
+ *   действует сразу, HAD может отклонить; от часа до двух — доказательства работы и одобрение HAD; дольше двух
+ *   часов нельзя (решено 2026-12-08). IC- и OOC-отпуск (OOC включает прежнюю «OOC-командировку») — причина,
  *   начало, конец; через рассмотрение: обычный — средний или старший HAD, CD/DCD.
  * - Отпуск HighStaff — по очереди (решено 2026-12-07): сначала куратор отдела, после него CD/DCD; отказ в свою
  *   очередь — отказ заявки. Куратора у отдела нет или отпуск берёт он сам — сразу CD/DCD.
@@ -118,9 +119,18 @@ export function parseAbsenceRules(json: string | null | undefined): AbsenceRules
   }
 }
 
+/** Перерыв: с какой длительности его одобряет HAD и дольше какой нельзя, минут. */
+export const BREAK_REVIEW_MINUTES = 60;
+export const BREAK_MAX_MINUTES = 120;
+
+/** Перерыв от часа: доказательства работы и одобрение HAD. */
+export const isLongBreak = (a: { kind: string; startsAt: Date; endsAt: Date }): boolean =>
+  a.kind === "break" && a.endsAt.getTime() - a.startsAt.getTime() >= BREAK_REVIEW_MINUTES * 60_000;
+
 /** Наибольшая длительность вида, мс; null — без ограничения. */
 export function absenceMaxMs(kind: AbsenceKind, rules: AbsenceRules): number | null {
-  if (kind === "break") return rules.breakMaxMinutes === null ? null : rules.breakMaxMinutes * 60_000;
+  if (kind === "break")
+    return Math.min(rules.breakMaxMinutes ?? BREAK_MAX_MINUTES, BREAK_MAX_MINUTES) * 60_000;
   const days = kind === "ic" ? rules.icMaxDays : rules.oocMaxDays;
   return days === null ? null : days * 86_400_000;
 }
@@ -173,13 +183,19 @@ export function checkAbsenceDraft(
   if (endsAt.getTime() <= startsAt.getTime()) return "Окончание должно быть позже начала.";
   if (startsAt.getTime() < now.getTime() - 10 * 60_000) return "Начало уже прошло.";
   const max = absenceMaxMs(kind, rules);
-  if (max !== null && endsAt.getTime() - startsAt.getTime() > max) return "Дольше, чем разрешено настройкой.";
+  if (max !== null && endsAt.getTime() - startsAt.getTime() > max)
+    return kind === "break"
+      ? `Перерыв — не дольше ${max / 60_000} минут. Нужно больше — подайте отпуск.`
+      : "Дольше, чем разрешено настройкой.";
   const reason = typeof raw.reason === "string" ? raw.reason.replace(/\r\n/g, "\n").trim() : "";
   if (kind !== "break" && !reason) return "Напишите причину.";
   if (reason.length > ABSENCE_LIMITS.reason) return `Причина не длиннее ${ABSENCE_LIMITS.reason} знаков.`;
   const files = Array.isArray(raw.files) ? [...new Set(raw.files.filter((f) => typeof f === "string"))] : [];
   if (files.some((f) => !mediaKey.test(f))) return "Файл не найден: загрузите его заново.";
-  if (kind === "break" && !files.length) return "Прикрепите скриншот игрового планшета.";
+  if (kind === "break" && !files.length)
+    return isLongBreak({ kind, startsAt, endsAt })
+      ? "Прикрепите доказательства работы."
+      : "Прикрепите скриншот игрового планшета.";
   if (files.length > 5) return "Не больше 5 файлов.";
   return { kind, startsAt, endsAt, reason, files };
 }

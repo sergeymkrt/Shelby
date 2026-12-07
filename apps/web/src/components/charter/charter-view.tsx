@@ -1,6 +1,6 @@
 "use client";
 
-import { CHARTER_LIMITS } from "@shelby/core/site";
+import { CHARTER_LIMITS, CHARTER_MARK_TITLE, CHARTER_MARKS } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import {
   DropdownMenu,
@@ -12,8 +12,7 @@ import {
 } from "@shelby/ui/dropdown-menu";
 import { cn } from "@shelby/ui/utils";
 import { CheckIcon, LinkIcon, PencilIcon, PlusIcon, SearchIcon, StarIcon, Trash2Icon } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
-import { RichText } from "@/components/content/rich-text";
+import { useMemo, useRef, useState, useTransition } from "react";
 import {
   addToSheet,
   type CharterResult,
@@ -23,6 +22,7 @@ import {
   saveArticle,
   saveChapter,
 } from "@/lib/charter-actions";
+import { CharterBody } from "./charter-body";
 import { Cheatsheets } from "./cheatsheets";
 import { type ArticleView, articleAnchor, type ChapterView, field, type SheetView } from "./types";
 
@@ -305,7 +305,6 @@ function Article({
       className="grid scroll-mt-20 gap-2 rounded-xl border bg-card p-5 target:border-primary/60"
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-mono text-sm font-semibold text-primary">{article.number}</span>
         {article.title ? <h3 className="m-0 text-[15px] font-semibold">{article.title}</h3> : null}
         <span className="ml-auto flex flex-wrap gap-1">
           {sheets ? <AddToSheet sheets={sheets} articleId={article.id} /> : null}
@@ -340,7 +339,10 @@ function Article({
           ) : null}
         </span>
       </header>
-      <RichText text={article.body} />
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
+        <span className="font-mono text-sm font-semibold text-primary">{article.number}</span>
+        <CharterBody text={article.body} />
+      </div>
       <ErrorLine message={error} />
     </article>
   );
@@ -408,7 +410,17 @@ function ArticleForm({
   const [number, setNumber] = useState(initial.number);
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
+  const area = useRef<HTMLTextAreaElement>(null);
   const { pending, error, run } = useAction();
+  /** Пометка в конец текста; курсор — сразу после неё. */
+  const addMark = (title: string) => {
+    setBody((b) => `${b.trimEnd()}${b.trim() ? "\n\n" : ""}${title}: `);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      el?.focus();
+      el?.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
   return (
     <form
       className="grid gap-3 rounded-xl border border-primary/40 bg-card p-5"
@@ -431,30 +443,48 @@ function ArticleForm({
             placeholder={chapterNumber ? `${chapterNumber}.1` : undefined}
           />
         </label>
-        <label className="grid content-start gap-1.5">
-          <span className="text-sm font-medium">Заголовок</span>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={CHARTER_LIMITS.articleTitle}
-            className={cn(field, "h-10")}
-            placeholder="Необязательно"
-          />
-        </label>
+        {initial.title ? (
+          <label className="grid content-start gap-1.5">
+            <span className="text-sm font-medium">Заголовок</span>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={CHARTER_LIMITS.articleTitle}
+              className={cn(field, "h-10")}
+              placeholder="Необязательно"
+            />
+          </label>
+        ) : null}
       </div>
       <label className="grid content-start gap-1.5">
         <span className="text-sm font-medium">Текст</span>
         <textarea
           value={body}
+          ref={area}
           onChange={(e) => setBody(e.target.value)}
           rows={8}
           maxLength={CHARTER_LIMITS.articleBody}
           className={cn(field, "py-2 leading-relaxed")}
         />
         <span className="text-xs text-muted-foreground">
-          Абзацы — пустой строкой; **жирный**, _курсив_, [ссылка](адрес), список — строки с «- ».
+          Абзацы — пустой строкой; **жирный**, _курсив_, [ссылка](адрес), список — строки с «- ». Цветной блок
+          — строка «Примечание: …», «Пояснение: …» или «Исключение: …», до пустой строки.
         </span>
       </label>
+      <div className="flex flex-wrap gap-2">
+        {CHARTER_MARKS.map((m) => (
+          <Button
+            key={m}
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => addMark(CHARTER_MARK_TITLE[m])}
+          >
+            <PlusIcon />
+            {CHARTER_MARK_TITLE[m]}
+          </Button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={pending}>
           {pending ? "Сохраняем" : "Сохранить статью"}

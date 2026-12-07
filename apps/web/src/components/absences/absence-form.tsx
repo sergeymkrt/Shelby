@@ -7,8 +7,10 @@ import {
   type AbsenceKind,
   absenceDays,
   daysText,
+  BREAK_MAX_MINUTES,
   type FormMediaAnswer,
   type FormQuestion,
+  isLongBreak,
   parseMskLocal,
   toMskLocal,
 } from "@shelby/core/site";
@@ -39,8 +41,8 @@ const minutesLabel = (m: number) =>
   m % 60 === 0 ? `${m / 60} ч` : m > 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
 
 /**
- * В8: подать перерыв (начало + длительность из готовых вариантов или «от–до» + скриншот планшета —
- * действует сразу) или IC/OOC-отпуск (причина, начало, конец — на рассмотрение). Время — МСК.
+ * В8: подать перерыв (начало + длительность из готовых вариантов или «от–до»; меньше часа — скриншот
+ * планшета, действует сразу, от часа — доказательства работы и одобрение HAD) или IC/OOC-отпуск (причина, начало, конец — на рассмотрение). Время — МСК.
  */
 export function AbsenceForm({
   presets,
@@ -67,6 +69,8 @@ export function AbsenceForm({
   const from = parseMskLocal(startsAt);
   const to = parseMskLocal(endsAt);
   const days = !isBreak && from && to ? absenceDays({ startsAt: from, endsAt: to }) : 0;
+  const breakEnd = !isBreak || !from ? null : range ? to : new Date(from.getTime() + (minutes ?? 0) * 60_000);
+  const long = !!from && !!breakEnd && isLongBreak({ kind, startsAt: from, endsAt: breakEnd });
   const submit = () =>
     start(async () => {
       const r = await createAbsence({
@@ -113,7 +117,9 @@ export function AbsenceForm({
       </div>
       <p className="m-0 text-sm text-muted-foreground">
         {isBreak
-          ? "Перерыв начинается сразу после отправки; HAD может его отклонить."
+          ? long
+            ? `Перерыв от часа начнётся после одобрения HAD, не дольше ${BREAK_MAX_MINUTES / 60} часов.`
+            : "Перерыв короче часа начинается сразу после отправки; HAD может его отклонить."
           : highStaff
             ? "Отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
             : "Отпуск начнётся после одобрения HAD."}
@@ -200,7 +206,9 @@ export function AbsenceForm({
 
       {isBreak ? (
         <div className="grid gap-1.5">
-          <span className="text-sm font-medium">Скриншот игрового планшета</span>
+          <span className="text-sm font-medium">
+            {long ? "Доказательства работы" : "Скриншот игрового планшета"}
+          </span>
           <FileField
             q={SCREEN_Q}
             value={files}
@@ -214,7 +222,7 @@ export function AbsenceForm({
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={submit} disabled={pending || uploading > 0}>
-          {isBreak ? "Начать перерыв" : "Отправить заявку"}
+          {isBreak && !long ? "Начать перерыв" : "Отправить заявку"}
         </Button>
         {uploading > 0 ? <span className="text-sm text-muted-foreground">Загружаются файлы…</span> : null}
       </div>

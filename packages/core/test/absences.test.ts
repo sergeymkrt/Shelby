@@ -9,6 +9,7 @@ import {
   checkExtension,
   daysText,
   DEFAULT_ABSENCE_RULES,
+  isLongBreak,
   needsStagedApproval,
   parseAbsenceRules,
   parseMskLocal,
@@ -79,6 +80,21 @@ describe("отсутствия: заявка", () => {
         NOW,
       ),
     ).toMatch(/загрузите/);
+  });
+
+  it("перерыв: от часа — доказательства и HAD, больше двух часов нельзя", () => {
+    const at = { kind: "break", startsAt: "2026-12-04T13:00" };
+    const draft = (minutes: number, files: string[] = [SHOT]) =>
+      checkAbsenceDraft({ ...at, minutes, files }, rules, KEY, NOW);
+    const long = (minutes: number) =>
+      isLongBreak({ kind: "break", startsAt: NOW, endsAt: new Date(NOW.getTime() + minutes * 60_000) });
+    expect([59, 60, 120].map(long)).toEqual([false, true, true]);
+    expect(draft(60, [])).toBe("Прикрепите доказательства работы.");
+    expect(draft(120)).toMatchObject({ kind: "break" });
+    expect(draft(121)).toMatch(/не дольше 120/);
+    expect(
+      checkAbsenceDraft({ ...at, minutes: 60, files: [SHOT] }, { ...rules, breakMaxMinutes: 45 }, KEY, NOW),
+    ).toMatch(/не дольше 45/);
   });
 
   it("отпуск: причина, конец позже начала, не в прошлом, лимит из настроек", () => {

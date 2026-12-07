@@ -3,7 +3,7 @@
  * (SELECT … FOR UPDATE), пересечения своих отсутствий проверяются под блокировкой строк сотрудника.
  * Каждое решение — в историю (ems_absence_events) и журнал служебных действий (ems_actions).
  */
-import { type AbsenceSlot, absenceActionKey, absenceStage, toMskLocal } from "@shelby/core/site";
+import { type AbsenceSlot, absenceActionKey, absenceStage, isLongBreak, toMskLocal } from "@shelby/core/site";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { emsAbsenceApprovals, emsAbsenceEvents, emsAbsences } from "../schema";
@@ -83,7 +83,7 @@ export interface NewEmsAbsence {
   reason: string;
   /** JSON доказательств `{files, links}`. */
   evidence: string;
-  /** Перерыв: одобрен сразу. */
+  /** Перерыв короче часа: одобрен сразу. */
   immediate: boolean;
   /** Кому сообщить о новой заявке (рассматривающие). */
   reviewers: readonly string[];
@@ -126,7 +126,10 @@ export async function createEmsAbsence(
           recipients: reviewers,
           category: "absences",
           title: `Заявка: ${summaryOf({ id, subjectName: input.subjectName }, input.kindTitle)}`,
-          body: input.highStaff ? "Отпуск HighStaff: ждёт вашего согласования." : "Ждёт рассмотрения.",
+          body:
+            input.highStaff && input.kind !== "break"
+              ? "Отпуск HighStaff: ждёт вашего согласования."
+              : "Ждёт рассмотрения.",
           link: link(id),
           dedupeKey: `absence:${id}:new`,
         },
@@ -312,7 +315,7 @@ export async function endEmsAbsence(
 }
 
 /**
- * Продлить своё одобренное: перерыв — сразу, отпуск — запрос (pending_ends_at), его одобряет
+ * Продлить своё одобренное: перерыв, если он и теперь короче часа, — сразу, остальное — запрос (pending_ends_at), его одобряет
  * рассматривающий. Новое окончание проверяет вызывающий (checkExtension).
  */
 export async function extendEmsAbsence(
@@ -326,7 +329,7 @@ export async function extendEmsAbsence(
     if (a.endsAt.getTime() <= now.getTime() || input.endsAt.getTime() <= a.endsAt.getTime()) return "status";
     if (await overlapsOthers(tx, a.subjectId, a.startsAt, input.endsAt, a.id)) return "overlap";
     const comment = `до ${toMskLocal(input.endsAt).replace("T", " ")} МСК`;
-    if (a.kind === "break") {
+    if (a.kind === "break" && !isLongBreak({ ...a, endsAt: input.endsAt })) {
       await tx
         .update(emsAbsences)
         .set({ endsAt: input.endsAt, originalEndsAt: a.originalEndsAt ?? a.endsAt, updatedAt: now })
@@ -346,7 +349,8 @@ export async function extendEmsAbsence(
             recipients: reviewers,
             category: "absences",
             title: `Продление: ${summaryOf(a, input.kindTitle)}`,
-            body: "Сотрудник просит продлить отпуск.",
+            body:
+              a.kind === "break" ? "Сотрудник просит продлить перерыв." : "Сотрудник просит продлить отпуск.",
             link: link(a.id),
             dedupeKey: `absence:${a.id}:ext:${input.endsAt.getTime()}`,
           },
@@ -411,7 +415,7 @@ export async function decideEmsExtension(
         recipients: [a.subjectId],
         category: "absences",
         title: `${input.kindTitle} №${a.id}: продление ${input.approve ? "одобрено" : "отклонено"}`,
-        body: input.comment ?? (input.approve ? "Отпуск продлён." : "Продление отклонено."),
+        body: input.comment ?? (input.approve ? "Продлено." : "Продление отклонено."),
         link: "/ems/me/absences",
         dedupeKey: `absence:${a.id}:ext:${newEnd.getTime()}:${input.approve ? "ok" : "no"}`,
       },

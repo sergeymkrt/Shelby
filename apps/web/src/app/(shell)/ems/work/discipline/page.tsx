@@ -23,7 +23,12 @@ import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
-import { currentPunishmentRules, disciplineRights, employeeOptions } from "@/lib/punishments";
+import {
+  currentPunishmentRules,
+  disciplineRights,
+  issuesToSenior,
+  punishableEmployees,
+} from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Дисциплина" };
@@ -280,7 +285,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
       />
     );
   } else {
-    const [employees, charter] = await Promise.all([employeeOptions(), listCharter(db)]);
+    const [employees, charter] = await Promise.all([punishableEmployees(viewer), listCharter(db)]);
     const articles: ArticleChoice[] = charter.articles.map((a) => ({
       id: a.id,
       number: a.number,
@@ -289,10 +294,11 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
     }));
     body = (
       <PunishmentForm
-        employees={employees.filter((e) => e.discordId !== viewer.discordId)}
+        employees={tab === "mass" && !issuesToSenior(viewer) ? employees.filter((e) => !e.senior) : employees}
         articles={articles}
         create={rights.create}
         issue={rights.issue}
+        issueSenior={issuesToSenior(viewer)}
         mode={{ kind: tab === "mass" ? "mass" : "new" }}
         preset={tab === "new" ? sp.subject : undefined}
       />
@@ -305,7 +311,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
     <>
       <PageHead
         title={page.title}
-        lead="Строгий выговор, переаттестация, увольнение. Проект одобряет HighStaff HAD; он же выдаёт сразу, принимает отработку и рассматривает обжалование."
+        lead="Строгий выговор, переаттестация, увольнение. Проект одобряет HighStaff HAD, старшему составу — CD/DCD; HighStaff HAD выдаёт остальным сразу, принимает отработку и рассматривает обжалование."
         actions={
           <Link href="/ems/charter" className="text-sm text-amber-300 no-underline hover:underline">
             Устав

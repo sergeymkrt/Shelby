@@ -72,6 +72,41 @@ export function checkArticle(
   return { number, title: title.replace(/\s+/g, " "), body };
 }
 
+export const CHARTER_MARKS = ["note", "explain", "except"] as const;
+export type CharterMark = (typeof CHARTER_MARKS)[number];
+export const CHARTER_MARK_TITLE: Record<CharterMark, string> = {
+  note: "Примечание",
+  explain: "Пояснение",
+  except: "Исключение",
+};
+
+/**
+ * Текст статьи по частям: обычный и пометки. Пометка — строка «Примечание: …», «Пояснение: …» или
+ * «Исключение: …»; тянется до пустой строки или следующей пометки.
+ */
+export function splitCharterBody(body: string): { mark: CharterMark | null; text: string }[] {
+  const out: { mark: CharterMark | null; lines: string[] }[] = [];
+  let cur: { mark: CharterMark | null; lines: string[] } | null = null;
+  const open = (mark: CharterMark | null, line: string) => {
+    cur = { mark, lines: [line] };
+    out.push(cur);
+  };
+  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+    const m = /^\s*(?:\*\*)?(примечани[ея]|пояснени[ея]|исключени[ея])(?:\*\*)?:(?:\*\*)?\s*(.*)$/i.exec(
+      line,
+    );
+    const last = cur as { mark: CharterMark | null; lines: string[] } | null;
+    if (m) {
+      const w = m[1]!.toLowerCase();
+      open(w.startsWith("прим") ? "note" : w.startsWith("поя") ? "explain" : "except", m[2]!);
+    } else if (!last || (last.mark && !line.trim())) open(null, line);
+    else last.lines.push(line);
+  }
+  return out
+    .map((x) => ({ mark: x.mark, text: x.lines.join("\n").trim() }))
+    .filter((x) => x.mark !== null || x.text);
+}
+
 export interface ParsedCharter {
   chapters: (CharterChapterInput & { articles: CharterArticleInput[] })[];
   /** Строки, которые не удалось отнести ни к одной статье. */

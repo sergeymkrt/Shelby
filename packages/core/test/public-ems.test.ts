@@ -6,9 +6,25 @@ import {
   compareArticleNumbers,
   formatPrice,
   parseCharterText,
+  splitCharterBody,
 } from "../src/site/public-ems";
 
 describe("устав", () => {
+  it("пометки статьи — до пустой строки или следующей пометки", () => {
+    expect(
+      splitCharterBody(
+        "Текст\n\nвторой абзац\nПримечание: раз\nдва\n**Исключения:** три\n\nДальше: исключение: нет\n\nпояснение: четыре",
+      ),
+    ).toEqual([
+      { mark: null, text: "Текст\n\nвторой абзац" },
+      { mark: "note", text: "раз\nдва" },
+      { mark: "except", text: "три" },
+      { mark: null, text: "Дальше: исключение: нет" },
+      { mark: "explain", text: "четыре" },
+    ]);
+    expect(splitCharterBody("Просто текст")).toEqual([{ mark: null, text: "Просто текст" }]);
+  });
+
   it("номера статей по порядку чисел", () => {
     expect(["1.10", "1.2", "2.1", "1.2.1", "1.1"].sort(compareArticleNumbers)).toEqual([
       "1.1",

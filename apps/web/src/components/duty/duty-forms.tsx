@@ -4,7 +4,6 @@ import {
   DUTY_HOSPITAL_TITLE,
   DUTY_HOSPITALS,
   DUTY_KIND_TITLE,
-  DUTY_KINDS,
   DUTY_LIMITS,
   type DutyHospital,
   type DutyKind,
@@ -52,10 +51,13 @@ function Timer({ since }: { since: number }) {
 /** Моя смена: начать (больница и тип) или — идёт — таймер и «Завершить». */
 export function DutyPanel({
   open,
+  kinds,
   start,
   end,
 }: {
   open: { title: string; startedAt: number; startedText: string } | null;
+  /** Какие дежурства можно начать: интерну ПМП закрыто. */
+  kinds: readonly DutyKind[];
   start: (raw: unknown) => Promise<DutyActionResult>;
   end: () => Promise<DutyActionResult>;
 }) {
@@ -91,7 +93,7 @@ export function DutyPanel({
       <div className="grid gap-1.5">
         <span className="text-sm font-medium">Тип</span>
         <div role="radiogroup" aria-label="Тип" className="flex flex-wrap gap-2">
-          {DUTY_KINDS.map((k) => (
+          {kinds.map((k) => (
             <button
               key={k}
               type="button"

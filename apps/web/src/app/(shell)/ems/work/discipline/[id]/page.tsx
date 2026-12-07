@@ -39,7 +39,7 @@ import {
 import {
   currentPunishmentRules,
   disciplineRights,
-  employeeOptions,
+  punishableEmployees,
   punishmentAccess,
 } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
@@ -100,13 +100,13 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
   const form = resubmit
     ? await (async () => {
         const [employees, charter, rights] = await Promise.all([
-          employeeOptions(),
+          punishableEmployees(viewer),
           listCharter(db),
           disciplineRights(viewer),
         ]);
         return (
           <PunishmentForm
-            employees={employees.filter((e) => e.discordId !== viewer.discordId)}
+            employees={employees}
             articles={charter.articles.map((a) => ({
               id: a.id,
               number: a.number,
@@ -249,6 +249,12 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
             ]}
           />
         </section>
+      ) : null}
+      {p.status === "pending" && !access.decide ? (
+        <p className="m-0 text-sm text-muted-foreground">
+          Решение принимает {access.senior ? "руководство — CD или DCD" : "HighStaff HAD, CD или DCD"}
+          {access.author ? ". Свой проект автор не одобряет." : "."}
+        </p>
       ) : null}
       {p.status === "active" && access.cancel ? (
         <section className="rounded-xl border bg-card p-5">

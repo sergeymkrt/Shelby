@@ -178,6 +178,10 @@ export const isLeadership = (actor: EmsActor): boolean => actor.cd || actor.dcd 
 export const isEmsStaff = (actor: EmsActor): boolean =>
   actor.employee && (actor.highStaff || actor.positions.size > 0 || isLeadership(actor));
 
+/** Интерн: только отдел IN, без должностей, HighStaff и руководства. */
+export const isIntern = (actor: EmsActor): boolean =>
+  actor.departments.size === 1 && actor.departments.has("IN") && !actor.admin && !isEmsStaff(actor);
+
 /** Роли двух отделов сразу — ошибка в Discord (§7.1): доступ к обоим, предупреждение CD/DCD. */
 export const hasDepartmentConflict = (actor: EmsActor): boolean => actor.departments.size > 1;
 

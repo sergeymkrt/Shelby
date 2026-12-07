@@ -42,6 +42,7 @@ export function SubmissionActions({
 
   const decide = access.approve || access.reject || access.return;
   const any =
+    access.ownReview ||
     access.take ||
     access.takeover ||
     access.release ||
@@ -55,6 +56,9 @@ export function SubmissionActions({
 
   return (
     <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="Действия с заявкой">
+      {access.ownReview ? (
+        <p className="m-0 text-sm text-muted-foreground">Это подали вы, решение принимает другой человек.</p>
+      ) : null}
       {access.take ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => run({ action: "take" })} disabled={pending}>
