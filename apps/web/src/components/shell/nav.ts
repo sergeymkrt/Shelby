@@ -115,6 +115,14 @@ const EMS_PUBLIC: Spec[] = [
   ["/ems/leadership", UsersIcon],
 ];
 
+/** Разделы админки, открытые и по правам EMS: у техадминистратора они — в панели админки. */
+const ADMIN_PAGES: Spec[] = [
+  ["/admin/forms", MessagesSquareIcon],
+  ["/admin/norms", RulerIcon],
+  ["/admin/discord", ClipboardCheckIcon],
+  ["/admin/feedback", MessageSquareWarningIcon],
+];
+
 const DEPTS = ["pm", "in", "di", "psid", "had"] as const;
 
 export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
@@ -137,7 +145,10 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/famq", ShieldIcon],
           ],
         },
-        { label: "Администрирование", items: [["/admin", LayoutDashboardIcon]] },
+        {
+          label: "Администрирование",
+          items: [["/admin", LayoutDashboardIcon], ...(viewer.admin ? [] : ADMIN_PAGES)],
+        },
       ]);
 
     case "ems":
@@ -190,6 +201,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             { group: "Информация EMS", icon: InfoIcon, items: EMS_PUBLIC },
           ],
         },
+        { label: "Администрирование", items: viewer.admin ? [] : ADMIN_PAGES },
       ]);
 
     case "famq":
@@ -214,10 +226,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
           items: [
             ["/admin", LayoutDashboardIcon],
             ["/admin/roles", UsersIcon],
-            ["/admin/forms", MessagesSquareIcon],
-            ["/admin/norms", RulerIcon],
-            ["/admin/discord", ClipboardCheckIcon],
-            ["/admin/feedback", MessageSquareWarningIcon],
+            ...ADMIN_PAGES,
             ["/admin/audit", HistoryIcon],
           ],
         },

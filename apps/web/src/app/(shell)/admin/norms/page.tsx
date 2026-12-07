@@ -30,7 +30,7 @@ import { currentNorms, editableNormScopes } from "@/lib/norms";
 import { pageByPath } from "@/lib/pages";
 import { currentPunishmentRules, disciplineRights } from "@/lib/punishments";
 import { currentDutyRules, dutyRights } from "@/lib/duty";
-import { currentPsidRules, psidRights, textChannels } from "@/lib/psid-checks";
+import { currentPsidRules, psidRights } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
 import { currentWorkRules, workRights } from "@/lib/work";
 
@@ -75,7 +75,7 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
     examDept !== null;
   const scope = special ? null : (scopes.find((s) => scopeParam(s) === tab) ?? null);
   const db = getDb();
-  const [current, punishment, absence, workRules, examRules, psidRules, channels, dutyRules, versions] =
+  const [current, punishment, absence, workRules, examRules, psidRules, dutyRules, versions] =
     await Promise.all([
       scope !== null ? currentNorms(scope) : null,
       tab === "discipline" ? currentPunishmentRules() : null,
@@ -83,7 +83,6 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
       tab === "work" ? currentWorkRules() : null,
       examDept ? currentExamRules(examDept) : null,
       tab === "psid" ? currentPsidRules() : null,
-      tab === "psid" ? textChannels() : [],
       tab === "duty" ? currentDutyRules() : null,
       listEmsNormsVersions(
         db,
@@ -188,12 +187,7 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
       ) : dutyRules ? (
         <DutyRulesEditor key={`duty:${version}`} version={version} initial={dutyRules.rules} />
       ) : psidRules ? (
-        <PsidRulesEditor
-          key={`psid:${version}`}
-          version={version}
-          initial={psidRules.rules}
-          channels={channels}
-        />
+        <PsidRulesEditor key={`psid:${version}`} version={version} initial={psidRules.rules} />
       ) : null}
       {versions.length ? (
         <section className="grid gap-2">

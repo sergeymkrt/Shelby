@@ -24,14 +24,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
+import { ChannelForm } from "@/components/discord/channel-form";
 import { EmbedPreview } from "@/components/discord/embed-preview";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
-import { currentPsidRules } from "@/lib/psid-checks";
+import { canSetChannels } from "@/lib/discord-channels";
+import { currentPsidRules, psidRights, textChannels } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
-import { publishPanel, retryDelivery, saveChangelogChannel } from "./actions";
+import { publishPanel, retryDelivery, saveChannel } from "./actions";
 
 export const metadata: Metadata = { title: "Discord" };
 
@@ -85,7 +87,7 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
     where: "Канал PSID с упоминанием роли PSID: добавление, изменение и удаление проверки, напоминание.",
     setup: (
       <>
-        Канал, упоминание роли и время напоминания —{" "}
+        Канал — вверху страницы; упоминание роли и время напоминания —{" "}
         <Link href="/admin/norms?scope=psid" className={LINK}>
           нормативы, вкладка PSID
         </Link>
@@ -95,6 +97,12 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
     example: psidChannelPost({ channelId: "1", roleId: "2" }, "📅 Новая проверка в графике PSID", [
       psidSlotLine({ weekday: 3, minute: 19 * 60 + 30, faction: "FIB", responsibleId: "3", note: "" }),
     ]).message,
+  },
+  {
+    title: "Список изменений",
+    where: "Канал списка изменений: что нового, один раз после обновления сайта.",
+    setup: <>Канал — вверху страницы. Текст пишется вместе с обновлением; здесь — последняя запись.</>,
+    example: changelogMessage(CHANGELOG.at(-1)!),
   },
   {
     title: "Уведомление в личные сообщения",
@@ -119,7 +127,10 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
 export default async function DiscordPage() {
   const viewer = await getViewer();
   const page = pageByPath("/admin/discord");
-  if (!canOpen(viewer.access, "admin")) {
+  const admin = viewer.access.admin;
+  const psidAllowed = (await psidRights(viewer)).configure;
+  const common = canSetChannels(viewer);
+  if (!canOpen(viewer.access, page.audience) || (!common && !psidAllowed)) {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   }
   const db = getDb();
@@ -131,32 +142,17 @@ export default async function DiscordPage() {
     currentPsidRules(),
     getChangelogSettings(db),
   ]);
+  const options = await textChannels();
   const channelName = new Map(channels.map((c) => [c.channelId, c.name]));
-  const routes = [
-    ...forms
-      .filter((f) => f.publishedVersion !== null && !f.archivedAt)
-      .map((f) => ({
-        key: `form-${f.id}`,
-        what: f.title,
-        dept: f.department || "—",
-        link: `/admin/forms/${f.id}`,
-        channelId: f.channelId,
-      })),
-    {
-      key: "psid",
-      what: "График проверок PSID",
-      dept: "PSID",
-      link: "/admin/norms?scope=psid",
-      channelId: psid.rules.channelId,
-    },
-    {
-      key: "changelog",
-      what: "Список изменений сайта",
-      dept: "—",
-      link: "#changelog",
-      channelId: changelog.channelId,
-    },
-  ];
+  const routes = forms
+    .filter((f) => f.publishedVersion !== null && !f.archivedAt)
+    .map((f) => ({
+      key: `form-${f.id}`,
+      what: f.title,
+      dept: f.department || "—",
+      link: `/admin/forms/${f.id}`,
+      channelId: f.channelId,
+    }));
   const names = await getEmsMemberNames(
     db,
     rows.filter((r) => r.kind === "dm").map((r) => r.target),
@@ -167,178 +163,12 @@ export default async function DiscordPage() {
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
         title={page.title}
-        lead="Очередь сообщений в Discord: сайт ставит их сюда, бот EMS отправляет. Недоставленные можно повторить."
+        lead={
+          admin
+            ? "Каналы и очередь сообщений: сайт ставит их сюда, бот EMS отправляет."
+            : "В какие каналы сервера EMS пишет сайт."
+        }
       />
-
-      <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {(Object.keys(STATUS) as Status[]).map((s) => (
-          <div key={s} className="grid gap-1 rounded-xl border bg-card px-5 py-4">
-            <dt className="text-xs text-muted-foreground">{STATUS[s].label}</dt>
-            <dd className={`m-0 font-mono text-2xl font-semibold ${stats[s] ? STATUS[s].tone : ""}`}>
-              {stats[s]}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {rows.length ? (
-        <section className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="h-10 px-4 font-medium">Создано</th>
-                <th className="h-10 px-4 font-medium">Кому</th>
-                <th className="h-10 px-4 font-medium">Сообщение</th>
-                <th className="h-10 px-4 font-medium">Состояние</th>
-                <th className="h-10 px-4" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const status = (r.status in STATUS ? r.status : "pending") as Status;
-                return (
-                  <tr key={r.id} className="border-b align-top last:border-0">
-                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
-                      {formatMsk(r.createdAt)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {r.kind === "dm" ? (names.get(r.target) ?? "Личные сообщения") : "Канал"}
-                      <span className="block font-mono text-xs text-muted-foreground">{r.target}</span>
-                    </td>
-                    <td className="px-4 py-3">{subject(r.payload)}</td>
-                    <td className="px-4 py-3">
-                      <span className={STATUS[status].tone}>{STATUS[status].label}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        Попыток: {r.attempts}
-                        {status === "pending" && r.attempts
-                          ? ` · следующая ${formatMsk(r.nextAttemptAt)}`
-                          : ""}
-                      </span>
-                      {r.lastError ? (
-                        <span className="block max-w-[48ch] font-mono text-xs break-words text-muted-foreground">
-                          {r.lastError}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {status === "failed" ? (
-                        <form action={retryDelivery}>
-                          <input type="hidden" name="id" value={r.id} />
-                          <Button type="submit" size="sm" variant="secondary">
-                            Повторить
-                          </Button>
-                        </form>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-      ) : (
-        <EmptyState icon={<SendIcon strokeWidth={1.75} />} title="Очередь пуста">
-          Всё доставлено. Если сообщения не уходят, проверьте, что бот EMS запущен.
-        </EmptyState>
-      )}
-
-      <section className="grid gap-3" aria-labelledby="messages-h">
-        <h2 id="messages-h" className="m-0 font-display text-lg font-semibold">
-          Какие сообщения шлёт сайт
-        </h2>
-        <div className="grid gap-4 lg:grid-cols-3">
-          {MESSAGES.map((m) => (
-            <article key={m.title} className="grid content-start gap-2 rounded-xl border bg-card p-4">
-              <h3 className="m-0 text-[15px] font-semibold">{m.title}</h3>
-              <p className="m-0 text-sm text-muted-foreground">{m.where}</p>
-              <p className="m-0 text-sm">{m.setup}</p>
-              <EmbedPreview message={m.example} />
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section id="changelog" className="grid scroll-mt-20 gap-3" aria-labelledby="changelog-h">
-        <h2 id="changelog-h" className="m-0 font-display text-lg font-semibold">
-          Список изменений
-        </h2>
-        <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
-          После обновления сайта бот EMS публикует в канал, что нового, — один раз на обновление. Ниже —
-          последняя запись. Без канала ничего не публикуется.
-        </p>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <EmbedPreview message={changelogMessage(CHANGELOG.at(-1)!)} />
-          <form action={saveChangelogChannel} className="grid gap-3 rounded-xl border bg-card p-4">
-            <label className="grid gap-1.5">
-              <span className="text-sm font-medium">Канал</span>
-              <select
-                key={changelog.version}
-                name="channelId"
-                className="h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground"
-                defaultValue={changelog.channelId ?? ""}
-              >
-                <option value="">Не публиковать</option>
-                {changelog.channelId && !channelName.has(changelog.channelId) ? (
-                  <option value={changelog.channelId} disabled>
-                    Канал удалён ({changelog.channelId})
-                  </option>
-                ) : null}
-                {channels.map((c) => (
-                  <option key={c.channelId} value={c.channelId}>
-                    {c.parentName ? `${c.parentName} / ` : ""}#{c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button type="submit" className="justify-self-start">
-              Сохранить
-            </Button>
-          </form>
-        </div>
-      </section>
-
-      <section className="grid gap-3" aria-labelledby="panel-h">
-        <h2 id="panel-h" className="m-0 font-display text-lg font-semibold">
-          Панель сайта
-        </h2>
-        <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
-          Сообщение с кнопками-ссылками на разделы сайта — например, в общий канал. Кнопки только открывают
-          сайт, бот их не обрабатывает. Каждая публикация — новое сообщение: старое удалите в Discord. Без
-          адреса сайта у бота (SITE_URL) кнопки не отправятся.
-        </p>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <EmbedPreview message={emsPanelMessage()} />
-          {channels.length ? (
-            <form action={publishPanel} className="grid gap-3 rounded-xl border bg-card p-4">
-              <label className="grid gap-1.5">
-                <span className="text-sm font-medium">Канал</span>
-                <select
-                  name="channelId"
-                  required
-                  className="h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground"
-                  defaultValue=""
-                >
-                  <option value="" disabled>
-                    Выберите канал
-                  </option>
-                  {channels.map((c) => (
-                    <option key={c.channelId} value={c.channelId}>
-                      {c.parentName ? `${c.parentName} / ` : ""}#{c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button type="submit" className="justify-self-start">
-                Опубликовать
-              </Button>
-            </form>
-          ) : (
-            <p className="m-0 text-sm text-muted-foreground">
-              Бот EMS ещё не сверял каналы сервера — публиковать некуда.
-            </p>
-          )}
-        </div>
-      </section>
 
       <section className="grid gap-3" aria-labelledby="channels-h">
         <h2 id="channels-h" className="m-0 font-display text-lg font-semibold">
@@ -346,47 +176,215 @@ export default async function DiscordPage() {
         </h2>
         {!channels.length ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Бот EMS ещё не сверял каналы сервера — названия появятся после его запуска.
+            Бот EMS ещё не сверял каналы сервера — список появится после его запуска.
           </p>
         ) : null}
-        <section className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="h-10 px-4 font-medium">Что</th>
-                <th className="h-10 px-4 font-medium">Отдел</th>
-                <th className="h-10 px-4 font-medium">Канал</th>
-              </tr>
-            </thead>
-            <tbody>
-              {routes.map((r) => {
-                const name = r.channelId ? channelName.get(r.channelId) : undefined;
-                return (
-                  <tr key={r.key} className="border-b last:border-0">
-                    <td className="px-4 py-3">
-                      <Link href={r.link} className={LINK}>
-                        {r.what}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 font-mono">{r.dept}</td>
-                    <td className="px-4 py-3">
-                      {!r.channelId ? (
-                        <span className="text-ems-foreground">не задан — в Discord не уходит</span>
-                      ) : name ? (
-                        `#${name}`
-                      ) : (
-                        <span className="text-ems-foreground">
-                          канала нет на сервере <span className="font-mono text-xs">{r.channelId}</span>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {common ? (
+            <ChannelForm
+              title="Список изменений"
+              hint="Что нового на сайте: бот публикует один раз после каждого обновления."
+              current={changelog.channelId}
+              channels={options}
+              save={saveChannel.bind(null, "changelog")}
+            />
+          ) : null}
+          {psidAllowed ? (
+            <ChannelForm
+              title="График проверок PSID"
+              hint="Добавление, изменение и удаление проверки, напоминание."
+              current={psid.rules.channelId}
+              channels={options}
+              save={saveChannel.bind(null, "psid")}
+            />
+          ) : null}
+        </div>
       </section>
+
+      {common ? (
+        <section className="grid gap-3" aria-labelledby="forms-h">
+          <h2 id="forms-h" className="m-0 font-display text-lg font-semibold">
+            Каналы форм
+          </h2>
+          {!channels.length ? (
+            <p className="m-0 text-sm text-muted-foreground">
+              Бот EMS ещё не сверял каналы сервера — названия появятся после его запуска.
+            </p>
+          ) : null}
+          <section className="overflow-x-auto rounded-xl border bg-card">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="h-10 px-4 font-medium">Что</th>
+                  <th className="h-10 px-4 font-medium">Отдел</th>
+                  <th className="h-10 px-4 font-medium">Канал</th>
+                </tr>
+              </thead>
+              <tbody>
+                {routes.map((r) => {
+                  const name = r.channelId ? channelName.get(r.channelId) : undefined;
+                  return (
+                    <tr key={r.key} className="border-b last:border-0">
+                      <td className="px-4 py-3">
+                        <Link href={r.link} className={LINK}>
+                          {r.what}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 font-mono">{r.dept}</td>
+                      <td className="px-4 py-3">
+                        {!r.channelId ? (
+                          <span className="text-ems-foreground">не задан — в Discord не уходит</span>
+                        ) : name ? (
+                          `#${name}`
+                        ) : (
+                          <span className="text-ems-foreground">
+                            канала нет на сервере <span className="font-mono text-xs">{r.channelId}</span>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        </section>
+      ) : null}
+
+      {admin ? (
+        <>
+          <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {(Object.keys(STATUS) as Status[]).map((s) => (
+              <div key={s} className="grid gap-1 rounded-xl border bg-card px-5 py-4">
+                <dt className="text-xs text-muted-foreground">{STATUS[s].label}</dt>
+                <dd className={`m-0 font-mono text-2xl font-semibold ${stats[s] ? STATUS[s].tone : ""}`}>
+                  {stats[s]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          {rows.length ? (
+            <section className="overflow-x-auto rounded-xl border bg-card">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="h-10 px-4 font-medium">Создано</th>
+                    <th className="h-10 px-4 font-medium">Кому</th>
+                    <th className="h-10 px-4 font-medium">Сообщение</th>
+                    <th className="h-10 px-4 font-medium">Состояние</th>
+                    <th className="h-10 px-4" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const status = (r.status in STATUS ? r.status : "pending") as Status;
+                    return (
+                      <tr key={r.id} className="border-b align-top last:border-0">
+                        <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
+                          {formatMsk(r.createdAt)}
+                        </td>
+                        <td className="px-4 py-3">
+                          {r.kind === "dm" ? (names.get(r.target) ?? "Личные сообщения") : "Канал"}
+                          <span className="block font-mono text-xs text-muted-foreground">{r.target}</span>
+                        </td>
+                        <td className="px-4 py-3">{subject(r.payload)}</td>
+                        <td className="px-4 py-3">
+                          <span className={STATUS[status].tone}>{STATUS[status].label}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            Попыток: {r.attempts}
+                            {status === "pending" && r.attempts
+                              ? ` · следующая ${formatMsk(r.nextAttemptAt)}`
+                              : ""}
+                          </span>
+                          {r.lastError ? (
+                            <span className="block max-w-[48ch] font-mono text-xs break-words text-muted-foreground">
+                              {r.lastError}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {status === "failed" ? (
+                            <form action={retryDelivery}>
+                              <input type="hidden" name="id" value={r.id} />
+                              <Button type="submit" size="sm" variant="secondary">
+                                Повторить
+                              </Button>
+                            </form>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          ) : (
+            <EmptyState icon={<SendIcon strokeWidth={1.75} />} title="Очередь пуста">
+              Всё доставлено. Если сообщения не уходят, проверьте, что бот EMS запущен.
+            </EmptyState>
+          )}
+
+          <section className="grid gap-3" aria-labelledby="messages-h">
+            <h2 id="messages-h" className="m-0 font-display text-lg font-semibold">
+              Какие сообщения шлёт сайт
+            </h2>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {MESSAGES.map((m) => (
+                <article key={m.title} className="grid content-start gap-2 rounded-xl border bg-card p-4">
+                  <h3 className="m-0 text-[15px] font-semibold">{m.title}</h3>
+                  <p className="m-0 text-sm text-muted-foreground">{m.where}</p>
+                  <p className="m-0 text-sm">{m.setup}</p>
+                  <EmbedPreview message={m.example} />
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="grid gap-3" aria-labelledby="panel-h">
+            <h2 id="panel-h" className="m-0 font-display text-lg font-semibold">
+              Панель сайта
+            </h2>
+            <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
+              Сообщение с кнопками-ссылками на разделы сайта — например, в общий канал. Кнопки только
+              открывают сайт, бот их не обрабатывает. Каждая публикация — новое сообщение: старое удалите в
+              Discord. Без адреса сайта у бота (SITE_URL) кнопки не отправятся.
+            </p>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <EmbedPreview message={emsPanelMessage()} />
+              {channels.length ? (
+                <form action={publishPanel} className="grid gap-3 rounded-xl border bg-card p-4">
+                  <label className="grid gap-1.5">
+                    <span className="text-sm font-medium">Канал</span>
+                    <select
+                      name="channelId"
+                      required
+                      className="h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground"
+                      defaultValue=""
+                    >
+                      <option value="" disabled>
+                        Выберите канал
+                      </option>
+                      {channels.map((c) => (
+                        <option key={c.channelId} value={c.channelId}>
+                          {c.parentName ? `${c.parentName} / ` : ""}#{c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Button type="submit" className="justify-self-start">
+                    Опубликовать
+                  </Button>
+                </form>
+              ) : (
+                <p className="m-0 text-sm text-muted-foreground">
+                  Бот EMS ещё не сверял каналы сервера — публиковать некуда.
+                </p>
+              )}
+            </div>
+          </section>
+        </>
+      ) : null}
     </>
   );
 }

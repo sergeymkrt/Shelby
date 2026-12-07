@@ -164,7 +164,8 @@ export default async function PsidChecksPage({ searchParams }: { searchParams: P
           <PsidSlotAdd factions={rules.factions} psid={people.psid} save={savePsidSlot.bind(null, null)} />
           {!rules.channelId ? (
             <p className="m-0 text-xs text-muted-foreground">
-              Канал PSID не выбран: посты о графике и напоминания в канал не уходят (ответственному — уходят).
+              Канал PSID не выбран (Администрирование → Discord): посты о графике и напоминания в канал не
+              уходят (ответственному — уходят).
             </p>
           ) : null}
         </section>

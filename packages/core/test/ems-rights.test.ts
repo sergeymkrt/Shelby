@@ -5,6 +5,7 @@ import {
   type EmsGrant,
   type EmsRightsRequest,
   type EmsRoleMapping,
+  emsAdminTools,
   emsCan,
   emsMappingError,
   hasDepartmentConflict,
@@ -328,6 +329,18 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(who("pm", "curator"), cfg(null))).toBe(false);
     expect(can(who("cd"), cfg(null))).toBe(true);
     expect(emsCan(who("acd"), cfg("PM"))).toMatchObject({ allowed: false, by: "hard" });
+    expect(can(who("pm", "head"), cfg("PM"))).toBe(true);
+    expect(can(who("pm", "head"), cfg("DI"))).toBe(false);
+    expect(can(who("pm", "head"), { ...cfg("PM"), object: "reports" })).toBe(false);
+  });
+
+  it("разделы админки: CD — все четыре, куратор — формы и нормативы, Head — формы", () => {
+    expect(emsAdminTools(who("cd"))).toEqual(["forms", "norms", "discord", "feedback"]);
+    expect(emsAdminTools(who("pm", "curator"))).toEqual(["forms", "norms"]);
+    expect(emsAdminTools(who("psid", "curator"))).toEqual(["forms", "norms", "discord"]);
+    expect(emsAdminTools(who("pm", "head"))).toEqual(["forms"]);
+    expect(emsAdminTools(who("acd"))).toEqual([]);
+    expect(emsAdminTools(who("pm"))).toEqual([]);
   });
 });
 

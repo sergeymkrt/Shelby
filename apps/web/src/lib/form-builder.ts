@@ -6,7 +6,7 @@ import { getGrants } from "./rights";
 import type { Viewer } from "./viewer";
 
 /**
- * Кто правит формы (Ж3): техадминистратор — любые; куратор — формы своего отдела, публикует сразу;
+ * Кто правит формы (Ж3): техадминистратор — любые; куратор, Head и Dep Head — формы своего отдела, публикуют сразу;
  * общие формы (без отдела) — CD/DCD. Решает emsCan (configure + forms), ACD формы не правит.
  */
 export async function canConfigureForms(viewer: Viewer, department: string): Promise<boolean> {

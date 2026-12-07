@@ -27,6 +27,7 @@ const ADMIN: SiteViewer = {
   emsStaff: true,
   emsHad: true,
   family: true,
+  adminTools: [],
   admin: true,
 };
 

@@ -144,7 +144,9 @@ export async function savePsidRules(
   if (typeof base !== "number" || !Number.isInteger(base) || base < 0) return fail("Обновите страницу.");
   const rules = checkPsidRules(raw);
   if (typeof rules === "string") return fail(rules);
-  if (rules.channelId && !(await textChannels()).some((ch) => ch.channelId === rules.channelId))
+  // Канал меняют в «Discord»: прежний, даже удалённый, сохранить правила не мешает.
+  const kept = rules.channelId === (await currentPsidRules()).rules.channelId;
+  if (rules.channelId && !kept && !(await textChannels()).some((ch) => ch.channelId === rules.channelId))
     return fail("Выберите канал из списка.");
   const db = getDb();
   const version = await saveEmsNorms(db, {

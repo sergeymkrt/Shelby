@@ -8,11 +8,13 @@
  * 3. Точечные права (Ж2): человеку сильнее, чем роли; запрет сильнее разрешения.
  * 4. Права по умолчанию — матрицы §7.2–7.4 (`EMS_DEFAULT_RULES`).
  */
+import { ADMIN_TOOLS, type AdminTool } from "./access";
 import {
   type EmsActor,
   type EmsDepartment,
   type EmsPosition,
   holds,
+  EMS_DEPARTMENTS,
   isChief,
   isEmsDepartment,
   isHighStaffOf,
@@ -703,6 +705,20 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     },
   },
   {
+    id: "department-forms",
+    source: "решено 2026-12-08",
+    text: "Формы отдела правят и его Head и Dep Head.",
+    allows: (a, r) => {
+      const d = dept(r);
+      return (
+        r.object === "forms" &&
+        r.permission === "configure" &&
+        !!d &&
+        (holds(a, "head", d) || holds(a, "dep_head", d))
+      );
+    },
+  },
+  {
     id: "override-senior",
     source: "§8.2",
     text: "Чужое решение меняет старший: CD/DCD — любое; куратор отдела — решения всех в отделе, кроме CD/DCD; HighStaff отдела — решения тех, кто не HighStaff.",
@@ -838,4 +854,28 @@ export function emsCan(
   return rule
     ? { allowed: true, by: "default", reason: rule.text }
     : { allowed: false, by: "default", reason: "Нет права по умолчанию и точечного права." };
+}
+
+/**
+ * Разделы админки, которые видит человек (решено 2026-12-08): формы и нормативы — у кого есть что править,
+ * каналы Discord — CD/DCD и куратор PSID (только свой канал), замечания — CD/DCD.
+ */
+export function emsAdminTools(actor: EmsActor, grants: readonly EmsGrant[] = []): AdminTool[] {
+  const can = (object: EmsObject, department: EmsDepartment | null = null) =>
+    emsCan(actor, { permission: "configure", object, department }, grants).allowed;
+  const anywhere = (object: EmsObject) =>
+    can(object) || EMS_DEPARTMENTS.some((department) => can(object, department));
+  const chief = actor.admin || (isChief(actor) && actor.employee && !actor.offServer);
+  const psid = can("checks", "PSID");
+  const open: Record<AdminTool, boolean> = {
+    forms: anywhere("forms"),
+    norms:
+      psid ||
+      anywhere("reports") ||
+      anywhere("exams") ||
+      (["punishments", "absences", "work", "duty"] as const).some((o) => can(o)),
+    discord: chief || psid,
+    feedback: chief,
+  };
+  return ADMIN_TOOLS.filter((t) => open[t]);
 }

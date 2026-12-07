@@ -21,7 +21,13 @@ export type SiteAudience =
   /** Участник семьи: кабинет FAMQ Е2–Е7. */
   | "family"
   /** Технический администратор: админка Ж. */
-  | "admin";
+  | "admin"
+  /** Раздел админки, открытый ещё и по правам EMS (`emsAdminTools`). */
+  | `admin-${AdminTool}`;
+
+/** Разделы админки не только для техадминистратора: формы, нормативы, каналы Discord, замечания. */
+export const ADMIN_TOOLS = ["forms", "norms", "discord", "feedback"] as const;
+export type AdminTool = (typeof ADMIN_TOOLS)[number];
 
 /** Что сайт знает о человеке. Гость — все поля false. */
 export interface SiteViewer {
@@ -31,6 +37,8 @@ export interface SiteViewer {
   /** Отдел HAD, любой состав. */
   emsHad: boolean;
   family: boolean;
+  /** Разделы админки по правам EMS. */
+  adminTools: readonly AdminTool[];
   /** Технический администратор: заранее заданный список, не роли Discord. */
   admin: boolean;
 }
@@ -41,6 +49,7 @@ export const GUEST: SiteViewer = {
   emsStaff: false,
   emsHad: false,
   family: false,
+  adminTools: [],
   admin: false,
 };
 
@@ -61,6 +70,8 @@ export function canOpen(viewer: SiteViewer, audience: SiteAudience): boolean {
       return viewer.family;
     case "admin":
       return false;
+    default:
+      return viewer.adminTools.some((t) => audience === `admin-${t}`);
   }
 }
 

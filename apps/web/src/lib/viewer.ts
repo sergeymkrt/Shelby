@@ -1,6 +1,13 @@
 import "server-only";
 
-import { type EmsActor, GUEST, isEmsStaff, resolveEmsActor, type SiteViewer } from "@shelby/core/site";
+import {
+  type EmsActor,
+  emsAdminTools,
+  GUEST,
+  isEmsStaff,
+  resolveEmsActor,
+  type SiteViewer,
+} from "@shelby/core/site";
 import { type EmsMember, type EmsRoleMapRow, getEmsMember, listEmsRoleMap } from "@shelby/db/site";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
@@ -8,6 +15,7 @@ import { cache } from "react";
 import { getAuth } from "./auth";
 import { getDb } from "./db";
 import { missingEnv, readEnv } from "./env";
+import { getGrants } from "./rights";
 import { VIEW_AS_USER_COOKIE } from "./view-as";
 
 /** Что показываем в Header: ник с сервера EMS и аватар. */
@@ -70,7 +78,11 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   if (!session?.user.discordId) return GUEST_VIEWER;
 
   const discordId = String(session.user.discordId);
-  const [member, roleMap] = await Promise.all([getEmsMember(getDb(), discordId), getRoleMap()]);
+  const [member, roleMap, grants] = await Promise.all([
+    getEmsMember(getDb(), discordId),
+    getRoleMap(),
+    getGrants(),
+  ]);
   const onServer = member !== null && member.leftAt === null;
   const realAdmin = readEnv().adminIds.has(discordId);
   // Просмотр без прав техадминистратора: права — только по ролям Discord, как у сотрудника.
@@ -95,6 +107,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
       emsStaff: isEmsStaff(actor),
       emsHad: actor.employee && actor.departments.has("HAD"),
       family: false,
+      adminTools: emsAdminTools(actor, grants),
       admin,
     },
     profile: {

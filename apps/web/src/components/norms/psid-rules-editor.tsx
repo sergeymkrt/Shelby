@@ -3,6 +3,7 @@
 import { PSID_LIMITS, type PsidRules } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { savePsidRules } from "@/lib/psid-actions";
@@ -11,21 +12,12 @@ const field =
   "h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground";
 
 /**
- * Проверки PSID (Ж4): справочник фракций, канал PSID для постов о графике и напоминаний, упоминание роли
+ * Проверки PSID (Ж4): справочник фракций, упоминание роли
  * PSID, за сколько минут напомнить, пояснение на странице графика.
  */
-export function PsidRulesEditor({
-  version,
-  initial,
-  channels,
-}: {
-  version: number;
-  initial: PsidRules;
-  channels: { channelId: string; name: string; parentName: string | null }[];
-}) {
+export function PsidRulesEditor({ version, initial }: { version: number; initial: PsidRules }) {
   const router = useRouter();
   const [factions, setFactions] = useState(initial.factions.join(", "));
-  const [channelId, setChannelId] = useState(initial.channelId ?? "");
   const [mentionRole, setMentionRole] = useState(initial.mentionRole);
   const [remind, setRemind] = useState(String(initial.remindMinutes));
   const [note, setNote] = useState(initial.note);
@@ -36,7 +28,8 @@ export function PsidRulesEditor({
     start(async () => {
       const r = await savePsidRules(version, {
         factions: factions.split(/[,\n]/),
-        channelId: channelId || null,
+        // Канал выбирают в «Discord»; здесь он не меняется.
+        channelId: initial.channelId,
         mentionRole,
         remindMinutes: remind.trim() === "" ? 0 : Number(remind),
         note,
@@ -44,8 +37,6 @@ export function PsidRulesEditor({
       setResult(r);
       if (r.ok) router.refresh();
     });
-
-  const missing = initial.channelId && !channels.some((c) => c.channelId === initial.channelId);
 
   return (
     <div className="grid gap-5">
@@ -57,18 +48,13 @@ export function PsidRulesEditor({
           остаётся в прошлых результатах.
         </span>
       </label>
-      <label className="grid gap-1.5 sm:max-w-md">
-        <span className="text-sm font-medium">Канал PSID для постов о графике и напоминаний</span>
-        <select value={channelId} onChange={(e) => setChannelId(e.target.value)} className={field}>
-          <option value="">Без постов в канал</option>
-          {missing ? <option value={initial.channelId!}>Канал удалён ({initial.channelId})</option> : null}
-          {channels.map((c) => (
-            <option key={c.channelId} value={c.channelId}>
-              {c.parentName ? `${c.parentName} / ` : ""}#{c.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <p className="m-0 text-sm text-muted-foreground">
+        Канал для постов о графике — в разделе{" "}
+        <Link href="/admin/discord" className="text-amber-300 no-underline hover:underline">
+          Discord
+        </Link>
+        .
+      </p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={mentionRole} onChange={(e) => setMentionRole(e.target.checked)} />
         Упоминать роль отдела PSID в постах

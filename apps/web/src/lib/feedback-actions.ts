@@ -64,10 +64,11 @@ export async function submitFeedback(raw: {
   return { ok: true, id };
 }
 
-/** Статус и ответ автору: только техадминистратор. Автору — уведомление, если что-то изменилось. */
+/** Статус и ответ автору: техадминистратор и CD/DCD. Автору — уведомление, если что-то изменилось. */
 export async function updateFeedback(form: FormData): Promise<{ ok: boolean; message?: string }> {
   const viewer = await getViewer();
-  if (!canOpen(viewer.access, "admin") || !viewer.discordId) return { ok: false, message: "Нет доступа." };
+  if (!canOpen(viewer.access, "admin-feedback") || !viewer.discordId)
+    return { ok: false, message: "Нет доступа." };
   const id = Number(form.get("id"));
   const status = form.get("status");
   const reply = String(form.get("reply") ?? "")

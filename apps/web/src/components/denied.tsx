@@ -14,6 +14,10 @@ const WHO: Record<Exclude<SiteAudience, "public">, string> = {
   "ems-had": "отделу HAD, старшему составу и инструкторам",
   family: "участникам семьи",
   admin: "техническим администраторам",
+  "admin-forms": "CD, DCD, кураторам, Head и Dep Head",
+  "admin-norms": "CD, DCD и кураторам",
+  "admin-discord": "CD, DCD и куратору PSID",
+  "admin-feedback": "CD и DCD",
 };
 
 /** «Нет доступа»: гостю — войти, вошедшему — кому открыт раздел. Название раздела не раскрываем. */

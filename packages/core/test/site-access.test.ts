@@ -7,7 +7,17 @@ const staff: SiteViewer = { ...ems, emsStaff: true };
 const family: SiteViewer = { ...signedIn, family: true };
 const admin: SiteViewer = { ...signedIn, admin: true };
 
-const ALL: SiteAudience[] = ["public", "signed-in", "ems", "ems-staff", "ems-had", "family", "admin"];
+const ALL: SiteAudience[] = [
+  "public",
+  "signed-in",
+  "ems",
+  "ems-staff",
+  "ems-had",
+  "family",
+  "admin",
+  "admin-forms",
+  "admin-feedback",
+];
 const open = (v: SiteViewer) => ALL.filter((a) => canOpen(v, a));
 
 describe("canOpen", () => {
@@ -45,6 +55,11 @@ describe("canOpen", () => {
 
   it("семья не открывает EMS", () => {
     expect(open(family)).toEqual(["public", "signed-in", "family"]);
+  });
+
+  it("разделы админки по правам EMS — только свои", () => {
+    expect(open({ ...ems, adminTools: ["forms"] })).toEqual(["public", "signed-in", "ems", "admin-forms"]);
+    expect(open({ ...GUEST, adminTools: ["forms"] })).toEqual(["public"]);
   });
 
   it("техадминистратор открывает всё", () => {

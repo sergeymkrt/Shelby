@@ -22,8 +22,8 @@ import { CreateForm, PromotionPresets } from "./create-form";
 export const metadata: Metadata = { title: "Конструктор форм" };
 
 /**
- * Ж3 «Конструктор форм»: список форм и создание. Техадминистратор видит все формы; куратор — формы
- * своего отдела (публикует сразу, §13); общие — CD/DCD.
+ * Ж3 «Конструктор форм»: список форм и создание. Техадминистратор видит все формы; куратор, Head
+ * и Dep Head — формы своего отдела (публикуют сразу, §13); общие — CD/DCD.
  */
 export default async function FormsAdminPage() {
   const viewer = await getViewer();
