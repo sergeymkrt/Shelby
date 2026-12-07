@@ -20,11 +20,12 @@ export interface KbArticleDraft {
 }
 
 const DENIED =
-  "Править эту статью могут CD и DCD (общая база), руководство (HighStaff) и куратор отдела (база отдела).";
+  "Править эту статью могут CD и DCD (общая база), руководство (инструкторы и HighStaff) и куратор отдела (база отдела).";
 
 const refresh = (id?: number) => {
   revalidatePath("/ems/kb");
   revalidatePath("/ems/kb/highstaff");
+  revalidatePath("/ems/kb/instructors");
   for (const d of ["pm", "in", "di", "psid", "had"]) revalidatePath(`/ems/${d}/kb`);
   if (id) revalidatePath(`/ems/kb/${id}`);
 };

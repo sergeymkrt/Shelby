@@ -34,7 +34,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         unread={unread}
         adminView={realAdmin ? (viewAsUser ? "user" : "admin") : null}
       />
-      <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 py-4 group-data-collapsed/shell:px-2 md:flex">
+      {/* Запас снизу: адрес ссылки, который браузер показывает в углу, не закрывает последние пункты. */}
+      <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 pt-4 pb-12 group-data-collapsed/shell:px-2 md:flex">
         <Sidebar viewer={access} collapsible />
       </aside>
       <main

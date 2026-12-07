@@ -300,7 +300,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
         issue={rights.issue}
         issueSenior={issuesToSenior(viewer)}
         mode={{ kind: tab === "mass" ? "mass" : "new" }}
-        preset={tab === "new" ? sp.subject : undefined}
+        preset={sp.subject}
       />
     );
   }

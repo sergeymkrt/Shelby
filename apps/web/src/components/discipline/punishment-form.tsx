@@ -102,7 +102,9 @@ export function PunishmentForm({
   const [subjectId, setSubjectId] = useState<string | null>(
     init?.subjectId ?? presetEmployee?.discordId ?? null,
   );
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(() =>
+    mode.kind === "mass" && employees.some((e) => e.discordId === preset) ? [preset!] : [],
+  );
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState<string>(
     init?.department ??
@@ -410,22 +412,27 @@ export function PunishmentForm({
       <div className="flex flex-wrap items-center gap-2">
         {mass ? (
           <>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={runPreview}
-              disabled={pending || !picked.length}
-            >
-              Предпросмотр
-            </Button>
-            <Button
-              type="button"
-              variant="ems"
-              onClick={() => submit(true)}
-              disabled={pending || uploading > 0 || !preview}
-            >
-              Выдать всем
-            </Button>
+            {preview ? (
+              <Button
+                type="button"
+                variant="ems"
+                onClick={() => submit(true)}
+                disabled={pending || uploading > 0}
+              >
+                Выдать всем ({picked.length})
+              </Button>
+            ) : (
+              <Button type="button" onClick={runPreview} disabled={pending || !picked.length}>
+                Проверить список
+              </Button>
+            )}
+            <span className="text-sm text-muted-foreground">
+              {!picked.length
+                ? "Сначала добавьте сотрудников."
+                : preview
+                  ? "Проверьте, что выйдет у каждого, и выдайте."
+                  : "Сайт покажет, что выйдет у каждого. Выдача — следующим шагом."}
+            </span>
           </>
         ) : mode.kind === "resubmit" ? (
           <Button type="button" onClick={() => submit(false)} disabled={pending || uploading > 0}>

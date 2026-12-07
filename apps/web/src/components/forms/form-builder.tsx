@@ -446,24 +446,15 @@ function QuestionEditor({
         </span>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
-        <Field label="Вопрос">
-          <input
-            value={q.title}
-            maxLength={300}
-            onChange={(e) => onChange({ title: e.target.value })}
-            className={control}
-          />
-        </Field>
-        <Field label="Ключ" hint="Латиница, для данных">
-          <input
-            value={q.id}
-            maxLength={32}
-            onChange={(e) => onChange({ id: e.target.value.trim() })}
-            className={cn(control, "font-mono text-sm")}
-          />
-        </Field>
-      </div>
+      {/* Ключ ответа (q.id) сайт ставит сам: человеку он не нужен. */}
+      <Field label="Вопрос">
+        <input
+          value={q.title}
+          maxLength={300}
+          onChange={(e) => onChange({ title: e.target.value })}
+          className={control}
+        />
+      </Field>
       <Field label="Подсказка" hint="Необязательно: что приложить, в каком виде.">
         <textarea
           rows={2}

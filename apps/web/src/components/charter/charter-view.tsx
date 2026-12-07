@@ -1,6 +1,6 @@
 "use client";
 
-import { CHARTER_LIMITS, CHARTER_MARK_TITLE, CHARTER_MARKS } from "@shelby/core/site";
+import { CHARTER_LIMITS, CHARTER_MARK_TITLE, CHARTER_MARKS, splitCharterBody } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import {
   DropdownMenu,
@@ -11,7 +11,17 @@ import {
   DropdownMenuTrigger,
 } from "@shelby/ui/dropdown-menu";
 import { cn } from "@shelby/ui/utils";
-import { CheckIcon, LinkIcon, PencilIcon, PlusIcon, SearchIcon, StarIcon, Trash2Icon } from "lucide-react";
+import {
+  CheckIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LinkIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  StarIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useMemo, useRef, useState, useTransition } from "react";
 import {
   addToSheet,
@@ -64,6 +74,12 @@ export function CharterView({
 }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
+  // Примечания, пояснения и исключения — скрыть все разом.
+  const [hideMarks, setHideMarks] = useState(false);
+  const hasMarks = useMemo(
+    () => articles.some((a) => splitCharterBody(a.body).some((p) => p.mark)),
+    [articles],
+  );
   const q = query.trim();
   const byChapter = useMemo(() => new Map(chapters.map((c) => [c.id, c])), [chapters]);
   const found = useMemo(
@@ -89,7 +105,7 @@ export function CharterView({
         </div>
       </nav>
 
-      <div className="grid min-w-0 content-start gap-6">
+      <div className={cn("grid min-w-0 content-start gap-6", hideMarks && "[&_[data-charter-mark]]:hidden")}>
         <Cheatsheets sheets={sheets} />
 
         <div className="flex flex-wrap items-center gap-3">
@@ -107,6 +123,12 @@ export function CharterView({
               className={cn(field, "h-10 pl-9")}
             />
           </label>
+          {hasMarks ? (
+            <Button variant="secondary" aria-pressed={hideMarks} onClick={() => setHideMarks((h) => !h)}>
+              {hideMarks ? <EyeIcon /> : <EyeOffIcon />}
+              {hideMarks ? "Показать примечания" : "Скрыть примечания"}
+            </Button>
+          ) : null}
           {canEdit ? (
             <Button variant={editing ? "default" : "secondary"} onClick={() => setEditing((e) => !e)}>
               <PencilIcon />

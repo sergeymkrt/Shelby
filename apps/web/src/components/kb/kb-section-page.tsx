@@ -14,7 +14,13 @@ import { getViewer } from "@/lib/viewer";
 import { KbCatalog } from "./kb-catalog";
 
 export const kbSectionPath = (s: KbSection) =>
-  s === "ems" ? "/ems/kb" : s === "hs" ? "/ems/kb/highstaff" : `/ems/${s.toLowerCase()}/kb`;
+  s === "ems"
+    ? "/ems/kb"
+    : s === "hs"
+      ? "/ems/kb/highstaff"
+      : s === "inst"
+        ? "/ems/kb/instructors"
+        : `/ems/${s.toLowerCase()}/kb`;
 
 /** Каталог раздела базы знаний: общий (В5) или отдела (Г6). Разделы — вкладками. */
 export async function KbSectionPage({ section }: { section: KbSection }) {
@@ -30,8 +36,10 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
         path={page.path}
         reason={
           section === "hs"
-            ? "Раздел открыт HighStaff, инструкторам и руководству."
-            : `Раздел открыт отделу ${KB_SECTION_TITLE[section]} и руководству.`
+            ? "Раздел открыт HighStaff и руководству."
+            : section === "inst"
+              ? "Раздел открыт инструкторам, HighStaff и руководству."
+              : `Раздел открыт отделу ${KB_SECTION_TITLE[section]} и руководству.`
         }
       />
     );
@@ -62,13 +70,21 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
                 { label: KB_SECTION_TITLE[section] },
               ]
         }
-        title={general ? "База знаний EMS" : `База знаний ${KB_SECTION_TITLE[section]}`}
+        title={
+          general
+            ? "База знаний EMS"
+            : section === "inst"
+              ? "База знаний инструкторов"
+              : `База знаний ${KB_SECTION_TITLE[section]}`
+        }
         lead={
           general
             ? "Экскурсии, положения устава и ПГО, лекарства и справки, путеводитель и полезные ссылки."
             : section === "hs"
-              ? "Материалы для старшего состава и инструкторов."
-              : `Регламенты, нормативы по рангам, инструкции и гайды отдела ${section}.`
+              ? "Материалы для старшего состава."
+              : section === "inst"
+                ? "Материалы для инструкторов."
+                : `Регламенты, нормативы по рангам, инструкции и гайды отдела ${section}.`
         }
         actions={
           editable.includes(section) ? (

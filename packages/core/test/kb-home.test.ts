@@ -109,28 +109,38 @@ describe("база знаний", () => {
 
   it("права: пишут общий — CD/DCD, отдел — куратор и ACD, HighStaff — руководство", () => {
     const can = (a: EmsActor, s: KbSection) => emsCan(a, { permission: "publish", ...kbTarget(s) }).allowed;
-    expect(KB_SECTIONS.filter((s) => can(who("acd"), s))).toEqual(["PM", "IN", "DI", "PSID", "HAD", "hs"]);
+    expect(KB_SECTIONS.filter((s) => can(who("acd"), s))).toEqual([
+      "PM",
+      "IN",
+      "DI",
+      "PSID",
+      "HAD",
+      "inst",
+      "hs",
+    ]);
     expect(KB_SECTIONS.filter((s) => can({ ...who(), cd: true }, s))).toEqual([...KB_SECTIONS]);
     expect(KB_SECTIONS.filter((s) => can(who("pm", "cur"), s))).toEqual(["PM"]);
     expect(KB_SECTIONS.filter((s) => can(who("pm", "hs"), s))).toEqual([]);
     expect(KB_SECTIONS.filter((s) => can(who("pm"), s))).toEqual([]);
   });
 
-  it("права: читают общий — все, отдел — свой, HighStaff — HighStaff и инструкторы", () => {
+  it("права: читают общий — все, отдел — свой, «Инструкторы» — и инструкторы, HighStaff — без них", () => {
     const read = (a: EmsActor) =>
       KB_SECTIONS.filter((s) => emsCan(a, { permission: "view", ...kbTarget(s) }).allowed);
     const pm = who("pm");
     expect(read(pm)).toEqual(["ems", "PM"]);
-    expect(read(who("pm", "hs"))).toEqual(["ems", "PM", "hs"]);
+    expect(read(who("pm", "hs"))).toEqual(["ems", "PM", "inst", "hs"]);
     expect(read({ ...pm, positions: new Map([["PM", new Set(["instructor"] as const)]]) })).toEqual([
       "ems",
       "PM",
-      "hs",
+      "inst",
     ]);
+    expect(read(who("pm", "cur"))).toEqual(["ems", "PM", "inst", "hs"]);
     expect(read({ ...pm, departments: new Set(["DI"] as const), highStaff: true })).toEqual([
       "ems",
       "IN",
       "DI",
+      "inst",
       "hs",
     ]);
     expect(read(who("acd"))).toEqual([...KB_SECTIONS]);
@@ -141,6 +151,7 @@ describe("база знаний", () => {
     expect(canEditKbArticle(["PM"], ["PM", "HAD"])).toBe(true);
     expect(canEditKbArticle(["PM"], ["ems", "PM"])).toBe(false);
     expect(canEditKbArticle(["PM"], ["PM", "hs"])).toBe(false);
+    expect(canEditKbArticle(["PM"], ["PM", "inst"])).toBe(false);
     expect(canEditKbArticle(["ems", "PM"], ["ems"])).toBe(true);
   });
 });

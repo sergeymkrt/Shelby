@@ -93,7 +93,8 @@ export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
           label: `База знаний ${d}`,
           hint: "Статьи отдела",
         })),
-        page("/ems/kb/highstaff", "Для старшего состава и инструкторов"),
+        page("/ems/kb/highstaff", "Для старшего состава"),
+        page("/ems/kb/instructors", "Материалы для инструкторов"),
       ],
     });
   if (instructor.length)
@@ -107,7 +108,7 @@ export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
           label: `База знаний ${d}`,
           hint: "Статьи отдела",
         })),
-        page("/ems/kb/highstaff", "Для старшего состава и инструкторов"),
+        page("/ems/kb/instructors", "Материалы для инструкторов"),
       ],
     });
   const ordinary = mine.filter((d) => !senior.includes(d));

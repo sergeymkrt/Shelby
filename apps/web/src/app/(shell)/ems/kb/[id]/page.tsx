@@ -54,7 +54,12 @@ export default async function KbArticlePage({ params }: Props) {
           { href: "/ems/home", label: "EMS" },
           {
             href: kbSectionPath(home),
-            label: home === "ems" ? "База знаний" : `База знаний ${KB_SECTION_TITLE[home]}`,
+            label:
+              home === "ems"
+                ? "База знаний"
+                : home === "inst"
+                  ? "База знаний инструкторов"
+                  : `База знаний ${KB_SECTION_TITLE[home]}`,
           },
           { label: a.title },
         ]}
