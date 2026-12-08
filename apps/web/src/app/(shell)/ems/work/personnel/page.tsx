@@ -15,13 +15,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
+import { AnswersView } from "@/components/forms/answers-view";
+import { StatusBadge } from "@/components/forms/status-badge";
 import { AppointmentForm, ExecuteTransferForm } from "@/components/personnel/personnel-forms";
 import { RankRoster } from "@/components/ranks/rank-roster";
 import { CopyCommand } from "@/components/reports/copy-command";
 import { PageHead } from "@/components/shell/page-head";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
-import { personnelView } from "@/lib/personnel";
+import { personnelView, positionApplications } from "@/lib/personnel";
 import { executeInternTransfer, executeStaffTransfer, recordAppointment } from "@/lib/personnel-actions";
 import { employeeOptions } from "@/lib/punishments";
 import { canManageRanks, rankRoster } from "@/lib/ranks";
@@ -47,6 +49,7 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 
 const TABS = {
   todo: "Ждут действий",
+  positions: "На должности",
   ranks: "Ранги",
   appoint: "Назначения",
   history: "Журнал",
@@ -68,7 +71,7 @@ const eventText = (e: {
 };
 
 /**
- * Д5 «Кадровые действия»: кадровые заявления на рассмотрении, одобренные переводы с командой `/перевод`
+ * Д5 «Кадровые действия»: кадровые заявления на рассмотрении, заявления на должности по вакансиям (№89), одобренные переводы с командой `/перевод`
  * и ссылкой на кадровый аудит, назначения и снятия (§7.3), ранги и журнал со сверкой ролей Discord — по
  * вкладкам, каждый видит доступные ему.
  */
@@ -80,7 +83,11 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
   const me = viewer.discordId;
   const now = new Date();
 
-  const [view, ranks] = await Promise.all([personnelView(viewer), canManageRanks(viewer)]);
+  const [view, ranks, positions] = await Promise.all([
+    personnelView(viewer),
+    canManageRanks(viewer),
+    positionApplications(viewer),
+  ]);
   const [people, roster] = await Promise.all([
     view.appoint ? employeeOptions() : [],
     ranks ? rankRoster(viewer) : [],
@@ -94,7 +101,12 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
     />
   );
   const nothing =
-    !view.queue.length && !view.executions.length && !view.appoint && !ranks && !view.history.length;
+    !positions.length &&
+    !view.queue.length &&
+    !view.executions.length &&
+    !view.appoint &&
+    !ranks &&
+    !view.history.length;
   if (nothing)
     return (
       <Denied
@@ -106,8 +118,11 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
     );
 
   const todo = view.queue.length + view.executions.length;
+  const waiting = positions.reduce((n, g) => n + g.waiting, 0);
+  const counts: Partial<Record<Tab, number>> = { todo, positions: waiting };
   const shown: Record<Tab, boolean> = {
     todo: true,
+    positions: positions.length > 0,
     ranks,
     appoint: view.appoint,
     history: view.history.length > 0,
@@ -136,7 +151,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
             )}
           >
             {TABS[t]}
-            {t === "todo" && todo ? <span className="ml-1.5 font-mono text-primary">{todo}</span> : null}
+            {counts[t] ? <span className="ml-1.5 font-mono text-primary">{counts[t]}</span> : null}
           </Link>
         ))}
       </nav>
@@ -174,6 +189,40 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
           </ul>
         </Card>
       ) : null}
+
+      {tab === "positions"
+        ? positions.map((g) => (
+            <section key={g.vacancy} id={encodeURIComponent(g.vacancy)} className={cn(card, "scroll-mt-20")}>
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <h2 className={h2}>{g.vacancy}</h2>
+                <span className="text-sm text-muted-foreground">
+                  заявлений {g.list.length}, ждут решения {g.waiting}
+                  {g.open ? "" : " · вакансия закрыта"}
+                </span>
+              </div>
+              <div className="grid divide-y">
+                {g.list.map((x) => (
+                  <details key={x.id} className="py-2 first:pt-0 last:pb-0">
+                    <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span className="font-semibold">{x.authorName}</span>
+                      {x.rank !== null ? (
+                        <span className="font-mono text-muted-foreground">{x.rank} ранг</span>
+                      ) : null}
+                      <span className="font-mono text-muted-foreground">{formatMsk(x.createdAt)}</span>
+                      <StatusBadge status={x.status} />
+                      <Link href={x.link} className={cn(link, "ml-auto")}>
+                        Заявление №{x.id}
+                      </Link>
+                    </summary>
+                    <div className="mt-3 rounded-lg border p-4">
+                      <AnswersView schema={x.schema} answers={x.answers} />
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ))
+        : null}
 
       {tab === "todo" && view.executions.length ? (
         <Card

@@ -182,7 +182,7 @@ async function submissionTodo(viewer: Viewer, visible: boolean): Promise<TodoGro
   }
   return [
     { id: "reports", title: "Отчёты на проверку", href: "/ems/work/reports", items: reports },
-    { id: "staff", title: "Кадровые заявления", href: "/ems/work/personnel?tab=todo", items: staff },
+    { id: "staff", title: "Кадровые заявления", href: "/ems/work/personnel", items: staff },
     { id: "help", title: "Помощь старшего состава", href: "/ems/work/management", items: help },
     { id: "forms", title: "Другие заявления", href: other[0]?.link ?? "/ems/forms", items: other },
   ];

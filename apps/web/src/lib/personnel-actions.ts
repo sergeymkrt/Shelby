@@ -9,6 +9,7 @@ import {
   isEmsDepartment,
   primaryDepartment,
   STAFF_EVENT_TITLE,
+  VACANCY_MANAGERS,
 } from "@shelby/core/site";
 import {
   closeEmsVacancy,
@@ -191,11 +192,11 @@ export async function recordAppointment(raw: unknown): Promise<PersonnelActionRe
 
 // ---------------- Вакансии ----------------
 
-const canPublishVacancy = async (department: string) => {
+const canPublishVacancy = async (department: string, vacancy: string) => {
   const viewer = await getViewer();
   const a = viewer.actor;
   if (!a || !viewer.discordId || !isEmsDepartment(department)) return null;
-  return emsCan(a, { permission: "publish", object: "staff", department }, await getGrants()).allowed
+  return emsCan(a, { permission: "publish", object: "staff", department, vacancy }, await getGrants()).allowed
     ? viewer.discordId
     : null;
 };
@@ -203,8 +204,8 @@ const canPublishVacancy = async (department: string) => {
 export async function openVacancy(raw: unknown): Promise<PersonnelActionResult> {
   const v = checkVacancy(raw);
   if (typeof v === "string") return fail(v);
-  const me = await canPublishVacancy(v.department);
-  if (!me) return fail("Вакансии отдела открывают HighStaff и куратор этого отдела и ACD.");
+  const me = await canPublishVacancy(v.department, v.title);
+  if (!me) return fail(`Эту вакансию вам открыть нельзя. Кто открывает: ${VACANCY_MANAGERS}.`);
   const db = getDb();
   const row = await createEmsVacancy(db, { ...v, actorId: me });
   await writeEmsAudit(db, {
@@ -224,8 +225,8 @@ export async function closeVacancy(id: number): Promise<PersonnelActionResult> {
   const db = getDb();
   const v = await getEmsVacancy(db, id);
   if (!v) return fail("Вакансия не найдена.");
-  const me = await canPublishVacancy(v.department);
-  if (!me) return fail("Закрывают HighStaff и куратор отдела и ACD.");
+  const me = await canPublishVacancy(v.department, v.title);
+  if (!me) return fail(`Эту вакансию вам закрыть нельзя. Кто закрывает: ${VACANCY_MANAGERS}.`);
   const res = await closeEmsVacancy(db, id, me);
   if (res === "missing") return fail("Вакансия уже закрыта.");
   await writeEmsAudit(db, {

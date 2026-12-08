@@ -12,6 +12,7 @@ import {
   STAFF_FORM_PRESETS,
   parseFormSchema,
   POSITION_FORM,
+  POSITION_QUESTION,
   positionSchemaError,
   trackDepartment,
   WEEKLY_FORM_PRESETS,
@@ -85,15 +86,38 @@ export async function createForm(_prev: CreateState, data: FormData): Promise<Cr
 }
 
 /**
- * Анкета на вакансии (№86): открыть в конструкторе, а если её ещё нет — создать черновик с выбором вакансии.
- * Остальные вопросы пишут CD/DCD.
+ * Анкета на вакансии (№86): открыть в конструкторе, а если её ещё нет — создать черновик с общими вопросами
+ * (№89). Анкете, где есть только выбор вакансии, общие вопросы дописываются в черновик.
  */
 export async function openPositionForm(): Promise<void> {
   const viewer = await getViewer();
   const me = viewer.discordId;
   if (!me || !(await canConfigureForms(viewer, ""))) redirect("/ems/vacancies");
   const db = getDb();
-  let id = (await getPositionForm())?.id ?? null;
+  const form = await getPositionForm();
+  let id = form?.id ?? null;
+  if (form) {
+    const { questions } = parseFormSchema(JSON.parse(form.draft)).schema;
+    if (questions.length === 1 && questions[0]!.id === POSITION_QUESTION)
+      await saveEmsFormDraft(
+        db,
+        form.id,
+        {
+          title: form.title,
+          description: form.description,
+          department: form.department,
+          audience: form.audience,
+          rightsObject: form.rightsObject,
+          staffKind: form.staffKind,
+          reportKind: form.reportKind,
+          anonymous: form.anonymous,
+          channelId: form.channelId,
+          draft: JSON.stringify(POSITION_FORM.schema),
+        },
+        form.draftRevision,
+        me,
+      );
+  }
   if (!id) {
     id = await withSlug(POSITION_FORM.slug, true, (slug) =>
       createEmsForm(

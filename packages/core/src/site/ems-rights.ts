@@ -22,7 +22,7 @@ import {
   isLeadership,
 } from "./ems-roles";
 import type { CalendarPublicScope } from "./calendar";
-import type { StaffFormKind } from "./personnel";
+import { managesVacancy, type StaffFormKind } from "./personnel";
 
 /** Справочник разрешений §7.5. */
 export const EMS_PERMISSIONS = [
@@ -152,6 +152,8 @@ export interface EmsRightsRequest {
   organizerId?: string | null;
   /** Кадровая форма (Д5): перевод, перевод из EMS, переаттестация, блат, помощь старшего состава. */
   staffForm?: StaffFormKind;
+  /** Должность вакансии или заявления на неё (№89). */
+  vacancy?: string;
   /** Видимость события календаря (А2): отдел (`department`), весь EMS или открытое. */
   eventScope?: CalendarPublicScope;
   /** Кто принял решение, которое хотят изменить (override_decision, §8.2). */
@@ -449,7 +451,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "staff-forms",
     source: "Д5, §10.1",
-    text: "Кадровые заявления: перевод — HighStaff и куратор отдела, куда переводятся (исходный отдел видит); переаттестация — HighStaff HAD; блат — HighStaff отдела сотрудника; помощь старшего состава — руководство; перевод из EMS — CD/DCD; на должность — HighStaff и куратор отдела вакансии (на ACD и куратора — CD/DCD). Одобренный перевод исполняют те же, кто его рассматривает.",
+    text: "Кадровые заявления: перевод — HighStaff и куратор отдела, куда переводятся (исходный отдел видит); переаттестация — HighStaff HAD; блат — HighStaff отдела сотрудника; помощь старшего состава — руководство; перевод из EMS — CD/DCD; на должность — те же, кто открывает вакансию на неё. Одобренный перевод исполняют те же, кто его рассматривает.",
     allows: (a, r) => {
       if (r.object !== "staff" || !r.staffForm) return false;
       const d = dept(r);
@@ -461,7 +463,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
           return false;
         }
         case "position":
-          return decide && !!d && (isHighStaffOf(a, d) || holds(a, "curator", d));
+          return decide && !!d && managesVacancy(a, d, r.vacancy ?? "");
         case "recert":
           return decide && isHighStaffOf(a, "HAD");
         case "blat":
@@ -486,8 +488,8 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   },
   {
     id: "vacancies",
-    source: "В2, §11.3",
-    text: "Вакансии отдела открывают и закрывают HighStaff и куратор отдела и ACD.",
+    source: "В2, §11.3, №89",
+    text: "Вакансии открывают и закрывают: на инструктора — Dep Head, Head и куратор отдела и ACD; на Dep Head — Head и куратор отдела и ACD; на Head — Head отдела и ACD; на ACD и куратора — только CD/DCD.",
     allows: (a, r) => {
       const d = dept(r);
       return (
@@ -495,7 +497,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
         !r.staffForm &&
         r.permission === "publish" &&
         !!d &&
-        (isHighStaffOf(a, d) || holds(a, "curator", d) || a.acd)
+        managesVacancy(a, d, r.vacancy ?? "")
       );
     },
   },

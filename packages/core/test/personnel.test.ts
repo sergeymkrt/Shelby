@@ -29,6 +29,8 @@ const MAP: EmsRoleMapping[] = [
   { discordRoleId: "hs", siteRole: "high_staff", department: null },
   { discordRoleId: "instr", siteRole: "instructor", department: null },
   { discordRoleId: "curator", siteRole: "curator", department: null },
+  { discordRoleId: "head", siteRole: "head", department: null },
+  { discordRoleId: "dep", siteRole: "dep_head", department: null },
   { discordRoleId: "acd", siteRole: "acd", department: null },
   { discordRoleId: "cd", siteRole: "cd", department: null },
 ];
@@ -123,12 +125,38 @@ describe("кадровые формы: права", () => {
     expect(can(who("di", "hs"), r("blat", { department: "PM" }))).toBe(false);
   });
 
-  it("на должность: HighStaff и куратор отдела вакансии; без отдела (ACD, куратор) — CD/DCD", () => {
-    expect(can(who("di", "hs"), r("position", { department: "DI" }))).toBe(true);
-    expect(can(who("di", "curator"), r("position", { department: "DI" }))).toBe(true);
-    expect(can(who("pm", "hs"), r("position", { department: "DI" }))).toBe(false);
-    expect(can(who("di", "hs"), r("position", { department: null }))).toBe(false);
-    expect(can(who("cd"), r("position", { department: null }))).toBe(true);
+  it("вакансии и заявления на них — по должности (№89)", () => {
+    const titles = {
+      acd: "Assistant Chief Doctor",
+      curator: "Curator of Department",
+      head: "Head of Department",
+      dep: "Deputy Head of Department",
+      inst: "Instructor",
+    };
+    const managed = (...roles: string[]) =>
+      Object.entries(titles)
+        .filter(([key, vacancy]) => {
+          const a = who(...roles);
+          const open = can(a, { permission: "publish", object: "staff", department: "DI", vacancy });
+          // Заявление на ACD и куратора — без отдела.
+          const department = key === "acd" || key === "curator" ? null : "DI";
+          expect(can(a, r("position", { department, vacancy })), `${roles.join()} ${key}`).toBe(open);
+          return open;
+        })
+        .map(([key]) => key);
+    expect(managed("di", "hs", "dep")).toEqual(["inst"]);
+    expect(managed("di", "hs", "head")).toEqual(["head", "dep", "inst"]);
+    expect(managed("di", "curator")).toEqual(["dep", "inst"]);
+    expect(managed("acd")).toEqual(["head", "dep", "inst"]);
+    expect(managed("cd")).toEqual(["acd", "curator", "head", "dep", "inst"]);
+    expect(managed("di", "instr")).toEqual([]);
+    expect(managed("pm", "hs", "head")).toEqual([]);
+    // Своё заявление не решают; без должности права нет.
+    const dep = who("di", "hs", "dep");
+    expect(can(dep, r("position", { department: "DI", vacancy: titles.inst, authorId: dep.discordId }))).toBe(
+      false,
+    );
+    expect(can(who("di", "head"), r("position", { department: "DI" }))).toBe(false);
   });
 
   it("помощь старшего состава: только руководство, помогавший не видит", () => {
@@ -145,17 +173,11 @@ describe("кадровые формы: права", () => {
     expect(can(author, { ...req, permission: "view", authorId: author.discordId })).toBe(true);
   });
 
-  it("подать кадровое заявление может любой сотрудник; вакансии — HighStaff и куратор отдела, ACD", () => {
+  it("подать кадровое заявление может любой сотрудник", () => {
     const pm = who("pm");
     expect(
       can(pm, { permission: "create", object: "staff", staffForm: "blat", subjectId: pm.discordId }),
     ).toBe(true);
-    const vac = (a: EmsActor) => can(a, { permission: "publish", object: "staff", department: "PM" });
-    expect(vac(who("pm", "hs"))).toBe(true);
-    expect(vac(who("pm", "curator"))).toBe(true);
-    expect(vac(who("acd"))).toBe(true);
-    expect(vac(who("di", "hs"))).toBe(false);
-    expect(vac(pm)).toBe(false);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   isStaffFormKind,
   isTakeStale,
   parseFormSchema,
+  positionOf,
   positionOption,
   primaryDepartment,
   promotionOptions,
@@ -93,13 +94,14 @@ export function formRequest(
 
 /**
  * Кадровое заявление решается по своему отделу (перевод — куда, блат — отдел автора), а не по отделу
- * формы; помощь старшего состава — ещё и «о ком» (помогавший не решает сам).
+ * формы; помощь старшего состава — ещё и «о ком» (помогавший не решает сам), на должность — по должности.
  */
 export function staffRequestOf(form: EmsFormRow, s: EmsSubmissionRow): Partial<EmsRightsRequest> {
   if (!isStaffFormKind(form.staffKind)) return {};
   return {
     department: isEmsDepartment(s.department) ? s.department : null,
     subjectId: s.subjectId ?? undefined,
+    vacancy: form.staffKind === "position" ? positionOf(answersOf(s.answers))?.title : undefined,
   };
 }
 

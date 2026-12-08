@@ -1934,7 +1934,7 @@ export const emsStaffEvents = mysqlTable(
   ],
 );
 
-/** Вакансии (В2): открывают HighStaff и куратор отдела; сами по сроку не закрываются. */
+/** Вакансии (В2): открывает старший состав по должности (№89); сами по сроку не закрываются. */
 export const emsVacancies = mysqlTable(
   "ems_vacancies",
   {

@@ -12,14 +12,16 @@
  * - Назначения и снятия (§7.3) — запись со ссылкой на кадровый аудит; команды `/назначение на должность`
  *   пока нет (синтаксис ждём от владельца кадрового бота). Роли Discord сайт не меняет: Д5 показывает
  *   расхождения, синхронизация — этап 12 (Q04).
- * - Вакансии создают HighStaff и куратор отдела и руководство; заявление на должность —
- *   одна форма на все вакансии, её вопросы пишут в конструкторе (№86). Сами по сроку не закрываются.
+ * - Вакансии открывает и заявления на них рассматривает старший состав отдела по должности (№89,
+ *   `managesVacancy`); заявление — одна форма на все вакансии (№86). Сами по сроку не закрываются.
  */
 import {
   EMS_DEPARTMENTS,
   type EmsActor,
   type EmsDepartment,
   type EmsPosition,
+  holds,
+  isChief,
   isEmsDepartment,
   isLeadership,
 } from "./ems-roles";
@@ -47,6 +49,10 @@ export const STAFF_FORM_KIND_TITLE: Record<StaffFormKind, string> = {
   position: "Заявление на должность",
 };
 
+/** Кто открывает вакансии и рассматривает заявления на них (№89): для подсказок и отказов. */
+export const VACANCY_MANAGERS =
+  "инструктор — Dep Head, Head и куратор отдела; Dep Head — Head и куратор отдела; Head — Head отдела; все они — и руководство; ACD и куратор — только CD/DCD";
+
 /** Кто рассматривает: для подсказок на страницах. */
 export const STAFF_FORM_REVIEWERS: Record<StaffFormKind, string> = {
   transfer: "HighStaff и куратор отдела, куда переводятся, и CD/DCD",
@@ -54,7 +60,7 @@ export const STAFF_FORM_REVIEWERS: Record<StaffFormKind, string> = {
   recert: "HighStaff HAD и CD/DCD",
   blat: "HighStaff отдела сотрудника и CD/DCD",
   hs_help: "руководство (CD, DCD, ACD)",
-  position: "HighStaff и куратор отдела вакансии и CD/DCD; на ACD и куратора — CD/DCD",
+  position: VACANCY_MANAGERS,
 };
 
 /** Куда можно перевестись: ветка IN закрыта до подтверждения (§10.1). */
@@ -104,7 +110,7 @@ export function staffFormDepartment(
     case "hs_help":
       return "HAD";
     case "position": {
-      const v = parsePositionOption(answers[POSITION_QUESTION]);
+      const v = positionOf(answers);
       if (!v) return "Выберите вакансию.";
       // На ACD и куратора решают CD/DCD, а не их будущие подчинённые.
       return LEADING_VACANCIES.includes(v.title) ? null : v.department;
@@ -243,11 +249,32 @@ const POSITIONS = EMS_DEPARTMENTS.flatMap((department) =>
   VACANCY_TITLES.map((title) => ({ department, title })),
 );
 
-function parsePositionOption(raw: unknown) {
-  return POSITIONS.find((v) => positionOption(v) === raw) ?? null;
+/** Вакансия, на которую подано заявление. */
+export function positionOf(answers: FormAnswers) {
+  return POSITIONS.find((v) => positionOption(v) === answers[POSITION_QUESTION]) ?? null;
 }
 
-/** Заготовка заявления на должность: только выбор вакансии, остальные вопросы пишет CD/DCD. */
+/**
+ * Открывает ли человек вакансию на эту должность отдела и рассматривает ли заявления на неё (№89): только
+ * на должность ниже своей, Head — и на Head; на ACD и куратора — только CD/DCD.
+ */
+export function managesVacancy(a: EmsActor, department: EmsDepartment, title: string): boolean {
+  if (isChief(a)) return (VACANCY_TITLES as readonly string[]).includes(title);
+  const any = (...positions: EmsPosition[]) =>
+    a.acd || positions.some((position) => holds(a, position, department));
+  switch (title) {
+    case "Head of Department":
+      return any("head");
+    case "Deputy Head of Department":
+      return any("head", "curator");
+    case "Instructor":
+      return any("dep_head", "head", "curator");
+    default:
+      return false;
+  }
+}
+
+/** Заготовка заявления на должность: выбор вакансии и общие вопросы (№89). */
 export const POSITION_FORM = {
   slug: "position",
   title: "Заявление на должность",
@@ -262,6 +289,41 @@ export const POSITION_FORM = {
         type: "select",
         options: POSITIONS.map(positionOption),
       },
+      line("ooc_name", "[OOC] Как вас зовут?", true),
+      line("ooc_age", "[OOC] Сколько вам лет?", true),
+      line("ooc_timezone", "[OOC] Какой у вас часовой пояс?", true),
+      line("ooc_online", "[OOC] Какой у вас средний онлайн (кол-во часов)?", true),
+      line(
+        "ooc_playtime",
+        "[OOC] Когда вы чаще всего в игре (ночь/утро/день/вечер, можно промежуток указать)?",
+        true,
+      ),
+      multi("ooc_why_you", "[OOC] Почему именно вы должны занять данную должность?", true),
+      multi("ooc_why", "[OOC] Почему вы хотите занять данную должность?", true),
+      multi(
+        "ooc_experience",
+        "[OOC] Был ли у вас ранее опыт на должности старшего состава? Если да, расскажите подробно в каком отделе/фракции/должности.",
+        true,
+      ),
+      {
+        id: "ooc_charter",
+        title: "[OOC] Как вы оцениваете свои знания устава? (от 1 до 10)",
+        hint: "",
+        required: true,
+        showIf: null,
+        type: "number",
+        min: 1,
+        max: 10,
+        integer: true,
+      },
+      line("ic_name", "[IC] Имя и Фамилия?", true),
+      line("ic_age", "[IC] Сколько вам лет?", true),
+      multi(
+        "ic_punishments",
+        "[IC] Получали ли вы когда-нибудь выговоры? Если да, то расскажите подробно за что:",
+        true,
+      ),
+      line("ic_rank", "[IC] Ваш ранг:", true),
     ],
   } satisfies FormSchema as FormSchema,
 };
@@ -312,21 +374,14 @@ export interface StaffFormPreset {
   schema: FormSchema;
 }
 
-const multi = (
+function multi(
   id: string,
   title: string,
   required: boolean,
   showIf: FormQuestion["showIf"] = null,
-): FormQuestion => ({
-  id,
-  title,
-  hint: "",
-  required,
-  showIf,
-  type: "text",
-  multiline: true,
-  maxLength: 2000,
-});
+): FormQuestion {
+  return { id, title, hint: "", required, showIf, type: "text", multiline: true, maxLength: 2000 };
+}
 
 const branch = (d: (typeof STAFF_TRANSFER_DEPARTMENTS)[number]) => ({
   questionId: TRANSFER_DEPARTMENT_QUESTION,

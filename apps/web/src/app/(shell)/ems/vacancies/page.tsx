@@ -9,7 +9,7 @@ import { PageHead } from "@/components/shell/page-head";
 import { canConfigureForms } from "@/lib/form-builder";
 import { formatMskDay } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
-import { getPositionForm, openVacancies, vacancyDepartments } from "@/lib/personnel";
+import { getPositionForm, openVacancies, positionApplications, vacancyOptions } from "@/lib/personnel";
 import { closeVacancy, openVacancy } from "@/lib/personnel-actions";
 import { getViewer } from "@/lib/viewer";
 
@@ -19,21 +19,25 @@ const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
 const h2 = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
 /**
- * Вакансии (В2 «Заявление на должность»): открытые должности по отделам. Открывают и закрывают HighStaff
- * и куратор отдела и ACD; сами по сроку не закрываются. Заявление — одна анкета на все вакансии, вопросы
- * пишут CD/DCD в конструкторе (№86).
+ * Вакансии (В2 «Заявление на должность»): открытые должности по отделам. Открывают и закрывают
+ * по должности (№89, `managesVacancy`); сами по сроку не закрываются. Заявление — одна анкета на все
+ * вакансии, вопросы правят CD/DCD в конструкторе (№86).
  */
 export default async function VacanciesPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/vacancies");
   if (!canOpen(viewer.access, page.audience))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
-  const [vacancies, departments, form, editsForm] = await Promise.all([
+  const [vacancies, options, form, editsForm, groups] = await Promise.all([
     openVacancies(),
-    vacancyDepartments(viewer),
+    vacancyOptions(viewer),
     getPositionForm(),
     canConfigureForms(viewer, ""),
+    positionApplications(viewer),
   ]);
+  const applied = new Map(groups.map((g) => [g.vacancy, g.list.length]));
+  const manages = (v: { department: string; title: string }) =>
+    options.some((x) => x.department === v.department && x.titles.includes(v.title));
   const ready = form?.publishedVersion ? form : null;
   const byDept = EMS_DEPARTMENTS.map((d) => ({
     d,
@@ -94,9 +98,17 @@ export default async function VacanciesPage() {
                       </>
                     )}
                   </span>
-                  {(departments as string[]).includes(v.department) ? (
-                    <CloseVacancyButton close={closeVacancy.bind(null, v.id)} />
-                  ) : null}
+                  <span className="flex flex-wrap items-center gap-3">
+                    {applied.get(positionOption(v)) ? (
+                      <Link
+                        href={`/ems/work/personnel?tab=positions#${encodeURIComponent(positionOption(v))}`}
+                        className="text-sm text-amber-300 no-underline hover:underline"
+                      >
+                        Заявления: {applied.get(positionOption(v))}
+                      </Link>
+                    ) : null}
+                    {manages(v) ? <CloseVacancyButton close={closeVacancy.bind(null, v.id)} /> : null}
+                  </span>
                 </div>
               </details>
             ))}
@@ -105,10 +117,10 @@ export default async function VacanciesPage() {
       ) : (
         <p className="m-0 text-sm text-muted-foreground">Открытых вакансий сейчас нет.</p>
       )}
-      {departments.length ? (
+      {options.length ? (
         <section className={card}>
           <h2 className={h2}>Открыть вакансию</h2>
-          <VacancyForm departments={departments} submit={openVacancy} />
+          <VacancyForm options={options} submit={openVacancy} />
         </section>
       ) : null}
     </>

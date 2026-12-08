@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  EMS_DEPARTMENTS,
-  EMS_POSITION_TITLE,
-  EMS_POSITIONS,
-  STAFF_LIMITS,
-  VACANCY_TITLES,
-} from "@shelby/core/site";
+import { EMS_DEPARTMENTS, EMS_POSITION_TITLE, EMS_POSITIONS, STAFF_LIMITS } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -185,31 +179,45 @@ export function AppointmentForm({
 
 /** Открыть вакансию: отдел (из тех, где можно), должность, описание. */
 export function VacancyForm({
-  departments,
+  options,
   submit,
 }: {
-  departments: string[];
+  /** Отделы и должности, вакансии на которые человек открывает. */
+  options: { department: string; titles: string[] }[];
   submit: (raw: unknown) => Promise<PersonnelActionResult>;
 }) {
   const { result, pending, run } = useRun();
-  const [department, setDepartment] = useState(departments.length === 1 ? departments[0]! : "");
+  const [department, setDepartment] = useState(options.length === 1 ? options[0]!.department : "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const titles = options.find((x) => x.department === department)?.titles ?? [];
   return (
     <div className="grid gap-3">
       <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
         <Field label="Отдел">
-          <select value={department} onChange={(e) => setDepartment(e.target.value)} className={control}>
+          <select
+            value={department}
+            onChange={(e) => {
+              setDepartment(e.target.value);
+              setTitle("");
+            }}
+            className={control}
+          >
             <option value="">Выберите</option>
-            {departments.map((d) => (
-              <option key={d}>{d}</option>
+            {options.map((x) => (
+              <option key={x.department}>{x.department}</option>
             ))}
           </select>
         </Field>
         <Field label="Должность">
-          <select value={title} onChange={(e) => setTitle(e.target.value)} className={control}>
-            <option value="">Выберите</option>
-            {VACANCY_TITLES.map((t) => (
+          <select
+            value={title}
+            disabled={!department}
+            onChange={(e) => setTitle(e.target.value)}
+            className={control}
+          >
+            <option value="">{department ? "Выберите" : "Сначала отдел"}</option>
+            {titles.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>

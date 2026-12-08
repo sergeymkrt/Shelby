@@ -3,6 +3,11 @@ import "server-only";
 import {
   EMS_DEPARTMENTS,
   EMS_POSITIONS,
+  VACANCY_TITLES,
+  positionOf,
+  positionOption,
+  type FormAnswers,
+  type FormSchema,
   type EmsActor,
   type EmsDepartment,
   type EmsRightsRequest,
@@ -12,7 +17,9 @@ import {
   isIntern,
   isLeadership,
   isStaffFormKind,
+  POSITION_QUESTION,
   primaryDepartment,
+  type SubmissionStatus,
   type StaffEventKind,
   type StaffFormKind,
   staffRoleMismatch,
@@ -31,7 +38,7 @@ import {
 import { cache } from "react";
 import { getDb } from "./db";
 import { readEnv } from "./env";
-import { submissionLink } from "./forms";
+import { answersOf, submissionLink, submissionSchema } from "./forms";
 import { employeeOptions, staffActors } from "./punishments";
 import { canAssignRank } from "./ranks";
 import { getGrants } from "./rights";
@@ -75,6 +82,7 @@ function staffRequest(
     author,
     subjectId: permission === "assign" ? row.s.authorId : (row.s.subjectId ?? undefined),
     createdAt: row.s.createdAt,
+    vacancy: row.form.staffKind === "position" ? positionOf(answersOf(row.s.answers))?.title : undefined,
   };
 }
 
@@ -180,14 +188,15 @@ export async function personnelView(viewer: Viewer): Promise<PersonnelView> {
 
   const queue: StaffQueueItem[] = [];
   for (const row of open) {
-    // Отчёты о помощи старшего состава — на панели руководства (№68).
-    if (!isStaffFormKind(row.form.staffKind) || row.form.staffKind === "hs_help") continue;
+    // Отчёты о помощи старшего состава — на панели руководства (№68), на должность — своей вкладкой (№89).
+    const kind = row.form.staffKind;
+    if (!isStaffFormKind(kind) || kind === "hs_help" || kind === "position") continue;
     const author = authorOf(row);
     const decide = can(staffRequest(row, "review", author));
     if (!decide && !can(staffRequest(row, "view", author))) continue;
     queue.push({
       id: row.s.id,
-      kind: row.form.staffKind,
+      kind,
       title: row.form.title,
       status: row.s.status,
       authorName: row.s.authorName ?? row.s.authorId,
@@ -272,14 +281,96 @@ export async function personnelView(viewer: Viewer): Promise<PersonnelView> {
   return { queue, executions, history, appoint };
 }
 
-/** Отделы, где смотрящий открывает и закрывает вакансии. */
-export async function vacancyDepartments(viewer: Viewer): Promise<EmsDepartment[]> {
+export interface PositionApplication {
+  id: number;
+  status: SubmissionStatus;
+  authorName: string;
+  rank: number | null;
+  createdAt: Date;
+  link: string;
+  schema: FormSchema;
+  answers: FormAnswers;
+}
+
+export interface PositionGroup {
+  /** «PM · Instructor». */
+  vacancy: string;
+  open: boolean;
+  /** Сколько ждут решения. */
+  waiting: number;
+  list: PositionApplication[];
+}
+
+/**
+ * Заявления на должности, которые рассматривает человек, по вакансиям (№89): нерешённые и, пока вакансия
+ * открыта, решённые по ней.
+ */
+export async function positionApplications(viewer: Viewer): Promise<PositionGroup[]> {
+  const a = viewer.actor;
+  if (!a || !viewer.discordId || !viewer.access.signedIn) return [];
+  const db = getDb();
+  const [grants, actors, rows, vacancies] = await Promise.all([
+    getGrants(),
+    actorsById(),
+    listStaffSubmissions(db, ["pending", "taken", "revision", "approved", "rejected"], 1000, "position"),
+    openVacancies(),
+  ]);
+  // Открытых на одну должность может быть несколько: считаем с самой ранней.
+  const openedAt = new Map<string, Date>();
+  for (const v of vacancies) {
+    const key = positionOption(v);
+    const was = openedAt.get(key);
+    if (!was || v.createdAt < was) openedAt.set(key, v.createdAt);
+  }
+  const schemas = new Map<string, FormSchema>();
+  const groups = new Map<string, PositionGroup>();
+  for (const row of rows) {
+    const { s } = row;
+    const answers = answersOf(s.answers);
+    const position = positionOf(answers);
+    if (!position) continue;
+    const vacancy = positionOption(position);
+    const decided = s.status === "approved" || s.status === "rejected";
+    const since = openedAt.get(vacancy);
+    if (decided && (!since || s.createdAt < since)) continue;
+    if (!emsCan(a, staffRequest(row, "review", actors.get(s.authorId) ?? null), grants).allowed) continue;
+    const version = `${s.formId}:${s.formVersion}`;
+    const schema = schemas.get(version) ?? (await submissionSchema(s)).schema;
+    schemas.set(version, schema);
+    const group = groups.get(vacancy) ?? { vacancy, open: !!since, waiting: 0, list: [] };
+    groups.set(vacancy, group);
+    if (s.status === "pending" || s.status === "taken") group.waiting++;
+    group.list.push({
+      id: s.id,
+      status: s.status as SubmissionStatus,
+      authorName: s.authorName ?? s.authorId,
+      rank: s.rankFrom,
+      createdAt: s.createdAt,
+      link: submissionLink(s.token),
+      // Вакансия — заголовок списка, в ответах её не повторяем.
+      schema: { questions: schema.questions.filter((q) => q.id !== POSITION_QUESTION) },
+      answers,
+    });
+  }
+  const order: SubmissionStatus[] = ["taken", "pending", "revision", "approved", "rejected"];
+  for (const g of groups.values())
+    g.list.sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status) || x.id - y.id);
+  return [...groups.values()].sort((x, y) => x.vacancy.localeCompare(y.vacancy));
+}
+
+/** Какие вакансии смотрящий открывает и закрывает: отдел и его должности. */
+export async function vacancyOptions(
+  viewer: Viewer,
+): Promise<{ department: EmsDepartment; titles: string[] }[]> {
   const a = viewer.actor;
   if (!a || !viewer.access.signedIn) return [];
   const grants = await getGrants();
-  return EMS_DEPARTMENTS.filter(
-    (department) => emsCan(a, { permission: "publish", object: "staff", department }, grants).allowed,
-  );
+  return EMS_DEPARTMENTS.map((department) => ({
+    department,
+    titles: VACANCY_TITLES.filter(
+      (vacancy) => emsCan(a, { permission: "publish", object: "staff", department, vacancy }, grants).allowed,
+    ),
+  })).filter((x) => x.titles.length);
 }
 
 /** Анкета на вакансии: та, что принимает заявления, иначе последняя заготовка; архивная не в счёт. */
