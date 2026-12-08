@@ -5,6 +5,7 @@ import {
   type AbsenceSlot,
   absencePhase,
   needsStagedApproval,
+  toMskLocal,
 } from "@shelby/core/site";
 import {
   getEmsAbsence,
@@ -16,11 +17,17 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import type * as React from "react";
 import { AbsenceBadge, absenceKind, absenceLength } from "@/components/absences/absence-table";
+import { AbsenceOwnActions } from "@/components/absences/own-actions";
 import { Denied } from "@/components/denied";
 import { type CommentAction, CommentActions } from "@/components/discipline/comment-actions";
 import { EvidenceView } from "@/components/discipline/evidence-view";
 import { PageHead } from "@/components/shell/page-head";
-import { decideAbsence, decideExtension } from "@/lib/absence-actions";
+import {
+  adminCancelAbsence,
+  adminSetAbsenceEnd,
+  decideAbsence,
+  decideExtension,
+} from "@/lib/absence-actions";
 import { absenceAccess } from "@/lib/absences";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
@@ -54,8 +61,8 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
   const access = await absenceAccess(viewer, a, approvals);
   if (!access.view && !access.reject)
     return <Denied page={page} signedIn={viewer.access.signedIn} path={`/ems/work/absences/${id}`} />;
-  // Своё сотрудник ведёт в В8.
-  if (access.own && !access.reject) redirect("/ems/me/absences");
+  // Своё сотрудник ведёт в В8; техадминистратор правит и отменяет здесь (№88).
+  if (access.own && !access.reject && !viewer.access.admin) redirect("/ems/me/absences");
 
   const names = await getEmsMemberNames(
     db,
@@ -209,6 +216,18 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
           ) : (
             <p className="m-0 text-sm text-muted-foreground">Ждёт решения рассматривающего.</p>
           )}
+        </section>
+      ) : null}
+
+      {viewer.access.admin && (a.status === "pending" || a.status === "approved") ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-5">
+          <h2 className="m-0 text-sm font-medium">Изменить или отменить (техадминистратор)</h2>
+          <AbsenceOwnActions
+            cancel={adminCancelAbsence.bind(null, id)}
+            extend={adminSetAbsenceEnd.bind(null, id)}
+            extendFrom={toMskLocal(a.endsAt)}
+            extendLabel="Изменить окончание"
+          />
         </section>
       ) : null}
 

@@ -14,6 +14,7 @@ import {
   parseMskLocal,
 } from "@shelby/core/site";
 import {
+  adminChangeEmsAbsence,
   cancelEmsAbsence,
   createEmsAbsence,
   decideEmsAbsence,
@@ -177,6 +178,32 @@ export async function extendAbsence(id: number, endsAt: unknown): Promise<Absenc
   if (typeof r === "string") return fail("Продлить нельзя: статус изменился.");
   refresh(id);
   return { ok: true, message: now ? "Перерыв продлён." : "Запрос на продление отправлен." };
+}
+
+/** Техадминистратор: новое окончание (МСК) или отмена чужого и своего отсутствия (№88). */
+async function adminChange(id: number, endsAt: Date | null): Promise<AbsenceResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  if (!me || !viewer.access.admin) return fail("Только для техадминистратора.");
+  const db = getDb();
+  const a = await getEmsAbsence(db, id);
+  if (!a) return fail("Отсутствие не найдено.");
+  if (endsAt && endsAt.getTime() <= a.startsAt.getTime()) return fail("Окончание должно быть позже начала.");
+  const r = await adminChangeEmsAbsence(db, { id, actorId: me, endsAt, kindTitle: kindTitle(a.kind) });
+  if (r === "overlap") return fail("Пересекается с другим отсутствием сотрудника.");
+  if (typeof r === "string") return fail("Статус уже изменился. Обновите страницу.");
+  refresh(id);
+  revalidatePath("/calendar");
+  return { ok: true, message: endsAt ? "Окончание изменено." : "Отменено." };
+}
+
+export async function adminCancelAbsence(id: number): Promise<AbsenceResult> {
+  return adminChange(id, null);
+}
+
+export async function adminSetAbsenceEnd(id: number, endsAt: unknown): Promise<AbsenceResult> {
+  const at = parseMskLocal(endsAt);
+  return at ? adminChange(id, at) : fail("Укажите окончание.");
 }
 
 /** Решение по продлению отпуска. */

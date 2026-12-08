@@ -294,7 +294,8 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
       deadline: false,
       mine: own,
       tag: x.department || "—",
-      link: own ? "/ems/me/absences" : "/ems/work/absences",
+      // Техадминистратор правит и отменяет на карточке, своё тоже (№88).
+      link: own && !viewer.access.admin ? "/ems/me/absences" : `/ems/work/absences/${x.id}`,
       status: null,
       going: false,
     });

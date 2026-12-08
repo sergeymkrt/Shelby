@@ -385,6 +385,63 @@ export async function extendEmsAbsence(
   });
 }
 
+/**
+ * Техадминистратор (№88): новое окончание или отмена (endsAt — null) любого отсутствия на рассмотрении
+ * или одобренного, даже прошедшего. Сотруднику — уведомление.
+ */
+export async function adminChangeEmsAbsence(
+  db: Db,
+  input: { id: number; actorId: string; endsAt: Date | null; kindTitle: string },
+  now = new Date(),
+): Promise<OwnResult> {
+  return db.transaction(async (tx) => {
+    const { endsAt } = input;
+    const [a] = await tx.select().from(emsAbsences).where(eq(emsAbsences.id, input.id)).for("update");
+    if (!a || (a.status !== "pending" && a.status !== "approved")) return "status";
+    if (endsAt && endsAt.getTime() <= a.startsAt.getTime()) return "status";
+    if (endsAt && (await overlapsOthers(tx, a.subjectId, a.startsAt, endsAt, a.id))) return "overlap";
+    const comment = endsAt ? `до ${toMskLocal(endsAt).replace("T", " ")} МСК` : null;
+    await tx
+      .update(emsAbsences)
+      .set(
+        endsAt
+          ? { endsAt, originalEndsAt: a.originalEndsAt ?? a.endsAt, pendingEndsAt: null, updatedAt: now }
+          : { status: "cancelled", pendingEndsAt: null, updatedAt: now },
+      )
+      .where(eq(emsAbsences.id, a.id));
+    // Заявка с новым окончанием всё ещё ждёт решения: её уведомления остаются.
+    if (!endsAt || a.status === "approved") await settleRequests(tx, a, now);
+    await event(
+      tx,
+      endsAt
+        ? { absenceId: a.id, actorId: input.actorId, action: "change", comment }
+        : {
+            absenceId: a.id,
+            actorId: input.actorId,
+            action: "admin_cancel",
+            from: a.status,
+            to: "cancelled",
+          },
+      now,
+    );
+    if (a.subjectId !== input.actorId)
+      await notify(
+        tx,
+        {
+          recipients: [a.subjectId],
+          category: "absences",
+          tone: endsAt ? null : "bad",
+          title: `${input.kindTitle} №${a.id}: ${endsAt ? "изменено окончание" : "отменено"}`,
+          body: endsAt ? `Новое окончание — ${comment}.` : "Отменил администратор сайта.",
+          link: "/ems/me/absences",
+          dedupeKey: `absence:${a.id}:admin:${now.getTime()}`,
+        },
+        now,
+      );
+    return (await getEmsAbsence(tx, a.id))!;
+  });
+}
+
 /** Решение по продлению отпуска. */
 export async function decideEmsExtension(
   db: Db,

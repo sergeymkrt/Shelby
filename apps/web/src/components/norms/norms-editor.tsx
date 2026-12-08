@@ -75,51 +75,57 @@ export function NormsEditor({
         });
       }}
     >
-      <section className="grid gap-3 rounded-xl border bg-card p-5">
-        <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Повышение</h2>
-        <p className="m-0 text-sm text-muted-foreground">
-          Баллы — сумма засчитанных доказательств × вес вопроса (вес задаётся в конструкторе форм).{" "}
-          {scope && scope !== "IN" ? "Строки с 10 ранга — для инструкторов отдела. " : ""}Отчёт за
-          невыполнение не блокируется — норматив видят сотрудник и проверяющий.
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="h-9 pr-3 font-medium">Повышение</th>
-                <th className="h-9 w-32 pr-3 font-medium">Баллов, не меньше</th>
-                <th className="h-9 font-medium">Пояснение</th>
-              </tr>
-            </thead>
-            <tbody>
-              {norms.ranks.map((r) => (
-                <tr key={r.to} className="border-b last:border-b-0">
-                  <td className="py-2 pr-3 font-mono whitespace-nowrap">
-                    {r.to - 1} → {r.to}
-                  </td>
-                  <td className="py-2 pr-3">
-                    <NumberInput
-                      value={r.minPoints}
-                      max={NORM_LIMITS.points}
-                      label={`Баллы для ${r.to} ранга`}
-                      onChange={(v) => setRank(r.to, { minPoints: v })}
-                    />
-                  </td>
-                  <td className="py-2">
-                    <input
-                      value={r.note}
-                      maxLength={NORM_LIMITS.rankNote}
-                      onChange={(e) => setRank(r.to, { note: e.target.value })}
-                      aria-label={`Пояснение для ${r.to} ранга`}
-                      className={field}
-                    />
-                  </td>
+      {norms.ranks.length ? (
+        <section className="grid gap-3 rounded-xl border bg-card p-5">
+          <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Повышение</h2>
+          <p className="m-0 text-sm text-muted-foreground">
+            Баллы — сумма засчитанных доказательств × вес вопроса (вес задаётся в конструкторе форм).{" "}
+            {scope && scope !== "IN" ? "Строки с 10 ранга — для инструкторов отдела. " : ""}Отчёт за
+            невыполнение не блокируется — норматив видят сотрудник и проверяющий.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="h-9 pr-3 font-medium">Повышение</th>
+                  <th className="h-9 w-32 pr-3 font-medium">Баллов, не меньше</th>
+                  <th className="h-9 font-medium">Пояснение</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {norms.ranks.map((r) => (
+                  <tr key={r.to} className="border-b last:border-b-0">
+                    <td className="py-2 pr-3 font-mono whitespace-nowrap">
+                      {r.to - 1} → {r.to}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <NumberInput
+                        value={r.minPoints}
+                        max={NORM_LIMITS.points}
+                        label={`Баллы для ${r.to} ранга`}
+                        onChange={(v) => setRank(r.to, { minPoints: v })}
+                      />
+                    </td>
+                    <td className="py-2">
+                      <input
+                        value={r.note}
+                        maxLength={NORM_LIMITS.rankNote}
+                        onChange={(e) => setRank(r.to, { note: e.target.value })}
+                        aria-label={`Пояснение для ${r.to} ранга`}
+                        className={field}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : (
+        <p className="m-0 text-sm text-muted-foreground">
+          Нормативов и сроков повышения у старшего состава нет: повышают после обзвона на свободное место.
+        </p>
+      )}
 
       {hasWeekly(scope) ? (
         <section className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2">

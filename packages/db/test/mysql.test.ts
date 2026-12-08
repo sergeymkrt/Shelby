@@ -108,6 +108,7 @@ import {
   takeEmsWorkReport,
   workDashboard,
   absenceDashboard,
+  adminChangeEmsAbsence,
   cancelEmsAbsence,
   createEmsAbsence,
   decideEmsAbsence,
@@ -1895,6 +1896,19 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       await createEmsAbsence(db(), { ...absence, subjectId: BIG, subjectName: "Иван" }, T0);
       await createEmsAbsence(db(), { ...absence, subjectId: BIG2, subjectName: "Пётр" }, T0);
       expect((await listEmsAbsences(db(), { subjectId: BIG }, T0)).map((a) => a.subjectId)).toEqual([BIG]);
+      // Техадминистратор (№88): меняет окончание и отменяет даже прошедшее; второй раз — нечего.
+      const [x] = await listEmsAbsences(db(), { subjectId: BIG }, T0);
+      const admin = { id: x!.id, actorId: BIG2, kindTitle: "x" };
+      const after = new Date(T0.getTime() + 48 * H);
+      const ends = new Date(T0.getTime() + 2 * H);
+      expect(await adminChangeEmsAbsence(db(), { ...admin, endsAt: T0 }, T0)).toBe("status");
+      expect(await adminChangeEmsAbsence(db(), { ...admin, endsAt: ends }, T0)).toMatchObject({
+        endsAt: ends,
+      });
+      expect(await adminChangeEmsAbsence(db(), { ...admin, endsAt: null }, after)).toMatchObject({
+        status: "cancelled",
+      });
+      expect(await adminChangeEmsAbsence(db(), { ...admin, endsAt: null }, after)).toBe("status");
     });
 
     it("контроль работы (Д6): брифинг, запрос со сроком, ответ, бронь, решение, просрочка", async () => {

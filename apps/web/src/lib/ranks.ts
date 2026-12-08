@@ -9,6 +9,7 @@ import {
   promotionDue,
   promotionNormScope,
   type PromotionOption,
+  isSeniorSubject,
   type PromotionTerms,
   promotionOptions,
   type RankNorm,
@@ -125,9 +126,9 @@ export async function myPromotion(viewer: Viewer): Promise<{
   return { rank, choices, weekly, dueAt: await myPromotionDue(viewer) };
 }
 
-/** Крайний срок: есть у тех, кому ещё повышаться отчётом (не интерну на 3 ранге и не CD/DCD). */
+/** Крайний срок: есть у тех, кому ещё повышаться отчётом (не интерну на 3 ранге и не старшему составу, №87). */
 const dueOf = (actor: EmsActor, r: { rank: number; since: Date } | undefined, terms: PromotionTerms) =>
-  r && promotionOptions(actor, r.rank).some((o) => o.to !== null)
+  r && !isSeniorSubject(actor, r.rank) && promotionOptions(actor, r.rank).some((o) => o.to !== null)
     ? promotionDue(r.rank, r.since, terms)
     : null;
 

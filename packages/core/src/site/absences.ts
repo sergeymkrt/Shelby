@@ -269,6 +269,8 @@ export const ABSENCE_ACTION_TITLE: Record<string, string> = {
   reject: "Отклонено",
   slot: "Согласовано",
   cancel: "Отменено сотрудником",
+  change: "Окончание изменил администратор",
+  admin_cancel: "Отменено администратором",
   end: "Завершено досрочно",
   extend: "Продлено",
   extend_request: "Запрошено продление",

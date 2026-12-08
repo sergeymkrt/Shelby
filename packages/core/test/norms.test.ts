@@ -37,7 +37,7 @@ describe("нормативы", () => {
   it("ранги набора: отдел — с инструкторами до 16, IN до 3, старший состав с 10", () => {
     expect(normRankTargets("PM")).toHaveLength(15);
     expect(normRankTargets("IN")).toEqual([2, 3]);
-    expect(normRankTargets("")).toEqual([10, 11, 12, 13, 14, 15, 16]);
+    expect(normRankTargets("")).toEqual([]);
     // №78: до 9 ранга и у инструкторов — норматив отдела, дальше — старшего состава.
     expect(promotionNormScope(who("pm"), "PM", 5)).toBe("PM");
     expect(promotionNormScope(who("pm", "hs"), "", 8)).toBe("PM");
