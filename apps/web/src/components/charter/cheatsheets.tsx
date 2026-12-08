@@ -130,7 +130,7 @@ export function Cheatsheets({ sheets }: { sheets: SheetView[] | null }) {
 
       {!active ? (
         <p className="m-0 text-sm text-muted-foreground">
-          Шпаргалок пока нет. Создайте шпаргалку и добавляйте статьи кнопкой «В шпаргалку».
+          Шпаргалок пока нет. Создайте шпаргалку и добавляйте статьи звёздочкой ☆.
         </p>
       ) : (
         <Sheet
@@ -237,9 +237,7 @@ function Sheet({
       </div>
 
       {sheet.items.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">
-          Пусто. Добавляйте статьи кнопкой «В шпаргалку» у статьи.
-        </p>
+        <p className="m-0 text-sm text-muted-foreground">Пусто. Добавляйте статьи звёздочкой ☆ у статьи.</p>
       ) : (
         <ol className="m-0 grid list-none gap-2 p-0">
           {sheet.items.map((item, i) => (

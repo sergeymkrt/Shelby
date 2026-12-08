@@ -349,29 +349,41 @@ function Article({
       id={articleAnchor(article.number)}
       className="grid scroll-mt-20 gap-2 rounded-xl border bg-card p-5 target:border-primary/60"
     >
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        {article.title ? <h3 className="m-0 text-[15px] font-semibold">{article.title}</h3> : null}
-        <span className="ml-auto flex flex-wrap gap-1">
-          {sheets ? <AddToSheet sheets={sheets} articleId={article.id} /> : null}
+      {/* Телефон: номер и кнопки строкой над текстом; шире — номер, текст, кнопки в один ряд. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-baseline">
+        <span className="font-mono text-sm font-semibold text-primary">{article.number}</span>
+        <span
+          className={cn(
+            "-mr-2 flex text-muted-foreground sm:order-last sm:-mt-1 sm:self-start",
+            editing && "sm:w-16 sm:flex-wrap",
+          )}
+        >
+          {sheets ? <AddToSheet sheets={sheets} articleId={article.id} number={article.number} /> : null}
           <Button
-            size="sm"
+            size="icon-sm"
             variant="ghost"
             onClick={copy}
+            title={copied ? "Скопировано" : "Скопировать ссылку"}
             aria-label={`Скопировать ссылку на статью ${article.number}`}
           >
-            {copied ? <CheckIcon /> : <LinkIcon />}
-            {copied ? "Скопировано" : "Ссылка"}
+            {copied ? <CheckIcon className="text-primary" /> : <LinkIcon />}
           </Button>
           {editing ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setEdit(true)}>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => setEdit(true)}
+                title="Изменить"
+                aria-label={`Изменить статью ${article.number}`}
+              >
                 <PencilIcon />
-                Изменить
               </Button>
               <Button
-                size="sm"
+                size="icon-sm"
                 variant="ghost"
                 disabled={pending}
+                title="Удалить"
                 aria-label={`Удалить статью ${article.number}`}
                 onClick={async () => {
                   if (
@@ -388,26 +400,43 @@ function Article({
             </>
           ) : null}
         </span>
-      </header>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3">
-        <span className="font-mono text-sm font-semibold text-primary">{article.number}</span>
-        <CharterBody text={article.body} />
+        <div className="col-span-2 grid min-w-0 gap-2 sm:col-span-1">
+          {article.title ? <h3 className="m-0 text-[15px] font-semibold">{article.title}</h3> : null}
+          <CharterBody text={article.body} />
+        </div>
       </div>
+      <span role="status" className="sr-only">
+        {copied ? "Ссылка скопирована" : ""}
+      </span>
       <ErrorLine message={error} />
     </article>
   );
 }
 
-/** «☆ В шпаргалку»: в существующую или в новую. */
-function AddToSheet({ sheets, articleId }: { sheets: SheetView[]; articleId: number }) {
+/** Звёздочка «В шпаргалку»: в существующую или в новую. */
+function AddToSheet({
+  sheets,
+  articleId,
+  number,
+}: {
+  sheets: SheetView[];
+  articleId: number;
+  number: string;
+}) {
   const { pending, error, run } = useAction();
   const inSheets = sheets.filter((s) => s.items.some((i) => i.articleId === articleId));
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="ghost" disabled={pending}>
-            <StarIcon className={cn(inSheets.length && "fill-primary text-primary")} />В шпаргалку
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            disabled={pending}
+            title="В шпаргалку"
+            aria-label={`Добавить статью ${number} в шпаргалку`}
+          >
+            <StarIcon className={cn(inSheets.length && "fill-primary text-primary")} />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
