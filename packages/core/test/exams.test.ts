@@ -74,7 +74,9 @@ describe("экзамены: настройки", () => {
   it("по умолчанию — пусто; испорченные — по умолчанию; область короче 8 знаков", () => {
     expect(parseExamRules(null)).toEqual(DEFAULT_EXAM_RULES);
     expect(parseExamRules("{")).toEqual(DEFAULT_EXAM_RULES);
-    for (const d of ["PM", "PSID", "IN"] as const) expect(examRulesScope(d).length).toBeLessThanOrEqual(8);
+    for (const d of ["PM", "PSID", "IN"] as const)
+      expect(examRulesScope(d, "lecture").length).toBeLessThanOrEqual(8);
+    expect(examRulesScope("IN")).not.toBe(examRulesScope("IN", "lecture"));
     expect(examOwner("IN")).toBe("DI");
     expect(examOwner("PSID")).toBe("PSID");
   });

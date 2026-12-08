@@ -126,7 +126,6 @@ export default async function FormAdminPage({ params }: { params: Promise<{ id: 
         <CloneForm
           formId={form.id}
           title={form.title}
-          slug={form.slug}
           department={form.department}
           departments={departments}
         />

@@ -1,4 +1,10 @@
-import { EXAM_DEPARTMENTS, type ExamDepartment, isExamDepartment } from "@shelby/core/site";
+import {
+  EXAM_DEPARTMENTS,
+  type ExamDepartment,
+  examKindAllowed,
+  type ExamKind,
+  isExamDepartment,
+} from "@shelby/core/site";
 import { examDashboard, listEmsExams } from "@shelby/db/site";
 import { cn } from "@shelby/ui/utils";
 import type { Metadata } from "next";
@@ -13,7 +19,7 @@ import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Экзамены и лекции" };
 
-type Search = { dept?: string; tab?: string; q?: string };
+type Search = { dept?: string; kind?: string; tab?: string; q?: string };
 
 const TABS = {
   free: "Ожидают",
@@ -63,17 +69,29 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
   const dept: ExamDepartment =
     isExamDepartment(sp.dept) && rights.conduct.includes(sp.dept) ? sp.dept : rights.conduct[0]!;
   const tab: Tab = sp.tab && sp.tab in TABS ? (sp.tab as Tab) : "free";
+  // Лекции — только у IN и отдельно от экзаменов (№79).
+  const lectures = examKindAllowed("lecture", dept);
+  const kind: ExamKind = lectures && sp.kind === "lecture" ? "lecture" : "exam";
   const db = getDb();
   const filters = {
     departments: [dept],
+    kind,
     q: sp.q,
     limit: 200,
     ...(tab === "mine" ? { tab: "open", examinerId: me } : { tab }),
   };
-  const [rows, dash] = await Promise.all([listEmsExams(db, filters), examDashboard(db, [dept], me)]);
+  const [rows, exams, lecturesDash] = await Promise.all([
+    listEmsExams(db, filters),
+    examDashboard(db, [dept], me, "exam"),
+    lectures ? examDashboard(db, [dept], me, "lecture") : null,
+  ]);
+  const waiting = { exam: exams.free, lecture: lecturesDash?.free ?? 0 };
+  const dash = (kind === "lecture" && lecturesDash) || exams;
+  const configure = rights.configure.includes(dept) ? dept : rights.configure[0];
   const href = (patch: Partial<Search>) => {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ dept, tab, q: sp.q, ...patch })) if (v) q.set(k, v);
+    for (const [k, v] of Object.entries({ dept, kind: lectures ? kind : undefined, tab, q: sp.q, ...patch }))
+      if (v) q.set(k, v);
     return `?${q.toString()}`;
   };
 
@@ -83,12 +101,12 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
         title={page.title}
         lead="Запись → экзаменатор берёт в работу → назначает время и голосовой канал → «Сдан» или «Не сдан». Экзамены и лекции IN ведёт DI."
         actions={
-          rights.configure.length ? (
+          configure ? (
             <Link
-              href={`/admin/norms?scope=exam-${rights.configure[0]}`}
+              href={`/admin/norms?scope=${configure === dept ? kind : "exam"}-${configure}`}
               className="text-sm text-amber-300 no-underline hover:underline"
             >
-              Список экзаменов
+              {configure === dept && kind === "lecture" ? "Список лекций" : "Список экзаменов"}
             </Link>
           ) : null
         }
@@ -112,6 +130,26 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
             </Link>
           ))}
         </div>
+      ) : null}
+      {lectures ? (
+        <nav aria-label="Экзамены и лекции" className="flex flex-wrap gap-1">
+          {(["exam", "lecture"] as const).map((k) => (
+            <Link
+              key={k}
+              href={href({ kind: k, q: undefined })}
+              aria-current={k === kind ? "page" : undefined}
+              className={cn(
+                "inline-flex h-8 items-center rounded-full px-3 text-sm no-underline",
+                k === kind
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-secondary-foreground hover:bg-ink-700",
+              )}
+            >
+              {k === "lecture" ? "Лекции" : "Экзамены"}
+              {waiting[k] ? ` · ${waiting[k]}` : ""}
+            </Link>
+          ))}
+        </nav>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-4">
         <Counter label="Ждут экзаменатора" value={dash.free} href={href({ tab: "free" })} />
@@ -138,6 +176,7 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
       </nav>
       <form method="get" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="dept" value={dept} />
+        {lectures ? <input type="hidden" name="kind" value={kind} /> : null}
         <input type="hidden" name="tab" value={tab} />
         <label className="grid gap-1 text-xs text-muted-foreground">
           Поиск

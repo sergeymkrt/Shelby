@@ -143,6 +143,58 @@ export const FORM_REPORT_KIND_TITLE: Record<FormReportKind, string> = {
   weekly: "Недельный",
 };
 
+const TRANSLIT: Record<string, string> = {
+  а: "a",
+  б: "b",
+  в: "v",
+  г: "g",
+  д: "d",
+  е: "e",
+  ё: "e",
+  ж: "zh",
+  з: "z",
+  и: "i",
+  й: "y",
+  к: "k",
+  л: "l",
+  м: "m",
+  н: "n",
+  о: "o",
+  п: "p",
+  р: "r",
+  с: "s",
+  т: "t",
+  у: "u",
+  ф: "f",
+  х: "h",
+  ц: "ts",
+  ч: "ch",
+  ш: "sh",
+  щ: "sch",
+  ъ: "",
+  ы: "y",
+  ь: "",
+  э: "e",
+  ю: "yu",
+  я: "ya",
+};
+
+/** Адрес формы из отдела и названия (№75): «Отчёт на повышение» отдела PM → pm-otchet-na-povyshenie. */
+export function formSlug(title: string, department: string): string {
+  const words = title
+    .toLowerCase()
+    .replace(/[а-яё]/g, (c) => TRANSLIT[c] ?? "")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const dept = department.toLowerCase();
+  if (!words.length) return "";
+  const slug = [...(dept ? [dept] : []), ...words.filter((w) => w !== dept)].join("-");
+  return slug.slice(0, 60).replace(/-+$/, "");
+}
+
+/** Адрес, если первый занят: …-2, …-3. */
+export const formSlugVariant = (slug: string, n: number) => (n < 2 ? slug : `${slug.slice(0, 58)}-${n}`);
+
 export const FORM_SLUG = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 // ---------------- Разбор схемы ----------------

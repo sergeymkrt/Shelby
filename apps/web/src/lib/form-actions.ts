@@ -12,7 +12,9 @@ import {
   type SubmissionStatus,
   evidenceItems,
   isEvidenceVerdict,
+  isNormScope,
   isWeeklyLate,
+  promotionNormScope,
   EVIDENCE_REASON_MAX,
   SUBMISSION_TAKE_TIMEOUT_MS,
   checkHelper,
@@ -179,7 +181,14 @@ export async function submitForm(
     late: form.rightsObject === "reports" && form.reportKind === "weekly" && isWeeklyLate(),
     normsVersion:
       form.rightsObject === "reports"
-        ? ((await getEmsNorms(getDb(), form.department))?.version ?? null)
+        ? ((
+            await getEmsNorms(
+              getDb(),
+              form.reportKind === "promotion" && isNormScope(form.department)
+                ? promotionNormScope(viewer.actor, form.department, allowed.rank?.to ?? null)
+                : form.department,
+            )
+          )?.version ?? null)
         : null,
     // Отчёт о помощи — благодарность: решения не ждёт, засчитывается помогавшему сразу (№69).
     accepted: helperId

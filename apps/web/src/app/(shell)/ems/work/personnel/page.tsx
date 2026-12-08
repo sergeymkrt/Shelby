@@ -78,6 +78,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
   if (!canOpen(viewer.access, page.audience))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const me = viewer.discordId;
+  const now = new Date();
 
   const [view, ranks] = await Promise.all([personnelView(viewer), canManageRanks(viewer)]);
   const [people, roster] = await Promise.all([
@@ -236,7 +237,13 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {tab === "ranks" ? (
-        <RankRoster people={roster.map((p) => ({ ...p, initials: initialsOf(p.name) }))} />
+        <RankRoster
+          people={roster.map(({ dueAt, ...p }) => ({
+            ...p,
+            initials: initialsOf(p.name),
+            due: dueAt ? { at: formatMsk(dueAt), overdue: dueAt < now } : null,
+          }))}
+        />
       ) : null}
 
       {tab === "history" ? (

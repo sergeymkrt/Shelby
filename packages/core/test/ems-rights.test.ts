@@ -339,7 +339,7 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(emsAdminTools(who("pm", "curator"))).toEqual(["forms", "norms"]);
     expect(emsAdminTools(who("psid", "curator"))).toEqual(["forms", "norms", "discord"]);
     expect(emsAdminTools(who("pm", "head"))).toEqual(["forms"]);
-    expect(emsAdminTools(who("acd"))).toEqual([]);
+    expect(emsAdminTools(who("acd"))).toEqual(["norms"]);
     expect(emsAdminTools(who("pm"))).toEqual([]);
   });
 });

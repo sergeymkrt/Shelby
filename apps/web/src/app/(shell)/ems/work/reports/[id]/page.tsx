@@ -2,6 +2,7 @@ import {
   evidenceItems,
   evidencePoints,
   isNormScope,
+  promotionNormScope,
   rankNorm,
   promotionCommand,
   SUBMISSION_ACTION_TITLE,
@@ -35,7 +36,7 @@ import { getDb } from "@/lib/db";
 import { readEnv } from "@/lib/env";
 import { formatMsk, formatMskDay } from "@/lib/format";
 import { normsAt } from "@/lib/norms";
-import { answersOf, submissionAccess, submissionSchema } from "@/lib/forms";
+import { actorOf, answersOf, submissionAccess, submissionSchema } from "@/lib/forms";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 import { LateBadge } from "@/components/reports/late-badge";
@@ -83,7 +84,12 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
   const items = evidenceItems(schema, answers);
   const tally = tallyEvidence(items, ratings);
   const points = evidencePoints(schema, items, ratings);
-  const scope = isNormScope(form.department) ? form.department : null;
+  // Норматив отчёта High Staff — по рангу и должности автора (№78).
+  const scope = isNormScope(form.department)
+    ? form.reportKind === "promotion"
+      ? promotionNormScope(await actorOf(s.authorId), form.department, s.rankTo)
+      : form.department
+    : null;
   const norms = scope !== null ? await normsAt(scope, s.normsVersion) : null;
   const minPoints =
     norms === null

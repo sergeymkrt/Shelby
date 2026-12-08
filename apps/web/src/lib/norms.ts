@@ -1,6 +1,14 @@
 import "server-only";
 
-import { emsCan, NORM_SCOPES, type NormScope, type Norms, parseNorms } from "@shelby/core/site";
+import {
+  emsCan,
+  NORM_SCOPES,
+  type NormScope,
+  type Norms,
+  parseNorms,
+  parsePromotionTerms,
+  PROMOTION_TERMS_SCOPE,
+} from "@shelby/core/site";
 import { getEmsNorms, getEmsNormsVersion } from "@shelby/db/site";
 import { cache } from "react";
 import { getDb } from "./db";
@@ -8,7 +16,7 @@ import { getGrants } from "./rights";
 import type { Viewer } from "./viewer";
 
 /**
- * Наборы нормативов, которые человек правит (Ж4, §7.4): отдела — куратор отдела, общие — CD/DCD;
+ * Наборы нормативов, которые человек правит (Ж4, §7.4): отдела — куратор отдела, старшего состава — руководство (№78);
  * техадминистратор — все. Право — `configure` на объект `reports`.
  */
 export async function editableNormScopes(viewer: Viewer): Promise<NormScope[]> {
@@ -19,6 +27,12 @@ export async function editableNormScopes(viewer: Viewer): Promise<NormScope[]> {
     (s) => emsCan(a, { permission: "configure", object: "reports", department: s || null }, grants).allowed,
   );
 }
+
+/** Общие крайние сроки повышения (№78); не меняли — по умолчанию, версия 0. */
+export const currentPromotionTerms = cache(async () => {
+  const row = await getEmsNorms(getDb(), PROMOTION_TERMS_SCOPE);
+  return { version: row?.version ?? 0, terms: parsePromotionTerms(row?.data) };
+});
 
 export interface CurrentNorms {
   version: number;

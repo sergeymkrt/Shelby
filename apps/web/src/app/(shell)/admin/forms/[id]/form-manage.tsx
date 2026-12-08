@@ -4,6 +4,7 @@ import { Button } from "@shelby/ui/button";
 import { useActionState, useRef, useState } from "react";
 import { cloneForm, deleteForm, type FormActionState } from "../actions";
 import { confirmAction } from "@/components/confirm";
+import { SlugFields } from "@/components/forms/slug-fields";
 
 const control = "h-10 w-full rounded-md border border-input bg-muted px-3 text-[15px] text-foreground";
 
@@ -19,13 +20,11 @@ function Alert({ state }: { state: FormActionState }) {
 export function CloneForm({
   formId,
   title,
-  slug,
   department,
   departments,
 }: {
   formId: number;
   title: string;
-  slug: string;
   department: string;
   departments: string[];
 }) {
@@ -39,37 +38,11 @@ export function CloneForm({
           неопубликованной.
         </p>
       </div>
-      <label className="grid content-start gap-1.5">
-        <span className="text-sm font-medium">Название</span>
-        <input name="title" required maxLength={200} defaultValue={`${title} (копия)`} className={control} />
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid content-start gap-1.5">
-          <span className="text-sm font-medium">Адрес</span>
-          <input
-            name="slug"
-            required
-            maxLength={63}
-            pattern="[a-z0-9][a-z0-9\-]{1,62}"
-            defaultValue={`${slug}-copy`.slice(0, 63)}
-            className={`${control} font-mono text-sm`}
-          />
-        </label>
-        <label className="grid content-start gap-1.5">
-          <span className="text-sm font-medium">Отдел</span>
-          <select
-            name="department"
-            defaultValue={departments.includes(department) ? department : departments[0]}
-            className={control}
-          >
-            {departments.map((d) => (
-              <option key={d} value={d}>
-                {d || "Общая (без отдела)"}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <SlugFields
+        initialTitle={`${title} (копия)`}
+        initialDepartment={departments.includes(department) ? department : (departments[0] ?? "")}
+        departments={departments}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? "Копируем" : "Создать копию"}

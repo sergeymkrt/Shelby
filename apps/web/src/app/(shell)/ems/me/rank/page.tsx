@@ -17,17 +17,12 @@ export const metadata: Metadata = { title: "Отчётность и мой ра�
 const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
 const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
-function NormLine({ c, days }: { c: PromotionChoice; days: number | null }) {
+function NormLine({ c }: { c: PromotionChoice }) {
   const n = c.norm;
   if (!n) return null;
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
       {n.minPoints !== null ? <span>норматив: {n.minPoints} баллов</span> : null}
-      {n.minDays !== null ? (
-        <span className={days !== null && days >= n.minDays ? "text-success" : undefined}>
-          на ранге не меньше {n.minDays} дн.{days !== null ? ` (сейчас ${days})` : ""}
-        </span>
-      ) : null}
       {n.note ? <span className="basis-full">{n.note}</span> : null}
     </span>
   );
@@ -55,7 +50,7 @@ function Weekly({ w, late }: { w: WeeklyChoice; late: boolean }) {
   );
 }
 
-function Choice({ c, days }: { c: PromotionChoice; days: number | null }) {
+function Choice({ c }: { c: PromotionChoice }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted px-4 py-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
@@ -67,7 +62,7 @@ function Choice({ c, days }: { c: PromotionChoice; days: number | null }) {
         ) : (
           <span className="text-sm text-muted-foreground">{c.blocked}</span>
         )}
-        <NormLine c={c} days={days} />
+        <NormLine c={c} />
       </div>
       {c.to === null ? null : c.form ? (
         <Button asChild>
@@ -93,7 +88,7 @@ export default async function MyRankPage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
 
   const db = getDb();
-  const [{ rank, choices, weekly, delayDays }, history] = await Promise.all([
+  const [{ rank, choices, weekly, dueAt }, history] = await Promise.all([
     myPromotion(viewer),
     listEmsRankHistory(db, viewer.discordId),
   ]);
@@ -130,8 +125,12 @@ export default async function MyRankPage() {
               С {formatMsk(since)} МСК · {days} дн.
             </p>
           ) : null}
-          {delayDays !== null ? (
-            <p className="m-0 text-sm text-muted-foreground">По уставу между повышениями — {delayDays} дн.</p>
+          {dueAt ? (
+            dueAt < new Date() ? (
+              <p className="m-0 text-sm text-ems-foreground">Срок повышения прошёл {formatMsk(dueAt)} МСК.</p>
+            ) : (
+              <p className="m-0 text-sm">Нужно повыситься до {formatMsk(dueAt)} МСК.</p>
+            )
           ) : null}
         </section>
 
@@ -140,7 +139,7 @@ export default async function MyRankPage() {
           {choices.length ? (
             <ul className="m-0 grid list-none gap-2 p-0">
               {choices.map((c) => (
-                <Choice key={c.title} c={c} days={days} />
+                <Choice key={c.title} c={c} />
               ))}
             </ul>
           ) : (

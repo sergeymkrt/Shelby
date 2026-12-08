@@ -2,10 +2,12 @@ import {
   ABSENCE_RULES_SCOPE,
   DUTY_RULES_SCOPE,
   type ExamDepartment,
+  examKindAllowed,
   examRulesScope,
   PSID_RULES_SCOPE,
   NORM_SCOPE_TITLE,
   type NormScope,
+  PROMOTION_TERMS_SCOPE,
   PUNISHMENT_RULES_SCOPE,
   WORK_RULES_SCOPE,
 } from "@shelby/core/site";
@@ -18,6 +20,7 @@ import { AbsenceRulesEditor } from "@/components/norms/absence-rules-editor";
 import { ExamRulesEditor } from "@/components/norms/exam-rules-editor";
 import { DutyRulesEditor } from "@/components/norms/duty-rules-editor";
 import { PsidRulesEditor } from "@/components/norms/psid-rules-editor";
+import { PromotionTermsEditor } from "@/components/norms/promotion-terms-editor";
 import { NormsEditor } from "@/components/norms/norms-editor";
 import { PunishmentRulesEditor } from "@/components/norms/punishment-rules-editor";
 import { WorkRulesEditor } from "@/components/norms/work-rules-editor";
@@ -26,7 +29,7 @@ import { absenceRights, currentAbsenceRules } from "@/lib/absences";
 import { getDb } from "@/lib/db";
 import { currentExamRules, examRights } from "@/lib/exams";
 import { formatMsk } from "@/lib/format";
-import { currentNorms, editableNormScopes } from "@/lib/norms";
+import { currentNorms, currentPromotionTerms, editableNormScopes } from "@/lib/norms";
 import { pageByPath } from "@/lib/pages";
 import { currentPunishmentRules, disciplineRights } from "@/lib/punishments";
 import { currentDutyRules, dutyRights } from "@/lib/duty";
@@ -39,7 +42,7 @@ export const metadata: Metadata = { title: "Нормативы и правила
 const scopeParam = (s: NormScope) => s || "common";
 
 /**
- * Ж4 «Нормативы»: набор отдела правит куратор отдела, общие (устав и High Staff) — CD/DCD;
+ * Ж4 «Нормативы»: набор отдела правит куратор отдела, старший состав и сроки повышения (№78) — руководство;
  * техадминистратор — все. Начинается пустым: числа вписывает куратор (решено 2026-12-04).
  */
 export default async function NormsPage({ searchParams }: { searchParams: Promise<{ scope?: string }> }) {
@@ -56,17 +59,21 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const asked = (await searchParams).scope;
   const tabs = [
+    ...(scopes.includes("") ? ["terms"] : []),
     ...scopes.map(scopeParam),
     ...(discipline ? ["discipline"] : []),
     ...(absences ? ["absences"] : []),
     ...(work ? ["work"] : []),
-    ...examDepts.map((d) => `exam-${d}`),
+    ...examDepts.flatMap((d) => [`exam-${d}`, ...(examKindAllowed("lecture", d) ? [`lecture-${d}`] : [])]),
     ...(psid ? ["psid"] : []),
     ...(duty ? ["duty"] : []),
   ];
   const tab = tabs.includes(asked ?? "") ? asked! : tabs[0]!;
-  const examDept = tab.startsWith("exam-") ? (tab.slice(5) as ExamDepartment) : null;
+  const examTab = /^(exam|lecture)-(.+)$/.exec(tab);
+  const examKind = examTab?.[1] === "lecture" ? "lecture" : "exam";
+  const examDept = (examTab?.[2] ?? null) as ExamDepartment | null;
   const special =
+    tab === "terms" ||
     tab === "discipline" ||
     tab === "absences" ||
     tab === "work" ||
@@ -75,33 +82,37 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
     examDept !== null;
   const scope = special ? null : (scopes.find((s) => scopeParam(s) === tab) ?? null);
   const db = getDb();
-  const [current, punishment, absence, workRules, examRules, psidRules, dutyRules, versions] =
+  const [current, terms, punishment, absence, workRules, examRules, psidRules, dutyRules, versions] =
     await Promise.all([
       scope !== null ? currentNorms(scope) : null,
+      tab === "terms" ? currentPromotionTerms() : null,
       tab === "discipline" ? currentPunishmentRules() : null,
       tab === "absences" ? currentAbsenceRules() : null,
       tab === "work" ? currentWorkRules() : null,
-      examDept ? currentExamRules(examDept) : null,
+      examDept ? currentExamRules(examDept, examKind) : null,
       tab === "psid" ? currentPsidRules() : null,
       tab === "duty" ? currentDutyRules() : null,
       listEmsNormsVersions(
         db,
         scope ??
           (examDept
-            ? examRulesScope(examDept)
-            : tab === "psid"
-              ? PSID_RULES_SCOPE
-              : tab === "duty"
-                ? DUTY_RULES_SCOPE
-                : tab === "absences"
-                  ? ABSENCE_RULES_SCOPE
-                  : tab === "work"
-                    ? WORK_RULES_SCOPE
-                    : PUNISHMENT_RULES_SCOPE),
+            ? examRulesScope(examDept, examKind)
+            : tab === "terms"
+              ? PROMOTION_TERMS_SCOPE
+              : tab === "psid"
+                ? PSID_RULES_SCOPE
+                : tab === "duty"
+                  ? DUTY_RULES_SCOPE
+                  : tab === "absences"
+                    ? ABSENCE_RULES_SCOPE
+                    : tab === "work"
+                      ? WORK_RULES_SCOPE
+                      : PUNISHMENT_RULES_SCOPE),
       ),
     ]);
   const version =
     current?.version ??
+    terms?.version ??
     punishment?.version ??
     absence?.version ??
     workRules?.version ??
@@ -119,7 +130,7 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
         title={page.title}
-        lead="Требования к повышению и недельнику по отделам. Каждое сохранение — новая версия; отчёт помнит версию, по которой подан."
+        lead="Сроки и требования к повышению, недельники, правила разделов. Каждое сохранение — новая версия; отчёт помнит версию, по которой подан."
       />
       {tabs.length > 1 ? (
         <nav aria-label="Наборы нормативов" className="flex flex-wrap gap-1 border-b">
@@ -135,19 +146,23 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              {t === "discipline"
-                ? "Взыскания"
-                : t === "absences"
-                  ? "Отсутствия"
-                  : t === "work"
-                    ? "Контроль работы"
-                    : t === "psid"
-                      ? "Проверки PSID"
-                      : t === "duty"
-                        ? "Дежурства"
-                        : t.startsWith("exam-")
-                          ? `Экзамены ${t.slice(5)}`
-                          : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
+              {t === "terms"
+                ? "Сроки повышения"
+                : t === "discipline"
+                  ? "Взыскания"
+                  : t === "absences"
+                    ? "Отсутствия"
+                    : t === "work"
+                      ? "Контроль работы"
+                      : t === "psid"
+                        ? "Проверки PSID"
+                        : t === "duty"
+                          ? "Дежурства"
+                          : t.startsWith("exam-")
+                            ? `Экзамены ${t.slice(5)}`
+                            : t.startsWith("lecture-")
+                              ? `Лекции ${t.slice(8)}`
+                              : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
             </Link>
           ))}
         </nav>
@@ -155,22 +170,28 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
       <p className="m-0 text-sm text-muted-foreground">
         {version
           ? `Действует версия ${version}.`
-          : tab === "absences"
-            ? "Настройки не меняли: перерыв 15, 30 или 60 минут, лимитов нет."
-            : tab === "work"
-              ? "Настройки не меняли: срок ответа на запрос работы — 2 часа."
-              : tab === "duty"
-                ? "Настройки не меняли: забытое дежурство закрывается через 6 часов."
-                : tab === "psid"
-                  ? "Настройки не меняли: фракции LSPD, LSCSD, FIB, SANG, GOV, WN; без постов в канал; напоминание за 30 минут."
-                  : examDept
-                    ? "Список экзаменов пуст: записаться пока нельзя. Вопросы экзаменов сайт не хранит — только названия."
-                    : scope === null
-                      ? "Настройки не меняли: действуют значения по умолчанию (3/3, IN и старший состав 2/2, 48/72 ч)."
-                      : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
+          : tab === "terms"
+            ? "Сроки не меняли: действуют значения по умолчанию."
+            : tab === "absences"
+              ? "Настройки не меняли: перерыв 15, 30 или 60 минут, лимитов нет."
+              : tab === "work"
+                ? "Настройки не меняли: срок ответа на запрос работы — 2 часа."
+                : tab === "duty"
+                  ? "Настройки не меняли: забытое дежурство закрывается через 6 часов."
+                  : tab === "psid"
+                    ? "Настройки не меняли: фракции LSPD, LSCSD, FIB, SANG, GOV, WN; без постов в канал; напоминание за 30 минут."
+                    : examDept
+                      ? examKind === "lecture"
+                        ? "Своего списка лекций ещё нет: пока показан список экзаменов."
+                        : "Список экзаменов пуст: записаться пока нельзя. Вопросы экзаменов сайт не хранит — только названия."
+                      : scope === null
+                        ? "Настройки не меняли: действуют значения по умолчанию — из устава, п. 8.10."
+                        : "Нормативы ещё не заданы: сотрудники видят только ранг и отчёт."}
       </p>
       {scope !== null && current ? (
         <NormsEditor key={`${scope}:${version}`} scope={scope} version={version} initial={current.norms} />
+      ) : terms ? (
+        <PromotionTermsEditor key={`terms:${version}`} version={version} initial={terms.terms} />
       ) : punishment ? (
         <PunishmentRulesEditor key={`disc:${version}`} version={version} initial={punishment.rules} />
       ) : absence ? (
@@ -179,8 +200,9 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
         <WorkRulesEditor key={`work:${version}`} version={version} initial={workRules.rules} />
       ) : examRules && examDept ? (
         <ExamRulesEditor
-          key={`exam:${examDept}:${version}`}
+          key={`${tab}:${version}`}
           department={examDept}
+          kind={examKind}
           version={version}
           initial={examRules.rules}
         />

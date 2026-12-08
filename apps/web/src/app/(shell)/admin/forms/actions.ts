@@ -5,6 +5,7 @@ import {
   FORM_REPORT_KINDS,
   FORM_RIGHTS_OBJECTS,
   FORM_SLUG,
+  formSlugVariant,
   isEmsDepartment,
   PROMOTION_FORM_PRESETS,
   QUALIFICATION_FORM_PRESETS,
@@ -33,6 +34,13 @@ import { canConfigureForms } from "@/lib/form-builder";
 import { getStorage } from "@/lib/media";
 import { getViewer } from "@/lib/viewer";
 
+/** Создать с этим адресом; составленный сайтом и занятый — с номером: …-2, …-3. */
+async function withSlug<T>(slug: string, auto: boolean, create: (slug: string) => Promise<T>): Promise<T> {
+  let id = await create(slug);
+  for (let n = 2; auto && !id && n <= 20; n++) id = await create(formSlugVariant(slug, n));
+  return id;
+}
+
 export type CreateState = { ok: false; message: string } | null;
 
 /** Новая форма: название, адрес латиницей, отдел. Дальше — редактор формы. */
@@ -48,22 +56,25 @@ export async function createForm(_prev: CreateState, data: FormData): Promise<Cr
   if (!title) return { ok: false, message: "Напишите название формы." };
   if (!FORM_SLUG.test(slug)) return { ok: false, message: "Адрес — латиница, цифры и дефис, от 2 символов." };
   if (department && !isEmsDepartment(department)) return { ok: false, message: "Нет такого отдела." };
-  if (!viewer.discordId || !(await canConfigureForms(viewer, department)))
+  const me = viewer.discordId;
+  if (!me || !(await canConfigureForms(viewer, department)))
     return { ok: false, message: "Формы этого отдела вам править нельзя." };
-  const id = await createEmsForm(
-    getDb(),
-    {
-      slug,
-      title,
-      description: "",
-      department,
-      audience: "ems",
-      rightsObject: "forms",
-      reportKind: null,
-      anonymous: false,
-      channelId: null,
-    },
-    viewer.discordId,
+  const id = await withSlug(slug, data.get("auto") === "1", (free) =>
+    createEmsForm(
+      getDb(),
+      {
+        slug: free,
+        title,
+        description: "",
+        department,
+        audience: "ems",
+        rightsObject: "forms",
+        reportKind: null,
+        anonymous: false,
+        channelId: null,
+      },
+      me,
+    ),
   );
   if (!id) return { ok: false, message: "Такой адрес уже занят." };
   revalidatePath("/admin/forms");
@@ -274,7 +285,10 @@ export async function cloneForm(
   if (department && !isEmsDepartment(department)) return { ok: false, message: "Нет такого отдела." };
   if (!(await canConfigureForms(viewer, source.department)) || !(await canConfigureForms(viewer, department)))
     return { ok: false, message: "Формы этого отдела вам править нельзя." };
-  const id = await cloneEmsForm(getDb(), sourceId, { slug, title, department }, viewer.discordId);
+  const me = viewer.discordId;
+  const id = await withSlug(slug, data.get("auto") === "1", (free) =>
+    cloneEmsForm(getDb(), sourceId, { slug: free, title, department }, me),
+  );
   if (!id) return { ok: false, message: "Такой адрес уже занят." };
   revalidatePath("/admin/forms");
   redirect(`/admin/forms/${id}`);

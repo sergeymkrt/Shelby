@@ -201,6 +201,8 @@ export async function listCalendarEvents(
   from: Date,
   to: Date,
   viewerId: string | null,
+  /** Чужие личные события — техадминистратору (№77). */
+  personal = false,
 ): Promise<CalendarEventRow[]> {
   const rows = await db
     .select()
@@ -220,7 +222,10 @@ export async function listCalendarEvents(
         ),
         viewerId
           ? or(
-              and(eq(siteCalendarEvents.status, "published"), ne(siteCalendarEvents.scope, "personal")),
+              and(
+                eq(siteCalendarEvents.status, "published"),
+                personal ? undefined : ne(siteCalendarEvents.scope, "personal"),
+              ),
               and(
                 eq(siteCalendarEvents.authorId, viewerId),
                 inArray(siteCalendarEvents.status, ["published", "pending", "rejected"]),

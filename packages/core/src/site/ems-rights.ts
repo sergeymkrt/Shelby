@@ -693,7 +693,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "department-config",
     source: "§7.4",
-    text: "Нормативы и формы отдела меняет куратор этого отдела. Устав и общие нормативы — только CD/DCD.",
+    text: "Нормативы и формы отдела меняет куратор этого отдела. Устав — только CD/DCD.",
     allows: (a, r) => {
       const d = dept(r);
       return (
@@ -703,6 +703,12 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
         holds(a, "curator", d)
       );
     },
+  },
+  {
+    id: "senior-norms",
+    source: "решено 2026-12-08 (№78)",
+    text: "Нормативы старшего состава и общие сроки повышения ставит руководство: ACD, DCD, CD.",
+    allows: (a, r) => r.object === "reports" && r.permission === "configure" && !dept(r) && isLeadership(a),
   },
   {
     id: "department-forms",

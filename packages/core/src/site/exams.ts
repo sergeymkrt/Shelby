@@ -87,8 +87,9 @@ export const EXAM_LIMITS = {
 export const EXAM_REMIND_MINUTES = 15;
 
 export const DEFAULT_EXAM_RULES: ExamRules = { exams: [], attempts: null, note: "" };
-/** Область в ems_norms (не длиннее 8 знаков): EX:PM, EX:PSID, EX:IN. */
-export const examRulesScope = (d: ExamDepartment): string => `EX:${d}`;
+/** Область в ems_norms (не длиннее 8 знаков): EX:PM, EX:PSID, EX:IN; лекции отдельно (№79) — LE:IN. */
+export const examRulesScope = (d: ExamDepartment, kind: ExamKind = "exam"): string =>
+  `${kind === "lecture" ? "LE" : "EX"}:${d}`;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const text = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim() : "");
@@ -176,7 +177,7 @@ export function signupBlock(
 /** Запись: отдел, вид, экзамен из списка отдела, комментарий (например, ссылка на инструктаж). */
 export function checkExamSignup(
   raw: unknown,
-  rulesOf: (d: ExamDepartment) => ExamRules,
+  rulesOf: (d: ExamDepartment, kind: ExamKind) => ExamRules,
   history: readonly ExamHistoryItem[],
 ): ExamSignup | string {
   if (!isObj(raw)) return "Форма не прочитана.";
@@ -184,9 +185,12 @@ export function checkExamSignup(
   const department = raw.department;
   const kind = isExamKind(raw.kind) ? raw.kind : "exam";
   if (!examKindAllowed(kind, department)) return "Лекции есть только у IN.";
-  const rules = rulesOf(department);
+  const rules = rulesOf(department, kind);
   const exam = rules.exams.find((e) => e.id === raw.examId);
-  if (!exam) return rules.exams.length ? "Выберите экзамен из списка." : "Список экзаменов отдела пока пуст.";
+  if (!exam)
+    return rules.exams.length
+      ? `Выберите ${kind === "lecture" ? "лекцию" : "экзамен"} из списка.`
+      : `Список ${kind === "lecture" ? "лекций" : "экзаменов"} отдела пока пуст.`;
   const note = text(raw.note);
   if (note.length > EXAM_LIMITS.signupNote) return `Комментарий не длиннее ${EXAM_LIMITS.signupNote} знаков.`;
   const block = signupBlock(kind, exam.id, rules, history);

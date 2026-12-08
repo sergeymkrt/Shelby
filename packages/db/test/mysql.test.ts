@@ -2788,6 +2788,15 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         ),
       ).toEqual({ ok: true });
       expect(await getEmsRank(db(), BIG2)).toBe(3);
+      // Второе повышение за сутки МСК — нет (№78).
+      expect(
+        await setEmsRank(
+          db(),
+          { discordId: BIG2, rank: 4, expectedFrom: 3, auditUrl: "https://a/2" },
+          BIG,
+          T1,
+        ),
+      ).toEqual({ ok: false, reason: "daily" });
       expect(await getEmsRanks(db(), [BIG, BIG2])).toEqual(new Map([[BIG2, 3]]));
       const history = await listEmsRankHistory(db(), BIG2);
       expect(history.map((h) => [h.rankFrom, h.rankTo, h.auditUrl, h.by])).toEqual([
@@ -3044,6 +3053,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       const titles = async (who: string | null) =>
         (await listCalendarEvents(db(), from, to, who)).map((e) => e.title).sort();
       expect(await titles(BIG)).toEqual(["Моё"]);
+      // Техадминистратор видит и чужое личное (№77).
+      expect((await listCalendarEvents(db(), from, to, BIG2, true)).map((e) => e.title)).toContain("Моё");
       expect(await titles(BIG2)).toEqual(["Собрание PM"]); // своё на согласовании видит автор
       expect(await titles(null)).toEqual([]);
       expect((await listPendingCalendarEvents(db())).map((e) => e.id)).toEqual([proposed.id]);

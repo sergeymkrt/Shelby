@@ -34,7 +34,7 @@ export default async function MyExamsPage({
   const kind = sp.kind === "lecture" ? "lecture" : "exam";
   const lecture = kind === "lecture";
   const [rules, open, done, rights, departments, anyLecture] = await Promise.all([
-    allExamRules(),
+    allExamRules(kind),
     listEmsExams(db, { subjectId: me, kind, tab: "open" }),
     listEmsExams(db, { subjectId: me, kind, tab: "archive", limit: 50 }),
     examRights(viewer),

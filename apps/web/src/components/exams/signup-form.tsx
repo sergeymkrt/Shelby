@@ -71,9 +71,7 @@ export function ExamSignupForm({
       {opt?.exams.length ? (
         <>
           <label className="grid gap-1.5">
-            <span className="text-sm font-medium">
-              {kind === "lecture" ? "Какой экзамен хотите сдать" : "Экзамен"}
-            </span>
+            <span className="text-sm font-medium">{kind === "lecture" ? "Лекция" : "Экзамен"}</span>
             <select value={examId} onChange={(e) => setExamId(e.target.value)} className={control}>
               <option value="">— выберите —</option>
               {opt.exams.map((e) => (
@@ -102,7 +100,7 @@ export function ExamSignupForm({
         </>
       ) : (
         <p className="m-0 text-[15px]">
-          Список экзаменов {department} пока пуст: его заполнит куратор{" "}
+          Список {kind === "lecture" ? "лекций" : "экзаменов"} {department} пока пуст: его заполнит куратор{" "}
           {department === "IN" ? "DI" : department}.
         </p>
       )}

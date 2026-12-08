@@ -8,7 +8,10 @@ import {
   EXAM_LIMITS,
   type ExamDepartment,
   emsCan,
+  examKindAllowed,
   examRulesScope,
+  isExamKind,
+  type ExamKind,
   FORM_MEDIA_KEY,
   isExamDepartment,
 } from "@shelby/core/site";
@@ -52,12 +55,13 @@ export async function signUpExam(raw: unknown): Promise<ExamActionResult> {
   if (!emsCan(a, { permission: "create", object: "exams", subjectId: me }, await getGrants()).allowed)
     return fail("Записаться вы не можете.");
   const db = getDb();
-  const [rules, history, profile] = await Promise.all([
+  const [rules, lectures, history, profile] = await Promise.all([
     allExamRules(),
+    allExamRules("lecture"),
     listEmsExamHistory(db, me),
     absenceProfile(viewer),
   ]);
-  const draft = checkExamSignup(raw, (d) => rules[d], history);
+  const draft = checkExamSignup(raw, (d, kind) => (kind === "lecture" ? lectures : rules)[d], history);
   if (typeof draft === "string") return fail(draft);
   if (!(await examSignupDepartments(viewer)).includes(draft.department))
     return fail("Записаться можно только на экзамены своего отдела.");
@@ -173,11 +177,13 @@ export async function saveExamRules(
   department: unknown,
   base: unknown,
   raw: unknown,
+  kind: ExamKind = "exam",
 ): Promise<ExamActionResult & { version?: number }> {
   const viewer = await getViewer();
   const me = viewer.discordId;
   const a = viewer.actor;
-  if (!me || !a || !isExamDepartment(department)) return fail("Обновите страницу.");
+  if (!me || !a || !isExamDepartment(department) || !isExamKind(kind) || !examKindAllowed(kind, department))
+    return fail("Обновите страницу.");
   const d: ExamDepartment = department;
   if (!emsCan(a, { permission: "configure", object: "exams", department: d }, await getGrants()).allowed)
     return fail(
@@ -188,7 +194,7 @@ export async function saveExamRules(
   if (typeof rules === "string") return fail(rules);
   const db = getDb();
   const version = await saveEmsNorms(db, {
-    scope: examRulesScope(d),
+    scope: examRulesScope(d, kind),
     base,
     data: JSON.stringify(rules),
     authorId: me,
@@ -198,9 +204,9 @@ export async function saveExamRules(
     actorId: me,
     action: "norms.save",
     objectType: "norms",
-    objectId: `exam:${d}`,
+    objectId: `${kind}:${d}`,
     newValue: rules,
-    summary: `Экзамены ${d}: версия ${version}`,
+    summary: `${kind === "lecture" ? "Лекции" : "Экзамены"} ${d}: версия ${version}`,
   });
   revalidatePath("/admin/norms");
   refresh();

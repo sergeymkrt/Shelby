@@ -14,6 +14,7 @@ import {
   normRankTargets,
   parseFormSchema,
   parseNorms,
+  promotionNormScope,
   rankNorm,
   resolveEmsActor,
 } from "../src/site";
@@ -22,6 +23,7 @@ const MAP: EmsRoleMapping[] = [
   { discordRoleId: "ems", siteRole: "employee", department: null },
   { discordRoleId: "pm", siteRole: "department", department: "PM" },
   { discordRoleId: "di", siteRole: "department", department: "DI" },
+  { discordRoleId: "ins", siteRole: "instructor", department: null },
   { discordRoleId: "hs", siteRole: "high_staff", department: null },
   { discordRoleId: "curator", siteRole: "curator", department: null },
   { discordRoleId: "cd", siteRole: "cd", department: null },
@@ -32,36 +34,38 @@ const who = (...roles: string[]): EmsActor =>
   resolveEmsActor({ discordId: `u${++seq}`, roleIds: ["ems", ...roles], mappings: MAP });
 
 describe("нормативы", () => {
-  it("ранги набора: отдел до 9, IN до 3, High Staff до 16", () => {
-    expect(normRankTargets("PM")).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+  it("ранги набора: отдел — с инструкторами до 16, IN до 3, старший состав с 10", () => {
+    expect(normRankTargets("PM")).toHaveLength(15);
     expect(normRankTargets("IN")).toEqual([2, 3]);
-    expect(normRankTargets("")).toHaveLength(15);
+    expect(normRankTargets("")).toEqual([10, 11, 12, 13, 14, 15, 16]);
+    // №78: до 9 ранга и у инструкторов — норматив отдела, дальше — старшего состава.
+    expect(promotionNormScope(who("pm"), "PM", 5)).toBe("PM");
+    expect(promotionNormScope(who("pm", "hs"), "", 8)).toBe("PM");
+    expect(promotionNormScope(who("pm", "hs"), "", 11)).toBe("");
+    expect(promotionNormScope(who("pm", "ins"), "", 11)).toBe("PM");
+    expect(promotionNormScope(who("pm", "ins", "hs"), "", 11)).toBe("");
+    expect(promotionNormScope(null, "", 11)).toBe("");
   });
 
   it("пустые по умолчанию; проверка чисел и текста", () => {
     expect(isEmptyNorm(rankNorm(emptyNorms("PM"), 5))).toBe(true);
     const n = checkNorms("PM", {
       ranks: [
-        { to: 5, minPoints: "40", minDays: 7, note: "  ПМП = вакцина " },
+        { to: 5, minPoints: "40", note: "  ПМП = вакцина " },
         { to: 99, minPoints: 1 },
       ],
       weeklyMinPoints: 20,
-      promotionDelayDays: 5,
       note: "",
     });
     expect(typeof n).toBe("object");
     if (typeof n === "string") return;
-    expect(rankNorm(n, 5)).toEqual({ to: 5, minPoints: 40, minDays: 7, note: "ПМП = вакцина" });
-    expect(n.ranks).toHaveLength(8);
+    expect(rankNorm(n, 5)).toEqual({ to: 5, minPoints: 40, note: "ПМП = вакцина" });
+    expect(n.ranks).toHaveLength(15);
     expect(n.weeklyMinPoints).toBe(20);
-    expect(n.promotionDelayDays).toBeNull();
     expect(checkNorms("PM", { ranks: [{ to: 3, minPoints: -1 }] })).toMatch(/Ранг 3, баллы/);
-    expect(checkNorms("PM", { ranks: [{ to: 3, minDays: 1.5 }] })).toMatch(/дни/);
     expect(checkNorms("PM", { ranks: [{ to: 3, note: "x".repeat(301) }] })).toMatch(/пояснение/);
     const inNorms = checkNorms("IN", { weeklyMinPoints: 10 });
     expect(typeof inNorms !== "string" && inNorms.weeklyMinPoints).toBeNull();
-    const common = checkNorms("", { promotionDelayDays: 3 });
-    expect(typeof common !== "string" && common.promotionDelayDays).toBe(3);
   });
 
   it("чтение сохранённых: битые — пустые", () => {
@@ -70,7 +74,7 @@ describe("нормативы", () => {
     expect(rankNorm(parseNorms("PM", '{"ranks":[{"to":2,"minPoints":3}]}'), 2)?.minPoints).toBe(3);
   });
 
-  it("права: отдел — куратор отдела, общие — CD/DCD", () => {
+  it("права: отдел — куратор отдела, старший состав и сроки — руководство", () => {
     const can = (a: EmsActor, department: "PM" | "DI" | null) =>
       emsCan(a, { permission: "configure", object: "reports", department }).allowed;
     const curator = who("pm", "curator");
@@ -79,6 +83,8 @@ describe("нормативы", () => {
     expect(can(curator, null)).toBe(false);
     expect(can(who("pm", "hs"), "PM")).toBe(false);
     expect(can(who("cd"), null)).toBe(true);
+    expect(can(who("acd"), null)).toBe(true);
+    expect(can(who("pm", "hs"), null)).toBe(false);
     expect(can(who("cd"), "DI")).toBe(true);
   });
 

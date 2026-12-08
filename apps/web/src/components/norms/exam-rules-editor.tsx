@@ -1,6 +1,6 @@
 "use client";
 
-import { EXAM_LIMITS, type ExamDepartment, type ExamRules } from "@shelby/core/site";
+import { EXAM_LIMITS, type ExamDepartment, type ExamKind, type ExamRules } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { XIcon } from "lucide-react";
@@ -12,19 +12,22 @@ const field =
   "h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground";
 
 /**
- * Экзамены отдела (Ж4): список экзаменов (новые получают постоянный ключ при сохранении; убранный
+ * Экзамены или лекции отдела (Ж4; №79 — раздельно): список экзаменов (новые получают постоянный ключ при сохранении; убранный
  * экзамен остаётся в прежних записях под своим названием), предел неудачных попыток и пояснение.
  */
 export function ExamRulesEditor({
   department,
+  kind,
   version,
   initial,
 }: {
   department: ExamDepartment;
+  kind: ExamKind;
   version: number;
   initial: ExamRules;
 }) {
   const router = useRouter();
+  const lecture = kind === "lecture";
   const [exams, setExams] = useState(initial.exams.map((e) => ({ ...e })));
   const [attempts, setAttempts] = useState(initial.attempts === null ? "" : String(initial.attempts));
   const [note, setNote] = useState(initial.note);
@@ -33,11 +36,16 @@ export function ExamRulesEditor({
 
   const save = () =>
     start(async () => {
-      const r = await saveExamRules(department, version, {
-        exams: exams.filter((e) => e.title.trim()),
-        attempts: attempts.trim() === "" ? null : attempts,
-        note,
-      });
+      const r = await saveExamRules(
+        department,
+        version,
+        {
+          exams: exams.filter((e) => e.title.trim()),
+          attempts: attempts.trim() === "" ? null : attempts,
+          note,
+        },
+        kind,
+      );
       setResult(r);
       if (r.ok) router.refresh();
     });
@@ -46,7 +54,7 @@ export function ExamRulesEditor({
     <div className="grid gap-5">
       <div className="grid gap-2">
         <span className="text-sm font-medium">
-          {department === "IN" ? "Экзамены IN (по ним же записываются на лекцию)" : `Экзамены ${department}`}
+          {lecture ? "Лекции" : "Экзамены"} {department}
         </span>
         {exams.length ? (
           <ol className="m-0 grid list-none gap-2 p-0">
@@ -59,7 +67,7 @@ export function ExamRulesEditor({
                   onChange={(ev) =>
                     setExams((list) => list.map((x, j) => (j === i ? { ...x, title: ev.target.value } : x)))
                   }
-                  aria-label={`Экзамен ${i + 1}`}
+                  aria-label={`${lecture ? "Лекция" : "Экзамен"} ${i + 1}`}
                   className={field}
                 />
                 <button
@@ -84,25 +92,27 @@ export function ExamRulesEditor({
             disabled={exams.length >= EXAM_LIMITS.exams}
             onClick={() => setExams((list) => [...list, { id: "", title: "" }])}
           >
-            Добавить экзамен
+            {lecture ? "Добавить лекцию" : "Добавить экзамен"}
           </Button>
         </div>
       </div>
-      <label className="grid gap-1.5 sm:max-w-xs">
-        <span className="text-sm font-medium">Сколько раз можно не сдать один экзамен</span>
-        <input
-          type="number"
-          min={1}
-          max={EXAM_LIMITS.attempts}
-          value={attempts}
-          onChange={(e) => setAttempts(e.target.value)}
-          placeholder="без ограничений"
-          className={cn(field, "font-mono")}
-        />
-        <span className="text-xs text-muted-foreground">
-          Пусто — без ограничений. Сданный экзамен бессрочный.
-        </span>
-      </label>
+      {lecture ? null : (
+        <label className="grid gap-1.5 sm:max-w-xs">
+          <span className="text-sm font-medium">Сколько раз можно не сдать один экзамен</span>
+          <input
+            type="number"
+            min={1}
+            max={EXAM_LIMITS.attempts}
+            value={attempts}
+            onChange={(e) => setAttempts(e.target.value)}
+            placeholder="без ограничений"
+            className={cn(field, "font-mono")}
+          />
+          <span className="text-xs text-muted-foreground">
+            Пусто — без ограничений. Сданный экзамен бессрочный.
+          </span>
+        </label>
+      )}
       <label className="grid gap-1.5">
         <span className="text-sm font-medium">Пояснение на странице записи</span>
         <textarea

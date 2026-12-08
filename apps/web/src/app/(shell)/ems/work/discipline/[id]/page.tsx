@@ -6,7 +6,7 @@ import {
   PUNISHMENT_TRACK_TITLE,
   type PunishmentKind,
   type PunishmentRequestKind,
-  type PunishmentTrack,
+  recordTrack,
   isPunishmentOverdue,
   workoffNote,
 } from "@shelby/core/site";
@@ -94,7 +94,7 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
   );
   const nameOf = (x: string | null) => (x ? (names.get(x) ?? x) : "—");
   const kind = PUNISHMENT_KIND_TITLE[p.kind as PunishmentKind] ?? p.kind;
-  const note = p.status === "active" && !p.final ? workoffNote(rules, p.step) : null;
+  const note = p.status === "active" && !p.final ? workoffNote(rules, recordTrack(p), p.step) : null;
   const overdue = isPunishmentOverdue(p);
   const resubmit = access.author && p.status === "rejected";
   const form = resubmit
@@ -158,7 +158,7 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
             <span className="font-mono">{p.staticId ?? "—"}</span>
           </Row>
           <Row label="Отдел">{p.department || "Без отдела"}</Row>
-          <Row label="Категория">{PUNISHMENT_TRACK_TITLE[p.track as PunishmentTrack] ?? p.track}</Row>
+          <Row label="Категория">{PUNISHMENT_TRACK_TITLE[recordTrack(p)]}</Row>
           <Row label="Вид">{kindLine(p, rules)}</Row>
           <Row label="Статья">
             {p.articleNumber ? <Link href="/ems/charter">{p.articleNumber}</Link> : "—"}
@@ -187,8 +187,8 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
         <section className="grid gap-1 rounded-xl border border-ems-foreground/60 bg-card p-5">
           <h2 className="m-0 text-sm font-medium text-ems-foreground">Предел выговоров</h2>
           <p className="m-0 text-[15px]">
-            Отработки нет: {rules.finalMeasure[p.track as PunishmentTrack] ?? "итоговая мера"}. Роли Discord
-            сайт не меняет — выполните меру в игре и в Discord.
+            Отработки нет: {rules.finalMeasure[recordTrack(p)]}. Роли Discord сайт не меняет — выполните меру
+            в игре и в Discord.
           </p>
         </section>
       ) : null}

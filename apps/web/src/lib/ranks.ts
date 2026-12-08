@@ -6,7 +6,10 @@ import {
   emsCan,
   hasWeekly,
   isEmptyNorm,
+  promotionDue,
+  promotionNormScope,
   type PromotionOption,
+  type PromotionTerms,
   promotionOptions,
   type RankNorm,
   rankNorm,
@@ -19,11 +22,11 @@ import {
   findReportForm,
   getEmsRank,
   listEmsMembersWithRoles,
-  listEmsRanks,
+  listEmsRanksSince,
 } from "@shelby/db/site";
 import { getDb } from "./db";
 import { readEnv } from "./env";
-import { currentNorms } from "./norms";
+import { currentNorms, currentPromotionTerms } from "./norms";
 import { listMemberDetails } from "./public-ems";
 import { getGrants } from "./rights";
 import { getRoleMap, type Viewer } from "./viewer";
@@ -78,9 +81,10 @@ export async function myPromotion(viewer: Viewer): Promise<{
   rank: number | null;
   choices: PromotionChoice[];
   weekly: WeeklyChoice[];
-  delayDays: number | null;
+  /** Крайний срок повышения (№78); null — срока нет. */
+  dueAt: Date | null;
 }> {
-  if (!viewer.discordId || !viewer.actor) return { rank: null, choices: [], weekly: [], delayDays: null };
+  if (!viewer.discordId || !viewer.actor) return { rank: null, choices: [], weekly: [], dueAt: null };
   const db = getDb();
   const actor = viewer.actor;
   const rank = await getEmsRank(db, viewer.discordId);
@@ -89,7 +93,7 @@ export async function myPromotion(viewer: Viewer): Promise<{
       const department = trackDepartment(o.track);
       const [form, { norms }] = await Promise.all([
         findPromotionForm(db, department),
-        currentNorms(department as "" | EmsDepartment),
+        currentNorms(promotionNormScope(actor, department as "" | EmsDepartment, o.to)),
       ]);
       const norm = o.to === null ? null : rankNorm(norms, o.to);
       return {
@@ -118,8 +122,20 @@ export async function myPromotion(viewer: Viewer): Promise<{
       };
     }),
   );
-  const delayDays = (await currentNorms("")).norms.promotionDelayDays;
-  return { rank, choices, weekly, delayDays };
+  return { rank, choices, weekly, dueAt: await myPromotionDue(viewer) };
+}
+
+/** Крайний срок: есть у тех, кому ещё повышаться отчётом (не интерну на 3 ранге и не CD/DCD). */
+const dueOf = (actor: EmsActor, r: { rank: number; since: Date } | undefined, terms: PromotionTerms) =>
+  r && promotionOptions(actor, r.rank).some((o) => o.to !== null)
+    ? promotionDue(r.rank, r.since, terms)
+    : null;
+
+export async function myPromotionDue(viewer: Viewer): Promise<Date | null> {
+  const me = viewer.discordId;
+  if (!me || !viewer.actor) return null;
+  const [ranks, { terms }] = await Promise.all([listEmsRanksSince(getDb(), [me]), currentPromotionTerms()]);
+  return dueOf(viewer.actor, ranks.get(me), terms);
 }
 
 export interface RosterRow {
@@ -129,6 +145,8 @@ export interface RosterRow {
   avatarUrl: string | null;
   departments: EmsDepartment[];
   rank: number | null;
+  /** Крайний срок повышения; null — срока нет. */
+  dueAt: Date | null;
   /** Может ли тот, кто смотрит, выдать или сменить ранг этому человеку. */
   editable: boolean;
 }
@@ -136,10 +154,11 @@ export interface RosterRow {
 /** Сотрудники EMS (роль «Сотрудник EMS») с рангами: для раздела «Ранги». */
 export async function rankRoster(viewer: Viewer): Promise<RosterRow[]> {
   const db = getDb();
-  const [members, mappings, ranks] = await Promise.all([
+  const [members, mappings, ranks, { terms }] = await Promise.all([
     listEmsMembersWithRoles(db),
     getRoleMap(),
-    listEmsRanks(db),
+    listEmsRanksSince(db),
+    currentPromotionTerms(),
   ]);
   const admins = readEnv().adminIds;
   const staff = members
@@ -163,7 +182,8 @@ export async function rankRoster(viewer: Viewer): Promise<RosterRow[]> {
         staticId: d?.staticId ?? null,
         avatarUrl: d?.avatarUrl ?? null,
         departments: [...actor.departments],
-        rank: ranks.get(m.discordId) ?? null,
+        rank: ranks.get(m.discordId)?.rank ?? null,
+        dueAt: dueOf(actor, ranks.get(m.discordId), terms),
         editable: await canAssignRank(viewer, actor),
       };
     }),

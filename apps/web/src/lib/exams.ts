@@ -4,6 +4,7 @@ import {
   EXAM_DEPARTMENTS,
   type EmsActor,
   type ExamDepartment,
+  type ExamKind,
   type ExamRules,
   emsCan,
   examRulesScope,
@@ -17,17 +18,22 @@ import { emsServerId } from "./env";
 import { getGrants } from "./rights";
 import type { Viewer } from "./viewer";
 
-/** Настройки экзаменов отдела (Ж4); не задавали — пустой список, версия 0. */
+/** Настройки экзаменов или лекций отдела (Ж4); не задавали — пустой список, версия 0. */
 export const currentExamRules = cache(
-  async (d: ExamDepartment): Promise<{ version: number; rules: ExamRules }> => {
-    const row = await getEmsNorms(getDb(), examRulesScope(d));
+  async (d: ExamDepartment, kind: ExamKind = "exam"): Promise<{ version: number; rules: ExamRules }> => {
+    const row = await getEmsNorms(getDb(), examRulesScope(d, kind));
+    // Лекции раньше брались из списка экзаменов: пока свой список не сохранили — он же (№79).
+    if (!row && kind === "lecture") {
+      const { rules } = await currentExamRules(d, "exam");
+      return { version: 0, rules: { ...rules, attempts: null } };
+    }
     return { version: row?.version ?? 0, rules: parseExamRules(row?.data) };
   },
 );
 
-/** Настройки всех отделов с экзаменами. */
-export async function allExamRules(): Promise<Record<ExamDepartment, ExamRules>> {
-  const list = await Promise.all(EXAM_DEPARTMENTS.map((d) => currentExamRules(d)));
+/** Настройки всех отделов с экзаменами; у отдела без лекций список лекций не используется. */
+export async function allExamRules(kind: ExamKind = "exam"): Promise<Record<ExamDepartment, ExamRules>> {
+  const list = await Promise.all(EXAM_DEPARTMENTS.map((d) => currentExamRules(d, kind)));
   return Object.fromEntries(EXAM_DEPARTMENTS.map((d, i) => [d, list[i]!.rules])) as Record<
     ExamDepartment,
     ExamRules

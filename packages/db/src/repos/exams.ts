@@ -380,7 +380,12 @@ export async function listEmsExams(db: Db, f: ExamFilters = {}) {
 }
 
 /** Счётчики сервиса: ждут экзаменатора, взяты мной без времени, назначены мне, назначены всего. */
-export async function examDashboard(db: Db, departments: readonly string[], me: string) {
+export async function examDashboard(
+  db: Db,
+  departments: readonly string[],
+  me: string,
+  kind?: "exam" | "lecture",
+) {
   if (!departments.length) return { free: 0, mine: 0, mineScheduled: 0, scheduled: 0 };
   const [row] = await db
     .select({
@@ -391,7 +396,11 @@ export async function examDashboard(db: Db, departments: readonly string[], me: 
     })
     .from(emsExams)
     .where(
-      and(inArray(emsExams.department, [...departments]), inArray(emsExams.status, ["pending", "scheduled"])),
+      and(
+        inArray(emsExams.department, [...departments]),
+        inArray(emsExams.status, ["pending", "scheduled"]),
+        kind ? eq(emsExams.kind, kind) : undefined,
+      ),
     );
   return {
     free: Number(row?.free ?? 0),

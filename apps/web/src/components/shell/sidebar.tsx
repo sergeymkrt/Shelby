@@ -197,7 +197,7 @@ export function Sidebar({
     ];
     return (
       <TooltipProvider delayDuration={200}>
-        <nav aria-label="Разделы" className="flex min-h-0 flex-1 flex-col gap-2">
+        <nav aria-label="Разделы" className="flex shrink-0 grow flex-col gap-2">
           {blocks.map((b, bi) => (
             <div key={b.key} className="grid gap-0.5">
               {bi > 0 ? <hr aria-hidden className="mx-2 mt-0 mb-1.5 border-0 border-t" /> : null}
@@ -299,7 +299,7 @@ export function Sidebar({
   };
 
   return (
-    <nav aria-label="Разделы" className="flex min-h-0 flex-1 flex-col gap-4">
+    <nav aria-label="Разделы" className="flex shrink-0 grow flex-col gap-4">
       <p className="eyebrow px-2 text-[11px] text-primary">{tree.context}</p>
 
       {pinned.length > 0 ? (

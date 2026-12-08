@@ -3,8 +3,8 @@
  *
  * Строго разделены: заявка на взыскание (проект, «На одобрении»), действующее взыскание, отработка,
  * обжалование и отмена. Виды — строгий выговор, переаттестация, увольнение (устных и предупреждений нет).
- * Ступени считаются только по действующим строгим выговорам: на пределе (обычно 3/3, IN и старший состав
- * 2/2) — увольнение или снятие с должности вместо отработки. Срок отработки — 48 ч, у старшего состава 72 ч;
+ * Ступени считаются только по действующим строгим выговорам: на пределе (обычно 3/3; IN, HAD и старший
+ * состав 2/2) — увольнение или снятие с должности вместо отработки. Срок отработки — 48 ч, у старшего состава 72 ч;
  * просроченное помечается, следующий выговор выдаёт человек (статьи для автовыдачи нет). Роли Discord сайт
  * не трогает: запись и ЛС сотруднику.
  */
@@ -50,23 +50,38 @@ export const isPunishmentStatus = (v: unknown): v is PunishmentStatus =>
 /** Архив — то, что уже не действует и не ждёт решения. */
 export const PUNISHMENT_ARCHIVE: readonly PunishmentStatus[] = ["withdrawn", "worked_off", "annulled"];
 
-/** Ранговая категория: от неё предел и срок отработки. */
-export const PUNISHMENT_TRACKS = ["ordinary", "intern", "senior"] as const;
+/**
+ * Категория: от неё предел, срок и мера отработки — своя у каждого отдела и у старшего состава (№80,
+ * устав 8.10). ordinary — сотрудник без отдела и записи, сделанные до разделения по отделам.
+ */
+export const PUNISHMENT_TRACKS = ["intern", "DI", "PM", "PSID", "HAD", "senior", "ordinary"] as const;
 export type PunishmentTrack = (typeof PUNISHMENT_TRACKS)[number];
 export const PUNISHMENT_TRACK_TITLE: Record<PunishmentTrack, string> = {
-  ordinary: "Обычный состав",
   intern: "IN",
+  DI: "DI",
+  PM: "PM",
+  PSID: "PSID",
+  HAD: "HAD",
+  ordinary: "Без отдела",
   senior: "Старший состав",
 };
 export const isPunishmentTrack = (v: unknown): v is PunishmentTrack =>
   typeof v === "string" && (PUNISHMENT_TRACKS as readonly string[]).includes(v);
 
-/** Старший состав — HighStaff, руководство, ранги 10+; IN — только IN; остальные — обычный. */
+/** Старший состав — HighStaff, руководство, ранги 10+; IN — только IN; остальные — по своему отделу. */
 export function punishmentTrack(actor: EmsActor | null, rank: number | null): PunishmentTrack {
   if (actor && (actor.highStaff || isLeadership(actor))) return "senior";
   if (rank !== null && rank > EMS_RANK.ordinaryMax) return "senior";
-  if (actor && actor.departments.size > 0 && [...actor.departments].every((d) => d === "IN")) return "intern";
-  return "ordinary";
+  const departments = actor ? [...actor.departments] : [];
+  const own = PUNISHMENT_TRACKS.find((t) => departments.some((d) => d === t));
+  return own ?? (departments.includes("IN") ? "intern" : "ordinary");
+}
+
+/** Категория записи: у сделанных до разделения по отделам (№80) — по отделу взыскания. */
+export function recordTrack(p: { track: string; department: string }): PunishmentTrack {
+  if (p.track !== "ordinary" && isPunishmentTrack(p.track)) return p.track;
+  if (p.department === "IN") return "intern";
+  return p.department !== "ordinary" && isPunishmentTrack(p.department) ? p.department : "ordinary";
 }
 
 /**
@@ -89,7 +104,7 @@ export interface PunishmentRules {
   /** Срок отработки, часов. */
   hours: Record<PunishmentTrack, number>;
   /** Что отработать на ступени: [0] — 1-я ступень, [1] — 2-я… Пусто — не задано. */
-  workoff: string[];
+  workoff: Record<PunishmentTrack, string[]>;
   note: string;
 }
 
@@ -102,10 +117,30 @@ export const PUNISHMENT_LIMITS = {
 } as const;
 
 export const DEFAULT_PUNISHMENT_RULES: PunishmentRules = {
-  limits: { ordinary: 3, intern: 2, senior: 2 },
-  finalMeasure: { ordinary: "Увольнение", intern: "Увольнение", senior: "Снятие с должности" },
-  hours: { ordinary: 48, intern: 48, senior: 72 },
-  workoff: [],
+  limits: { intern: 2, DI: 3, PM: 3, PSID: 3, HAD: 2, senior: 2, ordinary: 3 },
+  finalMeasure: {
+    intern: "Увольнение с занесением в чёрный список",
+    DI: "Увольнение",
+    PM: "Увольнение",
+    PSID: "Увольнение",
+    HAD: "Перевод в отдел PM",
+    senior: "Снятие с должности",
+    ordinary: "Увольнение",
+  },
+  hours: { intern: 48, DI: 48, PM: 48, PSID: 48, HAD: 48, senior: 72, ordinary: 48 },
+  // Устав, п. 8.10.
+  workoff: {
+    intern: ["96 таблеток или 25.000$ в казну"],
+    DI: [
+      "9 отчётов на повышение, 7 принятых людей или 50.000$ в казну",
+      "17 отчётов на повышение, 9 принятых людей или 100.000$ в казну",
+    ],
+    PM: ["65 вызовов или 75.000$ в казну", "100 вызовов или 175.000$ в казну"],
+    PSID: ["30 мед. справок или 75.000$ в казну", "60 мед. справок и 1 проверка или 150.000$ в казну"],
+    HAD: ["Выдать 6 выговоров, 10 отчётов по складу, 8 обедов/отпусков или 100.000$ в казну"],
+    senior: ["90 вызовов и 2 участия в крафте или 80.000$"],
+    ordinary: [],
+  },
   note: "",
 };
 
@@ -135,22 +170,45 @@ export function checkPunishmentRules(raw: unknown): PunishmentRules | string {
     out.hours[t] = hours;
     out.finalMeasure[t] = measure;
   }
-  const workoff = Array.isArray(raw.workoff) ? raw.workoff.map(str) : [];
-  if (workoff.some((w) => w.length > PUNISHMENT_LIMITS.workoff))
-    return `Отработка на ступени — не длиннее ${PUNISHMENT_LIMITS.workoff} знаков.`;
-  const top = Math.max(...PUNISHMENT_TRACKS.map((t) => out.limits[t]));
-  out.workoff = workoff.slice(0, top - 1);
-  while (out.workoff.length && !out.workoff[out.workoff.length - 1]) out.workoff.pop();
+  for (const t of PUNISHMENT_TRACKS) {
+    const list = isObj(raw.workoff) ? raw.workoff[t] : null;
+    const workoff = (Array.isArray(list) ? list.map(str) : []).slice(0, out.limits[t] - 1);
+    if (workoff.some((w) => w.length > PUNISHMENT_LIMITS.workoff))
+      return `${PUNISHMENT_TRACK_TITLE[t]}: отработка на ступени — не длиннее ${PUNISHMENT_LIMITS.workoff} знаков.`;
+    while (workoff.length && !workoff[workoff.length - 1]) workoff.pop();
+    out.workoff[t] = workoff;
+  }
   out.note = str(raw.note);
   if (out.note.length > PUNISHMENT_LIMITS.note)
     return `Пояснение не длиннее ${PUNISHMENT_LIMITS.note} знаков.`;
   return out;
 }
 
+/**
+ * Настройки, сохранённые до разделения по отделам (№80): отработка — одним списком, категорий три. Отделы
+ * берут предел, срок и меру обычного состава (HAD — только срок), отработку — из устава.
+ */
+function upgradeRules(raw: unknown): unknown {
+  if (!isObj(raw) || !Array.isArray(raw.workoff)) return raw;
+  const d = DEFAULT_PUNISHMENT_RULES;
+  const spread = <T>(v: unknown, def: Record<PunishmentTrack, T>, had: boolean) => {
+    if (!isObj(v)) return v;
+    const { ordinary } = v;
+    return { ...v, DI: ordinary, PM: ordinary, PSID: ordinary, HAD: had ? ordinary : def.HAD };
+  };
+  return {
+    ...raw,
+    limits: spread(raw.limits, d.limits, false),
+    finalMeasure: spread(raw.finalMeasure, d.finalMeasure, false),
+    hours: spread(raw.hours, d.hours, true),
+    workoff: { ...d.workoff, ordinary: raw.workoff },
+  };
+}
+
 export function parsePunishmentRules(json: string | null | undefined): PunishmentRules {
   if (!json) return structuredClone(DEFAULT_PUNISHMENT_RULES);
   try {
-    const r = checkPunishmentRules(JSON.parse(json));
+    const r = checkPunishmentRules(upgradeRules(JSON.parse(json)));
     return typeof r === "string" ? structuredClone(DEFAULT_PUNISHMENT_RULES) : r;
   } catch {
     return structuredClone(DEFAULT_PUNISHMENT_RULES);
@@ -210,8 +268,11 @@ export function punishmentSteps(
 }
 
 /** Что отработать на ступени (текст настройки) или null. */
-export const workoffNote = (rules: PunishmentRules, step: number | null): string | null =>
-  step ? rules.workoff[step - 1] || null : null;
+export const workoffNote = (
+  rules: PunishmentRules,
+  track: PunishmentTrack,
+  step: number | null,
+): string | null => (step ? rules.workoff[track][step - 1] || null : null);
 
 export const isPunishmentOverdue = (p: { status: string; dueAt: Date | null }, now = new Date()): boolean =>
   p.status === "active" && p.dueAt !== null && p.dueAt.getTime() <= now.getTime();
@@ -322,10 +383,10 @@ export const PUNISHMENT_ACTION_TITLE: Record<string, string> = {
 
 /** Подпись ступени: «1/3», на пределе — «3/3 · Увольнение». */
 export function stepLabel(
-  p: { step: number | null; stepLimit: number | null; final: boolean; track: string },
+  p: { step: number | null; stepLimit: number | null; final: boolean; track: string; department: string },
   rules: PunishmentRules,
 ): string | null {
   if (!p.step || !p.stepLimit) return null;
-  const measure = isPunishmentTrack(p.track) ? rules.finalMeasure[p.track] : "";
+  const measure = rules.finalMeasure[recordTrack(p)];
   return `${p.step}/${p.stepLimit}${p.final && measure ? ` · ${measure}` : ""}`;
 }

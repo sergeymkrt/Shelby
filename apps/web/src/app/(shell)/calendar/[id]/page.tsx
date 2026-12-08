@@ -67,9 +67,12 @@ export default async function CalendarEventPage({ params }: { params: Promise<{ 
   const mayPublish = !!options.find((o) => o.scope === e.scope && (o.department ?? "") === e.department)
     ?.publish;
   // Выбор видимости при правке: текущая — даже если её нет среди доступных.
-  const formOptions = options.some((o) => o.scope === e.scope && (o.department ?? "") === e.department)
-    ? options
-    : [{ scope: e.scope as CalendarScope, department: e.department || null, publish: false }, ...options];
+  const formOptions =
+    !access.own && e.scope === "personal"
+      ? [{ scope: e.scope as CalendarScope, department: null, publish: true }]
+      : options.some((o) => o.scope === e.scope && (o.department ?? "") === e.department)
+        ? options
+        : [{ scope: e.scope as CalendarScope, department: e.department || null, publish: false }, ...options];
 
   return (
     <>

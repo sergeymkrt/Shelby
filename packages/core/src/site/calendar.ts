@@ -1,7 +1,7 @@
 /**
  * Общий календарь А2 (решено 2026-12-05, этап 11).
  *
- * - Видимость события: «Личное» (только автор), «Отдел», «Весь EMS», «Открытое» (видят и гости сайта).
+ * - Видимость события: «Личное» (автор и техадминистратор, №77), «Отдел», «Весь EMS», «Открытое» (видят и гости сайта).
  * - Без согласования публикуют: руководство (CD/DCD/ACD) — любое, «Открытое» — только оно; HighStaff
  *   и кураторы — своего отдела и всего EMS. Остальные сотрудники предлагают событие отдела или EMS —
  *   его согласует HighStaff отдела или руководство. Права — объект `events` в `emsCan`.
@@ -9,8 +9,7 @@
  * - «Пойду» — у служебных событий; список участников видят автор и руководство.
  * - Напоминание ставит сам человек на своё событие или то, куда идёт: за 15 минут, час или день.
  * - Автоматические события собираются из данных сайта: окно недельников, проверки PSID, отпуска,
- *   сроки отработок, экзамены, сроки ответа на запрос о работе. Крайний срок повышения — когда будет
- *   правило.
+ *   сроки отработок, экзамены, сроки ответа на запрос о работе, свой крайний срок повышения (№78).
  */
 import { parseMskLocal } from "./absences";
 import { type EmsDepartment, isEmsDepartment } from "./ems-roles";
@@ -61,7 +60,16 @@ export const CALENDAR_LIMITS = {
 } as const;
 
 /** Виды записей в календаре: созданные людьми и автоматические. */
-export const CALENDAR_KINDS = ["event", "weekly", "psid", "absence", "punishment", "exam", "work"] as const;
+export const CALENDAR_KINDS = [
+  "event",
+  "weekly",
+  "psid",
+  "absence",
+  "punishment",
+  "exam",
+  "work",
+  "promotion",
+] as const;
 export type CalendarKind = (typeof CALENDAR_KINDS)[number];
 export const CALENDAR_KIND_TITLE: Record<CalendarKind, string> = {
   event: "События",
@@ -71,6 +79,7 @@ export const CALENDAR_KIND_TITLE: Record<CalendarKind, string> = {
   punishment: "Отработки",
   exam: "Экзамены",
   work: "Запросы о работе",
+  promotion: "Повышения",
 };
 export const isCalendarKind = (v: unknown): v is CalendarKind =>
   typeof v === "string" && (CALENDAR_KINDS as readonly string[]).includes(v);

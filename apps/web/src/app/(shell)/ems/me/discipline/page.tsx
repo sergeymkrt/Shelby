@@ -11,7 +11,7 @@ import {
   type PunishmentKind,
   type PunishmentRequestKind,
   type PunishmentStatus,
-  type PunishmentTrack,
+  recordTrack,
   workoffNote,
 } from "@shelby/core/site";
 import { type EmsPunishmentRow, listEmsPunishmentRequests, listEmsPunishments } from "@shelby/db/site";
@@ -57,7 +57,7 @@ export default async function MyDisciplinePage() {
     const reqs = requests.get(p.id) ?? [];
     const open = new Set(reqs.filter((r) => r.status === "pending").map((r) => r.kind));
     const kinds = PUNISHMENT_REQUEST_KINDS.filter((k) => !open.has(k) && !canRequest(p, k));
-    const note = p.final ? null : workoffNote(rules, p.step);
+    const note = p.final ? null : workoffNote(rules, recordTrack(p), p.step);
     const overdue = isPunishmentOverdue(p);
     return (
       <article key={p.id} className="grid gap-3 rounded-xl border bg-card p-5">
@@ -79,8 +79,7 @@ export default async function MyDisciplinePage() {
         <EvidenceView json={p.evidence} />
         {p.final ? (
           <p className="m-0 text-[15px] text-ems-foreground">
-            Предел выговоров: {rules.finalMeasure[p.track as PunishmentTrack] ?? "итоговая мера"}. Отработки
-            нет.
+            Предел выговоров: {rules.finalMeasure[recordTrack(p)]}. Отработки нет.
           </p>
         ) : p.dueAt ? (
           <p className={`m-0 text-[15px] ${overdue ? "text-ems-foreground" : ""}`}>

@@ -9,6 +9,7 @@ import {
   type PunishmentRules,
   type PunishmentStatus,
   type PunishmentTrack,
+  recordTrack,
   punishmentActionKey,
   punishmentRequestActionKey,
   punishmentSteps,
@@ -60,7 +61,14 @@ const summaryOf = (p: { id: number; subjectName: string; kind: string }, kindTit
  */
 async function activate(
   tx: Db,
-  p: { id: number; subjectId: string | null; staticId: string | null; kind: string; track: string },
+  p: {
+    id: number;
+    subjectId: string | null;
+    staticId: string | null;
+    kind: string;
+    track: string;
+    department: string;
+  },
   rules: PunishmentRules,
   rulesVersion: number | null,
   now: Date,
@@ -77,13 +85,7 @@ async function activate(
         .where(and(who, eq(emsPunishments.status, "active"), eq(emsPunishments.kind, "strict")))
         .for("update")
     : [];
-  const [step, second] = punishmentSteps(
-    p.kind as PunishmentKind,
-    p.track as PunishmentTrack,
-    active.length,
-    rules,
-    now,
-  );
+  const [step, second] = punishmentSteps(p.kind as PunishmentKind, recordTrack(p), active.length, rules, now);
   await tx
     .update(emsPunishments)
     .set({

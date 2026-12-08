@@ -16,6 +16,7 @@ export * from "./kb";
 export * from "./home";
 export * from "./reports";
 export * from "./norms";
+export * from "./promotion-terms";
 export * from "./actions";
 export * from "./punishments";
 export * from "./absences";

@@ -2,8 +2,8 @@
  * Ранги EMS: текущий ранг и история. Смена ранга — одна транзакция: проверка, что ранг не поменял
  * кто-то другой (expectedFrom), запись, история и журнал действий.
  */
-import { rankActionKey, rankActionKind } from "@shelby/core/site";
-import { desc, eq, inArray } from "drizzle-orm";
+import { mskDayStart, promotedToday, rankActionKey, rankActionKind } from "@shelby/core/site";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import type { Db } from "../client";
 import { emsRankHistory, emsRanks } from "../schema";
 import { recordEmsAction } from "./actions";
@@ -22,6 +22,19 @@ export async function getEmsRank(db: Db, discordId: string): Promise<number | nu
 export async function listEmsRanks(db: Db): Promise<Map<string, number>> {
   const rows = await db.select({ discordId: emsRanks.discordId, rank: emsRanks.rank }).from(emsRanks);
   return new Map(rows.map((r) => [r.discordId, r.rank]));
+}
+
+/** Ранги и с какого момента они у людей. */
+export async function listEmsRanksSince(
+  db: Db,
+  ids?: readonly string[],
+): Promise<Map<string, { rank: number; since: Date }>> {
+  if (ids && !ids.length) return new Map();
+  const rows = await db
+    .select({ discordId: emsRanks.discordId, rank: emsRanks.rank, since: emsRanks.updatedAt })
+    .from(emsRanks)
+    .where(ids ? inArray(emsRanks.discordId, [...ids]) : undefined);
+  return new Map(rows.map((r) => [r.discordId, { rank: r.rank, since: r.since }]));
 }
 
 export async function getEmsRanks(db: Db, ids: readonly string[]): Promise<Map<string, number>> {
@@ -62,7 +75,7 @@ export async function listEmsRankHistory(db: Db, discordId: string, limit = 50):
     .limit(limit);
 }
 
-export type SetRankResult = { ok: true } | { ok: false; reason: "conflict" | "same" };
+export type SetRankResult = { ok: true } | { ok: false; reason: "conflict" | "same" | "daily" };
 
 /**
  * Выдать или сменить ранг. expectedFrom — ранг, который видел тот, кто меняет (null — не выдан):
@@ -91,6 +104,14 @@ export async function setEmsRank(
     const from = current?.rank ?? null;
     if (from !== input.expectedFrom) return { ok: false, reason: "conflict" } as const;
     if (from === input.rank) return { ok: false, reason: "same" } as const;
+    // Повышение — раз в календарные сутки МСК (№78).
+    if (from !== null && input.rank > from) {
+      const today = await tx
+        .select({ rankFrom: emsRankHistory.rankFrom, rankTo: emsRankHistory.rankTo, at: emsRankHistory.at })
+        .from(emsRankHistory)
+        .where(and(eq(emsRankHistory.discordId, input.discordId), gte(emsRankHistory.at, mskDayStart(now))));
+      if (promotedToday(today, now)) return { ok: false, reason: "daily" } as const;
+    }
     if (current)
       await tx
         .update(emsRanks)

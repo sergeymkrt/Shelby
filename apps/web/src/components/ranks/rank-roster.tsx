@@ -15,6 +15,8 @@ export interface RosterView {
   avatarUrl: string | null;
   departments: string[];
   rank: number | null;
+  /** Крайний срок повышения (№78). */
+  due: { at: string; overdue: boolean } | null;
   editable: boolean;
 }
 
@@ -134,6 +136,11 @@ function Row({ p }: { p: RosterView }) {
         <span className="flex flex-wrap gap-x-3 font-mono text-xs text-muted-foreground">
           {p.staticId ? <span>Static {p.staticId}</span> : null}
           <span>{p.departments.length ? p.departments.join(", ") : "без отдела"}</span>
+          {p.due ? (
+            <span className={p.due.overdue ? "text-ems-foreground" : undefined}>
+              {p.due.overdue ? "срок повышения прошёл" : "повыситься до"} {p.due.at}
+            </span>
+          ) : null}
         </span>
       </div>
       <span
@@ -160,10 +167,11 @@ function Row({ p }: { p: RosterView }) {
 /** Ранги сотрудников: «Без ранга» — стартовая расстановка, «Все» — смена после кадрового аудита. */
 export function RankRoster({ people }: { people: RosterView[] }) {
   const missing = people.filter((p) => p.rank === null);
-  const [tab, setTab] = useState<"missing" | "all">(missing.length ? "missing" : "all");
+  const [tab, setTab] = useState<"missing" | "overdue" | "all">(missing.length ? "missing" : "all");
+  const overdue = people.filter((p) => p.due?.overdue);
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const list = (tab === "missing" ? missing : people).filter(
+  const list = (tab === "missing" ? missing : tab === "overdue" ? overdue : people).filter(
     (p) => !q || [p.name, p.staticId ?? "", ...p.departments].some((s) => s.toLowerCase().includes(q)),
   );
 
@@ -172,6 +180,9 @@ export function RankRoster({ people }: { people: RosterView[] }) {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={chip(tab === "missing")} onClick={() => setTab("missing")}>
           Без ранга · {missing.length}
+        </button>
+        <button type="button" className={chip(tab === "overdue")} onClick={() => setTab("overdue")}>
+          Срок прошёл · {overdue.length}
         </button>
         <button type="button" className={chip(tab === "all")} onClick={() => setTab("all")}>
           Все · {people.length}
@@ -199,7 +210,11 @@ export function RankRoster({ people }: { people: RosterView[] }) {
         </ul>
       ) : (
         <p className="m-0 text-sm text-muted-foreground">
-          {tab === "missing" && !q ? "У всех сотрудников ранг выдан." : "Никого не нашли."}
+          {tab === "missing" && !q
+            ? "У всех сотрудников ранг выдан."
+            : tab === "overdue" && !q
+              ? "Просроченных нет."
+              : "Никого не нашли."}
         </p>
       )}
     </div>

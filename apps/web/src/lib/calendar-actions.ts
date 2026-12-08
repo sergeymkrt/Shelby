@@ -32,6 +32,20 @@ const refresh = (id?: number) => {
   if (id) revalidatePath(`/calendar/${id}`);
 };
 
+/** Техадминистратор тронул чужое личное событие (№77): в журнал — без названия, его читает руководство. */
+const auditPersonal = (
+  me: string,
+  e: { id: number; authorId: string; authorName: string },
+  what: "изменено" | "отменено",
+) =>
+  writeEmsAudit(getDb(), {
+    actorId: me,
+    action: what === "изменено" ? "calendar.update" : "calendar.cancel",
+    objectType: "calendar_event",
+    objectId: String(e.id),
+    summary: `Личное событие №${e.id} (${e.authorName}) ${what} техадминистратором`,
+  });
+
 /**
  * Создать (id null) или изменить событие. Личное — сразу; служебное — сразу, если можно публиковать в
  * этой видимости, иначе уходит на согласование. Чужое событие правит только тот, кто может его
@@ -54,7 +68,9 @@ export async function saveCalendarEvent(id: number | null, raw: unknown): Promis
 
   let status: "published" | "pending" = "published";
   if (draft.scope === "personal") {
-    if (!own) return fail("Чужое событие нельзя сделать личным.");
+    if (!own && existing.scope !== "personal") return fail("Чужое событие нельзя сделать личным.");
+  } else if (!own && existing.scope === "personal") {
+    return fail("Чужое личное событие остаётся личным.");
   } else {
     const a = viewer.actor;
     const grants = await getGrants();
@@ -84,7 +100,9 @@ export async function saveCalendarEvent(id: number | null, raw: unknown): Promis
         reviewers,
       });
   if (row === "missing") return fail("Событие уже отменено.");
-  if (row.scope !== "personal")
+  if (row.scope === "personal") {
+    if (!own) await auditPersonal(me, row, "изменено");
+  } else
     await writeEmsAudit(db, {
       actorId: me,
       action: existing ? "calendar.update" : "calendar.create",
@@ -143,7 +161,9 @@ export async function cancelCalendar(id: number): Promise<CalendarActionResult> 
   if (!(await calendarAccess(viewer, e)).cancel) return fail("Отменить это событие вам нельзя.");
   const row = await cancelCalendarEvent(db, { id, actorId: me });
   if (row === "missing") return fail("Событие уже отменено.");
-  if (e.scope !== "personal")
+  if (e.scope === "personal") {
+    if (e.authorId !== me) await auditPersonal(me, e, "отменено");
+  } else
     await writeEmsAudit(db, {
       actorId: me,
       action: "calendar.cancel",

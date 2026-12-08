@@ -14,6 +14,7 @@ import {
   punishmentStep,
   punishmentSteps,
   punishmentTrack,
+  recordTrack,
   resolveEmsActor,
   stepLabel,
   workoffNote,
@@ -36,13 +37,18 @@ const T = new Date("2026-12-04T10:00:00Z");
 
 describe("взыскания", () => {
   it("ранговая категория: старший — HighStaff, руководство, ранг 10+; IN — только IN", () => {
-    expect(punishmentTrack(who("pm"), 5)).toBe("ordinary");
+    expect(punishmentTrack(who("pm"), 5)).toBe("PM");
     expect(punishmentTrack(who("in"), 2)).toBe("intern");
-    expect(punishmentTrack(who("in", "pm"), 3)).toBe("ordinary");
+    expect(punishmentTrack(who("in", "pm"), 3)).toBe("PM");
     expect(punishmentTrack(who("pm", "hs"), 7)).toBe("senior");
     expect(punishmentTrack(who("acd"), null)).toBe("senior");
     expect(punishmentTrack(who("pm"), 10)).toBe("senior");
     expect(punishmentTrack(null, null)).toBe("ordinary");
+    // Старая запись — по отделу взыскания.
+    expect(recordTrack({ track: "ordinary", department: "HAD" })).toBe("HAD");
+    expect(recordTrack({ track: "ordinary", department: "IN" })).toBe("intern");
+    expect(recordTrack({ track: "ordinary", department: "" })).toBe("ordinary");
+    expect(recordTrack({ track: "senior", department: "PM" })).toBe("senior");
   });
 
   it("ступень и срок: 1/3 и 2/3 со сроком 48 ч, 3/3 — увольнение без срока; старший 2/2 и 72 ч", () => {
@@ -77,11 +83,15 @@ describe("взыскания", () => {
     // Переаттестация и увольнение — вне счёта.
     expect(punishmentStep("recert", "ordinary", 2, R, T)).toBeNull();
     expect(punishmentStep("dismissal", "ordinary", 0, R, T)).toBeNull();
-    expect(stepLabel({ step: 3, stepLimit: 3, final: true, track: "ordinary" }, R)).toBe("3/3 · Увольнение");
-    expect(stepLabel({ step: 2, stepLimit: 2, final: true, track: "senior" }, R)).toBe(
+    expect(stepLabel({ step: 3, stepLimit: 3, final: true, track: "ordinary", department: "" }, R)).toBe(
+      "3/3 · Увольнение",
+    );
+    expect(stepLabel({ step: 2, stepLimit: 2, final: true, track: "senior", department: "PM" }, R)).toBe(
       "2/2 · Снятие с должности",
     );
-    expect(stepLabel({ step: null, stepLimit: null, final: false, track: "ordinary" }, R)).toBeNull();
+    expect(
+      stepLabel({ step: null, stepLimit: null, final: false, track: "ordinary", department: "" }, R),
+    ).toBeNull();
   });
 
   it("просрочка — только действующее со сроком", () => {
@@ -98,18 +108,33 @@ describe("взыскания", () => {
 
   it("настройки: проверка, обрезка ступеней отработки, испорченные — по умолчанию", () => {
     const ok = checkPunishmentRules({
-      limits: { ordinary: 3, intern: 2, senior: 2 },
-      hours: { ordinary: 48, intern: 24, senior: 72 },
-      finalMeasure: { ordinary: " Увольнение ", intern: "Увольнение", senior: "Снятие" },
-      workoff: ["Выплата 5000", "Две выплаты", "лишнее", ""],
-      note: "",
+      ...R,
+      finalMeasure: { ...R.finalMeasure, PM: " Увольнение " },
+      workoff: { ...R.workoff, PM: ["Выплата 5000", "Две выплаты", "лишнее", ""] },
     });
     expect(typeof ok).toBe("object");
     if (typeof ok === "string") return;
-    expect(ok.workoff).toEqual(["Выплата 5000", "Две выплаты"]);
-    expect(ok.finalMeasure.ordinary).toBe("Увольнение");
-    expect(workoffNote(ok, 2)).toBe("Две выплаты");
-    expect(workoffNote(ok, 3)).toBeNull();
+    expect(ok.workoff.PM).toEqual(["Выплата 5000", "Две выплаты"]);
+    expect(ok.finalMeasure.PM).toBe("Увольнение");
+    expect(workoffNote(ok, "PM", 2)).toBe("Две выплаты");
+    expect(workoffNote(ok, "PM", 3)).toBeNull();
+    expect(workoffNote(ok, "DI", 1)).toMatch(/отчётов/);
+    // По умолчанию настройки проходят свою же проверку.
+    expect(checkPunishmentRules(R)).toEqual(R);
+    // Сохранённые до разделения по отделам: отделы — как обычный состав, HAD — по уставу.
+    const old = parsePunishmentRules(
+      JSON.stringify({
+        limits: { ordinary: 4, intern: 2, senior: 2 },
+        hours: { ordinary: 24, intern: 24, senior: 72 },
+        finalMeasure: { ordinary: "Уволен", intern: "Уволен", senior: "Снятие" },
+        workoff: ["Выплата"],
+        note: "",
+      }),
+    );
+    expect([old.limits.PM, old.hours.HAD, old.limits.HAD]).toEqual([4, 24, 2]);
+    expect(old.finalMeasure.DI).toBe("Уволен");
+    expect(old.workoff.ordinary).toEqual(["Выплата"]);
+    expect(old.workoff.PM).toEqual(R.workoff.PM);
     expect(checkPunishmentRules({ ...ok, limits: { ...ok.limits, intern: 0 } })).toMatch(/предел/);
     expect(checkPunishmentRules({ ...ok, hours: { ...ok.hours, senior: 1.5 } })).toMatch(/срок/);
     expect(checkPunishmentRules({ ...ok, finalMeasure: { ...ok.finalMeasure, senior: "" } })).toMatch(/меру/);

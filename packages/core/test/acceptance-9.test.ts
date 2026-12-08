@@ -68,7 +68,10 @@ describe("приёмка 16: проект среднего HAD и выдача H
 });
 
 describe("приёмка 17: просрочка, отработки 1/3 и 2/3, предел IN и HighStaff", () => {
-  const rules = checkPunishmentRules({ ...R, workoff: ["Выплата 5000", "Две выплаты по 5000"] });
+  const rules = checkPunishmentRules({
+    ...R,
+    workoff: { ...R.workoff, PM: ["Выплата 5000", "Две выплаты по 5000"] },
+  });
   if (typeof rules === "string") throw new Error(rules);
 
   it("срок отработки — от категории; просроченное помечается, следующее само не выдаётся", () => {
@@ -85,8 +88,8 @@ describe("приёмка 17: просрочка, отработки 1/3 и 2/3, 
   });
 
   it("на 1/3 и 2/3 — своя отработка, каждое взыскание отрабатывается отдельно; на пределе — нет", () => {
-    expect(workoffNote(rules, 1)).toBe("Выплата 5000");
-    expect(workoffNote(rules, 2)).toBe("Две выплаты по 5000");
+    expect(workoffNote(rules, "PM", 1)).toBe("Выплата 5000");
+    expect(workoffNote(rules, "PM", 2)).toBe("Две выплаты по 5000");
     const base = { kind: "strict", status: "active" };
     // Отработка подаётся на каждое взыскание (вторая на то же — нет: проверка в базе).
     expect(canRequest({ ...base, final: false }, "workoff")).toBeNull();
@@ -96,15 +99,18 @@ describe("приёмка 17: просрочка, отработки 1/3 и 2/3, 
 
   it("предел: обычный состав 3/3 — увольнение, IN 2/2, HighStaff 2/2 — снятие с должности", () => {
     const trackOf = (a: EmsActor) => punishmentTrack(a, 3);
-    expect(trackOf(who("pm"))).toBe("ordinary");
+    expect(trackOf(who("pm"))).toBe("PM");
     expect(trackOf(who("in"))).toBe("intern");
     expect(trackOf(who("pm", "hs"))).toBe("senior");
-    expect(punishmentStep("strict", "ordinary", 2, rules, T)).toMatchObject({ step: 3, final: true });
+    expect(punishmentStep("strict", "PM", 2, rules, T)).toMatchObject({ step: 3, final: true });
     expect(punishmentStep("strict", "intern", 1, rules, T)).toMatchObject({ step: 2, final: true });
     const hs = punishmentStep("strict", "senior", 1, rules, T)!;
-    expect(stepLabel({ step: hs.step, stepLimit: hs.limit, final: hs.final, track: "senior" }, rules)).toBe(
-      "2/2 · Снятие с должности",
-    );
+    expect(
+      stepLabel(
+        { step: hs.step, stepLimit: hs.limit, final: hs.final, track: "senior", department: "PM" },
+        rules,
+      ),
+    ).toBe("2/2 · Снятие с должности");
   });
 });
 

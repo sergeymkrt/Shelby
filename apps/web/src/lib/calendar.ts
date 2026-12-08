@@ -31,6 +31,7 @@ import {
 } from "@shelby/db/site";
 import { visibleAbsenceDepartments } from "./absences";
 import { getDb } from "./db";
+import { myPromotionDue } from "./ranks";
 import { actorOf } from "./forms";
 import { psidRights } from "./psid-checks";
 import { employeeOptions, staffActors } from "./punishments";
@@ -79,6 +80,8 @@ async function rightsCheck(viewer: Viewer) {
 /** Можно ли видеть событие: своё, открытое или опубликованное там, где человек есть. */
 async function canSee(viewer: Viewer, e: CalendarEventRow, can: (r: EmsRightsRequest) => boolean) {
   if (viewer.discordId && e.authorId === viewer.discordId) return true;
+  // Чужое личное — только техадминистратору (№77).
+  if (e.scope === "personal") return viewer.access.admin;
   if (e.status !== "published") return false;
   if (e.scope === "open") return true;
   const scope = publicScope(e);
@@ -150,9 +153,10 @@ export async function calendarAccess(viewer: Viewer, e: CalendarEventRow) {
   const view = await canSee(viewer, e, can);
   const scope = publicScope(e);
   const manage =
-    !!scope &&
     e.status !== "cancelled" &&
-    can({ permission: "delete", object: "events", eventScope: scope, department: dep(e.department) });
+    (scope
+      ? can({ permission: "delete", object: "events", eventScope: scope, department: dep(e.department) })
+      : viewer.access.admin);
   let decide = false;
   if (e.status === "pending" && me)
     for (const department of await decisionDepartments(e))
@@ -192,7 +196,13 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
   const can = await rightsCheck(viewer);
   const items: CalendarItem[] = [];
 
-  const events = await listCalendarEvents(db, from, to, viewer.access.signedIn ? me : null);
+  const events = await listCalendarEvents(
+    db,
+    from,
+    to,
+    viewer.access.signedIn ? me : null,
+    viewer.access.admin,
+  );
   const visible: CalendarEventRow[] = [];
   for (const e of events) if (await canSee(viewer, e, can)) visible.push(e);
   const going = me
@@ -213,7 +223,8 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
         end: o.end,
         deadline: false,
         mine: e.authorId === me,
-        tag: scopeLabel(e),
+        tag:
+          e.scope === "personal" && e.authorId !== me ? `${scopeLabel(e)} · ${e.authorName}` : scopeLabel(e),
         link: calendarEventLink(e.id),
         status: e.status as CalendarStatus,
         going: going.has(e.id),
@@ -343,6 +354,23 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
     });
   }
 
+  const due = await myPromotionDue(viewer);
+  if (due && due >= from && due < to)
+    items.push({
+      key: `u:${due.getTime()}`,
+      kind: "promotion",
+      source: "personal",
+      title: "Крайний срок повышения",
+      start: due,
+      end: due,
+      deadline: true,
+      mine: true,
+      tag: "по общим срокам",
+      link: "/ems/me/rank",
+      status: null,
+      going: false,
+    });
+
   return sortItems(items);
 }
 
@@ -363,6 +391,8 @@ export const upcomingOf = (items: readonly CalendarItem[], now: Date, limit = 8)
       (i) =>
         !i.deadline &&
         i.kind !== "weekly" &&
+        // Чужие личные техадминистратор видит только в самом календаре.
+        (i.kind !== "event" || i.source !== "personal" || i.mine) &&
         (i.status === null || i.status === "published") &&
         i.start.getTime() < now.getTime() + 7 * 24 * HOUR &&
         i.end.getTime() > now.getTime(),

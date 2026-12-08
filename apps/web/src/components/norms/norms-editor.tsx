@@ -44,8 +44,7 @@ function NumberInput({
 }
 
 /**
- * Редактор нормативов набора (Ж4): требования к повышению по целевому рангу, минимум недельника, в общих
- * — срок между повышениями по уставу. Пустое поле — норматива нет. Сохранение — новая версия.
+ * Редактор нормативов набора (Ж4): требования к повышению по целевому рангу, минимум недельника. Пустое поле — норматива нет. Сохранение — новая версия.
  */
 export function NormsEditor({
   scope,
@@ -79,9 +78,9 @@ export function NormsEditor({
       <section className="grid gap-3 rounded-xl border bg-card p-5">
         <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Повышение</h2>
         <p className="m-0 text-sm text-muted-foreground">
-          Баллы — сумма засчитанных доказательств × вес вопроса (вес задаётся в конструкторе форм). Дни —
-          сколько нужно пробыть на текущем ранге. Отчёт за невыполнение не блокируется — норматив видят
-          сотрудник и проверяющий.
+          Баллы — сумма засчитанных доказательств × вес вопроса (вес задаётся в конструкторе форм).{" "}
+          {scope && scope !== "IN" ? "Строки с 10 ранга — для инструкторов отдела. " : ""}Отчёт за
+          невыполнение не блокируется — норматив видят сотрудник и проверяющий.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
@@ -89,7 +88,6 @@ export function NormsEditor({
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="h-9 pr-3 font-medium">Повышение</th>
                 <th className="h-9 w-32 pr-3 font-medium">Баллов, не меньше</th>
-                <th className="h-9 w-32 pr-3 font-medium">Дней на ранге</th>
                 <th className="h-9 font-medium">Пояснение</th>
               </tr>
             </thead>
@@ -105,14 +103,6 @@ export function NormsEditor({
                       max={NORM_LIMITS.points}
                       label={`Баллы для ${r.to} ранга`}
                       onChange={(v) => setRank(r.to, { minPoints: v })}
-                    />
-                  </td>
-                  <td className="py-2 pr-3">
-                    <NumberInput
-                      value={r.minDays}
-                      max={NORM_LIMITS.days}
-                      label={`Дни для ${r.to} ранга`}
-                      onChange={(v) => setRank(r.to, { minDays: v })}
                     />
                   </td>
                   <td className="py-2">
@@ -141,17 +131,6 @@ export function NormsEditor({
                 max={NORM_LIMITS.points}
                 label="Минимум баллов недельника"
                 onChange={(v) => setNorms({ ...norms, weeklyMinPoints: v })}
-              />
-            </label>
-          ) : null}
-          {scope === "" ? (
-            <label className="grid gap-1.5">
-              <span className="text-sm font-medium">Срок между повышениями по уставу, дней</span>
-              <NumberInput
-                value={norms.promotionDelayDays}
-                max={NORM_LIMITS.days}
-                label="Срок между повышениями"
-                onChange={(v) => setNorms({ ...norms, promotionDelayDays: v })}
               />
             </label>
           ) : null}

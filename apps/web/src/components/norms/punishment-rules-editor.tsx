@@ -17,15 +17,22 @@ const field =
   "h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground";
 
 /**
- * Настройки взысканий (Ж4): предел строгих выговоров, мера на пределе и срок отработки по ранговой
- * категории; что отработать на каждой ступени. Сохранение — новая версия; действует для новых взысканий.
+ * Настройки взысканий (Ж4): предел строгих выговоров, мера на пределе и срок отработки по
+ * категории (отдел, старший состав); что отработать на каждой ступени (№80). Сохранение — новая версия; действует для новых взысканий.
  */
 export function PunishmentRulesEditor({ version, initial }: { version: number; initial: PunishmentRules }) {
   const router = useRouter();
   const [rules, setRules] = useState(initial);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
-  const top = Math.max(...PUNISHMENT_TRACKS.map((t) => rules.limits[t] || 1));
+  const top = PUNISHMENT_LIMITS.limit - 1;
+  const setWorkoff = (t: PunishmentTrack, i: number, v: string) =>
+    setRules((r) => {
+      const w = [...r.workoff[t]];
+      while (w.length <= i) w.push("");
+      w[i] = v;
+      return { ...r, workoff: { ...r.workoff, [t]: w } };
+    });
   const setTrack = <K extends "limits" | "hours" | "finalMeasure">(
     key: K,
     t: PunishmentTrack,
@@ -91,24 +98,27 @@ export function PunishmentRulesEditor({ version, initial }: { version: number; i
         <p className="m-0 text-sm text-muted-foreground">
           Видит сотрудник и проверяющий. На 2-й ступени каждое взыскание отрабатывается отдельно.
         </p>
-        {Array.from({ length: Math.max(top - 1, 1) }, (_, i) => (
-          <label key={i} className="grid gap-1.5">
-            <span className="text-sm font-medium">{i + 1}-я ступень</span>
-            <textarea
-              rows={2}
-              maxLength={PUNISHMENT_LIMITS.workoff}
-              value={rules.workoff[i] ?? ""}
-              onChange={(e) =>
-                setRules((r) => {
-                  const w = [...r.workoff];
-                  while (w.length <= i) w.push("");
-                  w[i] = e.target.value;
-                  return { ...r, workoff: w };
-                })
-              }
-              className="w-full resize-y rounded-md border border-input bg-muted px-3 py-2 text-sm"
-            />
-          </label>
+        {PUNISHMENT_TRACKS.map((t) => (
+          <fieldset key={t} className="m-0 grid gap-3 rounded-xl border bg-card p-4">
+            <legend className="px-1 text-sm font-semibold">{PUNISHMENT_TRACK_TITLE[t]}</legend>
+            {Array.from({ length: Math.min(Math.max(rules.limits[t] - 1, 0), top) }, (_, i) => (
+              <label key={i} className="grid gap-1.5">
+                <span className="text-sm text-muted-foreground">
+                  {i + 1}/{rules.limits[t]}
+                </span>
+                <textarea
+                  rows={2}
+                  maxLength={PUNISHMENT_LIMITS.workoff}
+                  value={rules.workoff[t][i] ?? ""}
+                  onChange={(e) => setWorkoff(t, i, e.target.value)}
+                  className="w-full resize-y rounded-md border border-input bg-muted px-3 py-2 text-sm"
+                />
+              </label>
+            ))}
+            <p className="m-0 text-sm text-muted-foreground">
+              {rules.limits[t]}/{rules.limits[t]} — {rules.finalMeasure[t] || "мера не указана"}
+            </p>
+          </fieldset>
         ))}
         <label className="grid gap-1.5">
           <span className="text-sm font-medium">Пояснение</span>
