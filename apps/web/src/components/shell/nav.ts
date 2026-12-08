@@ -86,7 +86,9 @@ function build(
 ): NavTree {
   const item = ([path, icon]: Spec): NavItem | null => {
     const p = pageByPath(path);
-    return canOpen(viewer, p.audience) ? { href: path, label: navLabel(p), icon } : null;
+    return canOpen(viewer, p.audience) && !viewer.closed?.includes(path)
+      ? { href: path, label: navLabel(p), icon }
+      : null;
   };
   return {
     context,

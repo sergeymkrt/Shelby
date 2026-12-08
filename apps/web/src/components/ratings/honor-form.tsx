@@ -45,7 +45,9 @@ export function HonorForm({
   if (!candidates.length)
     return (
       <p className="m-0 text-sm text-muted-foreground">
-        В рейтинге недели нет сотрудников с принятым недельником — выбрать некого.
+        {department === "IN"
+          ? "В отделе нет сотрудников — выбрать некого."
+          : "В рейтинге недели нет сотрудников с принятым недельником — выбрать некого."}
       </p>
     );
   return (
@@ -56,7 +58,7 @@ export function HonorForm({
           <option value="">Выберите…</option>
           {candidates.map((c) => (
             <option key={c.userId} value={c.userId}>
-              {c.place} место — {c.name}
+              {c.place === null ? c.name : `${c.place} место — ${c.name}`}
             </option>
           ))}
         </select>

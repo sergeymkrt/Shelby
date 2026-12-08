@@ -1,6 +1,7 @@
 import { countUnreadNotifications, listUnreadLinks } from "@shelby/db/site";
 import { cookies } from "next/headers";
 import type * as React from "react";
+import { closedPages } from "@/lib/closed-pages";
 import { getDb } from "@/lib/db";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import { getViewer } from "@/lib/viewer";
@@ -16,10 +17,9 @@ import { ShellFrame } from "./sidebar-state";
  * на телефоне уезжает в меню Header.
  */
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const [{ access, profile, discordId, realAdmin, viewAsUser }, jar] = await Promise.all([
-    getViewer(),
-    cookies(),
-  ]);
+  const [viewer, jar] = await Promise.all([getViewer(), cookies()]);
+  const { profile, discordId, realAdmin, viewAsUser } = viewer;
+  const access = { ...viewer.access, closed: await closedPages(viewer) };
   const [unread, unreadLinks] = discordId
     ? await Promise.all([countUnreadNotifications(getDb(), discordId), listUnreadLinks(getDb(), discordId)])
     : [0, []];

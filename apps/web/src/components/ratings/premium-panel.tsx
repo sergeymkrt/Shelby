@@ -1,6 +1,6 @@
 "use client";
 
-import { EMS_DEPARTMENTS, PREMIUM_CATEGORY_TITLE, type PremiumPlaces } from "@shelby/core/site";
+import { EMS_DEPARTMENTS, hasWeekly, PREMIUM_CATEGORY_TITLE, type PremiumPlaces } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -68,7 +68,8 @@ export function PremiumPanel({ data }: { data: PremiumPanelData }) {
       <fieldset disabled={approved || pending} className="m-0 grid gap-3 border-0 p-0">
         <legend className="mb-2 text-sm font-medium">Места на премию по отделам</legend>
         <div className="flex flex-wrap items-end gap-3">
-          {EMS_DEPARTMENTS.map((d) => (
+          {/* У IN рейтинга нет: премию интерну добавляют вручную. */}
+          {EMS_DEPARTMENTS.filter(hasWeekly).map((d) => (
             <label key={d} className="grid gap-1 text-sm">
               <span className="text-muted-foreground">{d}</span>
               <input

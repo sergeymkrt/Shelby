@@ -133,7 +133,7 @@ export function Sidebar({
 
   const pinned: NavItem[] = pins.flatMap((href) => {
     const p = findPage(href);
-    return p && canOpen(viewer, p.audience)
+    return p && canOpen(viewer, p.audience) && !viewer.closed?.includes(href)
       ? [{ href, label: navLabel(p), icon: ICONS.get(href) ?? LinkIcon }]
       : [];
   });

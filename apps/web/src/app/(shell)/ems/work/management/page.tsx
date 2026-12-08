@@ -52,7 +52,14 @@ export default async function ManagementPage({
   const viewer = await getViewer();
   const page = pageByPath("/ems/work/management");
   if (!canOpen(viewer.access, page.audience) || !(await canSeeManagement(viewer)))
-    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+    return (
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={page.path}
+        reason="Раздел открыт руководству EMS."
+      />
+    );
 
   const sp = await searchParams;
   const filter: ServiceAuditFilter =

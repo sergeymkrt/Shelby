@@ -1,4 +1,5 @@
 import {
+  canFillPromotion,
   canOpen,
   type EmsDepartment,
   holds,
@@ -24,6 +25,7 @@ import { ToolPage } from "@/components/ems-home/tool-link";
 import { occKey, PsidWeekGrid } from "@/components/psid/week-grid";
 import { PageHead } from "@/components/shell/page-head";
 import { EMS_DEPT_PAGES } from "@/content/pages";
+import { closedPages } from "@/lib/closed-pages";
 import { loadPageContent } from "@/lib/content";
 import { getDb } from "@/lib/db";
 import { formatMskDay } from "@/lib/format";
@@ -136,7 +138,10 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
     dept === "PSID" ? psidWeek(viewer) : null,
     examSignupDepartments(viewer),
   ]);
-  const services = (SERVICES[dept] ?? []).map(pageByPath).filter((x) => canOpen(viewer.access, x.audience));
+  const closed = await closedPages(viewer);
+  const services = (SERVICES[dept] ?? [])
+    .map(pageByPath)
+    .filter((x) => canOpen(viewer.access, x.audience) && !closed.includes(x.path));
   const examTools = examLinks(dept, signup, exams.conduct);
   const choice = promotion?.choices.find((c) => c.track.kind === "department" && c.track.department === dept);
   const deptForms = forms.filter(
@@ -189,7 +194,10 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
                   }
                 />
               ) : null}
-              {promoForm ? (
+              {member &&
+              promotion?.rank != null &&
+              !choice &&
+              !canFillPromotion(a, dept) ? null : promoForm ? (
                 <ToolPage
                   href={`/ems/forms/${promoForm.slug}`}
                   label={promoForm.title}
@@ -235,8 +243,8 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
           </Card>
         ) : null}
 
-        <Card title="Сервисы отдела">
-          {examTools.length || services.length ? (
+        {examTools.length || services.length ? (
+          <Card title="Сервисы отдела">
             <div className="grid gap-2">
               {examTools.map((t) => (
                 <ToolPage key={t.href} href={t.href} label={t.label} hint={t.hint} />
@@ -245,10 +253,8 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
                 <ToolPage key={s.path} href={s.path} label={navLabel(s)} hint={s.lead} />
               ))}
             </div>
-          ) : (
-            <p className="m-0 text-sm text-muted-foreground">Пока пусто.</p>
-          )}
-        </Card>
+          </Card>
+        ) : null}
       </div>
     </EditProvider>
   );

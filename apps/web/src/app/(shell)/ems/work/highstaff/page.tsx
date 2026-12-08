@@ -16,7 +16,14 @@ export default async function HighStaffPage() {
   const page = pageByPath("/ems/work/highstaff");
   const a = viewer.actor;
   if (!a || !viewer.access.signedIn || !(a.admin || a.highStaff || isLeadership(a)))
-    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+    return (
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={page.path}
+        reason="Раздел открыт HighStaff и руководству."
+      />
+    );
   const rows = await reportRegistry(viewer, { statuses: ["pending", "taken"] });
   const promotions = rows.filter((r) => r.kind === "promotion");
   const weekly = rows.filter((r) => r.kind === "weekly");

@@ -7,6 +7,7 @@ import {
   emsCan,
   evidenceItems,
   evidencePoints,
+  hasWeekly,
   honorEditable,
   isLeadership,
   parsePremiumPlaces,
@@ -191,10 +192,13 @@ export async function premiumsOf(week: ActionWeek) {
   };
 }
 
-/** Кандидаты на доску почёта: сотрудники отдела с местом в рейтинге недели. */
+export const honorRows = (d: EmsDepartment, rows: RatingEntry[]) =>
+  hasWeekly(d) ? rows.filter((r) => r.place !== null) : rows;
+
+/** Кандидаты на доску почёта: сотрудники отдела с местом в рейтинге недели; в IN рейтинга нет — все. */
 export async function honorCandidates(week: ActionWeek): Promise<Map<EmsDepartment, RatingEntry[]>> {
   const ratings = await weekRatings(week);
-  return new Map([...ratings].map(([d, rows]) => [d, rows.filter((r) => r.place !== null)]));
+  return new Map([...ratings].map(([d, rows]) => [d, honorRows(d, rows)]));
 }
 
 /** Выбор на доску почёта за неделю открыт: неделя закончилась, следующая ещё идёт. */

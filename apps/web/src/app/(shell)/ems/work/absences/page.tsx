@@ -91,7 +91,14 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
     decidableAbsences(viewer, extensionsAll),
   ]);
   if (!rights.view.length && !pending.length && !extensions.length)
-    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+    return (
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={page.path}
+        reason="Раздел открыт отделу HAD, старшему составу и руководству."
+      />
+    );
   const sp = await searchParams;
   const tabs = (Object.keys(TABS) as Tab[]).filter((t) => t === "attention" || rights.view.length > 0);
   const tab: Tab = tabs.includes(sp.tab as Tab) ? (sp.tab as Tab) : tabs[0]!;

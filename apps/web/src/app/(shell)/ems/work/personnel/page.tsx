@@ -9,9 +9,7 @@ import {
   SUBMISSION_STATUS_TITLE,
   type SubmissionStatus,
 } from "@shelby/core/site";
-import { EmptyState } from "@shelby/ui/empty-state";
 import { cn } from "@shelby/ui/utils";
-import { LockIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -98,12 +96,12 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
     !view.queue.length && !view.executions.length && !view.appoint && !ranks && !view.history.length;
   if (nothing)
     return (
-      <>
-        {head}
-        <EmptyState icon={<LockIcon strokeWidth={1.75} />} title="Кадровые действия — старшему составу">
-          Заявления рассматривают HighStaff и кураторы отделов и руководство; назначают — по таблице §7.3.
-        </EmptyState>
-      </>
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={page.path}
+        reason="Раздел открыт старшему составу и руководству."
+      />
     );
 
   const todo = view.queue.length + view.executions.length;

@@ -51,7 +51,14 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
   const me = viewer.discordId;
   const rights = await examRights(viewer);
   if (!me || !rights.conduct.length)
-    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+    return (
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={page.path}
+        reason="Раздел открыт экзаменаторам отделов и руководству."
+      />
+    );
   const sp = await searchParams;
   const dept: ExamDepartment =
     isExamDepartment(sp.dept) && rights.conduct.includes(sp.dept) ? sp.dept : rights.conduct[0]!;

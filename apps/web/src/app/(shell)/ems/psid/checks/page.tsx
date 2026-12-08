@@ -35,7 +35,15 @@ export default async function PsidChecksPage({ searchParams }: { searchParams: P
   const page = pageByPath("/ems/psid/checks");
   const me = viewer.discordId;
   const rights = await psidRights(viewer);
-  if (!me || !rights.view) return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+  if (!me || !rights.view)
+    return (
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={page.path}
+        reason="Раздел открыт отделу PSID и руководству."
+      />
+    );
   const w = Math.max(-8, Math.min(4, Number.parseInt((await searchParams).w ?? "0", 10) || 0));
   const now = new Date();
   const weekStart = new Date(mskWeekStart(now).getTime() + w * WEEK_MS);

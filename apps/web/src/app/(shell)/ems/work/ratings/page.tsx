@@ -2,6 +2,7 @@ import {
   actionWeek,
   canOpen,
   type EmsDepartment,
+  hasWeekly,
   isEmsDepartment,
   parseActionWeek,
   shiftActionWeek,
@@ -19,7 +20,7 @@ import { getDb } from "@/lib/db";
 import { formatMsk, formatMskDay } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { listMemberDetails } from "@/lib/public-ems";
-import { honorOpen, premiumsOf, ratingRights, weekRatings } from "@/lib/ratings";
+import { honorOpen, honorRows, premiumsOf, ratingRights, weekRatings } from "@/lib/ratings";
 import { canSeeReports } from "@/lib/reports";
 import { getViewer } from "@/lib/viewer";
 
@@ -105,7 +106,13 @@ export default async function RatingsPage({
           <h2 id="rating-h" className="m-0 text-lg font-semibold">
             Рейтинг {dept}
           </h2>
-          <RatingTable rows={rows} reports={reports} />
+          {hasWeekly(dept) ? (
+            <RatingTable rows={rows} reports={reports} />
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">
+              У {dept} нет недельника, рейтинг не считается.
+            </p>
+          )}
         </section>
       ) : null}
 
@@ -125,9 +132,11 @@ export default async function RatingsPage({
                 key={`${week.key}-${dept}-${chosen?.updatedAt.getTime() ?? 0}`}
                 weekKey={week.key}
                 department={dept}
-                candidates={rows
-                  .filter((r) => r.place !== null)
-                  .map((r) => ({ userId: r.userId, name: r.name, place: r.place }))}
+                candidates={honorRows(dept, rows).map((r) => ({
+                  userId: r.userId,
+                  name: r.name,
+                  place: r.place,
+                }))}
                 current={
                   chosen
                     ? { userId: chosen.userId, description: chosen.description, photo: chosen.photo }
