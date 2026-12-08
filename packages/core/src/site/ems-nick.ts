@@ -61,6 +61,27 @@ export function parseEmsNick(nick: string | null | undefined): EmsNick {
   return { prefix, firstName, lastName, staticId, issues };
 }
 
+/** Предел Discord на длину ника. */
+const NICK_MAX = 32;
+
+/**
+ * Ник с новым префиксом; имя и Static не трогаются. Не влезает в предел Discord — остаётся одно последнее
+ * слово префикса (отдел): имя не режем, сайт берёт его из ника. null — ника нет или не влезает и так.
+ */
+export function withEmsNickPrefix(nick: string | null | undefined, prefix: string): string | null {
+  const parts = (nick ?? "")
+    .split("|")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const rest = parseEmsNick(nick).prefix === null ? parts : parts.slice(1);
+  for (const p of [prefix, prefix.split(" ").at(-1)!]) {
+    const next = [p, ...rest].join(" | ");
+    if (next.length <= NICK_MAX) return next;
+  }
+  return null;
+}
+
 /** Тексты для профиля и списка «ник не по формату». */
 export const EMS_NICK_ISSUE_TEXT: Record<EmsNickIssue, string> = {
   empty: "ника на сервере нет",

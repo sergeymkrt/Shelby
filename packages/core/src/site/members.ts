@@ -1,7 +1,9 @@
 /**
  * Сотрудники EMS (№91, №95): список и карточка человека, смена отдела и должности с ролями Discord.
  *
- * - Место в отделе — отдел и одна ступень: без должности, инструктор, HighStaff, Dep Head, Head, куратор.
+ * - Место в отделе — отдел и одна ступень: без должности, инструктор, Dep Head, Head, куратор. HighStaff —
+ *   не должность (№101): роль идёт вместе с Dep Head и выше; ступень есть только у тех, у кого роль без должности.
+ * - Ник на сервере меняется вместе с местом (№101): префикс — `memberNickPrefix`, имя и Static остаются.
  * - Роли Discord под место считает `planMemberRoles` по таблице Ж2; меняет их бот EMS через очередь.
  *   Роли сотрудника, руководства и «Терапевт» не трогаются; роли не из таблицы — тоже.
  */
@@ -13,6 +15,7 @@ import {
   type EmsPosition,
   type EmsRoleMapping,
   isEmsDepartment,
+  isLeadership,
   resolveEmsActor,
 } from "./ems-roles";
 
@@ -31,6 +34,30 @@ export const MEMBER_STANDING_TITLE: Record<MemberStanding, string> = {
 export const isMemberStanding = (v: unknown): v is MemberStanding =>
   typeof v === "string" && (MEMBER_STANDINGS as readonly string[]).includes(v);
 
+/** Ступени, на которые назначают: HighStaff — не должность (№101). */
+export const ASSIGNABLE_STANDINGS: readonly MemberStanding[] = MEMBER_STANDINGS.filter(
+  (s) => s !== "high_staff",
+);
+
+/** Должность в нике: «Inst. DI | Имя Фамилия | Static». Без должности — только отдел. */
+const NICK_POSITION: Record<EmsPosition, string> = {
+  instructor: "Inst.",
+  dep_head: "Dep.Head",
+  head: "Head",
+  curator: "Cur.",
+};
+
+/** Префикс ника под место; null — ник не трогать: нет отдела или это руководство (у него свой). */
+export function memberNickPrefix(
+  actor: EmsActor,
+  department: EmsDepartment | null,
+  standing: MemberStanding,
+): string | null {
+  if (!department || isLeadership(actor)) return null;
+  const position = standingPosition(standing);
+  return position ? `${NICK_POSITION[position]} ${department}` : department;
+}
+
 /** Ступень как должность отдела; HighStaff и «без должности» — null. */
 export const standingPosition = (s: MemberStanding): EmsPosition | null =>
   (EMS_POSITIONS as readonly string[]).includes(s) ? (s as EmsPosition) : null;
@@ -46,12 +73,12 @@ export function standingOf(actor: EmsActor, department: EmsDepartment | null): M
   return actor.highStaff ? "high_staff" : "none";
 }
 
-/** Должности человека словами: «Chief Doctor», «Head PM», «HighStaff». */
+/** Должности человека словами: «Chief Doctor», «Head PM»; HighStaff — только без должности. */
 export function positionTitlesOf(a: EmsActor): string[] {
   const out: string[] = [];
   for (const role of ["cd", "dcd", "acd"] as const) if (a[role]) out.push(EMS_SITE_ROLE_INFO[role].title);
   for (const [d, set] of a.positions) for (const p of set) out.push(`${EMS_SITE_ROLE_INFO[p].title} ${d}`);
-  if (a.highStaff) out.push("HighStaff");
+  if (a.highStaff && !out.length) out.push("HighStaff");
   return out;
 }
 

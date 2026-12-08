@@ -26,7 +26,6 @@ const POSITIONS = [
   ["Куратор", "Куратор"],
   ["Head", "Head"],
   ["Dep Head", "Dep Head"],
-  ["HighStaff", "HighStaff"],
   ["Инструктор", "Инструктор"],
 ] as const;
 const HEADS = ["Сотрудник", "Static", "Отдел", "Должность", "Ранг", "На сервере с"];

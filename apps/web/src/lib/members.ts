@@ -13,6 +13,7 @@ import {
   emsCan,
   holds,
   isLeadership,
+  memberNickPrefix,
   planMemberRoles,
   positionTitlesOf,
   primaryDepartment,
@@ -328,16 +329,19 @@ export async function appointRoles(
       if (!r.allowed)
         return manual(`у сотрудника есть должность ${EMS_POSITION_TITLE[position]} ${department}.`);
     }
+  const department = e.kind === "appoint" ? e.department : (primaryDepartment(subject) ?? e.department);
+  const standing = e.kind === "appoint" ? e.position : "none";
   const plan = planMemberRoles({
     roleIds: subject.roleIds,
     mappings: await getRoleMap(),
-    department: e.kind === "appoint" ? e.department : (primaryDepartment(subject) ?? e.department),
-    standing: e.kind === "appoint" ? e.position : "none",
+    department,
+    standing,
   });
   if (typeof plan === "string") return plan;
   await enqueueRoleChange(getDb(), e.userId, {
     ...plan,
     reason: `Сайт EMS: ${viewer.profile?.nick ?? a.discordId}`,
+    nickPrefix: memberNickPrefix(subject, department, standing),
   });
   return null;
 }

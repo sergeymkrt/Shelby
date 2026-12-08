@@ -4,7 +4,12 @@
  * Ошибка — повтор с нарастающей паузой; закрытые личные сообщения и нет доступа — сразу «не доставлено».
  */
 import type { ConsoleLog } from "@shelby/core";
-import { absoluteOutboxUrls, OUTBOX_PERMANENT_CODES, type OutboxMessage } from "@shelby/core/site";
+import {
+  absoluteOutboxUrls,
+  OUTBOX_PERMANENT_CODES,
+  type OutboxMessage,
+  withEmsNickPrefix,
+} from "@shelby/core/site";
 import { type ClaimedOutbox, claimOutbox, type Db, markOutboxFailed, markOutboxSent } from "@shelby/db";
 import {
   ActionRowBuilder,
@@ -79,6 +84,12 @@ export function createOutboxWorker(client: Client, db: Db, options: OutboxWorker
       const next = nextRoles(now, change, guild.id);
       // Одним запросом: половины смены не бывает.
       if (next) await member.roles.set(next, change.reason.slice(0, 400));
+      // Владельцу сервера ник не меняет никто, кроме него самого.
+      const nick =
+        change.nickPrefix && member.id !== guild.ownerId
+          ? withEmsNickPrefix(member.nickname, change.nickPrefix)
+          : null;
+      if (nick && nick !== member.nickname) await member.setNickname(nick, change.reason.slice(0, 400));
       return;
     }
     const payload = toDiscordMessage(item.message, options.siteUrl);

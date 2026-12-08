@@ -4,10 +4,13 @@ import {
   type EmsActor,
   type EmsRoleMapping,
   emsCan,
+  memberNickPrefix,
   planMemberRoles,
+  positionTitlesOf,
   promotionOptions,
   resolveEmsActor,
   standingOf,
+  withEmsNickPrefix,
 } from "../src/site";
 
 const MAP: EmsRoleMapping[] = [
@@ -86,6 +89,29 @@ describe("место в отделе и роли Discord (№91)", () => {
     expect(standingOf(who("pm", "hs", "instr"), "PM")).toBe("high_staff");
     expect(standingOf(who("pm", "instr"), "PM")).toBe("instructor");
     expect(standingOf(who("pm"), "PM")).toBe("none");
+  });
+
+  it("ник под место: префикс меняется, имя и Static остаются (№101)", () => {
+    expect(memberNickPrefix(who("di"), "DI", "dep_head")).toBe("Dep.Head DI");
+    expect(memberNickPrefix(who("di"), "DI", "curator")).toBe("Cur. DI");
+    expect(memberNickPrefix(who("di"), "PM", "none")).toBe("PM");
+    expect(memberNickPrefix(who("di"), null, "none")).toBeNull();
+    expect(memberNickPrefix(who("acd"), "DI", "head")).toBeNull();
+    expect(withEmsNickPrefix("Inst. DI | Yan Shelby | 25307", "Head DI")).toBe(
+      "Head DI | Yan Shelby | 25307",
+    );
+    expect(withEmsNickPrefix("Yan Shelby | 25307", "DI")).toBe("DI | Yan Shelby | 25307");
+    expect(withEmsNickPrefix(null, "DI")).toBeNull();
+    // Не влезает в 32 знака — только отдел; имя не режем.
+    expect(withEmsNickPrefix("PSID | Константин Шелби | 198357", "Dep.Head PSID")).toBe(
+      "PSID | Константин Шелби | 198357",
+    );
+    expect(withEmsNickPrefix("DI | Константин Константинов | 198357", "PSID")).toBeNull();
+  });
+
+  it("HighStaff — не должность (№101)", () => {
+    expect(positionTitlesOf(who("di", "hs", "dep"))).toEqual(["Dep Head DI"]);
+    expect(positionTitlesOf(who("di", "hs"))).toEqual(["HighStaff"]);
   });
 
   it("проверка формы", () => {

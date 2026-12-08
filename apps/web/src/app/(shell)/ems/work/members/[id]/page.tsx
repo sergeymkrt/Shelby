@@ -52,7 +52,7 @@ export default async function MemberPage({
     ...(c.member.leftAt ? [["Выход с сервера", formatMsk(c.member.leftAt)] as [string, string]] : []),
   ];
   const problem = c.editable
-    ? `: ${c.roleChange?.error ?? "неизвестная ошибка"}. Роль бота должна быть выше выдаваемых и с правом «Управлять ролями».`
+    ? `: ${c.roleChange?.error ?? "неизвестная ошибка"}. Роль бота должна быть выше выдаваемых и с правами «Управлять ролями» и «Управлять никнеймами».`
     : ".";
 
   return (
@@ -86,8 +86,8 @@ export default async function MemberPage({
           {c.roleChange ? (
             <p role="note" className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm">
               {c.roleChange.failed
-                ? `Бот не смог поменять роли в Discord${problem}`
-                : "Бот меняет роли в Discord: обновите страницу через несколько секунд."}
+                ? `Бот не смог поменять роли или ник в Discord${problem}`
+                : "Бот меняет роли и ник в Discord: обновите страницу через несколько секунд."}
             </p>
           ) : null}
         </section>

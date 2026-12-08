@@ -78,8 +78,11 @@ export function deliveryFor(reminder: Reminder | null, pref: ReminderPref | unde
 
 /** Сообщение в канал или личные сообщения: подмножество сообщения Discord, которое понимает бот. */
 export interface OutboxMessage {
-  /** Смена ролей человека на сервере EMS (вид «roles»): что должно быть и чего быть не должно. */
-  roles?: { add: string[]; remove: string[]; reason: string };
+  /**
+   * Смена ролей человека на сервере EMS (вид «roles»): что должно быть и чего быть не должно. nickPrefix —
+   * новый префикс ника («Head DI»), null — ник не менять.
+   */
+  roles?: { add: string[]; remove: string[]; reason: string; nickPrefix?: string | null };
   content?: string;
   /** Роли, упоминание которых в content разрешено (бот пингует только их, без @everyone). */
   mentionRoles?: string[];

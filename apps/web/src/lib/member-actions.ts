@@ -9,6 +9,7 @@ import {
   emsCan,
   holds,
   MEMBER_STANDING_TITLE,
+  memberNickPrefix,
   type MemberRolePlan,
   type MemberStanding,
   planMemberRoles,
@@ -69,6 +70,8 @@ export async function saveMember(
   };
   if (before.department !== base.department || before.standing !== base.standing || before.rank !== base.rank)
     return fail("Данные уже изменились: обновите страницу.");
+  if (edit.standing === "high_staff" && before.standing !== "high_staff")
+    return fail("HighStaff — не должность: выберите другую.");
   if (edit.rank === null && before.rank !== null) return fail("Выберите ранг.");
   const moved = edit.department !== from || edit.standing !== before.standing || subject.departments.size > 1;
   const ranked = edit.rank !== null && edit.rank !== before.rank;
@@ -139,7 +142,11 @@ export async function saveMember(
     });
   }
   if (moved && plan) {
-    await enqueueRoleChange(db, userId, { ...plan, reason: `Сайт EMS: ${viewer.profile?.nick ?? me}` });
+    await enqueueRoleChange(db, userId, {
+      ...plan,
+      reason: `Сайт EMS: ${viewer.profile?.nick ?? me}`,
+      nickPrefix: memberNickPrefix(subject, edit.department, edit.standing),
+    });
     const event = {
       userId,
       userName: name,
@@ -180,6 +187,6 @@ export async function saveMember(
     revalidatePath(path);
   return {
     ok: true,
-    message: moved ? "Сохранено. Роли в Discord бот поменяет за несколько секунд." : "Сохранено.",
+    message: moved ? "Сохранено. Роли и ник в Discord бот поменяет за несколько секунд." : "Сохранено.",
   };
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import {
+  ASSIGNABLE_STANDINGS,
   EMS_DEPARTMENTS,
   MEMBER_NOTE_MAX,
   MEMBER_STANDING_TITLE,
-  MEMBER_STANDINGS,
   type MemberStanding,
 } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
@@ -13,6 +13,10 @@ import { useState, useTransition } from "react";
 import { confirmAction } from "@/components/confirm";
 import { control } from "@/components/work/fields";
 import { type MemberResult, saveMember } from "@/lib/member-actions";
+
+/** На что назначают; HighStaff — только если он у человека уже есть без должности (№101). */
+const standingsFor = (now: MemberStanding) =>
+  now === "high_staff" ? [...ASSIGNABLE_STANDINGS, now] : ASSIGNABLE_STANDINGS;
 
 interface Place {
   department: string | null;
@@ -34,9 +38,12 @@ export function MemberEditForm({ userId, name, place }: { userId: string; name: 
   async function save() {
     if (
       roles &&
-      !(await confirmAction(`Сменить место сотрудника ${name}? Бот сразу поменяет роли на сервере EMS.`, {
-        action: "Сменить",
-      }))
+      !(await confirmAction(
+        `Сменить место сотрудника ${name}? Бот сразу поменяет роли и ник на сервере EMS.`,
+        {
+          action: "Сменить",
+        },
+      ))
     )
       return;
     start(async () => {
@@ -68,7 +75,7 @@ export function MemberEditForm({ userId, name, place }: { userId: string; name: 
             onChange={(e) => setStanding(e.target.value as MemberStanding)}
             className={control}
           >
-            {MEMBER_STANDINGS.map((s) => (
+            {standingsFor(place.standing).map((s) => (
               <option key={s} value={s}>
                 {MEMBER_STANDING_TITLE[s]}
               </option>
