@@ -41,6 +41,7 @@ import {
   ScrollTextIcon,
   ShieldIcon,
   SirenIcon,
+  Trash2Icon,
   TrendingUpIcon,
   UserIcon,
   UsersIcon,
@@ -261,6 +262,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/admin/roles", UsersIcon],
             ...ADMIN_PAGES,
             ["/admin/audit", HistoryIcon],
+            ["/admin/cleanup", Trash2Icon],
           ],
         },
       ]);

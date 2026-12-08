@@ -30,5 +30,6 @@ export * from "./qualifications";
 export * from "./personal";
 export * from "./personnel";
 export * from "./members";
+export * from "./cleanup";
 export * from "./calendar";
 export * from "./ratings";

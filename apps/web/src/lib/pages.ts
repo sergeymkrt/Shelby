@@ -653,6 +653,15 @@ export const PAGES: SitePage[] = [
     section: "admin",
     stage: 3,
   },
+  {
+    path: "/admin/cleanup",
+    code: "Ж8",
+    title: "Очистка данных",
+    lead: "Удалить накопленное: отчёты, взыскания, отпуска и другое.",
+    audience: "admin",
+    section: "admin",
+    stage: 12,
+  },
 ];
 
 const byPath = new Map(PAGES.map((p) => [p.path, p]));

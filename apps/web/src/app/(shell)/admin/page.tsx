@@ -29,6 +29,7 @@ const SECTIONS: { path: string; label?: string }[] = [
   { path: "/admin/discord", label: "Очередь, сообщения и каналы." },
   { path: "/admin/feedback" },
   { path: "/admin/audit" },
+  { path: "/admin/cleanup" },
   { path: "/ems/documents" },
   { path: "/ems/licenses" },
   { path: "/ems/work/duty" },

@@ -12,12 +12,17 @@ import {
   approve,
   type ContractsNotifier,
 } from "@shelby/core";
-import { DEFAULT_PUNISHMENT_RULES, type EmsGrant } from "@shelby/core/site";
+import { CLEANUP_KEYS, DEFAULT_PUNISHMENT_RULES, type EmsGrant } from "@shelby/core/site";
 import { sql } from "drizzle-orm";
 import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   applyMigrations,
+  countCleanup,
+  runCleanup,
+  emsForms,
+  emsFormDrafts,
+  emsSubmissions,
   cancelCalendarEvent,
   createCalendarEvent,
   decideCalendarEvent,
@@ -961,6 +966,61 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await readNotification(db(), BIG, n!.id, T1)).toEqual({ found: true, link: "/profile" });
     expect(await countUnreadNotifications(db(), BIG)).toBe(0);
     expect(await readAllNotifications(db(), BIG2, T1)).toBe(1);
+  });
+
+  it("очистка данных: только выбранные группы, запись в журнале", async () => {
+    for (const [id, rightsObject] of [
+      [1, "reports"],
+      [2, "forms"],
+    ] as const)
+      await db()
+        .insert(emsForms)
+        .values({
+          id,
+          slug: `f${id}`,
+          title: "Ф",
+          description: "",
+          rightsObject,
+          draft: "{}",
+          createdAt: T0,
+          updatedAt: T0,
+        });
+    for (const formId of [1, 2]) {
+      await db()
+        .insert(emsSubmissions)
+        .values({
+          formId,
+          formVersion: 1,
+          authorId: BIG,
+          answers: "{}",
+          status: "new",
+          token: `t${formId}`,
+          submitKey: `k${formId}`,
+          createdAt: T0,
+          updatedAt: T0,
+        });
+      await db().insert(emsFormDrafts).values({ formId, authorId: BIG, answers: "{}", updatedAt: T0 });
+    }
+    await saveEmsDocTemplate(db(), { id: null, version: 0, template: { title: "Ш", items: [] } }, BIG, T0);
+    const note = (dedupeKey: string) =>
+      notify(db(), { recipients: [BIG], category: "system", title: "т", body: "", dedupeKey }, T0);
+    await note("sent");
+    const [sent] = await claimOutbox(db(), T0);
+    await markOutboxSent(db(), sent!.id, T0);
+    await note("waiting");
+    await enqueueOutbox(db(), { kind: "channel", target: BIG, message: { content: "пост" } }, T0);
+
+    expect(await countCleanup(db())).toMatchObject({ reports: 1, applications: 1, notifications: 2 });
+    expect(await runCleanup(db(), ["reports"], BIG, T1)).toEqual({ reports: 1 });
+    expect(await countCleanup(db())).toMatchObject({ reports: 0, applications: 1, notifications: 2 });
+    expect((await db().select().from(emsFormDrafts)).map((d) => d.formId)).toEqual([2]);
+
+    await runCleanup(db(), CLEANUP_KEYS, BIG, T1);
+    expect(Object.values(await countCleanup(db())).every((n) => n === 0)).toBe(true);
+    expect(await outboxStats(db())).toMatchObject({ pending: 1, sent: 1 });
+    expect(await listEmsDocTemplates(db())).toHaveLength(1);
+    expect(await db().$count(emsForms)).toBe(2);
+    expect(await listEmsAudit(db(), { objectTypes: ["cleanup"], limit: 5 })).toHaveLength(2);
   });
 
   it("шаблоны документов: версия защищает от одновременной правки, удалённого нет", async () => {

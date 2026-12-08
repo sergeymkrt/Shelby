@@ -20,6 +20,7 @@ const FILTERS = {
   member: { label: "Роли участников", types: ["member"] },
   content: { label: "Тексты сайта", types: ["content"] },
   discord: { label: "Discord", types: ["outbox"] },
+  cleanup: { label: "Очистка", types: ["cleanup"] },
 } as const;
 type Filter = keyof typeof FILTERS;
 

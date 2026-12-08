@@ -11,6 +11,7 @@ export * from "./repos/feedback";
 export * from "./repos/licenses";
 export * from "./repos/docs";
 export * from "./repos/doc-templates";
+export * from "./repos/cleanup";
 export * from "./repos/kb";
 export * from "./repos/reports";
 export * from "./repos/norms";
