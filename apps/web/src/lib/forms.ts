@@ -37,6 +37,7 @@ import {
 } from "@shelby/db/site";
 import { getDb } from "./db";
 import { readEnv } from "./env";
+import { staffActors } from "./punishments";
 import { getGrants } from "./rights";
 import { getRoleMap, type Viewer } from "./viewer";
 
@@ -130,10 +131,11 @@ export interface SubmitCheck {
  */
 async function promotionCheck(viewer: Viewer, form: EmsFormRow): Promise<SubmitCheck> {
   const rank = await getEmsRank(getDb(), viewer.discordId!);
-  const options = promotionOptions(viewer.actor!, rank);
+  const staff = (await staffActors()).map((x) => x.actor);
+  const options = promotionOptions(viewer.actor!, rank, staff);
   const mine = options.find((o) => trackDepartment(o.track) === form.department);
   if (mine && mine.to !== null) return { ok: true, reason: "", rank: { from: mine.from, to: mine.to } };
-  // Выше 13 ранга отчёта нет (№91) — и без рангов его не подать.
+  // Выше 13 ранга или на занятую должность отчёта нет (№91) — и без рангов его не подать.
   if (
     mine?.track.kind === "high_staff" &&
     mine.blocked &&

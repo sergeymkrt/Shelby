@@ -66,7 +66,7 @@ const eventText = (e: {
   const pos = e.position
     ? `${EMS_POSITION_TITLE[e.position as EmsPosition] ?? e.position} ${e.departmentTo}`
     : "";
-  if (e.kind === "transfer") return `${e.departmentFrom || "—"} → ${e.departmentTo}`;
+  if (e.kind === "transfer") return `${e.departmentFrom || "—"} → ${e.departmentTo || "—"}`;
   if (e.kind === "transfer_out") return "из EMS";
   return pos;
 };
@@ -98,7 +98,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
     <PageHead
       crumbs={[{ href: "/ems", label: "EMS" }, { label: "Проверка и управление" }, { label: page.title }]}
       title={page.title}
-      lead="Роли Discord сайт не меняет: расхождения видны в журнале."
+      lead="При назначении и снятии роли в Discord меняет бот; расхождения видны в журнале."
     />
   );
   const nothing =
@@ -270,7 +270,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
       {tab === "appoint" ? (
         <Card
           title="Назначение и снятие"
-          hint="Команды «/назначение на должность» пока нет: запишите действие со ссылкой на кадровый аудит."
+          hint="Запишите действие со ссылкой на кадровый аудит — роли в Discord поменяет бот."
         >
           <AppointmentForm
             employees={people
@@ -328,9 +328,13 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
                       ) : null}
                     </td>
                     <td className="px-3 py-2">
-                      <a href={e.auditLink} target="_blank" rel="noreferrer" className={link}>
-                        Открыть
-                      </a>
+                      {e.auditLink ? (
+                        <a href={e.auditLink} target="_blank" rel="noreferrer" className={link}>
+                          Открыть
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">через сайт</span>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       {e.mismatch.length ? (

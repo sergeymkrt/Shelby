@@ -24,6 +24,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { actorOf, staffKindOf, submissionLink } from "./forms";
+import { appointRoles } from "./members";
 import { canTransferIntern, internTransferScope } from "./personnel";
 import { employeeOptions } from "./punishments";
 import { getGrants } from "./rights";
@@ -183,10 +184,12 @@ export async function recordAppointment(raw: unknown): Promise<PersonnelActionRe
     newValue: { userId: e.userId, department: e.department, position: e.position, auditLink: e.auditLink },
     summary: `${STAFF_EVENT_TITLE[e.kind]}: ${name} — ${title}`,
   });
+  const roles = await appointRoles(viewer, e);
   refresh();
+  revalidatePath(`/ems/work/members/${e.userId}`);
   return {
     ok: true,
-    message: `${STAFF_EVENT_TITLE[e.kind]} записано: ${name}, ${title}. Роли в Discord поправьте вручную.`,
+    message: `${STAFF_EVENT_TITLE[e.kind]} записано: ${name}, ${title}. ${roles ?? "Роли в Discord меняет бот."}`,
   };
 }
 

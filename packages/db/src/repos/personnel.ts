@@ -106,6 +106,7 @@ export interface NewStaffEvent {
   position: EmsPosition | null;
   /** Перевод — по одобренной заявке: одна запись на заявку. */
   submissionId: number | null;
+  /** Пусто — действие прямо в карточке сотрудника (№91). */
   auditLink: string;
   note: string;
   actorId: string;
@@ -115,7 +116,7 @@ function eventText(e: NewStaffEvent): string {
   const pos = e.position ? `${EMS_POSITION_TITLE[e.position]} ${e.departmentTo}` : "";
   switch (e.kind) {
     case "transfer":
-      return `${e.departmentFrom || "—"} → ${e.departmentTo}`;
+      return `${e.departmentFrom || "—"} → ${e.departmentTo || "—"}`;
     case "transfer_out":
       return "перевод из EMS";
     case "appoint":
@@ -163,7 +164,7 @@ export async function recordStaffEvent(
         subjectId: e.userId,
         department: e.departmentTo || e.departmentFrom,
         summary: `${STAFF_EVENT_TITLE[e.kind]}: ${e.userName} — ${text}`,
-        link: e.auditLink,
+        link: e.auditLink || null,
       },
       now,
     );
@@ -174,7 +175,7 @@ export async function recordStaffEvent(
         category: "promotions",
         title: `${STAFF_EVENT_TITLE[e.kind]}: ${text}`,
         body: e.note,
-        link: e.auditLink,
+        link: e.auditLink || null,
         dedupeKey: `staff:${res.insertId}`,
       },
       now,

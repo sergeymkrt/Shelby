@@ -125,11 +125,11 @@ export async function savePageContent(
 
 // ---------------- Очередь в Discord ----------------
 
-export type OutboxKind = "dm" | "channel";
+export type OutboxKind = "dm" | "channel" | "roles";
 
 export interface OutboxInput {
   kind: OutboxKind;
-  /** Discord ID человека (dm) или канала (channel). */
+  /** Discord ID человека (dm, roles) или канала (channel). */
   target: string;
   message: OutboxMessage;
   /** Повтор с тем же ключом не ставит сообщение второй раз. */
@@ -154,6 +154,46 @@ export async function enqueueOutbox(db: Db, input: OutboxInput, now = new Date()
       createdAt: now,
     });
   return res.affectedRows > 0;
+}
+
+/**
+ * Сменить роли человека на сервере EMS. Прежняя невыполненная смена этому человеку заменяется: иначе её
+ * поздний повтор вернул бы старые роли.
+ */
+export async function enqueueRoleChange(
+  db: Db,
+  userId: string,
+  roles: NonNullable<OutboxMessage["roles"]>,
+  now = new Date(),
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(emsOutbox)
+      .set({ status: "replaced", lockedUntil: null })
+      .where(
+        and(
+          eq(emsOutbox.kind, "roles"),
+          eq(emsOutbox.target, userId),
+          inArray(emsOutbox.status, ["pending", "sending", "failed"]),
+        ),
+      );
+    await enqueueOutbox(
+      tx,
+      { kind: "roles", target: userId, message: { content: "Роли на сервере EMS", roles } },
+      now,
+    );
+  });
+}
+
+/** Последняя смена ролей человека: ждёт, сделана или не получилась. */
+export async function lastRoleChange(db: Db, userId: string): Promise<OutboxRow | null> {
+  const [row] = await db
+    .select()
+    .from(emsOutbox)
+    .where(and(eq(emsOutbox.kind, "roles"), eq(emsOutbox.target, userId)))
+    .orderBy(desc(emsOutbox.id))
+    .limit(1);
+  return row ?? null;
 }
 
 export interface ClaimedOutbox {
@@ -244,7 +284,8 @@ export async function markOutboxFailed(
       lastError: error.slice(0, 500),
       nextAttemptAt: final ? now : new Date(now.getTime() + outboxRetryDelayMs(attempts)),
     })
-    .where(eq(emsOutbox.id, id));
+    // Заменённую новой сменой ролей (replaced) не воскрешаем.
+    .where(and(eq(emsOutbox.id, id), eq(emsOutbox.status, "sending")));
   return final ? "failed" : "retry";
 }
 

@@ -157,6 +157,8 @@ export interface EmsRightsRequest {
   position?: EmsPosition;
   /** Организатор брифинга или инициатор запроса работы (Д6): сверка по ID, не по имени. */
   organizerId?: string | null;
+  /** Карточка сотрудника (№91, №95): посмотреть (view) или сменить отдел, должность, ранг (assign). */
+  staffMember?: boolean;
   /** Кадровая форма (Д5): перевод, перевод из EMS, переаттестация, блат, помощь старшего состава. */
   staffForm?: StaffFormKind;
   /** Должность вакансии или заявления на неё (№89). */
@@ -725,6 +727,12 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       (a.departments.has("PSID") || a.highStaff || a.acd || isInstructor(a)),
   },
   {
+    id: "doc-templates",
+    source: "№92",
+    text: "Шаблоны документов правят HighStaff и руководство.",
+    allows: (a, r) => r.object === "docs" && r.permission === "configure" && (a.highStaff || a.acd),
+  },
+  {
     id: "docs-view",
     source: "§7.4",
     text: "Документы EMS читает любой сотрудник.",
@@ -834,6 +842,18 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       if (r.object !== "ranks" || r.permission !== "assign") return false;
       const d = dept(r);
       return a.acd || (!!d && isHighStaffOf(a, d));
+    },
+  },
+  {
+    id: "staff-member",
+    source: "№91, №95",
+    text: "Карточки сотрудников: старший состав видит свой отдел (DI — ещё IN), ACD — всех. Отдел, должность и ранг прямо в карточке меняет руководство, ACD — только тем, кто ниже.",
+    allows: (a, r) => {
+      const s = r.subject;
+      if (r.object !== "staff" || !r.staffMember || !s) return false;
+      if (r.permission === "assign") return a.acd && staffLevel(s) < staffLevel(a);
+      if (r.permission !== "view") return false;
+      return a.acd || [...s.departments].some((d) => isSeniorOf(a, d) || (d === "IN" && isSeniorOf(a, "DI")));
     },
   },
   {

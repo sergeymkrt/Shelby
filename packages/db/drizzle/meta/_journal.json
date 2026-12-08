@@ -183,6 +183,13 @@
       "when": 1796724073836,
       "tag": "0025_ems_briefings",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1796739822915,
+      "tag": "0026_doc_templates",
+      "breakpoints": true
     }
   ]
 }

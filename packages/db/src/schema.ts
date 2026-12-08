@@ -1369,6 +1369,21 @@ export const emsDocVersions = mysqlTable(
 );
 
 /**
+ * Шаблон документа А4 (№92). items — JSON `TemplateItem[]` (@shelby/core/site). Сохранение с устаревшей
+ * version — конфликт. deleted_at — удалён.
+ */
+export const emsDocTemplates = mysqlTable("ems_doc_templates", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 200 }).notNull(),
+  items: mediumtext("items").notNull(),
+  version: int("version").notNull().default(1),
+  createdAt: utc("created_at").notNull(),
+  updatedAt: utc("updated_at").notNull(),
+  updatedBy: discordId("updated_by").notNull(),
+  deletedAt: utc("deleted_at"),
+});
+
+/**
  * Статья базы знаний (В5, Г6). Текст — разметка `parseKbBody` (@shelby/core/site). version растёт с каждой
  * правкой: сохранение с устаревшей версией — конфликт. deleted_at — удалена.
  */

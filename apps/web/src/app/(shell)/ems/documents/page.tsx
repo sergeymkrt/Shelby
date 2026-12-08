@@ -1,10 +1,12 @@
-import { listMyEmsDocDrafts, listPublishedEmsDocs } from "@shelby/db/site";
+import { listEmsDocTemplates, listMyEmsDocDrafts, listPublishedEmsDocs } from "@shelby/db/site";
+import { Button } from "@shelby/ui/button";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DocCard, DocRegistry } from "@/components/docs/doc-registry";
 import { NewDoc } from "@/components/docs/doc-upload";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
-import { canPublishDocs, docCards } from "@/lib/docs";
+import { canEditDocTemplates, canPublishDocs, docCards } from "@/lib/docs";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Официальные документы" };
@@ -13,12 +15,14 @@ const sectionTitle = "m-0 font-display text-xl font-semibold tracking-[-0.02em]"
 
 /**
  * Б3 «Официальные документы»: реестр опубликованных (виден всем), свои черновики и загрузка — для PSID,
- * инструкторов, HighStaff и руководства. Шаблоны документов — после образцов (Q14).
+ * инструкторов, HighStaff и руководства. По шаблону А4 (№92) — оттуда же.
  */
 export default async function DocumentsPage() {
   const db = getDb();
   const viewer = await getViewer();
   const [published, publisher] = await Promise.all([listPublishedEmsDocs(db), canPublishDocs(viewer)]);
+  const designer = await canEditDocTemplates(viewer);
+  const templates = publisher || designer ? await listEmsDocTemplates(db) : [];
   const drafts = viewer.discordId ? await listMyEmsDocDrafts(db, viewer.discordId) : [];
   const [cards, draftCards] = await Promise.all([docCards(published), docCards(drafts)]);
   const categories = [...new Set(published.map((d) => d.category).filter(Boolean))];
@@ -35,13 +39,41 @@ export default async function DocumentsPage() {
         <section className="grid gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <NewDoc categories={categories} />
-            <span
-              className="inline-flex h-10 items-center rounded-md border border-dashed px-4 text-sm text-muted-foreground"
-              title="Шаблоны появятся после образцов документов"
-            >
-              Создать по шаблону — скоро
-            </span>
           </div>
+        </section>
+      ) : null}
+
+      {templates.length || designer ? (
+        <section className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className={sectionTitle}>Создать по шаблону</h2>
+            {designer ? (
+              <Button asChild size="sm" variant="secondary">
+                <Link href="/ems/documents/templates/new">Новый шаблон</Link>
+              </Button>
+            ) : null}
+          </div>
+          {templates.length ? (
+            <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 xl:grid-cols-3">
+              {templates.map((t) => (
+                <li key={t.id} className="flex items-center gap-2 rounded-lg border bg-card px-4 py-3">
+                  <span className="min-w-0 flex-1 truncate font-medium">{t.title}</span>
+                  {publisher ? (
+                    <Button asChild size="sm">
+                      <Link href={`/ems/documents/templates/${t.id}/fill`}>Заполнить</Link>
+                    </Button>
+                  ) : null}
+                  {designer ? (
+                    <Button asChild size="sm" variant="ghost">
+                      <Link href={`/ems/documents/templates/${t.id}`}>Изменить</Link>
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">Шаблонов пока нет.</p>
+          )}
         </section>
       ) : null}
 

@@ -3,7 +3,7 @@ import "server-only";
 import {
   EMS_DEPARTMENTS,
   EMS_HOME_PREF,
-  EMS_SITE_ROLE_INFO,
+  positionTitlesOf,
   type EmsDepartment,
   type EmsHomeBlock,
   type EmsHomeLayout,
@@ -103,15 +103,7 @@ export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
 
 /** Должности человека по отделам: «Куратор PM», «Инструктор DI». */
 export function positionTitles(viewer: Viewer): string[] {
-  const a = viewer.actor;
-  if (!a) return [];
-  const out: string[] = [];
-  if (a.cd) out.push(EMS_SITE_ROLE_INFO.cd.title);
-  if (a.dcd) out.push(EMS_SITE_ROLE_INFO.dcd.title);
-  if (a.acd) out.push(EMS_SITE_ROLE_INFO.acd.title);
-  for (const [d, set] of a.positions) for (const p of set) out.push(`${EMS_SITE_ROLE_INFO[p].title} ${d}`);
-  if (a.highStaff) out.push("HighStaff");
-  return out;
+  return viewer.actor ? positionTitlesOf(viewer.actor) : [];
 }
 
 export async function getHomeLayout(viewer: Viewer): Promise<EmsHomeLayout> {

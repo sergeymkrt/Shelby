@@ -11,6 +11,8 @@ import type { FormQuestion, FormSchema } from "./forms";
 import {
   type EmsActor,
   type EmsDepartment,
+  type EmsPosition,
+  holds,
   isChief,
   isEmsDepartment,
   isIntern,
@@ -20,6 +22,31 @@ import {
 
 /** reportMax — до какого ранга повышаются отчётом: 13 — куратор, выше — назначение (№91). */
 export const EMS_RANK = { min: 1, max: 16, ordinaryMax: 9, internMax: 3, reportMax: 13 } as const;
+
+/** Ранги старшего состава — должности отдела, и сколько на отдел мест (№91). */
+export const RANK_SEATS: Readonly<Record<number, { position: EmsPosition; title: string; seats: number }>> = {
+  11: { position: "dep_head", title: "Dep Head", seats: 3 },
+  12: { position: "head", title: "Head", seats: 1 },
+  13: { position: "curator", title: "Куратор", seats: 1 },
+};
+
+/**
+ * Почему отчёт на этот ранг не подать: места на его должность заняты другими во всех отделах человека
+ * (№91); null — место есть. Кто занимает — по ролям Discord.
+ */
+export function takenSeat(actor: EmsActor, to: number, staff: readonly EmsActor[]): string | null {
+  const seat = RANK_SEATS[to];
+  const departments = [...actor.departments];
+  if (!seat || !departments.length) return null;
+  const free = departments.some(
+    (d) =>
+      staff.filter((x) => x.employee && x.discordId !== actor.discordId && holds(x, seat.position, d))
+        .length < seat.seats,
+  );
+  return free
+    ? null
+    : `${to} ранг — ${seat.title} ${departments.join(", ")}: ${seat.seats === 1 ? "должность занята" : `все места (${seat.seats}) заняты`}.`;
+}
 
 export const isEmsRank = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= EMS_RANK.min && v <= EMS_RANK.max;
@@ -43,13 +70,20 @@ export const usesHighStaffPromotion = (actor: EmsActor, rank: number): boolean =
  * Какой отчёт на повышение человек видит. Пусто — ранг не выдан или нет отдела.
  * Несколько отделов — по варианту на каждый (выбирает сам).
  */
-export function promotionOptions(actor: EmsActor, rank: number | null): PromotionOption[] {
+export function promotionOptions(
+  actor: EmsActor,
+  rank: number | null,
+  /** Сотрудники EMS: по ним видно, есть ли место на должность следующего ранга. Без них места не проверяем. */
+  staff: readonly EmsActor[] = [],
+): PromotionOption[] {
   if (rank === null || !isEmsRank(rank)) return [];
   if (isChief(actor))
     return [
       { track: { kind: "high_staff" }, from: rank, to: null, blocked: "CD и DCD — высшие должности EMS." },
     ];
-  if (usesHighStaffPromotion(actor, rank))
+  if (usesHighStaffPromotion(actor, rank)) {
+    const taken = takenSeat(actor, rank + 1, staff);
+    if (taken) return [{ track: { kind: "high_staff" }, from: rank, to: null, blocked: taken }];
     return [
       {
         track: { kind: "high_staff" },
@@ -61,6 +95,7 @@ export function promotionOptions(actor: EmsActor, rank: number | null): Promotio
             : `Отчётом повышаются до ${EMS_RANK.reportMax} ранга (куратор), выше — назначение.`,
       },
     ];
+  }
   return [...actor.departments].map((department) => {
     const top = department === "IN" ? EMS_RANK.internMax : EMS_RANK.ordinaryMax;
     if (rank < top)

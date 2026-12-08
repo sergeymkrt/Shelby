@@ -29,6 +29,7 @@ describe("schema", () => {
       "ems_charter_chapters",
       "ems_cheatsheet_items",
       "ems_cheatsheets",
+      "ems_doc_templates",
       "ems_doc_versions",
       "ems_docs",
       "ems_duties",

@@ -155,7 +155,7 @@ export default async function DiscordPage() {
     }));
   const names = await getEmsMemberNames(
     db,
-    rows.filter((r) => r.kind === "dm").map((r) => r.target),
+    rows.filter((r) => r.kind !== "channel").map((r) => r.target),
   );
 
   return (
@@ -285,7 +285,7 @@ export default async function DiscordPage() {
                           {formatMsk(r.createdAt)}
                         </td>
                         <td className="px-4 py-3">
-                          {r.kind === "dm" ? (names.get(r.target) ?? "Личные сообщения") : "Канал"}
+                          {r.kind === "channel" ? "Канал" : (names.get(r.target) ?? "Личные сообщения")}
                           <span className="block font-mono text-xs text-muted-foreground">{r.target}</span>
                         </td>
                         <td className="px-4 py-3">{subject(r.payload)}</td>

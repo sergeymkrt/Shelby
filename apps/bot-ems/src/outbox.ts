@@ -1,5 +1,5 @@
 /**
- * Доставка очереди сайта (ems_outbox) в Discord: личные сообщения и каналы сервера EMS.
+ * Доставка очереди сайта (ems_outbox) в Discord: личные сообщения, каналы сервера EMS и смена ролей участника.
  * Сайт в Discord сам не пишет — только ставит сообщение в очередь; бот забирает его раз в несколько секунд.
  * Ошибка — повтор с нарастающей паузой; закрытые личные сообщения и нет доступа — сразу «не доставлено».
  */
@@ -44,6 +44,18 @@ export function toDiscordMessage(message: OutboxMessage, siteUrl: string | null)
   };
 }
 
+/** Роли человека после смены (без @everyone); null — менять нечего. */
+export function nextRoles(
+  current: readonly string[],
+  change: { add: readonly string[]; remove: readonly string[] },
+  everyoneId: string,
+): string[] | null {
+  const now = new Set(current.filter((id) => id !== everyoneId));
+  const next = new Set([...now].filter((id) => !change.remove.includes(id)));
+  for (const id of change.add) if (id !== everyoneId) next.add(id);
+  return next.size === now.size && [...next].every((id) => now.has(id)) ? null : [...next];
+}
+
 /** Код ошибки Discord и окончательная ли она (повторять бесполезно). */
 export function classifyError(error: unknown): { text: string; permanent: boolean } {
   if (error instanceof DiscordAPIError) {
@@ -58,6 +70,17 @@ export function createOutboxWorker(client: Client, db: Db, options: OutboxWorker
   let running = false;
 
   async function deliver(item: ClaimedOutbox) {
+    if (item.kind === "roles") {
+      const change = item.message.roles;
+      if (!change) throw new Error("В смене ролей не указаны роли");
+      const guild = await client.guilds.fetch(options.serverId);
+      const member = await guild.members.fetch({ user: item.target, force: true });
+      const now = member.roles.cache.map((r) => r.id);
+      const next = nextRoles(now, change, guild.id);
+      // Одним запросом: половины смены не бывает.
+      if (next) await member.roles.set(next, change.reason.slice(0, 400));
+      return;
+    }
     const payload = toDiscordMessage(item.message, options.siteUrl);
     if (item.kind === "dm") {
       const user = await client.users.fetch(item.target);

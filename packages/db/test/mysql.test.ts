@@ -32,6 +32,12 @@ import {
   claimOutbox,
   countUnreadNotifications,
   enqueueOutbox,
+  deleteEmsDocTemplate,
+  enqueueRoleChange,
+  getEmsDocTemplate,
+  listEmsDocTemplates,
+  saveEmsDocTemplate,
+  lastRoleChange,
   getPageContent,
   listNotifications,
   listOutbox,
@@ -703,6 +709,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_duties",
       "ems_qualifications",
       "ems_staff_events",
+      "ems_doc_templates",
       "ems_vacancies",
       "ems_media",
       "ems_charter_chapters",
@@ -954,6 +961,37 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await readNotification(db(), BIG, n!.id, T1)).toEqual({ found: true, link: "/profile" });
     expect(await countUnreadNotifications(db(), BIG)).toBe(0);
     expect(await readAllNotifications(db(), BIG2, T1)).toBe(1);
+  });
+
+  it("шаблоны документов: версия защищает от одновременной правки, удалённого нет", async () => {
+    const template = { title: "Приказ", items: [] };
+    const made = await saveEmsDocTemplate(db(), { id: null, version: 0, template }, BIG, T0);
+    const { id } = made!;
+    const next = { ...template, title: "Приказ 2" };
+    expect(await saveEmsDocTemplate(db(), { id, version: 1, template: next }, BIG, T1)).toEqual({
+      id,
+      version: 2,
+    });
+    expect(await saveEmsDocTemplate(db(), { id, version: 1, template }, BIG2, T1)).toBeNull();
+    expect(await getEmsDocTemplate(db(), id)).toEqual({ id, version: 2, ...next });
+    expect(await listEmsDocTemplates(db())).toEqual([{ id, title: "Приказ 2" }]);
+    expect(await deleteEmsDocTemplate(db(), id, BIG, T1)).toBe(true);
+    expect(await getEmsDocTemplate(db(), id)).toBeNull();
+    expect(await saveEmsDocTemplate(db(), { id, version: 2, template }, BIG, T1)).toBeNull();
+  });
+
+  it("смена ролей: новая заменяет прежнюю, и поздняя ошибка её не возвращает", async () => {
+    const roles = (add: string) => ({ add: [add], remove: [], reason: "тест" });
+    await enqueueRoleChange(db(), BIG, roles("1"), T0);
+    const [old] = await claimOutbox(db(), T0);
+    expect(old).toMatchObject({ kind: "roles", target: BIG, message: { roles: roles("1") } });
+    await enqueueRoleChange(db(), BIG, roles("2"), T0);
+    await markOutboxFailed(db(), old!.id, 1, "сбой", false, T0);
+    const next = await claimOutbox(db(), T1);
+    expect(next.map((x) => x.message.roles?.add)).toEqual([["2"]]);
+    await markOutboxSent(db(), next[0]!.id, T1);
+    expect(await lastRoleChange(db(), BIG)).toMatchObject({ status: "sent" });
+    expect(await lastRoleChange(db(), BIG2)).toBeNull();
   });
 
   it("уведомления гаснут: дело решено — у всех, страница открыта — у себя", async () => {

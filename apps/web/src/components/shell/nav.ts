@@ -215,6 +215,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
           items: [
             ["/ems/work/reports", ClipboardCheckIcon],
             ["/ems/work/exams", BookOpenCheckIcon],
+            ["/ems/work/members", UsersIcon],
             ["/ems/work/personnel", UserCogIcon],
             ["/ems/work/discipline", GavelIcon],
             ["/ems/work/absences", CalendarClockIcon],

@@ -29,6 +29,7 @@ import { getDb } from "./db";
 import { readEnv } from "./env";
 import { currentNorms, currentPromotionTerms } from "./norms";
 import { listMemberDetails } from "./public-ems";
+import { staffActors } from "./punishments";
 import { getGrants } from "./rights";
 import { getRoleMap, type Viewer } from "./viewer";
 
@@ -89,8 +90,9 @@ export async function myPromotion(viewer: Viewer): Promise<{
   const db = getDb();
   const actor = viewer.actor;
   const rank = await getEmsRank(db, viewer.discordId);
+  const staff = (await staffActors()).map((x) => x.actor);
   const choices = await Promise.all(
-    promotionOptions(actor, rank).map(async (o) => {
+    promotionOptions(actor, rank, staff).map(async (o) => {
       const department = trackDepartment(o.track);
       const [form, { norms }] = await Promise.all([
         findPromotionForm(db, department),

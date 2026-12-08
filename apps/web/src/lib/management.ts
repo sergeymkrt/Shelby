@@ -183,12 +183,15 @@ export async function attentionItems(viewer: Viewer, now = new Date()): Promise<
 /** Служебный аудит: группы записей журнала (технические — роли сайта, тексты ✎, очередь — только в Ж6). */
 export const SERVICE_AUDIT = {
   all: { label: "Всё", types: [] as string[] },
-  staff: { label: "Кадры", types: ["rank", "staff_event", "vacancy", "qualification", "service_weeks"] },
+  staff: {
+    label: "Кадры",
+    types: ["rank", "staff_event", "staff_member", "vacancy", "qualification", "service_weeks"],
+  },
   reports: { label: "Формы и отчёты", types: ["form", "submission", "norms"] },
   discipline: { label: "Дисциплина", types: ["punishment"] },
   work: { label: "Работа", types: ["duty", "psid_slot", "calendar_event", "briefing"] },
   ratings: { label: "Премии и доска почёта", types: ["premium_week", "honor"] },
-  docs: { label: "Документы", types: ["doc", "charter", "prices", "kb", "license"] },
+  docs: { label: "Документы", types: ["doc", "doc_template", "charter", "prices", "kb", "license"] },
 } as const;
 export type ServiceAuditFilter = keyof typeof SERVICE_AUDIT;
 export const SERVICE_AUDIT_TYPES: string[] = Object.values(SERVICE_AUDIT).flatMap((g) => g.types);

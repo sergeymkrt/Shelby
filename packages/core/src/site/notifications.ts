@@ -78,6 +78,8 @@ export function deliveryFor(reminder: Reminder | null, pref: ReminderPref | unde
 
 /** Сообщение в канал или личные сообщения: подмножество сообщения Discord, которое понимает бот. */
 export interface OutboxMessage {
+  /** Смена ролей человека на сервере EMS (вид «roles»): что должно быть и чего быть не должно. */
+  roles?: { add: string[]; remove: string[]; reason: string };
   content?: string;
   /** Роли, упоминание которых в content разрешено (бот пингует только их, без @everyone). */
   mentionRoles?: string[];
@@ -108,7 +110,7 @@ export function outboxRetryDelayMs(attempt: number): number {
  * канала или доступа. Сообщение сразу помечается недоставленным; уведомление на сайте остаётся.
  */
 export const OUTBOX_PERMANENT_CODES: ReadonlySet<number> = new Set([
-  10003, 10013, 50001, 50007, 50013, 50035,
+  10003, 10007, 10011, 10013, 50001, 50007, 50013, 50035,
 ]);
 
 /** Цвета полосы: янтарный, зелёный и красный дизайн-системы. */

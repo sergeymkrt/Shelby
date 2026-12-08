@@ -1,6 +1,6 @@
 import { DiscordAPIError } from "discord.js";
 import { describe, expect, it } from "vitest";
-import { classifyError, toDiscordMessage } from "../src/outbox";
+import { classifyError, nextRoles, toDiscordMessage } from "../src/outbox";
 
 const apiError = (code: number, message: string) =>
   new DiscordAPIError({ code, message }, code, 403, "POST", "/users/@me/channels", { body: {}, files: [] });
@@ -38,6 +38,12 @@ describe("очередь в Discord", () => {
       roles: ["123"],
     });
     expect(toDiscordMessage({ content: "<@&123>" }, null).allowedMentions).toEqual({ parse: ["users"] });
+  });
+
+  it("смена ролей: чужие роли на месте, лишнее снято, без перемен — ничего", () => {
+    const change = { add: ["di"], remove: ["pm", "in"] };
+    expect(nextRoles(["all", "ems", "pm"], change, "all")).toEqual(["ems", "di"]);
+    expect(nextRoles(["all", "ems", "di"], change, "all")).toBeNull();
   });
 
   it("закрытые личные сообщения — окончательно, прочее — повторить", () => {
