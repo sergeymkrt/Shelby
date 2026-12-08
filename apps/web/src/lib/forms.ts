@@ -143,12 +143,24 @@ async function promotionCheck(viewer: Viewer, form: EmsFormRow): Promise<SubmitC
   return { ok: false, reason: mine.blocked ?? "Повышаться дальше этим отчётом нельзя." };
 }
 
+/** Человек не из EMS (или гость); техадминистратор видит и подаёт всё. */
+const forOutsider = (viewer: Viewer) => !viewer.access.ems || viewer.access.admin;
+
+/** Видна ли форма в списках: для всех — всем, «не из EMS» — им, форма сотрудников — по `canSeeForm`. */
+export function isFormListed(viewer: Viewer, form: EmsFormRow, rank: number | null): boolean {
+  if (form.audience === "outside") return forOutsider(viewer);
+  if (form.audience !== "ems") return true;
+  return (viewer.access.ems || viewer.access.admin) && !!viewer.actor && canSeeForm(viewer.actor, form, rank);
+}
+
 /** Можно ли подать форму: войти нужно всегда; форма сотрудников — по правам на создание. */
 export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<SubmitCheck> {
   if (!viewer.discordId || !viewer.actor)
     return { ok: false, reason: "Войдите через Discord, чтобы подать." };
   if (form.archivedAt || !form.publishedVersion)
     return { ok: false, reason: "Форма сейчас не принимает заявки." };
+  if (form.audience === "outside" && !forOutsider(viewer))
+    return { ok: false, reason: "Форма для тех, кто не состоит в EMS." };
   if (form.audience !== "ems") return { ok: true, reason: "" };
   if (!viewer.access.ems && !viewer.access.admin)
     return { ok: false, reason: "Форма для сотрудников EMS: нужна роль сотрудника на сервере EMS." };

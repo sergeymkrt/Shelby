@@ -1,9 +1,4 @@
-import {
-  canSeeForm,
-  EMS_DEPARTMENTS,
-  FORM_RIGHTS_OBJECT_TITLE,
-  type FormRightsObject,
-} from "@shelby/core/site";
+import { EMS_DEPARTMENTS, FORM_RIGHTS_OBJECT_TITLE, type FormRightsObject } from "@shelby/core/site";
 import { getEmsRank, listPublishedEmsForms } from "@shelby/db/site";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { ArrowUpRightIcon, FilePenLineIcon } from "lucide-react";
@@ -11,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
+import { isFormListed } from "@/lib/forms";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 
@@ -23,14 +19,11 @@ export const metadata: Metadata = { title: "Заявления и услуги" 
 export default async function FormsPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/forms");
-  const staff = viewer.access.ems || viewer.access.admin;
-  const actor = staff ? viewer.actor : null;
-  const rank = actor && viewer.discordId ? await getEmsRank(getDb(), viewer.discordId) : null;
-  const rows = (await listPublishedEmsForms(getDb())).filter(
-    (r) => r.form.audience !== "ems" || (actor && canSeeForm(actor, r.form, rank)),
-  );
+  const rank = viewer.discordId ? await getEmsRank(getDb(), viewer.discordId) : null;
+  const rows = (await listPublishedEmsForms(getDb())).filter((r) => isFormListed(viewer, r.form, rank));
   const groups = [
-    { title: "Для всех", rows: rows.filter((r) => r.form.audience !== "ems") },
+    { title: "Для всех", rows: rows.filter((r) => r.form.audience === "signed-in") },
+    { title: "Для тех, кто не в EMS", rows: rows.filter((r) => r.form.audience === "outside") },
     { title: "Общие EMS", rows: rows.filter((r) => r.form.audience === "ems" && !r.form.department) },
     ...EMS_DEPARTMENTS.map((d) => ({
       title: d,

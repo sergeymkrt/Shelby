@@ -13,6 +13,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type * as React from "react";
 import { AnswersView } from "@/components/forms/answers-view";
+import { EditDiff } from "@/components/forms/edit-diff";
 import { FormFill } from "@/components/forms/form-fill";
 import { StatusBadge } from "@/components/forms/status-badge";
 import { SubmissionActions } from "@/components/forms/submission-actions";
@@ -217,6 +218,9 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
                     ) : null}
                   </span>
                   <span className="font-mono text-xs text-muted-foreground">{formatMsk(e.at)} МСК</span>
+                  {access.internal ? (
+                    <EditDiff events={events} id={e.id} schema={schema} current={answersOf(s.answers)} />
+                  ) : null}
                   {access.internal && e.comment ? (
                     <span className="text-sm whitespace-pre-line text-muted-foreground">{e.comment}</span>
                   ) : null}

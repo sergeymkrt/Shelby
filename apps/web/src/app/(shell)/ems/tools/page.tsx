@@ -1,4 +1,4 @@
-import { canOpen, canSeeForm } from "@shelby/core/site";
+import { canOpen } from "@shelby/core/site";
 import { getEmsRank, listPublishedEmsForms } from "@shelby/db/site";
 import type { Metadata } from "next";
 import type * as React from "react";
@@ -6,6 +6,7 @@ import { Denied } from "@/components/denied";
 import { ToolPage } from "@/components/ems-home/tool-link";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
+import { isFormListed } from "@/lib/forms";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 
@@ -35,7 +36,7 @@ export default async function ToolsPage() {
     discordId ? getEmsRank(getDb(), discordId) : null,
   ]);
   const forms = published
-    .filter(({ form }) => form.audience !== "ems" || (actor && canSeeForm(actor, form, rank)))
+    .filter(({ form }) => isFormListed(viewer, form, rank))
     .map(({ form, version }) => ({ form, title: version.title }));
   const link = ({ form, title }: (typeof forms)[number]) => (
     <ToolPage key={form.id} href={`/ems/forms/${form.slug}`} label={title} />

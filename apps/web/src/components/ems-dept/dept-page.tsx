@@ -145,7 +145,11 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
   const examTools = examLinks(dept, signup, exams.conduct);
   const choice = promotion?.choices.find((c) => c.track.kind === "department" && c.track.department === dept);
   const deptForms = forms.filter(
-    (f) => f.form.department === dept && f.form.id !== promoForm?.id && f.form.reportKind !== "promotion",
+    (f) =>
+      f.form.department === dept &&
+      f.form.audience !== "outside" &&
+      f.form.id !== promoForm?.id &&
+      f.form.reportKind !== "promotion",
   );
 
   return (

@@ -115,11 +115,15 @@ export const formMediaKindOf = (key: string): FormMediaKind | null =>
 
 // ---------------- Настройки формы ----------------
 
-/** Кто подаёт: любой вошедший (публичные формы, §11.4) или сотрудник EMS. Без входа подать нельзя. */
-export const FORM_AUDIENCES = ["signed-in", "ems"] as const;
+/**
+ * Кто подаёт: любой вошедший (публичные формы, §11.4), вошедший не из EMS (№83) или сотрудник EMS. Без
+ * входа подать нельзя.
+ */
+export const FORM_AUDIENCES = ["signed-in", "outside", "ems"] as const;
 export type FormAudience = (typeof FORM_AUDIENCES)[number];
 export const FORM_AUDIENCE_TITLE: Record<FormAudience, string> = {
   "signed-in": "Любой, кто вошёл через Discord",
+  outside: "Вошёл через Discord, но не состоит в EMS",
   ems: "Сотрудник EMS",
 };
 
@@ -492,6 +496,24 @@ export function answerText(q: FormQuestion, a: FormAnswer): string {
   if (a.files.length) parts.push(`${q.type === "video" ? "видео" : "фото"}: ${a.files.length}`);
   if (a.links.length) parts.push(a.links.join("\n"));
   return parts.join("\n");
+}
+
+export interface AnswerChange {
+  question: FormQuestion;
+  before: FormAnswer | undefined;
+  after: FormAnswer | undefined;
+}
+
+/** Что автор изменил в ответах (№81): вопросы, где ответ другой; пустой — undefined. */
+export function answerChanges(schema: FormSchema, before: FormAnswers, after: FormAnswers): AnswerChange[] {
+  const value = (a: FormAnswer | undefined) => (isEmptyAnswer(a) ? undefined : a);
+  return schema.questions
+    .map((question) => ({
+      question,
+      before: value(before[question.id]),
+      after: value(after[question.id]),
+    }))
+    .filter((c) => JSON.stringify(c.before) !== JSON.stringify(c.after));
 }
 
 // ---------------- Заявка ----------------

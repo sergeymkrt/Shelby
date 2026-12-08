@@ -27,6 +27,7 @@ import { notFound } from "next/navigation";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
 import { AnswersView } from "@/components/forms/answers-view";
+import { EditDiff } from "@/components/forms/edit-diff";
 import { StatusBadge } from "@/components/forms/status-badge";
 import { SubmissionActions } from "@/components/forms/submission-actions";
 import { CopyCommand } from "@/components/reports/copy-command";
@@ -274,6 +275,7 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
                   <span className="text-muted-foreground"> · {nameOf(e.actorId)}</span>
                 </span>
                 <span className="font-mono text-xs text-muted-foreground">{formatMsk(e.at)} МСК</span>
+                <EditDiff events={events} id={e.id} schema={schema} current={answers} />
                 {e.comment ? (
                   <span className="text-sm whitespace-pre-line text-muted-foreground">{e.comment}</span>
                 ) : null}
