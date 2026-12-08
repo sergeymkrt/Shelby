@@ -200,20 +200,23 @@ interface HardRule {
   check: (a: EmsActor, r: EmsRightsRequest) => string | null;
 }
 
-/** Куратор HAD — обжалование выданного им взыскания (№105); полученного им самим — нет. */
-const ownAppealByHadCurator = (a: EmsActor, r: EmsRightsRequest) =>
+/**
+ * Куратор HAD решает по взысканию, которое создал сам: обжалование (№105) и одобрение проекта не старшему
+ * составу (№110) — выдать его сразу он и так может. По взысканию себе — нет.
+ */
+const ownPunishmentByHadCurator = (a: EmsActor, r: EmsRightsRequest) =>
   r.object === "punishments" &&
-  r.permission === "review" &&
+  (r.permission === "review" || (r.permission === "approve" && r.seniorSubject === false)) &&
   r.subjectId !== a.discordId &&
   holds(a, "curator", "HAD");
 
 export const EMS_HARD_RULES: readonly HardRule[] = [
   {
     id: "self-decision",
-    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке. Исключение (№105): куратор HAD рассматривает обжалование взыскания, которое выдал сам.",
+    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке. Исключение (№105, №110): куратор HAD рассматривает обжалование взыскания, которое выдал сам, и одобряет свой проект не старшему составу.",
     check: (a, r) =>
       DECISIONS.has(r.permission) &&
-      !ownAppealByHadCurator(a, r) &&
+      !ownPunishmentByHadCurator(a, r) &&
       (r.authorId === a.discordId || r.subjectId === a.discordId)
         ? "Решение по своему объекту принимает другой человек."
         : null,

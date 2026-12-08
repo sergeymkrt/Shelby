@@ -123,15 +123,11 @@ export async function saveMember(
         auditUrl: null,
         subjectName: name,
         department: edit.department ?? "",
+        anyTime: true,
       },
       me,
     );
-    if (!r.ok)
-      return fail(
-        r.reason === "daily"
-          ? "Сегодня сотрудника уже повышали: следующее повышение — после 00:00 МСК."
-          : "Ранг только что поменял кто-то другой: обновите страницу.",
-      );
+    if (!r.ok) return fail("Ранг только что поменял кто-то другой: обновите страницу.");
     await notify(db, {
       recipients: [userId],
       category: "promotions",

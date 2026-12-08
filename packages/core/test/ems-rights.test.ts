@@ -323,6 +323,12 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     const curator = who("had", "hs", "curator");
     expect(mine(curator)).toBe(true);
     expect(mine(curator, "approve")).toBe(false);
+    // №110: свой проект — одобряет, если не старшему составу.
+    const approve = (a: EmsActor, seniorSubject: boolean) =>
+      can(a, pun("approve", "PM", { authorId: a.discordId, seniorSubject }));
+    expect(approve(curator, false)).toBe(true);
+    expect(approve(curator, true)).toBe(false);
+    expect(approve(who("had", "hs", "head"), false)).toBe(false);
     expect(mine(curator, "review", curator.discordId)).toBe(false);
     expect(mine(who("had", "hs", "head"))).toBe(false);
     expect(mine(who("pm", "hs", "curator"))).toBe(false);

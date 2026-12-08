@@ -41,12 +41,12 @@ export interface Norms {
 }
 
 /**
- * Целевые ранги, для которых в наборе есть строка: отдел — до 9 (№99), IN — до 3. Дальше — назначение, баллов
+ * Целевые ранги, для которых в наборе есть строка: отдел — с 4 до 9 (№99, №109), IN — до 3. Дальше — назначение, баллов
  * нет: у старшего состава строк нет — он повышается через обзвон на свободное место (№87).
  */
 export function normRankTargets(scope: NormScope): number[] {
   if (scope === "") return [];
-  const from = EMS_RANK.min + 1;
+  const from = (scope === "IN" ? EMS_RANK.min : EMS_RANK.internMax) + 1;
   const top = scope === "IN" ? EMS_RANK.internMax : EMS_RANK.ordinaryMax;
   return Array.from({ length: top - from + 1 }, (_, i) => i + from);
 }

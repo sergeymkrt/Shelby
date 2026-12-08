@@ -91,6 +91,8 @@ export async function setEmsRank(
     /** Для журнала служебных действий (§9.6): имя сотрудника и его отдел. */
     subjectName?: string | null;
     department?: string;
+    /** Руководство правит ранг в карточке: «раз в сутки» не действует (№108). */
+    anyTime?: boolean;
   },
   by: string,
   now = new Date(),
@@ -105,7 +107,7 @@ export async function setEmsRank(
     if (from !== input.expectedFrom) return { ok: false, reason: "conflict" } as const;
     if (from === input.rank) return { ok: false, reason: "same" } as const;
     // Повышение — раз в календарные сутки МСК (№78).
-    if (from !== null && input.rank > from) {
+    if (!input.anyTime && from !== null && input.rank > from) {
       const today = await tx
         .select({ rankFrom: emsRankHistory.rankFrom, rankTo: emsRankHistory.rankTo, at: emsRankHistory.at })
         .from(emsRankHistory)

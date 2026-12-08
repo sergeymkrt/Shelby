@@ -34,8 +34,8 @@ const who = (...roles: string[]): EmsActor =>
   resolveEmsActor({ discordId: `u${++seq}`, roleIds: ["ems", ...roles], mappings: MAP });
 
 describe("нормативы", () => {
-  it("ранги набора: отдел — до 9 (№99), IN до 3, у старшего состава нет", () => {
-    expect(normRankTargets("PM")).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+  it("ранги набора: отдел — с 4 до 9 (№99, №109), IN до 3, у старшего состава нет", () => {
+    expect(normRankTargets("PM")).toEqual([4, 5, 6, 7, 8, 9]);
     expect(normRankTargets("IN")).toEqual([2, 3]);
     expect(normRankTargets("")).toEqual([]);
     // №78: до 9 ранга и у инструкторов — норматив отдела, дальше — старшего состава.
@@ -60,10 +60,10 @@ describe("нормативы", () => {
     expect(typeof n).toBe("object");
     if (typeof n === "string") return;
     expect(rankNorm(n, 5)).toEqual({ to: 5, minPoints: 40, note: "ПМП = вакцина" });
-    expect(n.ranks).toHaveLength(8);
+    expect(n.ranks).toHaveLength(6);
     expect(n.weeklyMinPoints).toBe(20);
-    expect(checkNorms("PM", { ranks: [{ to: 3, minPoints: -1 }] })).toMatch(/Ранг 3, баллы/);
-    expect(checkNorms("PM", { ranks: [{ to: 3, note: "x".repeat(301) }] })).toMatch(/пояснение/);
+    expect(checkNorms("PM", { ranks: [{ to: 4, minPoints: -1 }] })).toMatch(/Ранг 4, баллы/);
+    expect(checkNorms("PM", { ranks: [{ to: 4, note: "x".repeat(301) }] })).toMatch(/пояснение/);
     const inNorms = checkNorms("IN", { weeklyMinPoints: 10 });
     expect(typeof inNorms !== "string" && inNorms.weeklyMinPoints).toBeNull();
   });
@@ -71,7 +71,7 @@ describe("нормативы", () => {
   it("чтение сохранённых: битые — пустые", () => {
     expect(parseNorms("PM", null)).toEqual(emptyNorms("PM"));
     expect(parseNorms("PM", "{oops")).toEqual(emptyNorms("PM"));
-    expect(rankNorm(parseNorms("PM", '{"ranks":[{"to":2,"minPoints":3}]}'), 2)?.minPoints).toBe(3);
+    expect(rankNorm(parseNorms("PM", '{"ranks":[{"to":4,"minPoints":3}]}'), 4)?.minPoints).toBe(3);
   });
 
   it("права: отдел — куратор отдела, старший состав и сроки — руководство", () => {
