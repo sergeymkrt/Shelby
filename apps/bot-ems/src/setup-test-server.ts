@@ -9,13 +9,31 @@
  * каналами», а его роль — выше создаваемых. На сервере больше MAX_MEMBERS участников не запускается:
  * защита от боевого сервера, где роли и каналы ведут люди.
  */
-import { type APIChannel, type APIGuild, type APIRole, ChannelType, REST, Routes } from "discord.js";
-import { TEST_MAX_MEMBERS as MAX_MEMBERS, TEST_ROLES as ROLES } from "./test-roles";
+import {
+  type APIChannel,
+  type APIGuild,
+  type APIRole,
+  type APIUser,
+  ChannelType,
+  OverwriteType,
+  PermissionFlagsBits,
+  REST,
+  Routes,
+} from "discord.js";
+import { TEST_MAX_MEMBERS as MAX_MEMBERS, TEST_ROLE, TEST_ROLES as ROLES } from "./test-roles";
 
-/** Категории и каналы. `for` — что сайт туда пишет (для отчёта: какой канал выбрать где). */
+/**
+ * Категории и каналы. `for` — что сайт туда пишет (для отчёта: какой канал выбрать где); `private` — канал
+ * видит только руководство (в копии заявки — её ответы).
+ */
 const CATEGORIES: {
   name: string;
-  channels: { name: string; type: ChannelType.GuildText | ChannelType.GuildVoice; for: string }[];
+  channels: {
+    name: string;
+    type: ChannelType.GuildText | ChannelType.GuildVoice;
+    for: string;
+    private?: boolean;
+  }[];
 }[] = [
   {
     name: "Отчётность EMS",
@@ -35,9 +53,18 @@ const CATEGORIES: {
   {
     name: "Кадры",
     channels: [
-      { name: "запрос-на-перевод", type: ChannelType.GuildText, for: "формы transfer, transfer-out" },
+      { name: "запрос-на-перевод", type: ChannelType.GuildText, for: "форма transfer" },
       { name: "запись-на-переаттестацию", type: ChannelType.GuildText, for: "форма recert" },
-      { name: "кадровые-запросы", type: ChannelType.GuildText, for: "формы blat, hs-help" },
+      { name: "кадровые-запросы", type: ChannelType.GuildText, for: "форма transfer-out" },
+      {
+        name: "заявления-на-должность",
+        type: ChannelType.GuildText,
+        for: "форма position",
+        private: true,
+      },
+      { name: "запросы-на-блат", type: ChannelType.GuildText, for: "форма blat", private: true },
+      { name: "помощь-старшего-состава", type: ChannelType.GuildText, for: "форма hs-help", private: true },
+      { name: "вынесение-из-чс", type: ChannelType.GuildText, for: "форма blacklist-removal", private: true },
     ],
   },
   {
@@ -104,6 +131,23 @@ async function main() {
     console.log(`  роль создана   ${r.name} (${made.id}) → ${r.site}`);
   }
 
+  // Закрытый канал: @everyone не видит, руководство видит, бот — видит и пишет.
+  const closed = async () => {
+    const me = (await rest.get(Routes.user())) as APIUser;
+    const view = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.ReadMessageHistory;
+    const write = PermissionFlagsBits.SendMessages | PermissionFlagsBits.EmbedLinks;
+    const leaders = [TEST_ROLE.chief, TEST_ROLE.deputy, TEST_ROLE.acd].map((name) => {
+      const role = roleByName.get(name);
+      if (!role) throw new Error(`Нет роли ${name}: закрытый канал не создать`);
+      return { id: role.id, type: OverwriteType.Role, allow: String(view), deny: "0" };
+    });
+    return [
+      { id: guildId, type: OverwriteType.Role, allow: "0", deny: String(PermissionFlagsBits.ViewChannel) },
+      { id: me.id, type: OverwriteType.Member, allow: String(view | write), deny: "0" },
+      ...leaders,
+    ];
+  };
+
   const channels = (await rest.get(Routes.guildChannels(guildId))) as (APIChannel & {
     parent_id?: string | null;
   })[];
@@ -128,7 +172,12 @@ async function main() {
         continue;
       }
       const made = (await rest.post(Routes.guildChannels(guildId), {
-        body: { name: ch.name, type: ch.type, parent_id: parent.id },
+        body: {
+          name: ch.name,
+          type: ch.type,
+          parent_id: parent.id,
+          ...(ch.private ? { permission_overwrites: await closed() } : {}),
+        },
         reason: "Тестовый сервер EMS: каналы сайта",
       })) as APIChannel;
       channels.push(made);

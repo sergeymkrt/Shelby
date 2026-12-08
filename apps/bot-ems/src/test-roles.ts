@@ -9,7 +9,7 @@ export const TEST_MAX_MEMBERS = 30;
 
 export const TEST_ROLE = {
   chief: "Chief",
-  deputy: "Deputy Chief Doctor",
+  deputy: "Deputy Chief",
   acd: "Assistant Chief Doctor",
   curator: "Curator of Department",
   head: "Head of Department",
