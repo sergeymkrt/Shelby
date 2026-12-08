@@ -25,7 +25,7 @@ import { getDb } from "./db";
 import { formatMsk, formatMskDay } from "./format";
 import { staffActors } from "./punishments";
 import { getGrants } from "./rights";
-import { reviewTodo } from "./todo";
+import { reviewTodo, type TodoGroup } from "./todo";
 import type { Viewer } from "./viewer";
 
 /** Панель руководства открыта CD, DCD и ACD (объект `management`). */
@@ -178,6 +178,30 @@ export async function attentionItems(viewer: Viewer, now = new Date()): Promise<
       });
   }
   return items;
+}
+
+/** «Требует внимания» для главной: группами и без того, что уже стоит в «Ждёт вас». */
+export async function attentionGroups(
+  viewer: Viewer,
+  todo: readonly TodoGroup[],
+  now = new Date(),
+): Promise<TodoGroup[]> {
+  const listed = new Set(todo.flatMap((g) => g.items.map((i) => i.link)));
+  const shown = new Set(todo.map((g) => g.title));
+  const groups = new Map<string, TodoGroup>();
+  for (const i of await attentionItems(viewer, now)) {
+    // «Ещё N» группы, которая уже есть в «Ждёт вас», тоже повтор.
+    if (listed.has(i.link) || (i.key.endsWith("-more") && shown.has(i.group))) continue;
+    const g = groups.get(i.group) ?? {
+      id: i.group,
+      title: i.group,
+      href: "/ems/work/management",
+      items: [],
+    };
+    g.items.push({ key: i.key, title: i.title, note: i.note, link: i.link });
+    groups.set(i.group, g);
+  }
+  return [...groups.values()];
 }
 
 /** Служебный аудит: группы записей журнала (технические — роли сайта, тексты ✎, очередь — только в Ж6). */

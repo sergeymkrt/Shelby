@@ -5,13 +5,24 @@ import type { TodoGroup } from "@/lib/todo";
 const SHOWN = 5;
 
 /** «Ждёт вас» вверху главной EMS: дела группами, по пять в группе. Нет дел — блока нет. */
-export function TodoPanel({ groups }: { groups: readonly TodoGroup[] }) {
+export function TodoPanel({
+  groups,
+  id = "todo",
+  title = "Ждёт вас",
+}: {
+  groups: readonly TodoGroup[];
+  id?: string;
+  title?: string;
+}) {
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   if (!total) return null;
   return (
-    <section aria-labelledby="todo-h" className="grid gap-4 rounded-xl border border-primary/40 bg-card p-4">
-      <h2 id="todo-h" className="m-0 font-display text-lg font-semibold tracking-[-0.015em] text-primary">
-        Ждёт вас: {total}
+    <section
+      aria-labelledby={`${id}-h`}
+      className="grid gap-4 rounded-xl border border-primary/40 bg-card p-4"
+    >
+      <h2 id={`${id}-h`} className="m-0 font-display text-lg font-semibold tracking-[-0.015em] text-primary">
+        {title}: {total}
       </h2>
       <div className={cn("grid gap-x-6 gap-y-4", groups.length > 1 && "md:grid-cols-2")}>
         {groups.map((g) => (

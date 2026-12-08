@@ -12,6 +12,7 @@ import { canSeeReports, REPORT_TABS, type ReportTab, reportRegistry } from "@/li
 import { getViewer } from "@/lib/viewer";
 import { LateBadge } from "@/components/reports/late-badge";
 import { WorkBoard } from "@/components/reports/work-board";
+import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Отчёты" };
 
@@ -109,7 +110,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         title={page.title}
         lead="Отчёты на повышение и недельники, которые вы видите и проверяете. Бронь на рассмотрении — 30 минут."
       />
-      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+      <TabsRow label="Вкладки">
         {tabs.map(([t, title]) => (
           <Link
             key={t}
@@ -125,7 +126,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             {title}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
       <nav aria-label="Тип отчёта" className="flex flex-wrap gap-1">
         {KINDS.map(([k, title]) => (
           <Link

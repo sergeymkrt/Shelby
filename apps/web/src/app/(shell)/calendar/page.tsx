@@ -22,6 +22,7 @@ import { CalendarGrid, KIND_BAR } from "@/components/calendar/calendar-grid";
 import { EventForm } from "@/components/calendar/event-forms";
 import { DeadlineList, UpcomingList } from "@/components/calendar/upcoming";
 import { Denied } from "@/components/denied";
+import { FilterFold } from "@/components/filter-fold";
 import { PageHead } from "@/components/shell/page-head";
 import {
   type CalendarSource,
@@ -156,15 +157,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               </Link>
             ))}
           </div>
-          {signedIn && viewer.actor?.employee ? (
-            <div className="flex gap-1.5" aria-label="Чьи события">
-              {SOURCES.map((s) => (
-                <Link key={s.value} href={href({ src: s.value })} className={chip(s.value === src)}>
-                  {s.label}
-                </Link>
-              ))}
-            </div>
-          ) : null}
           <div className="flex items-center gap-3 text-sm">
             <Link href={href({ d: mskDateKey(shiftAnchor(view, anchor, -1)) })} className={link}>
               ← Раньше
@@ -184,16 +176,29 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </div>
         </div>
         {signedIn && viewer.actor?.employee ? (
-          <div className="flex gap-1.5 max-md:overflow-x-auto md:flex-wrap" aria-label="Вид записи">
-            <Link href={href({ t: null })} className={chip(!kind)}>
-              Все виды
-            </Link>
-            {CALENDAR_KINDS.map((k) => (
-              <Link key={k} href={href({ t: k })} className={cn(chip(k === kind), "border-l-2", KIND_BAR[k])}>
-                {CALENDAR_KIND_TITLE[k]}
+          <FilterFold active={(src === "all" ? 0 : 1) + (kind ? 1 : 0)}>
+            <div className="flex flex-wrap gap-1.5" aria-label="Чьи события">
+              {SOURCES.map((s) => (
+                <Link key={s.value} href={href({ src: s.value })} className={chip(s.value === src)}>
+                  {s.label}
+                </Link>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5" aria-label="Вид записи">
+              <Link href={href({ t: null })} className={chip(!kind)}>
+                Все виды
               </Link>
-            ))}
-          </div>
+              {CALENDAR_KINDS.map((k) => (
+                <Link
+                  key={k}
+                  href={href({ t: k })}
+                  className={cn(chip(k === kind), "border-l-2", KIND_BAR[k])}
+                >
+                  {CALENDAR_KIND_TITLE[k]}
+                </Link>
+              ))}
+            </div>
+          </FilterFold>
         ) : null}
         <CalendarGrid
           view={view}

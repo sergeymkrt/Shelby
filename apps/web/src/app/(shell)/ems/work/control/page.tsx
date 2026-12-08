@@ -42,6 +42,7 @@ import {
 } from "@/lib/work";
 import { cancelBriefing, cancelWorkRequest } from "@/lib/work-actions";
 import { RichLine, RichText } from "@/components/content/rich-text";
+import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Контроль работы" };
 
@@ -444,16 +445,20 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
           </Link>
         }
       />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        <Counter label="Брифинги на проверке" value={dash.briefing} href="?kind=briefing&tab=waiting" />
-        <Counter label="Ответы на проверке" value={dash.answers} href="?kind=request&tab=waiting" />
-        <Counter label="Ждут ответа" value={dash.waiting} href="?kind=request&tab=requests&phase=waiting" />
-        <Counter
-          label="Нет ответа в срок"
-          value={dash.overdue}
-          href="?kind=request&tab=requests&phase=overdue"
-        />
-      </div>
+      {Object.values(dash).some(Boolean) ? (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+          <Counter label="Брифинги на проверке" value={dash.briefing} href="?kind=briefing&tab=waiting" />
+          <Counter label="Ответы на проверке" value={dash.answers} href="?kind=request&tab=waiting" />
+          <Counter label="Ждут ответа" value={dash.waiting} href="?kind=request&tab=requests&phase=waiting" />
+          <Counter
+            label="Нет ответа в срок"
+            value={dash.overdue}
+            href="?kind=request&tab=requests&phase=overdue"
+          />
+        </div>
+      ) : (
+        <p className="m-0 text-sm text-muted-foreground">Отчётов на проверке и запросов без ответа нет.</p>
+      )}
       <div role="tablist" aria-label="Вид отчёта" className="flex flex-wrap gap-1">
         {(["briefing", "request"] as const).map((k) => (
           <Link
@@ -472,7 +477,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
           </Link>
         ))}
       </div>
-      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+      <TabsRow label="Вкладки">
         {tabs.map((t) => (
           <Link
             key={t}
@@ -488,7 +493,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
             {TABS[t]}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
       {body}
     </>
   );

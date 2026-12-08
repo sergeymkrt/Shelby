@@ -38,14 +38,11 @@ function Field({
   mono?: boolean;
 }) {
   return (
-    <div className="grid gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <div
-        className={`flex min-h-10 items-center rounded-md border border-input bg-muted px-3 text-[15px] ${mono ? "font-mono" : ""} ${value ? "" : "text-muted-foreground"}`}
-        aria-readonly="true"
-      >
+    <div className="grid content-start gap-0.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className={`text-[15px] ${mono ? "font-mono" : ""} ${value ? "" : "text-muted-foreground"}`}>
         {value ?? empty}
-      </div>
+      </span>
       {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
   );
@@ -67,7 +64,6 @@ export default async function ProfilePage() {
     : viewer.actor?.employee
       ? `Сотрудник ${departments.join(", ") || "EMS"}`
       : null;
-  const hint = "Меняется в нике на сервере EMS";
   const [stored, rank] = await Promise.all([
     getReminderPrefs(getDb(), viewer.discordId!),
     getEmsRank(getDb(), viewer.discordId!),
@@ -131,28 +127,17 @@ export default async function ProfilePage() {
                     У вас роли двух отделов. Доступ открыт к обоим; попросите руководство оставить один.
                   </p>
                 ) : null}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Имя" value={member.firstName} hint={hint} />
-                  <Field label="Фамилия" value={member.lastName} hint={hint} />
-                  <Field label="Static ID" value={member.staticId} hint={hint} mono />
-                  <Field
-                    label="Отдел"
-                    value={departments.join(", ") || null}
-                    empty="роли отдела нет"
-                    hint="По ролям на сервере EMS"
-                  />
-                  <Field
-                    label="Должность"
-                    value={position}
-                    empty="роли сотрудника нет"
-                    hint="По ролям на сервере EMS"
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <Field label="Имя" value={member.firstName} />
+                  <Field label="Фамилия" value={member.lastName} />
+                  <Field label="Static ID" value={member.staticId} mono />
+                  <Field label="Отдел" value={departments.join(", ") || null} empty="роли отдела нет" />
+                  <Field label="Должность" value={position} empty="роли сотрудника нет" />
                   <Field
                     label="Ранг"
                     value={rank === null ? null : String(rank)}
                     empty="не выдан"
                     hint="Выставляет старший состав после кадрового аудита"
-                    mono
                   />
                 </div>
               </>

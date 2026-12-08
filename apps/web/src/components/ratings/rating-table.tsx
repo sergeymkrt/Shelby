@@ -8,7 +8,7 @@ export function RatingTable({ rows, reports }: { rows: readonly RatingEntry[]; r
   if (!rows.length) return <p className="m-0 text-sm text-muted-foreground">В отделе нет сотрудников.</p>;
   return (
     <div className="overflow-x-auto rounded-xl border">
-      <table className="w-full border-collapse text-sm">
+      <table className="phone-cards w-full border-collapse text-sm">
         <thead className="bg-muted text-left text-xs text-muted-foreground">
           <tr>
             <th className="px-3 py-2 font-medium">Место</th>
@@ -31,14 +31,20 @@ export function RatingTable({ rows, reports }: { rows: readonly RatingEntry[]; r
                   </span>
                 )}
               </td>
-              <td className="px-3 py-2">
+              <td className="px-3 py-2" data-phone="title">
                 {r.name}
                 <span className="block font-mono text-xs text-muted-foreground">{r.staticId ?? "—"}</span>
               </td>
-              <td className="px-3 py-2 font-mono">{r.rank ?? "—"}</td>
-              <td className="px-3 py-2 text-right font-mono">{r.points === null ? "—" : r.actions}</td>
-              <td className="px-3 py-2 text-right font-mono">{r.points === null ? "0" : fmt(r.points)}</td>
-              <td className="px-3 py-2">
+              <td className="px-3 py-2 font-mono" data-label="Ранг">
+                {r.rank ?? "—"}
+              </td>
+              <td className="px-3 py-2 text-right font-mono" data-label="Действия">
+                {r.points === null ? "—" : r.actions}
+              </td>
+              <td className="px-3 py-2 text-right font-mono" data-label="Баллы">
+                {r.points === null ? "0" : fmt(r.points)}
+              </td>
+              <td className="px-3 py-2" data-label="Недельник">
                 {r.reportId === null ? (
                   <span className="text-muted-foreground">не принят</span>
                 ) : reports ? (

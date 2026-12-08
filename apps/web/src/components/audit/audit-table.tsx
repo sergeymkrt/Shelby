@@ -5,13 +5,16 @@ import { formatMsk } from "@/lib/format";
 export function AuditTable({
   rows,
   names,
+  technical = false,
 }: {
   rows: readonly EmsAuditRow[];
   names: ReadonlyMap<string, string>;
+  /** Код действия рядом с описанием — для админки. */
+  technical?: boolean;
 }) {
   return (
     <section className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full border-collapse text-sm">
+      <table className="phone-cards w-full border-collapse text-sm">
         <thead>
           <tr className="border-b text-left text-xs text-muted-foreground">
             <th className="h-10 px-4 font-medium">Когда</th>
@@ -32,9 +35,11 @@ export function AuditTable({
                   <span className="text-muted-foreground">бот EMS</span>
                 )}
               </td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3" data-phone="wide">
                 {r.summary}
-                <span className="ml-2 font-mono text-xs text-muted-foreground">{r.action}</span>
+                {technical ? (
+                  <span className="ml-2 font-mono text-xs text-muted-foreground">{r.action}</span>
+                ) : null}
               </td>
             </tr>
           ))}

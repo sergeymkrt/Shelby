@@ -11,6 +11,7 @@ import { absenceRights, decidableAbsences } from "@/lib/absences";
 import { getDb } from "@/lib/db";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Отпуска и перерывы" };
 
@@ -233,7 +234,7 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
           <Counter label="Отсутствуют сейчас" value={dash.active} href="?tab=now" />
         </div>
       ) : null}
-      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+      <TabsRow label="Вкладки">
         {tabs.map((t) => (
           <Link
             key={t}
@@ -249,7 +250,7 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
             {TABS[t]}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
       {body}
     </>
   );

@@ -87,7 +87,7 @@ export default async function AuditPage({
       </nav>
 
       {shown.length ? (
-        <AuditTable rows={shown} names={names} />
+        <AuditTable rows={shown} names={names} technical />
       ) : (
         <EmptyState icon={<ScrollTextIcon strokeWidth={1.75} />} title="Записей нет">
           {before ? "Раньше записей нет." : "Здесь появятся изменения ролей и прав."}

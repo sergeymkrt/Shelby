@@ -16,6 +16,7 @@ import { getDb } from "@/lib/db";
 import { examRights } from "@/lib/exams";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Приём экзаменов" };
 
@@ -160,7 +161,7 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
         <Counter label="Мои назначенные" value={dash.mineScheduled} href={href({ tab: "mine" })} />
         <Counter label="Назначено всего" value={dash.scheduled} href={href({ tab: "scheduled" })} />
       </div>
-      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+      <TabsRow label="Вкладки">
         {(Object.keys(TABS) as Tab[]).map((t) => (
           <Link
             key={t}
@@ -176,7 +177,7 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
             {TABS[t]}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
       <form method="get" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="dept" value={dept} />
         {lectures ? <input type="hidden" name="kind" value={kind} /> : null}

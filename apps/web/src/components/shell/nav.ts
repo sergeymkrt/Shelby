@@ -107,6 +107,8 @@ const EMS_PUBLIC: Spec[] = [
   ["/ems/vacancies", BriefcaseIcon],
 ];
 
+const RATINGS: Spec = ["/ems/work/ratings", ChartColumnIcon];
+
 /** Разделы админки, открытые и по правам EMS: у техадминистратора они — в панели админки. */
 const ADMIN_PAGES: Spec[] = [
   ["/admin/forms", MessagesSquareIcon],
@@ -205,7 +207,8 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
               items: [
                 // Формы — в «Заявлениях», вакансии — в «Карьере».
                 ...EMS_PUBLIC.filter(([path]) => path !== "/ems/forms" && path !== "/ems/vacancies"),
-                ["/ems/work/ratings", ChartColumnIcon],
+                // Тем, кто проверяет и управляет, — в нижнем разделе.
+                ...(canOpen(viewer, "ems-staff") ? [] : [RATINGS]),
                 ["/ems/honor", AwardIcon],
               ],
             },
@@ -223,6 +226,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/ems/work/control", ListChecksIcon],
             ["/ems/work/actions", HistoryIcon],
             ["/ems/work/management", LandmarkIcon],
+            ...(canOpen(viewer, "ems-staff") ? [RATINGS] : []),
             ...(viewer.chief
               ? ([
                   ["/ems/vacancies", BriefcaseIcon],

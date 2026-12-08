@@ -64,7 +64,7 @@ export function KbCatalog({
             ))}
           </>
         ) : null}
-        <label className="relative ml-auto w-full max-w-xs">
+        <label className="relative w-full sm:ml-auto sm:max-w-xs">
           <span className="sr-only">Поиск по базе знаний</span>
           <SearchIcon
             aria-hidden

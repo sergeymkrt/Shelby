@@ -29,6 +29,7 @@ import { employeeOptions } from "@/lib/punishments";
 import { canManageRanks, rankRoster } from "@/lib/ranks";
 import { getViewer, initialsOf } from "@/lib/viewer";
 import { RichLine } from "@/components/content/rich-text";
+import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Кадровые действия" };
 
@@ -138,7 +139,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
     <>
       {head}
 
-      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+      <TabsRow label="Вкладки">
         {tabs.map((t) => (
           <Link
             key={t}
@@ -155,7 +156,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
             {counts[t] ? <span className="ml-1.5 font-mono text-primary">{counts[t]}</span> : null}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
 
       {tab === "todo" && !todo ? (
         <p className="m-0 text-sm text-muted-foreground">Ничего не ждёт действий.</p>

@@ -100,7 +100,7 @@ export function PremiumPanel({ data }: { data: PremiumPanelData }) {
       ) : null}
 
       <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full border-collapse text-sm">
+        <table className="phone-cards w-full border-collapse text-sm">
           <thead className="bg-muted text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">Сотрудник</th>
@@ -113,18 +113,20 @@ export function PremiumPanel({ data }: { data: PremiumPanelData }) {
             {data.rows.length ? (
               data.rows.map((r) => (
                 <tr key={r.userId} className="border-t bg-card">
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2" data-phone="wide">
                     {r.name}
                     <span className="block font-mono text-xs text-muted-foreground">{r.staticId ?? "—"}</span>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2" data-phone="wide">
                     {PREMIUM_CATEGORY_TITLE[r.category]}
                     <span className="block text-xs text-muted-foreground">
                       <RichLine text={r.note} />
                     </span>
                   </td>
-                  <td className="px-3 py-2 font-mono">{r.rank ?? "—"}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 font-mono" data-label="Ранг">
+                    {r.rank ?? "—"}
+                  </td>
+                  <td className="px-3 py-2" data-label="Недель" data-phone="wide">
                     <WeeksEditor
                       userId={r.userId}
                       weeks={r.weeks}

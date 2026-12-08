@@ -21,6 +21,22 @@
   }
 }
 
+/* Вкладки (tabs-row.tsx) на телефоне: одна строка, прокрутка вбок без полосы. */
+@media (max-width: 767.98px) {
+  .tabs-row {
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .tabs-row::-webkit-scrollbar {
+    display: none;
+  }
+  .tabs-row > * {
+    flex-shrink: 0;
+    margin-bottom: 0;
+    white-space: nowrap;
+  }
+}
+
 /*
  * Таблица карточками на телефоне: строка — карточка, ячейки подряд с подписью из data-label.
  * data-phone: wide — на всю ширину, title — остаток строки, hide — не показывать.

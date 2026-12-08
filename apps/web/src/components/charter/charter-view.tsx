@@ -45,6 +45,7 @@ import {
 } from "@/lib/charter-actions";
 import { CharterBody } from "./charter-body";
 import { Cheatsheets } from "./cheatsheets";
+import { ToTop } from "./to-top";
 import { type ArticleView, articleAnchor, type ChapterView, field, type SheetView } from "./types";
 
 function ErrorLine({ message }: { message: string | null }) {
@@ -87,6 +88,7 @@ export function CharterView({
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const contents = useRef<HTMLDetailsElement>(null);
   // Примечания, пояснения и исключения — свернуть или развернуть все разом; по одному — нажатием на блок.
   const foldMarks = (fold: boolean) =>
     root.current?.querySelectorAll<HTMLDetailsElement>("details[data-charter-mark]").forEach((d) => {
@@ -164,6 +166,28 @@ export function CharterView({
             </Button>
           ) : null}
         </div>
+        {chapters.length > 1 ? (
+          <details ref={contents} className="rounded-xl border bg-card lg:hidden">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+              Содержание: глав — {chapters.length}
+            </summary>
+            <nav aria-label="Содержание устава" className="grid px-2 pb-2">
+              {chapters.map((c) => (
+                <a
+                  key={c.id}
+                  href={`#ch-${c.number}`}
+                  onClick={() => {
+                    setQuery("");
+                    if (contents.current) contents.current.open = false;
+                  }}
+                  className="rounded-md px-2 py-2.5 text-sm text-foreground no-underline hover:bg-accent"
+                >
+                  <span className="font-mono text-xs text-primary">{c.number}.</span> {c.title}
+                </a>
+              ))}
+            </nav>
+          </details>
+        ) : null}
         {editing ? <LoadText /> : null}
         {q ? (
           <p className="m-0 text-sm text-muted-foreground" role="status">
@@ -190,6 +214,7 @@ export function CharterView({
 
         {editing ? <NewChapter next={(chapters.at(-1)?.number ?? 0) + 1} /> : null}
       </div>
+      <ToTop />
     </div>
   );
 }

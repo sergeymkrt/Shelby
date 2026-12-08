@@ -18,6 +18,7 @@ import {
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 import { saveKbCategories } from "@/lib/kb-actions";
+import { TabsRow } from "@/components/tabs-row";
 import { KbCatalog } from "./kb-catalog";
 import { KbCategories } from "./kb-categories";
 
@@ -107,7 +108,7 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
           ) : null
         }
       />
-      <nav aria-label="Разделы базы знаний" className="flex flex-wrap gap-1 border-b">
+      <TabsRow label="Разделы базы знаний">
         {readable.map((s) => (
           <Link
             key={s}
@@ -123,7 +124,7 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
             {KB_SECTION_TITLE[s]}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
       {managed.includes(section) ? (
         <KbCategories
           key={categories.version}

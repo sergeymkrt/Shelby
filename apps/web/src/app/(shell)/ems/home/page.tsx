@@ -19,6 +19,7 @@ import { getDb } from "@/lib/db";
 import { examSignupDepartments } from "@/lib/exams";
 import { formatMskDay } from "@/lib/format";
 import { getHomeLayout, homeBlocks, positionTitles } from "@/lib/home";
+import { attentionGroups, canSeeManagement } from "@/lib/management";
 import { pageByPath } from "@/lib/pages";
 import { listMemberDetails } from "@/lib/public-ems";
 import { myPromotion } from "@/lib/ranks";
@@ -70,6 +71,8 @@ export default async function EmsHomePage() {
       closedPages(viewer),
     ]);
   const todo = [...(await ownTodo(viewer, promotion.weekly, now)), ...review];
+  // Руководству — и то, что решают другие: премии, просрочки, зависшие брони.
+  const attention = (await canSeeManagement(viewer)) ? await attentionGroups(viewer, todo, now) : [];
   const winners = honors.filter((h) => h !== null);
   const avatars = await listMemberDetails(winners.map((h) => h.userId));
   const m = viewer.member;
@@ -243,6 +246,7 @@ export default async function EmsHomePage() {
         lead={facts.length ? facts.join(" · ") : undefined}
       />
       <TodoPanel groups={todo} />
+      <TodoPanel groups={attention} id="attention" title="Требует внимания" />
       <HomeActions actions={actions} />
       <HomeBoard blocks={blocks} initial={layout} />
     </>

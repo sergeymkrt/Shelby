@@ -1,5 +1,6 @@
 import { canOpen } from "@shelby/core/site";
 import { Avatar } from "@shelby/ui/avatar";
+import { buttonVariants } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,6 +22,35 @@ const chip = (active: boolean) =>
     "inline-flex h-8 items-center rounded-full border px-3 text-[13px] no-underline",
     active ? "border-primary/60 text-foreground" : "text-muted-foreground hover:text-foreground",
   );
+
+function Now({
+  title,
+  empty,
+  items,
+}: {
+  title: string;
+  empty: string;
+  items: { id: number; title: string; note: string; link: string; late?: boolean }[];
+}) {
+  return (
+    <div className="grid min-w-0 content-start gap-1.5 text-sm">
+      <h3 className="m-0 text-xs font-normal text-muted-foreground">{title}</h3>
+      {items.length ? null : <span>{empty}</span>}
+      {items.map((i) => (
+        <span key={i.id} className="grid">
+          <Link href={i.link} prefetch={false} className="text-amber-300 no-underline hover:underline">
+            {i.title}
+          </Link>
+          {i.note ? (
+            <span className={cn("text-xs", i.late ? "text-ems-foreground" : "text-muted-foreground")}>
+              {i.late ? `просрочено: ${i.note}` : i.note}
+            </span>
+          ) : null}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** Карточка сотрудника (№91, №95): кто это, смена отдела, должности и ранга руководством, история. */
 export default async function MemberPage({
@@ -60,6 +90,16 @@ export default async function MemberPage({
       <PageHead
         crumbs={[{ href: "/ems", label: "EMS" }, { href: page.path, label: page.title }, { label: c.name }]}
         title={c.name}
+        actions={
+          c.punishable ? (
+            <Link
+              href={`/ems/work/discipline?tab=new&subject=${id}`}
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              Выдать взыскание
+            </Link>
+          ) : null
+        }
       />
       <div className={cn("grid gap-5", c.editable && "lg:grid-cols-2")}>
         <section className={card}>
@@ -103,6 +143,23 @@ export default async function MemberPage({
           </section>
         ) : null}
       </div>
+
+      <section className={card}>
+        <h2 className={h2}>Сейчас</h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Now
+            title="Взыскания"
+            empty="Действующих нет"
+            items={c.current.punishments.map((p) => ({ ...p, link: `/ems/work/discipline/${p.id}` }))}
+          />
+          <Now
+            title="Отпуск или перерыв"
+            empty="На месте"
+            items={c.current.absences.map((a) => ({ ...a, link: `/ems/work/absences/${a.id}` }))}
+          />
+          <Now title="Последние отчёты" empty="Отчётов нет" items={c.current.reports} />
+        </div>
+      </section>
 
       <section className={card}>
         <h2 className={h2}>История</h2>

@@ -5,7 +5,8 @@ import { cn } from "@shelby/ui/utils";
 import { PinIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
+import { TabsRow } from "@/components/tabs-row";
 import { sectionOf } from "@/lib/pages";
 import { hubOf, navTree } from "./nav";
 import { usePins } from "./pins";
@@ -18,24 +19,13 @@ export function SectionTabs({ viewer }: { viewer: SiteViewer }) {
     [pathname, viewer],
   );
   const { pins, toggle } = usePins();
-  // На телефоне вкладки в одну прокручиваемую строку: открытая должна быть видна.
-  const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const box = nav.current;
-    const el = box?.querySelector('[aria-current="page"]');
-    if (box && el) box.scrollLeft += el.getBoundingClientRect().left - box.getBoundingClientRect().left;
-  }, [found]);
   if (!found) return null;
   const { hub, active } = found;
   const tab = hub.tabs!.find((t) => t.href === active)!;
   const isPinned = pins.includes(active);
   return (
     <div className="flex items-start gap-2 border-b">
-      <nav
-        ref={nav}
-        aria-label={hub.label}
-        className="scrollbar-thin flex min-w-0 flex-1 gap-x-1 max-md:overflow-x-auto md:flex-wrap"
-      >
+      <TabsRow label={hub.label} className="flex-1 gap-x-1">
         {hub.tabs!.map((t) => (
           <Link
             key={t.href}
@@ -46,7 +36,7 @@ export function SectionTabs({ viewer }: { viewer: SiteViewer }) {
             {t.label}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
       <button
         type="button"
         onClick={() => toggle(active)}

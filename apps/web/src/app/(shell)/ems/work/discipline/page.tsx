@@ -30,6 +30,7 @@ import {
   punishableEmployees,
 } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
+import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Дисциплина" };
 
@@ -327,7 +328,9 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
           </Link>
         }
       />
-      {dash ? (
+      {dash && !Object.values(dash).some(Boolean) ? (
+        <p className="m-0 text-sm text-muted-foreground">Действующих взысканий и открытых дел нет.</p>
+      ) : dash ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           <Counter label="Действуют" value={dash.active} href="?tab=registry&status=active" />
           <Counter label="Ждут одобрения" value={dash.pending} href="?tab=attention" />
@@ -336,7 +339,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
           <Counter label="На пределе" value={dash.final} href="?tab=attention" alert />
         </div>
       ) : null}
-      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+      <TabsRow label="Вкладки">
         {tabs.map((t) => (
           <Link
             key={t}
@@ -357,7 +360,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
             {TABS[t]}
           </Link>
         ))}
-      </nav>
+      </TabsRow>
       {body}
     </>
   );

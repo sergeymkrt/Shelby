@@ -13,6 +13,7 @@ import {
   emsCan,
   holds,
   isLeadership,
+  isPunishmentOverdue,
   memberNickPrefix,
   planMemberRoles,
   positionTitlesOf,
@@ -50,6 +51,7 @@ import { getDb } from "./db";
 import { readEnv } from "./env";
 import { actorOf, submissionLink } from "./forms";
 import { formatMsk } from "./format";
+import { punishableEmployees } from "./punishments";
 import { getGrants } from "./rights";
 import { getRoleMap, type Viewer } from "./viewer";
 
@@ -171,8 +173,20 @@ const ABSENCE_STATUS: Record<string, string> = {
   cancelled: " (отменено)",
 };
 
+/** Что у человека сейчас: действующие взыскания, отсутствие, последние отчёты. */
+export interface MemberCurrent {
+  punishments: { id: number; title: string; note: string; late: boolean }[];
+  absences: { id: number; title: string; note: string }[];
+  reports: { id: number; title: string; note: string; link: string }[];
+}
+
+const REPORTS_SHOWN = 3;
+
 /** История человека: что с ним делали и что делал он, свежее сверху. */
-async function memberHistory(viewer: Viewer, id: string): Promise<MemberEvent[]> {
+async function memberHistory(
+  viewer: Viewer,
+  id: string,
+): Promise<{ events: MemberEvent[]; current: MemberCurrent }> {
   const db = getDb();
   const now = Date.now();
   const [ranks, staff, punishments, absences, submissions, duties, actions] = await Promise.all([
@@ -265,7 +279,34 @@ async function memberHistory(viewer: Viewer, id: string): Promise<MemberEvent[]>
         link: x.link,
       })),
   ];
-  return events.sort((a, b) => b.at.getTime() - a.at.getTime());
+  const current: MemberCurrent = {
+    punishments: punishments
+      .filter((p) => p.status === "active")
+      .map((p) => ({
+        id: p.id,
+        title: PUNISHMENT_KIND_TITLE[p.kind as PunishmentKind] ?? p.kind,
+        note: p.dueAt ? `отработать до ${formatMsk(p.dueAt)}` : "",
+        late: isPunishmentOverdue(p, new Date(now)),
+      })),
+    absences: absences
+      .filter((a) => a.status === "approved" && a.startsAt.getTime() <= now && a.endsAt.getTime() > now)
+      .map((a) => ({
+        id: a.id,
+        title: ABSENCE_KIND_TITLE[a.kind as AbsenceKind] ?? a.kind,
+        note: `до ${formatMsk(a.endsAt)}`,
+      })),
+    reports: submissions
+      .filter(({ form }) => !form.anonymous && form.rightsObject === "reports")
+      .sort((a, b) => b.submission.createdAt.getTime() - a.submission.createdAt.getTime())
+      .slice(0, REPORTS_SHOWN)
+      .map(({ submission: s, form }) => ({
+        id: s.id,
+        title: `${form.title} №${s.id}`,
+        note: `${(SUBMISSION_STATUS_TITLE[s.status as SubmissionStatus] ?? s.status).toLowerCase()} · ${formatMsk(s.createdAt)}`,
+        link: submissionLink(s.token),
+      })),
+  };
+  return { events: events.sort((a, b) => b.at.getTime() - a.at.getTime()), current };
 }
 
 /** Карточка сотрудника; null — такого нет или смотреть нельзя. */
@@ -274,11 +315,12 @@ export async function memberCard(viewer: Viewer, id: string) {
   const db = getDb();
   const [member, subject] = await Promise.all([getEmsMember(db, id), actorOf(id)]);
   if (!member || !subject || !(await canSeeMember(viewer, subject))) return null;
-  const [rank, history, denied, change] = await Promise.all([
+  const [rank, history, denied, change, punishable] = await Promise.all([
     getEmsRank(db, id),
     memberHistory(viewer, id),
     memberEditDenied(viewer, subject),
     lastRoleChange(db, id),
+    punishableEmployees(viewer),
   ]);
   const department = primaryDepartment(subject);
   return {
@@ -293,7 +335,9 @@ export async function memberCard(viewer: Viewer, id: string) {
       change && change.status !== "sent"
         ? { failed: change.status === "failed", error: change.lastError }
         : null,
-    history,
+    history: history.events,
+    current: history.current,
+    punishable: punishable.some((e) => e.discordId === id),
   };
 }
 

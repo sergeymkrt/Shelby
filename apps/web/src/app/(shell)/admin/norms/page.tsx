@@ -36,6 +36,7 @@ import { currentDutyRules, dutyRights } from "@/lib/duty";
 import { currentPsidRules, psidRights } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
 import { currentWorkRules, workRights } from "@/lib/work";
+import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Нормативы и правила" };
 
@@ -133,7 +134,7 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
         lead="Сроки и требования к повышению, недельники, правила разделов. Каждое сохранение — новая версия; отчёт помнит версию, по которой подан."
       />
       {tabs.length > 1 ? (
-        <nav aria-label="Наборы нормативов" className="flex flex-wrap gap-1 border-b">
+        <TabsRow label="Наборы нормативов">
           {tabs.map((t) => (
             <Link
               key={t}
@@ -165,7 +166,7 @@ export default async function NormsPage({ searchParams }: { searchParams: Promis
                               : NORM_SCOPE_TITLE(scopes.find((s) => scopeParam(s) === t) ?? "")}
             </Link>
           ))}
-        </nav>
+        </TabsRow>
       ) : null}
       <p className="m-0 text-sm text-muted-foreground">
         {version

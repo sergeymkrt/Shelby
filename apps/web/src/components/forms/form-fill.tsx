@@ -2,6 +2,8 @@
 
 import {
   checkAnswers,
+  evidenceItems,
+  evidencePoints,
   FORM_MEDIA,
   type FormAnswers,
   type FormMediaAnswer,
@@ -98,6 +100,12 @@ export function FormFill({
 
   const visible = schema.questions.filter((q) => isQuestionVisible(schema, q, answers as FormAnswers));
 
+  // «Заполнено N из M» — по обязательным вопросам; баллы — все доказательства × вес, до проверки.
+  const required = visible.filter((q) => q.required);
+  const { errors: gaps, answers: ready } = checkAnswers(schema, answers, true);
+  const filled = required.filter((q) => !gaps[q.id]).length;
+  const points = evidencePoints(schema, evidenceItems(schema, ready), new Map());
+
   const send = () => {
     const local = checkAnswers(schema, answers, true);
     if (Object.keys(local.errors).length) {
@@ -151,10 +159,13 @@ export function FormFill({
       }}
       className="grid max-w-[760px] gap-5"
     >
-      <section className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2" aria-label="Кто подаёт">
+      <section
+        className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border bg-card px-5 py-4"
+        aria-label="Кто подаёт"
+      >
         <ReadOnly label="Имя и фамилия" value={identity.name} />
         <ReadOnly label="Static ID" value={identity.staticId} mono />
-        <p className="m-0 text-xs text-muted-foreground sm:col-span-2">
+        <p className="m-0 col-span-2 text-xs text-muted-foreground">
           Из вашего ника на сервере EMS. Неверно — поменяйте ник в Discord.
         </p>
       </section>
@@ -191,12 +202,13 @@ export function FormFill({
           value={answers[q.id]}
           error={errors[q.id]}
           onChange={(v) => set(q.id, v)}
+          points={points.weighted && q.type === "number" && /балл/i.test(q.title) ? points.preliminary : null}
           formId={formId}
           onUploading={(d) => setUploading((n) => n + d)}
         />
       ))}
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur md:mx-0 md:px-0">
         <Button type="submit" disabled={pending || uploading > 0}>
           {pending
             ? "Отправляем"
@@ -208,6 +220,16 @@ export function FormFill({
                   ? "Вернуть проверяющему"
                   : "Сохранить изменения"}
         </Button>
+        {required.length > 1 || points.weighted ? (
+          <span className="text-sm tabular-nums">
+            {[
+              required.length > 1 ? `Заполнено ${filled} из ${required.length}` : null,
+              points.weighted ? `баллов пока ${points.preliminary.toLocaleString("ru-RU")}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        ) : null}
         {message ? (
           <span role="alert" className="text-sm text-ems-foreground">
             {message}
@@ -224,18 +246,11 @@ export function FormFill({
 
 function ReadOnly({ label, value, mono }: { label: string; value: string | null; mono?: boolean }) {
   return (
-    <div className="grid gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <div
-        aria-readonly="true"
-        className={cn(
-          "flex min-h-10 items-center rounded-md border border-input bg-muted px-3 text-[15px]",
-          mono && "font-mono",
-          !value && "text-muted-foreground",
-        )}
-      >
+    <div className="grid gap-0.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className={cn("text-[15px]", mono && "font-mono", !value && "text-muted-foreground")}>
         {value ?? "нет в нике"}
-      </div>
+      </span>
     </div>
   );
 }
@@ -246,6 +261,7 @@ function Question({
   value,
   error,
   onChange,
+  points,
   formId,
   onUploading,
 }: {
@@ -254,6 +270,8 @@ function Question({
   value: unknown;
   error?: string;
   onChange: (v: unknown) => void;
+  /** Вопрос о баллах: сколько выходит по приложенным доказательствам; null — не показывать. */
+  points: number | null;
   formId: number;
   onUploading: (delta: number) => void;
 }) {
@@ -408,6 +426,20 @@ function Question({
         </div>
       ) : null}
       {input}
+      {points !== null ? (
+        <p className="m-0 text-sm text-muted-foreground">
+          По приложенным доказательствам: {points.toLocaleString("ru-RU")}.{" "}
+          {points > 0 && str !== String(points) ? (
+            <button
+              type="button"
+              onClick={() => onChange(String(points))}
+              className="cursor-pointer border-0 bg-transparent p-0 text-sm text-amber-300 hover:underline"
+            >
+              Подставить
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       {error ? (
         <p id={errId} className="m-0 text-sm text-ems-foreground">
           {error}
@@ -515,29 +547,21 @@ export function FileField({
     <div {...zone} className="grid gap-3" aria-describedby={describedBy}>
       <div
         className={cn(
-          "grid justify-items-center gap-2 rounded-lg border border-dashed border-input bg-ink-900 px-4 py-6 text-center",
+          "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed border-input bg-ink-900 px-3 py-2.5",
           over && "border-solid border-primary",
           invalid && "border-ems-foreground",
         )}
       >
-        <Icon className="size-6 text-muted-foreground" strokeWidth={1.5} />
-        <span className="text-sm">
-          {over
-            ? "Отпустите, чтобы добавить"
-            : q.type === "video"
-              ? "Перетащите видео сюда или вставьте через Ctrl+V"
-              : "Перетащите фото сюда или вставьте через Ctrl+V"}
-        </span>
-        <span className="text-xs text-muted-foreground">{rules.label}</span>
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="relative flex">
           <label
             htmlFor={inputId}
             aria-disabled={left <= 0}
             className={cn(
-              "inline-flex h-8 cursor-pointer items-center rounded-sm bg-secondary px-3 text-sm text-secondary-foreground hover:bg-ink-700",
+              "inline-flex h-9 cursor-pointer items-center gap-2 rounded-sm bg-secondary px-3 text-sm text-secondary-foreground hover:bg-ink-700",
               left <= 0 && "pointer-events-none opacity-50",
             )}
           >
+            <Icon aria-hidden className="size-4" strokeWidth={1.75} />
             {left <= 0 ? `Уже ${q.maxFiles} — больше нельзя` : "Выбрать файлы"}
           </label>
           <input
@@ -553,6 +577,13 @@ export function FileField({
             }}
           />
         </div>
+        <span className="grid min-w-0 flex-1 basis-40 text-xs text-muted-foreground">
+          {/* Телефону перетаскивание и Ctrl+V не нужны. */}
+          <span className="pointer-coarse:hidden">
+            {over ? "Отпустите, чтобы добавить" : "Можно перетащить сюда или вставить через Ctrl+V"}
+          </span>
+          <span>{rules.label}</span>
+        </span>
       </div>
 
       <p className="m-0 font-mono text-xs text-muted-foreground">
