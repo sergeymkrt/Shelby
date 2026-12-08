@@ -31,6 +31,7 @@ import { LoginButton } from "@/components/login-button";
 import { sectionOf } from "@/lib/pages";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import type { ViewerProfile } from "@/lib/viewer";
+import { Search } from "./search";
 import { type NavCounts, Sidebar } from "./sidebar";
 import { useSidebar } from "./sidebar-state";
 import { FeedbackButton } from "@/components/feedback/feedback-button";
@@ -138,6 +139,7 @@ export function Header({
       </nav>
 
       <div className="ml-auto flex items-center gap-1">
+        <Search viewer={viewer} className={cn(iconBtn, "cursor-pointer border-0 bg-transparent")} />
         <Link
           href="/help"
           className={cn(iconBtn, "hidden md:inline-grid")}

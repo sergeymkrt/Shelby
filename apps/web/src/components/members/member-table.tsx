@@ -5,6 +5,7 @@ import { Avatar } from "@shelby/ui/avatar";
 import { Button } from "@shelby/ui/button";
 import Link from "next/link";
 import { useState } from "react";
+import { FilterFold } from "@/components/filter-fold";
 import { control } from "@/components/work/fields";
 
 export interface MemberView {
@@ -65,58 +66,65 @@ export function MemberTable({ people }: { people: MemberView[] }) {
           aria-label="Поиск"
           className={control}
         />
-        <select
-          aria-label="Отдел"
-          value={department}
-          onChange={(e) => setDepartment(e.target.value)}
-          className={control}
-        >
-          <option value="">Все отделы</option>
-          {EMS_DEPARTMENTS.map((d) => (
-            <option key={d}>{d}</option>
-          ))}
-          <option value="none">Без отдела</option>
-        </select>
-        <select
-          aria-label="Должность"
-          value={position}
-          onChange={(e) => setPosition(e.target.value)}
-          className={control}
-        >
-          <option value="">Все должности</option>
-          {POSITIONS.map(([v, label]) => (
-            <option key={v} value={v}>
-              {label}
-            </option>
-          ))}
-          <option value="none">Без должности</option>
-        </select>
-        <select aria-label="Ранг" value={rank} onChange={(e) => setRank(e.target.value)} className={control}>
-          <option value="">Все ранги</option>
-          {Array.from({ length: 16 }, (_, i) => (
-            <option key={i} value={i + 1}>
-              {i + 1} ранг
-            </option>
-          ))}
-          <option value="none">Без ранга</option>
-        </select>
-        {outsiders ? (
+        <FilterFold active={[department, position, rank, who !== "staff"].filter(Boolean).length}>
           <select
-            aria-label="Кого показать"
-            value={who}
-            onChange={(e) => setWho(e.target.value)}
+            aria-label="Отдел"
+            value={department}
+            onChange={(e) => setDepartment(e.target.value)}
             className={control}
           >
-            <option value="staff">Сотрудники</option>
-            <option value="other">Не сотрудники</option>
-            <option value="all">Все на сервере</option>
+            <option value="">Все отделы</option>
+            {EMS_DEPARTMENTS.map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+            <option value="none">Без отдела</option>
           </select>
-        ) : null}
+          <select
+            aria-label="Должность"
+            value={position}
+            onChange={(e) => setPosition(e.target.value)}
+            className={control}
+          >
+            <option value="">Все должности</option>
+            {POSITIONS.map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+              </option>
+            ))}
+            <option value="none">Без должности</option>
+          </select>
+          <select
+            aria-label="Ранг"
+            value={rank}
+            onChange={(e) => setRank(e.target.value)}
+            className={control}
+          >
+            <option value="">Все ранги</option>
+            {Array.from({ length: 16 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1} ранг
+              </option>
+            ))}
+            <option value="none">Без ранга</option>
+          </select>
+          {outsiders ? (
+            <select
+              aria-label="Кого показать"
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+              className={control}
+            >
+              <option value="staff">Сотрудники</option>
+              <option value="other">Не сотрудники</option>
+              <option value="all">Все на сервере</option>
+            </select>
+          ) : null}
+        </FilterFold>
       </div>
       <p className="m-0 text-sm text-muted-foreground">Найдено: {list.length}</p>
       {list.length ? (
         <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full border-collapse text-sm">
+          <table className="phone-cards w-full border-collapse text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground">
               <tr>
                 {HEADS.map((h) => (
@@ -129,7 +137,7 @@ export function MemberTable({ people }: { people: MemberView[] }) {
             <tbody>
               {list.slice(0, limit).map((p) => (
                 <tr key={p.discordId} className="border-t bg-card">
-                  <td className="px-3 py-2">
+                  <td data-phone="wide" className="px-3 py-2">
                     <Link
                       href={`/ems/work/members/${p.discordId}`}
                       prefetch={false}
@@ -142,13 +150,30 @@ export function MemberTable({ people }: { people: MemberView[] }) {
                       </span>
                     </Link>
                   </td>
-                  <td className="px-3 py-2 font-mono">{p.staticId ?? "—"}</td>
-                  <td className="px-3 py-2">{p.departments.join(", ") || "—"}</td>
+                  <td
+                    data-label="Static"
+                    data-phone={p.staticId ? undefined : "hide"}
+                    className="px-3 py-2 font-mono"
+                  >
+                    {p.staticId ?? "—"}
+                  </td>
+                  <td data-phone={p.departments.length ? undefined : "hide"} className="px-3 py-2">
+                    {p.departments.join(", ") || "—"}
+                  </td>
                   <td className="px-3 py-2">
                     {p.positions.join(", ") || (p.employee ? "Сотрудник" : "Не сотрудник")}
                   </td>
-                  <td className="px-3 py-2 font-mono">{p.rank ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-muted-foreground">
+                  <td
+                    data-label="Ранг"
+                    data-phone={p.rank === null ? "hide" : undefined}
+                    className="px-3 py-2 font-mono"
+                  >
+                    {p.rank ?? "—"}
+                  </td>
+                  <td
+                    data-phone="hide"
+                    className="px-3 py-2 font-mono text-xs whitespace-nowrap text-muted-foreground"
+                  >
                     {p.joined ?? "—"}
                   </td>
                 </tr>

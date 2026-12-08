@@ -1,13 +1,16 @@
 import { isChief } from "@shelby/core/site";
 import { countUnreadNotifications, listUnreadLinks } from "@shelby/db/site";
 import { cookies } from "next/headers";
+import { Suspense } from "react";
 import type * as React from "react";
 import { closedPages, unneededPages } from "@/lib/closed-pages";
 import { getDb } from "@/lib/db";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import { reviewCounts } from "@/lib/todo";
 import { getViewer } from "@/lib/viewer";
+import { AutoRefresh } from "./auto-refresh";
 import { Header } from "./header";
+import { NavProgress } from "./nav-progress";
 import { ReadOnVisit } from "./read-on-visit";
 import { SectionTabs } from "./section-tabs";
 import { Sidebar } from "./sidebar";
@@ -44,6 +47,10 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       >
         Перейти к содержимому
       </a>
+      <Suspense fallback={null}>
+        <NavProgress />
+        {discordId ? <AutoRefresh /> : null}
+      </Suspense>
       <ReadOnVisit links={unreadLinks} />
       <Header
         viewer={access}

@@ -9,11 +9,16 @@ function Count({ title, value, href }: { title: string; value: number; href: str
   return (
     <Link
       href={href}
-      className="group grid content-start gap-2 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
+      className="group grid grid-cols-[minmax(0,1fr)] content-between gap-2 rounded-lg border bg-muted p-2.5 sm:p-4 text-foreground no-underline hover:border-primary/50"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="eyebrow text-[11px] text-muted-foreground">{title}</span>
-        <ArrowRightIcon aria-hidden className="size-4 text-muted-foreground group-hover:text-primary" />
+        <span className="eyebrow text-[11px] text-muted-foreground max-sm:tracking-normal max-sm:normal-case">
+          {title}
+        </span>
+        <ArrowRightIcon
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground max-sm:hidden group-hover:text-primary"
+        />
       </span>
       <span className="font-display text-2xl font-semibold">{value}</span>
     </Link>
@@ -32,7 +37,7 @@ export function WorkBoard({ rows, registry }: { rows: ReportRow[]; registry: str
   const queue = [...mine, ...waiting, ...stale].slice(0, 10);
   return (
     <div className="grid gap-6">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Count title="Ждут проверки" value={waiting.length} href={join("pending")} />
         <Count title="У меня на рассмотрении" value={mine.length} href={join("taken", "&mine=1")} />
         <Count title="Можно перехватить" value={stale.length} href={join("taken")} />

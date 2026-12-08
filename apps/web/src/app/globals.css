@@ -2,3 +2,63 @@
 
 /* Классы из кода сайта. */
 @source "../";
+
+/* Полоса загрузки страницы (nav-progress.tsx): быстро до трети, дальше медленно, до конца не доходит. */
+.nav-progress {
+  animation: nav-progress 12s cubic-bezier(0.1, 0.7, 0.2, 1) 150ms both;
+}
+@keyframes nav-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress {
+    animation: nav-progress 1ms linear 150ms both;
+  }
+}
+
+/*
+ * Таблица карточками на телефоне: строка — карточка, ячейки подряд с подписью из data-label.
+ * data-phone: wide — на всю ширину, title — остаток строки, hide — не показывать.
+ */
+@media (max-width: 767.98px) {
+  .phone-cards,
+  .phone-cards tbody {
+    display: block;
+  }
+  .phone-cards thead,
+  .phone-cards td[data-phone="hide"] {
+    display: none;
+  }
+  .phone-cards tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 12px;
+  }
+  .phone-cards tbody tr:first-child {
+    border-top: 0;
+  }
+  .phone-cards td {
+    display: block;
+    padding: 0;
+  }
+  .phone-cards td[data-phone="wide"] {
+    flex: 1 0 100%;
+  }
+  .phone-cards td[data-phone="title"] {
+    flex: 1 1 70%;
+    min-width: 0;
+  }
+  .phone-cards td[data-label]::before {
+    content: attr(data-label) " ";
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+}

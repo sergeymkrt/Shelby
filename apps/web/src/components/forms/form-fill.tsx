@@ -13,6 +13,7 @@ import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { FilmIcon, LinkIcon, RotateCwIcon, UploadIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useUnsavedGuard } from "@/components/confirm";
 import type * as React from "react";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { requestUpload, saveFillDraft, submissionCommand, submitForm } from "@/lib/form-actions";
@@ -63,10 +64,17 @@ export function FormFill({
   const [pending, startTransition] = useTransition();
   const [helperId, setHelperId] = useState("");
   const changed = useRef(false);
+  // Правка поданного: черновика у неё нет, поэтому уход — с вопросом.
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(
+    dirty && (mode.kind === "edit" || mode.kind === "resubmit"),
+    "Уйти без сохранения? Правки заявки пропадут.",
+  );
 
   /** value — новое значение или функция от прежнего (файлы приходят из нескольких загрузок сразу). */
   const set = useCallback((id: string, value: unknown) => {
     changed.current = true;
+    setDirty(true);
     setAnswers((a) => ({
       ...a,
       [id]: typeof value === "function" ? (value as (prev: unknown) => unknown)(a[id]) : value,
@@ -123,6 +131,7 @@ export function FormFill({
       } else {
         const r = await submissionCommand(mode.token, { action: mode.kind, answers });
         if (r.ok) {
+          setDirty(false);
           router.push(`/r/${mode.token}`);
           router.refresh();
           return;

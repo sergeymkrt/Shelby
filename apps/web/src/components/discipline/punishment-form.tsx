@@ -17,7 +17,7 @@ import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { confirmAction } from "@/components/confirm";
+import { confirmAction, useUnsavedGuard } from "@/components/confirm";
 import { FileField } from "@/components/forms/form-fill";
 import {
   createPunishment,
@@ -123,6 +123,18 @@ export function PunishmentForm({
   const [batchKey] = useState(() => crypto.randomUUID().replace(/-/g, ""));
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
+
+  const [opened] = useState({ subjectId, picked, reason, articleId, evidence });
+  useUnsavedGuard(
+    !result?.ok &&
+      (uploading > 0 ||
+        subjectId !== opened.subjectId ||
+        picked !== opened.picked ||
+        reason !== opened.reason ||
+        articleId !== opened.articleId ||
+        evidence !== opened.evidence),
+    "Уйти без сохранения? Взыскание не отправлено.",
+  );
 
   const mass = mode.kind === "mass";
   const allowed = useMemo(() => {

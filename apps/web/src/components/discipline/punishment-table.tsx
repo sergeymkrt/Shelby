@@ -58,7 +58,7 @@ export function PunishmentTable({
   const now = new Date();
   return (
     <div className="overflow-x-auto rounded-xl border">
-      <table className="w-full border-collapse text-sm">
+      <table className="phone-cards w-full border-collapse text-sm">
         <thead className="bg-muted text-left text-xs text-muted-foreground">
           <tr>
             <th className="px-3 py-2 font-medium">№</th>
@@ -82,7 +82,7 @@ export function PunishmentTable({
                   {p.id}
                 </Link>
               </td>
-              <td className="px-3 py-2">
+              <td data-phone="title" className="px-3 py-2">
                 <Link
                   href={`/ems/work/discipline/${p.id}`}
                   className="text-foreground no-underline hover:underline"
@@ -93,16 +93,29 @@ export function PunishmentTable({
                   <span className="ml-1 font-mono text-xs text-muted-foreground">{p.staticId}</span>
                 ) : null}
               </td>
-              <td className="px-3 py-2">{p.department || "—"}</td>
+              <td data-phone={p.department ? undefined : "hide"} className="px-3 py-2">
+                {p.department || "—"}
+              </td>
               <td className="px-3 py-2">{kindLine(p, rules)}</td>
-              <td className="px-3 py-2 font-mono">{p.articleNumber || "—"}</td>
+              <td
+                data-label="Статья"
+                data-phone={p.articleNumber ? undefined : "hide"}
+                className="px-3 py-2 font-mono"
+              >
+                {p.articleNumber || "—"}
+              </td>
               <td className="px-3 py-2">
                 <PunishmentBadge p={p} now={now} />
               </td>
-              <td className="px-3 py-2 font-mono text-xs">
+              <td
+                data-phone={p.status === "active" && p.dueAt ? undefined : "hide"}
+                className="px-3 py-2 font-mono text-xs"
+              >
                 {p.status === "active" && p.dueAt ? `до ${formatMsk(p.dueAt)}` : "—"}
               </td>
-              <td className="px-3 py-2 font-mono text-xs">{formatMskDay(p.createdAt)}</td>
+              <td data-label="Создано" className="px-3 py-2 font-mono text-xs">
+                {formatMskDay(p.createdAt)}
+              </td>
             </tr>
           ))}
         </tbody>

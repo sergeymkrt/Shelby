@@ -103,8 +103,19 @@ export function CalendarGrid({
     );
   }
 
+  // На телефоне дни идут списком: прошедшие свёрнуты, чтобы он начинался с сегодняшнего.
+  const keys = days.map((d) => mskDateKey(d));
+  const past = (key: string) => keys.includes(today) && key < today;
+  const foldable = days.some((d, n) => past(keys[n]!) && (view === "week" || items.some((i) => onDay(i, d))));
+
   return (
-    <div className="grid gap-1.5">
+    <div className="group/cal grid gap-1.5">
+      {foldable ? (
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground md:hidden">
+          <input type="checkbox" className="accent-primary" />
+          Показать прошедшие дни
+        </label>
+      ) : null}
       <ol className="m-0 hidden list-none grid-cols-7 gap-1.5 p-0 md:grid" aria-hidden>
         {WEEKDAYS.map((w) => (
           <li key={w} className="px-2 font-mono text-xs text-muted-foreground">
@@ -122,10 +133,12 @@ export function CalendarGrid({
             <li
               key={key}
               className={cn(
-                "grid min-h-24 min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1 rounded-lg border bg-muted p-1.5",
+                "grid min-w-0 md:min-h-24 grid-cols-[minmax(0,1fr)] content-start gap-1 rounded-lg border bg-muted p-1.5",
                 key === today && "border-primary/60",
                 other && "opacity-50",
-                view === "month" && !list.length && "max-md:hidden",
+                view === "month" && !list.length && key !== today
+                  ? "max-md:hidden"
+                  : past(key) && "max-md:hidden max-md:group-has-[input:checked]/cal:grid",
               )}
             >
               <Link
@@ -142,6 +155,9 @@ export function CalendarGrid({
                   {formatMskDay(day).slice(0, 5)}
                 </span>
               </Link>
+              {!list.length && key === today ? (
+                <span className="px-0.5 text-sm text-muted-foreground md:hidden">Сегодня событий нет</span>
+              ) : null}
               {shown.map((i) => (
                 <Entry key={i.key} i={i} day={day} compact />
               ))}

@@ -4,6 +4,7 @@ import { Avatar } from "@shelby/ui/avatar";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { SearchIcon } from "lucide-react";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { type RankResult, setRank } from "@/lib/rank-actions";
 
@@ -132,7 +133,14 @@ function Row({ p }: { p: RosterView }) {
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-4">
       <Avatar src={p.avatarUrl} initials={p.initials} />
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate text-[15px] font-semibold">{p.name}</span>
+        <Link
+          href={`/ems/work/members/${p.discordId}`}
+          prefetch={false}
+          title="Карточка сотрудника: отдел, должность, история"
+          className="justify-self-start max-w-full truncate text-[15px] font-semibold text-foreground no-underline hover:underline"
+        >
+          {p.name}
+        </Link>
         <span className="flex flex-wrap gap-x-3 font-mono text-xs text-muted-foreground">
           {p.staticId ? <span>Static {p.staticId}</span> : null}
           <span>{p.departments.length ? p.departments.join(", ") : "без отдела"}</span>

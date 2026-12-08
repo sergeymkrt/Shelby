@@ -18,6 +18,7 @@ import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useUnsavedGuard } from "@/components/confirm";
 import { FileField } from "@/components/forms/form-fill";
 import { createAbsence } from "@/lib/absence-actions";
 import { requestEvidenceUpload } from "@/lib/punishment-actions";
@@ -68,6 +69,11 @@ export function AbsenceForm({
   const [uploading, setUploading] = useState(0);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
+
+  useUnsavedGuard(
+    uploading > 0 || !!reason.trim() || files.files.length > 0,
+    "Уйти без сохранения? Заявка не отправлена.",
+  );
 
   const isBreak = kind === "break";
   const from = parseMskLocal(startsAt);

@@ -61,9 +61,11 @@ function Counter({ label, value, href }: { label: string; value: number; href: s
   return (
     <Link
       href={href}
-      className="grid gap-1 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
+      className="grid grid-cols-[minmax(0,1fr)] content-between gap-1 rounded-lg border bg-muted p-2.5 sm:p-4 text-foreground no-underline hover:border-primary/50"
     >
-      <span className="eyebrow text-[11px] text-muted-foreground">{label}</span>
+      <span className="eyebrow text-[11px] text-muted-foreground max-sm:tracking-normal max-sm:normal-case">
+        {label}
+      </span>
       <span className="font-display text-2xl font-semibold">{value}</span>
     </Link>
   );
@@ -225,7 +227,7 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
         }
       />
       {dash ? (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <Counter label="На рассмотрении" value={dash.pending} href="?tab=attention" />
           <Counter label="Продления" value={dash.extensions} href="?tab=attention" />
           <Counter label="Отсутствуют сейчас" value={dash.active} href="?tab=now" />

@@ -122,11 +122,14 @@ export default async function FormsPage() {
       ? !!actor && needsForm(actor, r.form, rank)
       : r.form.audience !== "outside" || !access.ems;
   const own = staff ? rows.filter(needed) : rows;
-  const rest =
+  const others =
     staff && actor && (actor.admin || actor.highStaff || isLeadership(actor))
       ? rows.filter((r) => !needed(r))
       : [];
-  const groups = staff ? staffGroups(own, !!tools?.absences, !!tools && !tools.chief) : guestGroups(rows);
+  const mine = staff ? staffGroups(own, !!tools?.absences, !!tools && !tools.chief) : guestGroups(rows);
+  // Самому ничего подавать не нужно (CD, DCD) — сразу все формы, а не пустая страница со свёрнутым списком.
+  const groups = mine.length ? mine : staffGroups(others, false, false);
+  const rest = mine.length ? others : [];
 
   return (
     <>
@@ -134,9 +137,11 @@ export default async function FormsPage() {
         crumbs={[{ href: "/ems", label: "EMS" }, { label: page.title }]}
         title={page.title}
         lead={
-          viewer.access.signedIn
-            ? "Выберите форму."
-            : "Выберите форму. Подать можно после входа через Discord."
+          !mine.length && groups.length
+            ? "Все формы EMS: их можно открыть и проверить."
+            : viewer.access.signedIn
+              ? "Выберите форму."
+              : "Выберите форму. Подать можно после входа через Discord."
         }
       />
       {groups.length ? (
@@ -153,7 +158,7 @@ export default async function FormsPage() {
             </ul>
           </section>
         ))
-      ) : rest.length ? null : (
+      ) : (
         <EmptyState icon={<FilePenLineIcon strokeWidth={1.75} />} title="Форм пока нет">
           Формы появятся здесь, когда их опубликуют в конструкторе.
         </EmptyState>

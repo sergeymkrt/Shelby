@@ -53,7 +53,7 @@ export function AbsenceTable({ rows, empty }: { rows: EmsAbsenceRow[]; empty: st
   const now = new Date();
   return (
     <div className="overflow-x-auto rounded-xl border">
-      <table className="w-full border-collapse text-sm">
+      <table className="phone-cards w-full border-collapse text-sm">
         <thead className="bg-muted text-left text-xs text-muted-foreground">
           <tr>
             <th className="px-3 py-2 font-medium">№</th>
@@ -74,7 +74,7 @@ export function AbsenceTable({ rows, empty }: { rows: EmsAbsenceRow[]; empty: st
                   {a.id}
                 </Link>
               </td>
-              <td className="px-3 py-2">
+              <td data-phone="title" className="px-3 py-2">
                 <Link
                   href={`/ems/work/absences/${a.id}`}
                   className="text-foreground no-underline hover:underline"
