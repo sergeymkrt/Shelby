@@ -231,11 +231,11 @@ export const EMS_HARD_RULES: readonly HardRule[] = [
   },
   {
     id: "leadership-subject",
-    text: "Руководству (CD, DCD, ACD) нельзя выдать взыскание и у него нельзя запросить работу (№111).",
-    check: (_a, r) => {
+    text: "Руководству (CD, DCD, ACD) нельзя выдать взыскание и у него нельзя запросить работу (№111). Исключение: CD и DCD выдают взыскание ACD.",
+    check: (a, r) => {
       if (!r.subject || !isLeadership(r.subject)) return null;
       if (r.object === "punishments" && (r.permission === "create" || r.permission === "assign"))
-        return "Руководству взыскания не выдают.";
+        return isChief(a) && !isChief(r.subject) ? null : "Руководству взыскания не выдают.";
       if (r.object === "work" && r.permission === "create") return "У руководства работу не запрашивают.";
       return null;
     },

@@ -308,7 +308,9 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     for (const a of [who("had", "hs", "curator"), who("had"), who("acd"), who("cd")])
       for (const subject of [who("cd"), who("dcd"), who("acd")]) {
         for (const permission of ["create", "assign"] as const)
-          expect(can(a, pun(permission, "PM", { subject, seniorSubject: true }))).toBe(false);
+          expect(can(a, pun(permission, "PM", { subject, seniorSubject: true }))).toBe(
+            a.cd && subject.acd, // CD/DCD наказывают ACD
+          );
         const work = { permission: "create" as const, object: "work" as const, subjectId: subject.discordId };
         expect(emsCan(a, { ...work, subject })).toMatchObject({ allowed: false, by: "hard" });
       }
