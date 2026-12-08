@@ -217,7 +217,7 @@ export default async function AbsencesPage({ searchParams }: { searchParams: Pro
       <PageHead
         crumbs={[{ href: "/ems", label: "EMS" }, { label: "Проверка и управление" }, { label: page.title }]}
         title={page.title}
-        lead="Перерывы действуют сразу — HAD может отклонить. Отпуска рассматривает HAD; отпуск HighStaff — сначала куратор отдела, потом CD/DCD."
+        lead="Перерывы действуют сразу — HAD может отклонить. Кто согласует отпуск, зависит от должности сотрудника: этапы — в его заявке."
         actions={
           <Link href="/ems/me/absences" className="text-sm text-amber-300 no-underline hover:underline">
             Мои отпуска
