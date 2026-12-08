@@ -42,7 +42,7 @@ const minutesLabel = (m: number) =>
   m % 60 === 0 ? `${m / 60} ч` : m > 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
 
 /**
- * В8: подать перерыв (начало + длительность из готовых вариантов или «от–до»; меньше часа — скриншот
+ * В8: подать перерыв (начало + длительность из готовых вариантов; меньше часа — скриншот
  * планшета, действует сразу, от часа — доказательства работы и одобрение HAD) или IC/OOC-отпуск (причина, начало, конец — на рассмотрение). Время — МСК.
  */
 export function AbsenceForm({
@@ -63,7 +63,6 @@ export function AbsenceForm({
   const [startsAt, setStartsAt] = useState(() => toMskLocal(new Date()));
   const [endsAt, setEndsAt] = useState("");
   const [minutes, setMinutes] = useState<number | null>(presets[0] ?? null);
-  const [range, setRange] = useState(presets.length === 0);
   const [reason, setReason] = useState("");
   const [files, setFiles] = useState<FormMediaAnswer>({ files: [], links: [] });
   const [uploading, setUploading] = useState(0);
@@ -74,15 +73,15 @@ export function AbsenceForm({
   const from = parseMskLocal(startsAt);
   const to = parseMskLocal(endsAt);
   const days = !isBreak && from && to ? absenceDays({ startsAt: from, endsAt: to }) : 0;
-  const breakEnd = !isBreak || !from ? null : range ? to : new Date(from.getTime() + (minutes ?? 0) * 60_000);
+  const breakEnd = !isBreak || !from ? null : new Date(from.getTime() + (minutes ?? 0) * 60_000);
   const long = !!from && !!breakEnd && isLongBreak({ kind, startsAt: from, endsAt: breakEnd });
   const submit = () =>
     start(async () => {
       const r = await createAbsence({
         kind,
         startsAt,
-        endsAt: isBreak && !range ? null : endsAt,
-        minutes: isBreak && !range ? minutes : null,
+        endsAt: isBreak ? null : endsAt,
+        minutes: isBreak ? minutes : null,
         reason,
         files: files.files,
       });
@@ -144,7 +143,7 @@ export function AbsenceForm({
             className={control}
           />
         </label>
-        {!isBreak || range ? (
+        {!isBreak ? (
           <label className="grid gap-1.5">
             <span className="text-sm font-medium">Окончание, МСК</span>
             <input
@@ -171,32 +170,16 @@ export function AbsenceForm({
               <button
                 key={m}
                 type="button"
-                aria-pressed={!range && minutes === m}
-                onClick={() => {
-                  setRange(false);
-                  setMinutes(m);
-                }}
+                aria-pressed={minutes === m}
+                onClick={() => setMinutes(m)}
                 className={cn(
                   "h-8 rounded-md border px-3 text-sm",
-                  !range && minutes === m
-                    ? "border-primary bg-primary/15 text-foreground"
-                    : "border-input bg-muted",
+                  minutes === m ? "border-primary bg-primary/15 text-foreground" : "border-input bg-muted",
                 )}
               >
                 {minutesLabel(m)}
               </button>
             ))}
-            <button
-              type="button"
-              aria-pressed={range}
-              onClick={() => setRange(true)}
-              className={cn(
-                "h-8 rounded-md border px-3 text-sm",
-                range ? "border-primary bg-primary/15 text-foreground" : "border-input bg-muted",
-              )}
-            >
-              От–до
-            </button>
           </div>
         </div>
       ) : null}

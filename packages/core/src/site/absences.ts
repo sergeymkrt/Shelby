@@ -1,7 +1,7 @@
 /**
  * Отсутствия (Г5б, В8, §10.3; решено 2026-12-04, этап 9).
  *
- * - Перерыв (обед) — начало и длительность (готовый вариант или «от–до»). Меньше часа — скриншот планшета,
+ * - Перерыв (обед) — начало и длительность (готовый вариант; 1,5 и 2 часа есть всегда, №103). Меньше часа — скриншот планшета,
  *   действует сразу, HAD может отклонить; от часа до двух — доказательства работы и одобрение HAD; дольше двух
  *   часов нельзя (решено 2026-12-08). IC- и OOC-отпуск (OOC включает прежнюю «OOC-командировку») — причина,
  *   начало, конец; через рассмотрение: обычный — средний или старший HAD, CD/DCD.
@@ -140,6 +140,13 @@ export function absenceMaxMs(kind: AbsenceKind, rules: AbsenceRules): number | n
     return Math.min(rules.breakMaxMinutes ?? BREAK_MAX_MINUTES, BREAK_MAX_MINUTES) * 60_000;
   const days = kind === "ic" ? rules.icMaxDays : rules.oocMaxDays;
   return days === null ? null : days * 86_400_000;
+}
+
+/** Длительности перерыва на выбор (№103): варианты из настроек, 1,5 и 2 часа — не дольше наибольшей. */
+export function breakOptions(rules: AbsenceRules): number[] {
+  const max = absenceMaxMs("break", rules)! / 60_000;
+  const list = [...new Set([...rules.breakPresets, 90, 120])].filter((m) => m <= max).sort((a, b) => a - b);
+  return list.length ? list : [max];
 }
 
 // ---------------- Заявка ----------------

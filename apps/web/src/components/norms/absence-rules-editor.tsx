@@ -54,7 +54,7 @@ export function AbsenceRulesEditor({ version, initial }: { version: number; init
             className={cn(field, "font-mono")}
           />
           <span className="text-xs text-muted-foreground">
-            Через запятую, до {ABSENCE_LIMITS.presets}. «От–до» доступно всегда.
+            Через запятую, до {ABSENCE_LIMITS.presets}. 1,5 и 2 часа есть всегда — с одобрения HAD.
           </span>
         </label>
         <label className="grid gap-1.5">

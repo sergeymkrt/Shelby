@@ -7,6 +7,7 @@ import {
   checkAbsenceRules,
   checkExtension,
   daysText,
+  breakOptions,
   DEFAULT_ABSENCE_RULES,
   isLongBreak,
   givesAbsenceSlot,
@@ -143,6 +144,9 @@ describe("отсутствия: фаза, продление, настройки
     ).toEqual({ breakPresets: [15, 60], breakMaxMinutes: null, icMaxDays: 14, oocMaxDays: null, note: "x" });
     expect(checkAbsenceRules({ breakPresets: [120], breakMaxMinutes: 60 })).toMatch(/длиннее/);
     expect(checkAbsenceRules({ breakPresets: [0] })).toMatch(/минуты/);
+    expect(breakOptions(DEFAULT_ABSENCE_RULES)).toEqual([15, 30, 60, 90, 120]);
+    expect(breakOptions({ ...DEFAULT_ABSENCE_RULES, breakMaxMinutes: 90 })).toEqual([15, 30, 60, 90]);
+    expect(breakOptions({ ...DEFAULT_ABSENCE_RULES, breakPresets: [], breakMaxMinutes: 45 })).toEqual([45]);
     expect(parseAbsenceRules("{bad")).toEqual(DEFAULT_ABSENCE_RULES);
   });
 });

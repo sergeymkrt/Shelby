@@ -1,6 +1,6 @@
 import {
   ABSENCE_SLOT_TITLE,
-  BREAK_MAX_MINUTES,
+  breakOptions,
   absencePhase,
   canOpen,
   isAbsenceKind,
@@ -92,7 +92,7 @@ export default async function MyAbsencesPage({ searchParams }: { searchParams: P
           <AbsenceForm
             key={initialKind}
             initialKind={initialKind}
-            presets={rules.breakPresets.filter((m) => m <= BREAK_MAX_MINUTES)}
+            presets={breakOptions(rules)}
             note={rules.note}
             route={route.map((s) => ABSENCE_SLOT_TITLE[s]).join(", затем ")}
           />
