@@ -1,6 +1,12 @@
 "use client";
 
-import { CHARTER_LIMITS, CHARTER_MARK_TITLE, CHARTER_MARKS, splitCharterBody } from "@shelby/core/site";
+import {
+  CHARTER_LIMITS,
+  CHARTER_MARK_TITLE,
+  CHARTER_MARKS,
+  splitCharterBody,
+  richToPlain,
+} from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import {
   DropdownMenu,
@@ -57,6 +63,7 @@ function matches(q: string, a: ArticleView, chapter: ChapterView | undefined): b
   return (
     a.title.toLowerCase().includes(t) ||
     a.body.toLowerCase().includes(t) ||
+    richToPlain(a.body).toLowerCase().includes(t) ||
     (chapter?.title.toLowerCase().includes(t) ?? false)
   );
 }
@@ -546,8 +553,9 @@ function ArticleForm({
           className={cn(field, "py-2 leading-relaxed")}
         />
         <span className="text-xs text-muted-foreground">
-          Абзацы — пустой строкой; **жирный**, _курсив_, [ссылка](адрес), список — строки с «- ». Цветной блок
-          — строка «Примечание: …», «Пояснение: …» или «Исключение: …», до пустой строки.
+          Разметка как в Discord: текст можно скопировать оттуда («Копировать текст»). Абзацы — пустой
+          строкой. Цветной блок — строка «Примечание: …», «Пояснение: …» или «Исключение: …», до пустой
+          строки.
         </span>
       </label>
       <div className="flex flex-wrap gap-2">
@@ -620,7 +628,8 @@ function LoadText() {
           className={cn(field, "py-2 font-mono text-xs")}
         />
         <span className="text-sm text-muted-foreground">
-          Можно вставить с форума, с разметкой. Заменит весь устав: статей, которых нет в тексте, не станет.
+          Можно вставить с форума или из Discord, с разметкой. Заменит весь устав: статей, которых нет в
+          тексте, не станет.
         </span>
       </label>
       {preview ? (

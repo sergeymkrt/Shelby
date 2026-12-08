@@ -19,6 +19,7 @@ import { employeeOptions } from "@/lib/punishments";
 import { grantTherapist, revokeTherapist } from "@/lib/qualification-actions";
 import { qualificationRights, therapistRegistry } from "@/lib/qualifications";
 import { getViewer } from "@/lib/viewer";
+import { RichLine } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Терапевт" };
 
@@ -180,7 +181,11 @@ export default async function TherapistPage() {
                     ) : (
                       <span className="text-success">действует</span>
                     )}
-                    {q.comment ? <span className="text-muted-foreground">{q.comment}</span> : null}
+                    {q.comment ? (
+                      <span className="text-muted-foreground">
+                        <RichLine text={q.comment} />
+                      </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>

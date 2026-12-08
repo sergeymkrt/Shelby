@@ -17,6 +17,7 @@ import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichLine } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Мои заявления" };
 
@@ -134,7 +135,9 @@ export default async function MyApplicationsPage({
                   </span>
                 </span>
                 {s.decisionComment && (s.status === "rejected" || s.status === "revision") ? (
-                  <span className="text-sm text-muted-foreground">{s.decisionComment}</span>
+                  <span className="text-sm text-muted-foreground">
+                    <RichLine text={s.decisionComment} />
+                  </span>
                 ) : null}
               </Link>
             </li>

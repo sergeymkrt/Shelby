@@ -5,6 +5,7 @@ import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { approvePremiums, overridePremium, savePlaces, setWeeks } from "@/lib/rating-actions";
+import { RichLine } from "@/components/content/rich-text";
 
 const FIELD = "rounded-md border border-input bg-card px-3 py-2 text-[15px]";
 
@@ -118,7 +119,9 @@ export function PremiumPanel({ data }: { data: PremiumPanelData }) {
                   </td>
                   <td className="px-3 py-2">
                     {PREMIUM_CATEGORY_TITLE[r.category]}
-                    <span className="block text-xs text-muted-foreground">{r.note}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      <RichLine text={r.note} />
+                    </span>
                   </td>
                   <td className="px-3 py-2 font-mono">{r.rank ?? "—"}</td>
                   <td className="px-3 py-2">
@@ -147,7 +150,8 @@ export function PremiumPanel({ data }: { data: PremiumPanelData }) {
           {data.overrides.map((o) => (
             <li key={o.userId} className="flex flex-wrap items-center gap-2">
               <span>
-                {o.action === "add" ? "Добавлен вручную" : "Убран вручную"}: <b>{o.name}</b> — {o.reason}
+                {o.action === "add" ? "Добавлен вручную" : "Убран вручную"}: <b>{o.name}</b> —{" "}
+                <RichLine text={o.reason} />
               </span>
               {approved ? null : (
                 <Button

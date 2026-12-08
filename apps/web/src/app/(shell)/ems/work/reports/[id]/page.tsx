@@ -43,6 +43,7 @@ import { getViewer } from "@/lib/viewer";
 import { LateBadge } from "@/components/reports/late-badge";
 import { ActionCounts, ActionList } from "@/components/actions/action-list";
 import { actionsOfWeek } from "@/lib/ems-actions";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Проверка отчёта", robots: { index: false, follow: false } };
 
@@ -220,7 +221,7 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
           <h2 className="m-0 text-sm font-medium text-muted-foreground">
             {status === "revision" ? "Что доработать" : "Комментарий к решению"}
           </h2>
-          <p className="m-0 text-[15px] whitespace-pre-line">{s.decisionComment}</p>
+          <RichText text={s.decisionComment} />
         </section>
       ) : null}
 
@@ -281,9 +282,7 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
                 </span>
                 <span className="font-mono text-xs text-muted-foreground">{formatMsk(e.at)} МСК</span>
                 <EditDiff events={events} id={e.id} schema={schema} current={answers} />
-                {e.comment ? (
-                  <span className="text-sm whitespace-pre-line text-muted-foreground">{e.comment}</span>
-                ) : null}
+                {e.comment ? <RichText text={e.comment} className="text-sm text-muted-foreground" /> : null}
               </li>
             ))}
           </ol>
@@ -303,7 +302,11 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
                     <span className="text-muted-foreground"> · {nameOf(e.actorId)}</span>
                   </span>
                   <span className="font-mono text-xs text-muted-foreground">{formatMsk(e.at)} МСК</span>
-                  {e.reason ? <span className="text-muted-foreground">{e.reason}</span> : null}
+                  {e.reason ? (
+                    <span className="text-muted-foreground">
+                      <RichLine text={e.reason} />
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ol>

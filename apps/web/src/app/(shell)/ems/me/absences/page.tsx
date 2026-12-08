@@ -12,6 +12,7 @@ import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Мои отпуска и перерывы" };
 
@@ -47,7 +48,7 @@ export default async function MyAbsencesPage({ searchParams }: { searchParams: P
             {absencePeriod(a)} МСК{absenceLength(a) ? ` · ${absenceLength(a)}` : ""}
           </span>
         </div>
-        {a.reason ? <p className="m-0 text-[15px] whitespace-pre-line">{a.reason}</p> : null}
+        {a.reason ? <RichText text={a.reason} /> : null}
         {a.pendingEndsAt ? (
           <p className="m-0 text-sm text-muted-foreground">
             Запрошено продление до {formatMsk(a.pendingEndsAt)} МСК — ждёт решения.
@@ -102,7 +103,9 @@ export default async function MyAbsencesPage({ searchParams }: { searchParams: P
                 </span>
                 <AbsenceBadge a={a} now={now} />
                 {a.decisionComment ? (
-                  <span className="text-muted-foreground">{a.decisionComment}</span>
+                  <span className="text-muted-foreground">
+                    <RichLine text={a.decisionComment} />
+                  </span>
                 ) : null}
                 <span className="ml-auto font-mono text-xs text-muted-foreground">{absencePeriod(a)}</span>
               </li>

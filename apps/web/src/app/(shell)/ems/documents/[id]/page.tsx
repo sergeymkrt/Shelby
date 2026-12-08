@@ -9,6 +9,7 @@ import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { canDeleteDoc, canEditDoc, canPublishDocs, canViewDoc, docDay, docFileLinks } from "@/lib/docs";
 import { getViewer } from "@/lib/viewer";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Документ" };
 
@@ -44,7 +45,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
         ]}
         overline={draft ? "Черновик" : doc.category || "Документ"}
         title={doc.title}
-        lead={doc.description || undefined}
+        lead={doc.description ? <RichText text={doc.description} /> : undefined}
       />
 
       <section className="grid gap-4 rounded-xl border bg-card p-5">
@@ -125,7 +126,12 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
                 <span className="font-mono font-semibold text-primary">v{v.version}</span>
                 <span className="min-w-0 flex-1">
                   {v.fileName}
-                  {v.note ? <span className="text-muted-foreground"> — {v.note}</span> : null}
+                  {v.note ? (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      — <RichLine text={v.note} />
+                    </span>
+                  ) : null}
                 </span>
                 <span className="text-muted-foreground">
                   {name(v.createdBy)} · {docDay.format(v.createdAt)}

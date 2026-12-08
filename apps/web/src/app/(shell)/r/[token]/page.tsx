@@ -23,6 +23,7 @@ import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { answersOf, submissionAccess, submissionSchema } from "@/lib/forms";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 type Props = {
   params: Promise<{ token: string }>;
@@ -156,7 +157,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
               <h2 className="m-0 text-sm font-medium text-muted-foreground">
                 {status === "revision" ? "Что доработать" : "Комментарий к решению"}
               </h2>
-              <p className="m-0 text-[15px] whitespace-pre-line">{s.decisionComment}</p>
+              <RichText text={s.decisionComment} />
             </section>
           ) : null}
 
@@ -231,7 +232,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
                     <EditDiff events={events} id={e.id} schema={schema} current={answersOf(s.answers)} />
                   ) : null}
                   {access.internal && e.comment ? (
-                    <span className="text-sm whitespace-pre-line text-muted-foreground">{e.comment}</span>
+                    <RichText text={e.comment} className="text-sm text-muted-foreground" />
                   ) : null}
                 </li>
               ))}

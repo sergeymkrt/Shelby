@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { requestWork } from "@/lib/work-actions";
 import { control, EmployeePicker, Result, type WorkEmployee } from "./fields";
+import { RichLine } from "@/components/content/rich-text";
 
 const minutesLabel = (m: number) =>
   m % 60 === 0 ? `${m / 60} ч` : m > 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
@@ -63,7 +64,13 @@ export function RequestForm({
     <div className="grid gap-4 rounded-xl border bg-card p-5">
       <p className="m-0 text-sm text-muted-foreground">
         Сотрудник получит уведомление и ответит отчётом. Нет ответа или он отклонён — вам придёт уведомление;
-        взыскание само не выдаётся.{note ? ` ${note}` : ""}
+        взыскание само не выдаётся.
+        {note ? (
+          <>
+            {" "}
+            <RichLine text={note} />
+          </>
+        ) : null}
       </p>
       <EmployeePicker label="Сотрудник" employees={employees} value={subjectId} onChange={setSubjectId} />
       <div className="grid gap-2">

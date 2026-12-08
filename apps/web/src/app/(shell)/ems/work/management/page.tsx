@@ -1,4 +1,4 @@
-import { canOpen } from "@shelby/core/site";
+import { canOpen, richToPlain } from "@shelby/core/site";
 import { getEmsMemberNames, listEmsAudit, listStaffSubmissions } from "@shelby/db/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -216,6 +216,7 @@ export default async function ManagementPage({
                 <span className="line-clamp-3 break-words whitespace-pre-line">
                   {Object.values(answersOf(s.answers))
                     .filter((v) => typeof v === "string")
+                    .map((v) => richToPlain(v))
                     .join("\n")}
                 </span>
               </li>

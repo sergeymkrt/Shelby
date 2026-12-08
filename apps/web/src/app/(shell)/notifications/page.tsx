@@ -12,6 +12,7 @@ import { formatMsk } from "@/lib/format";
 import { readAll } from "@/lib/notification-actions";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichLine } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Уведомления" };
 
@@ -130,7 +131,9 @@ export default async function NotificationsPage({
                     </span>
                   </span>
                   {n.body ? (
-                    <span className="text-sm whitespace-pre-line text-muted-foreground">{n.body}</span>
+                    <span className="text-sm whitespace-pre-line text-muted-foreground">
+                      <RichLine text={n.body} links={false} />
+                    </span>
                   ) : null}
                 </a>
               </li>

@@ -43,6 +43,7 @@ import {
   punishmentAccess,
 } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Взыскание", robots: { index: false, follow: false } };
 
@@ -215,26 +216,26 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
           <h2 className="m-0 text-sm font-medium text-muted-foreground">
             Что отработать на {p.step} ступени
           </h2>
-          <p className="m-0 text-[15px] whitespace-pre-line">{note}</p>
+          <RichText text={note} />
         </section>
       ) : null}
 
       <section className="grid gap-3 rounded-xl border bg-card p-5">
         <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Причина</h2>
-        <p className="m-0 text-[15px] whitespace-pre-line">{p.reason}</p>
+        <RichText text={p.reason} />
         <EvidenceView json={p.evidence} />
       </section>
 
       {p.decisionComment ? (
         <section className="grid gap-1 rounded-xl border border-primary/40 bg-card p-5">
           <h2 className="m-0 text-sm font-medium text-muted-foreground">Комментарий к решению</h2>
-          <p className="m-0 text-[15px] whitespace-pre-line">{p.decisionComment}</p>
+          <RichText text={p.decisionComment} />
         </section>
       ) : null}
       {p.closeComment ? (
         <section className="grid gap-1 rounded-xl border bg-card p-5">
           <h2 className="m-0 text-sm font-medium text-muted-foreground">Почему закрыто</h2>
-          <p className="m-0 text-[15px] whitespace-pre-line">{p.closeComment}</p>
+          <RichText text={p.closeComment} />
         </section>
       ) : null}
 
@@ -325,10 +326,12 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
                     {formatMsk(r.createdAt)} МСК
                   </span>
                 </div>
-                <p className="m-0 text-[15px] whitespace-pre-line">{r.body}</p>
+                <RichText text={r.body} />
                 <EvidenceView json={r.evidence} empty="Без доказательств." />
                 {r.comment ? (
-                  <p className="m-0 text-sm text-muted-foreground">Комментарий: {r.comment}</p>
+                  <p className="m-0 text-sm text-muted-foreground">
+                    Комментарий: <RichLine text={r.comment} />
+                  </p>
                 ) : null}
                 {canDecide ? (
                   <CommentActions
@@ -367,9 +370,7 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
                 {e.actorId ? <span className="text-muted-foreground"> · {nameOf(e.actorId)}</span> : null}
               </span>
               <span className="font-mono text-xs text-muted-foreground">{formatMsk(e.at)} МСК</span>
-              {e.comment ? (
-                <span className="text-sm whitespace-pre-line text-muted-foreground">{e.comment}</span>
-              ) : null}
+              {e.comment ? <RichText text={e.comment} className="text-sm text-muted-foreground" /> : null}
             </li>
           ))}
         </ol>

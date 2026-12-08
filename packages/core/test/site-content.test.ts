@@ -43,7 +43,7 @@ describe("текст с оформлением", () => {
       { type: "p", children: [{ type: "text", text: "Первый\nвторой" }] },
       {
         type: "ul",
-        items: [[{ type: "text", text: "раз" }], [{ type: "text", text: "два" }]],
+        items: [{ children: [{ type: "text", text: "раз" }] }, { children: [{ type: "text", text: "два" }] }],
       },
       { type: "p", children: [{ type: "text", text: "хвост" }] },
     ]);
@@ -60,6 +60,113 @@ describe("текст с оформлением", () => {
     expect(isSafeHref("//evil.com")).toBe(false);
     expect(isSafeHref("javascript:alert(1)")).toBe(false);
     expect(isSafeHref("data:text/html,x")).toBe(false);
+  });
+});
+
+describe("разметка Discord", () => {
+  const t = (text: string) => ({ type: "text" as const, text });
+  const inline = (s: string) => parseInline(s);
+
+  it("подчёркнутый, зачёркнутый, спойлер, код, вложенность", () => {
+    expect(inline("__a__ ~~b~~ ||c|| `**d**` _e_")).toEqual([
+      { type: "underline", children: [t("a")] },
+      t(" "),
+      { type: "strike", children: [t("b")] },
+      t(" "),
+      { type: "spoiler", children: [t("c")] },
+      t(" "),
+      { type: "code", text: "**d**" },
+      t(" "),
+      { type: "em", children: [t("e")] },
+    ]);
+    expect(inline("***x***")).toEqual([{ type: "strong", children: [{ type: "em", children: [t("x")] }] }]);
+    expect(inline("__**x**__")).toEqual([
+      { type: "underline", children: [{ type: "strong", children: [t("x")] }] },
+    ]);
+  });
+
+  it("упоминания, эмодзи, время, ссылки", () => {
+    expect(inline("<@123456789012345678><@&123456789012345678><#123456789012345678>")).toEqual([
+      { type: "mention", kind: "user", id: "123456789012345678" },
+      { type: "mention", kind: "role", id: "123456789012345678" },
+      { type: "mention", kind: "channel", id: "123456789012345678" },
+    ]);
+    expect(inline("<a:hi:123456789012345678>")).toEqual([
+      { type: "emoji", name: "hi", id: "123456789012345678", animated: true },
+    ]);
+    expect(inline("<t:1700000000:R>")).toEqual([{ type: "time", unix: 1700000000, style: "R" }]);
+    const url = "https://ya.ru/a_b_c?x=1";
+    for (const s of [`(${url}).`, `**${url}**`, `<${url}>`])
+      expect(JSON.stringify(inline(s))).toContain(`"href":"${url}"`);
+    expect(inline("[имя](<https://ya.ru>)")).toEqual([
+      { type: "link", href: "https://ya.ru", children: [t("имя")] },
+    ]);
+  });
+
+  it("обычный текст не портится", () => {
+    for (const s of [
+      "Фамилия ____ Имя ________",
+      "snake_case_name и Иван_Петров_1",
+      "PM | Sergei Shelby | 123",
+      "25.000$ в казну; 1/3 → 2/3",
+      "**** и ~~~~",
+      "a < b > c, 5 * 3",
+      "#1 и #канал",
+      "C:/x",
+    ])
+      expect(richToPlain(s)).toBe(s);
+    expect(richToPlain("\\*не курсив\\*")).toBe("*не курсив*");
+    expect(richToPlain("2026. год\n5.8. Статья")).toBe("2026. год\n5.8. Статья");
+  });
+
+  it("заголовки, мелкий текст, цитаты, блок кода", () => {
+    expect(parseRich("# A\n-# b\n> c\n> d\nе")).toEqual([
+      { type: "heading", level: 1, children: [t("A")] },
+      { type: "small", children: [t("b")] },
+      { type: "quote", nodes: [{ type: "p", children: [t("c\nd")] }] },
+      { type: "p", children: [t("е")] },
+    ]);
+    expect(parseRich(">>> a\n\nb")).toEqual([
+      {
+        type: "quote",
+        nodes: [
+          { type: "p", children: [t("a")] },
+          { type: "p", children: [t("b")] },
+        ],
+      },
+    ]);
+    expect(parseRich("до\n```js\n# x\n\n  **y**\n```после")).toEqual([
+      { type: "p", children: [t("до")] },
+      { type: "code", text: "# x\n\n  **y**" },
+      { type: "p", children: [t("после")] },
+    ]);
+    expect(parseRich("```одной строкой```")).toEqual([{ type: "code", text: "одной строкой" }]);
+  });
+
+  it("списки: номера как в тексте, вложенность, жирный через абзац", () => {
+    expect(parseRich("3. a\n   - b\n   - c\n4. d")).toEqual([
+      {
+        type: "ol",
+        items: [
+          {
+            n: 3,
+            children: [t("a")],
+            sub: [{ type: "ul", items: [{ children: [t("b")] }, { children: [t("c")] }] }],
+          },
+          { n: 4, children: [t("d")] },
+        ],
+      },
+    ]);
+    expect(parseRich("**a\n\nb**")).toEqual([
+      { type: "p", children: [{ type: "strong", children: [t("a\n\nb")] }] },
+    ]);
+  });
+
+  it("длинный мусор разбирается быстро", () => {
+    const start = Date.now();
+    for (const s of ["*", "_", "**a", "||", "[", "`", "> ", "~~x", "* a", "<@", "\\", " _a"])
+      parseRich(s.repeat(20000 / s.length));
+    expect(Date.now() - start).toBeLessThan(5000);
   });
 });
 

@@ -39,6 +39,7 @@ import {
   workRights,
 } from "@/lib/work";
 import { cancelBriefing, cancelWorkRequest } from "@/lib/work-actions";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Контроль работы" };
 
@@ -136,7 +137,11 @@ async function RequestTable({
                   <span className="block font-mono text-xs text-muted-foreground">
                     {[r.staticId, r.department || null].filter(Boolean).join(" · ") || "—"}
                   </span>
-                  {r.note ? <span className="block text-xs text-muted-foreground">{r.note}</span> : null}
+                  {r.note ? (
+                    <span className="block text-xs text-muted-foreground">
+                      <RichLine text={r.note} />
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-3 py-2">{r.initiatorName}</td>
                 <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">{workPeriod(r)}</td>
@@ -261,7 +266,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
                   {b.requests.filter((r) => r.status === "answered").length} из {b.requests.length}.
                 </p>
               ) : null}
-              {b.note ? <p className="m-0 whitespace-pre-line">{b.note}</p> : null}
+              {b.note ? <RichText text={b.note} className="text-sm" /> : null}
               {rights.briefing && !b.cancelledAt ? (
                 <AbsenceOwnActions cancel={cancelBriefing.bind(null, b.id)} what="брифинг" />
               ) : null}

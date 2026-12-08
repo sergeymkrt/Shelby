@@ -1,4 +1,9 @@
-import { EMS_DEPARTMENTS, FORM_RIGHTS_OBJECT_TITLE, type FormRightsObject } from "@shelby/core/site";
+import {
+  EMS_DEPARTMENTS,
+  FORM_RIGHTS_OBJECT_TITLE,
+  type FormRightsObject,
+  richToPlain,
+} from "@shelby/core/site";
 import { getEmsRank, listPublishedEmsForms } from "@shelby/db/site";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { ArrowUpRightIcon, FilePenLineIcon } from "lucide-react";
@@ -63,7 +68,7 @@ export default async function FormsPage() {
                       />
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      {form.description ||
+                      {richToPlain(form.description) ||
                         FORM_RIGHTS_OBJECT_TITLE[form.rightsObject as FormRightsObject] ||
                         "Заявление"}
                     </span>

@@ -29,6 +29,7 @@ import {
 } from "@/lib/forms";
 import { seniorStaffOptions } from "@/lib/personnel";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -68,7 +69,7 @@ export default async function FillPage({ params, searchParams }: Props) {
       crumbs={crumbs}
       overline={form.department ? `Форма · ${form.department}` : "Форма"}
       title={version.title}
-      lead={form.description || undefined}
+      lead={form.description ? <RichText text={form.description} /> : undefined}
       actions={
         (await canEditForm(viewer, form)) ? (
           <Button asChild size="sm" variant="secondary">

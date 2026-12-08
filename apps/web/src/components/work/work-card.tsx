@@ -1,4 +1,10 @@
-import { isTakeStale, WORK_REPORT_STATUS_TITLE, WORK_REPORT_TITLE, type WorkKind } from "@shelby/core/site";
+import {
+  isTakeStale,
+  WORK_REPORT_STATUS_TITLE,
+  WORK_REPORT_TITLE,
+  type WorkKind,
+  richToPlain,
+} from "@shelby/core/site";
 import type { EmsWorkReportRow } from "@shelby/db/site";
 import { cn } from "@shelby/ui/utils";
 import Link from "next/link";
@@ -7,6 +13,7 @@ import { formatMsk } from "@/lib/format";
 import { decideWorkReport, takeWorkReport } from "@/lib/work-actions";
 import { workPeriod } from "@/lib/work";
 import { WorkReviewActions } from "./review-actions";
+import { RichLine } from "@/components/content/rich-text";
 
 const LOOK: Record<string, string> = {
   pending: "bg-info",
@@ -93,7 +100,7 @@ export function WorkCard({
         </div>
         <div>
           <dt className="inline font-medium">Работа: </dt>
-          <dd className="inline line-clamp-3 break-words whitespace-pre-line">{r.work}</dd>
+          <dd className="inline line-clamp-3 break-words whitespace-pre-line">{richToPlain(r.work)}</dd>
         </div>
       </dl>
       <Link
@@ -103,7 +110,9 @@ export function WorkCard({
         Открыть доказательства →
       </Link>
       {r.decisionComment ? (
-        <p className="m-0 text-sm text-muted-foreground">Комментарий: {r.decisionComment}</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          Комментарий: <RichLine text={r.decisionComment} />
+        </p>
       ) : null}
       {review ? <WorkReviewActions {...review} /> : null}
     </article>

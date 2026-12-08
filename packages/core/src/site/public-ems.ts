@@ -121,7 +121,7 @@ function stripBbCode(text: string): string {
     .replace(/\[img\b[^\]]*\][\s\S]*?\[\/img\]/gi, "")
     .replace(/\[\*\]\s*/g, "- ")
     .replace(
-      /\[\/?(?:b|i|u|s|color|size|font|center|left|right|justify|url|list|quote|spoiler)\b[^\]]*\]/gi,
+      /\[\/?(?:b|i|u|s|color|size|font|center|left|right|justify|url|list|quote|spoiler)\b[^\]]*\](?!\()/gi,
       "",
     );
 }
@@ -135,8 +135,11 @@ function stripBbCode(text: string): string {
 export function parseCharterText(text: string): ParsedCharter {
   const out: ParsedCharter = { chapters: [], skipped: [] };
   const chapterRe = /^глава\s+(\d{1,3})\s*[.:)\-–—]?\s*(.*)$/i;
-  const articleRe = /^(\d{1,3}(?:\.\d{1,3}){1,3})\.?\s+(.+)$/;
-  const markRe = /^➤\s*(примечание|пояснение|исключение)(?:\s+\d+)?(?:\s+к\s+пп?\.\s*([^:]+))?:\s*(.*)$/i;
+  const articleRe = /^(?:#{1,3}\s+)?([*_]*)(\d{1,3}(?:\.\d{1,3}){1,3})\.?([*_]*)\s+(.+)$/;
+  const markRe =
+    /^([*_]*)(?:➤\s*)?([*_]*)(примечание|пояснение|исключение)(?:\s+\d+)?(?:\s+к\s+пп?\.\s*([^:*]+))?([*_]*):([*_]*)\s*(.*)$/i;
+  // «**1.1. Текст**»: оформление, открытое до номера и не закрытое сразу за ним, переходит на текст.
+  const carry = (open: string, close: string, body: string) => (open && !close ? open + body : body);
   let signature = false;
   let inMark = false;
   for (const line of stripBbCode(text.replace(/\r\n/g, "\n")).split("\n")) {
@@ -156,15 +159,20 @@ export function parseCharterText(text: string): ParsedCharter {
       out.skipped.push(t);
       continue;
     }
-    const ch = chapterRe.exec(t);
+    // Глава из Discord: «# **Глава 1. …**».
+    const ch = chapterRe.exec(t.replace(/^#{1,3}\s+/, "").replace(/\*\*|__/g, ""));
     if (ch) {
       out.chapters.push({ number: Number(ch[1]), title: ch[2]!.trim() || `Глава ${ch[1]}`, articles: [] });
       inMark = false;
       continue;
     }
     const art = articleRe.exec(t);
-    if (art && chapter && Number(art[1]!.split(".")[0]) === chapter.number) {
-      chapter.articles.push({ number: art[1]!, title: "", body: art[2]!.trim() });
+    if (art && chapter && Number(art[2]!.split(".")[0]) === chapter.number) {
+      chapter.articles.push({
+        number: art[2]!,
+        title: "",
+        body: carry(art[1]!, art[3]!, art[4]!.trim()),
+      });
       inMark = false;
       continue;
     }
@@ -175,13 +183,14 @@ export function parseCharterText(text: string): ParsedCharter {
     const m = markRe.exec(t);
     if (m) {
       inMark = true;
-      const kind = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
-      const ref = m[2]?.trim().replace(/\.$/, "");
+      const kind = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase();
+      const ref = m[4]?.trim().replace(/\.$/, "");
       // Пометка к другому пункту — ссылка на него остаётся в тексте.
+      const rest = m[7]!;
       const body =
-        ref && ref !== last.number ? `К п.${ref}: ${m[3]}` : m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
-      last.body += `\n${kind}: ${body}`;
-    } else last.body += `\n${t.replace(/^➤\s*/, "")}`;
+        ref && ref !== last.number ? `К п.${ref}: ${rest}` : rest.charAt(0).toUpperCase() + rest.slice(1);
+      last.body += `\n${kind}: ${carry(m[1]! + m[2]!, m[5]! + m[6]!, body)}`;
+    } else last.body += `\n${line.trimEnd().replace(/^(\s*)➤\s*/, "$1")}`;
   }
   for (const c of out.chapters) for (const a of c.articles) a.body = a.body.replace(/\n{3,}/g, "\n\n").trim();
   return out;

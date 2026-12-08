@@ -27,6 +27,7 @@ import { formatMsk, formatMskDay } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { currentPunishmentRules } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Моя дисциплина" };
 
@@ -75,7 +76,7 @@ export default async function MyDisciplinePage() {
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <p className="m-0 text-[15px] whitespace-pre-line">{p.reason}</p>
+        <RichText text={p.reason} />
         <EvidenceView json={p.evidence} />
         {p.final ? (
           <p className="m-0 text-[15px] text-ems-foreground">
@@ -87,7 +88,7 @@ export default async function MyDisciplinePage() {
           </p>
         ) : null}
         {note ? (
-          <p className="m-0 text-sm whitespace-pre-line text-muted-foreground">Что отработать: {note}</p>
+          <RichText text={`Что отработать: ${note}`} className="text-sm text-muted-foreground" />
         ) : null}
         {reqs.length ? (
           <ul className="m-0 grid list-none gap-1 p-0 text-sm">

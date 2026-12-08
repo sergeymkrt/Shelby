@@ -19,6 +19,7 @@ import { requestUpload, saveFillDraft, submissionCommand, submitForm } from "@/l
 import { putFile } from "@/lib/put-file";
 import type { UploadTicket } from "@/lib/uploads";
 import { useFileDrop } from "@/lib/use-file-drop";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 /** Ответы в форме: как в FormAnswers, но число — строкой, пока его набирают. */
 type Draft = Record<string, unknown>;
@@ -383,7 +384,7 @@ function Question({
       >
         <span className="font-mono text-muted-foreground">{n}.</span>
         <span>
-          {q.title}
+          <RichLine text={q.title} links={false} />
           {q.required ? (
             <span className="text-primary" aria-label="обязательный">
               {" "}
@@ -393,9 +394,9 @@ function Question({
         </span>
       </Label>
       {q.hint ? (
-        <p id={hintId} className="m-0 text-sm whitespace-pre-line text-muted-foreground">
-          {q.hint}
-        </p>
+        <div id={hintId}>
+          <RichText text={q.hint} className="text-sm text-muted-foreground" />
+        </div>
       ) : null}
       {input}
       {error ? (

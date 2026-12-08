@@ -12,6 +12,7 @@ import { pageByPath } from "@/lib/pages";
 import { getPositionForm, openVacancies, positionApplications, vacancyOptions } from "@/lib/personnel";
 import { closeVacancy, openVacancy } from "@/lib/personnel-actions";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Вакансии" };
 
@@ -72,9 +73,7 @@ export default async function VacanciesPage() {
                     с {formatMskDay(v.createdAt)}
                   </span>
                 </summary>
-                {v.description ? (
-                  <p className="m-0 text-[15px] whitespace-pre-line text-muted-foreground">{v.description}</p>
-                ) : null}
+                {v.description ? <RichText text={v.description} className="text-muted-foreground" /> : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex flex-wrap items-center gap-3">
                     {ready ? (

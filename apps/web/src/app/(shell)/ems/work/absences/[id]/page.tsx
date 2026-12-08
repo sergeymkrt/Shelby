@@ -33,6 +33,7 @@ import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Отсутствие", robots: { index: false, follow: false } };
 
@@ -151,14 +152,14 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
         <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">
           {a.kind === "break" ? "Комментарий и доказательства" : "Причина"}
         </h2>
-        {a.reason ? <p className="m-0 text-[15px] whitespace-pre-line">{a.reason}</p> : null}
+        {a.reason ? <RichText text={a.reason} /> : null}
         {a.kind === "break" ? <EvidenceView json={a.evidence} empty="Файлов нет." /> : null}
       </section>
 
       {a.decisionComment ? (
         <section className="grid gap-1 rounded-xl border border-primary/40 bg-card p-5">
           <h2 className="m-0 text-sm font-medium text-muted-foreground">Комментарий к решению</h2>
-          <p className="m-0 text-[15px] whitespace-pre-line">{a.decisionComment}</p>
+          <RichText text={a.decisionComment} />
         </section>
       ) : null}
 
@@ -247,9 +248,11 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
               <span className="font-mono text-xs text-muted-foreground">{formatMsk(e.at)} МСК</span>
               {e.comment ? (
                 <span className="text-sm whitespace-pre-line text-muted-foreground">
-                  {e.action === "slot"
-                    ? (ABSENCE_SLOT_TITLE[e.comment as AbsenceSlot] ?? e.comment)
-                    : e.comment}
+                  {e.action === "slot" ? (
+                    (ABSENCE_SLOT_TITLE[e.comment as AbsenceSlot] ?? e.comment)
+                  ) : (
+                    <RichLine text={e.comment} />
+                  )}
                 </span>
               ) : null}
             </li>

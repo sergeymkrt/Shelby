@@ -21,6 +21,7 @@ import {
 import { mediaUrl } from "@/lib/media-url";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -72,7 +73,7 @@ export default async function KbArticlePage({ params }: Props) {
         ]}
         overline={Object.values(categories).flat().includes(a.category) ? a.category : "База знаний"}
         title={a.title}
-        lead={a.summary || undefined}
+        lead={a.summary ? <RichText text={a.summary} /> : undefined}
         actions={
           canEditKbArticle(editable, a.sections) ? (
             <Button asChild variant="secondary">

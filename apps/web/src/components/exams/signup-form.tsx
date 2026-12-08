@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { control, Result } from "@/components/work/fields";
 import type { ExamActionResult } from "@/lib/exam-actions";
+import { RichText } from "@/components/content/rich-text";
 
 export interface SignupOption {
   department: ExamDepartment;
@@ -67,7 +68,7 @@ export function ExamSignupForm({
           </Button>
         ))}
       </div>
-      {opt?.note ? <p className="m-0 text-sm whitespace-pre-line text-muted-foreground">{opt.note}</p> : null}
+      {opt?.note ? <RichText text={opt.note} className="text-sm text-muted-foreground" /> : null}
       {opt?.exams.length ? (
         <>
           <label className="grid gap-1.5">

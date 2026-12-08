@@ -6,6 +6,7 @@ import {
   isQuestionVisible,
 } from "@shelby/core/site";
 import { LinkIcon } from "lucide-react";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 /** Ответы заявки по её версии формы: пустые и скрытые условием вопросы не показываются. */
 export function AnswersView({ schema, answers }: { schema: FormSchema; answers: FormAnswers }) {
@@ -19,7 +20,9 @@ export function AnswersView({ schema, answers }: { schema: FormSchema; answers: 
         const a = answers[q.id]!;
         return (
           <div key={q.id} className="grid gap-1.5">
-            <dt className="text-sm text-muted-foreground">{q.title}</dt>
+            <dt className="text-sm text-muted-foreground">
+              <RichLine text={q.title} />
+            </dt>
             <dd className="m-0">
               {typeof a === "object" && !Array.isArray(a) ? (
                 <div className="grid gap-2">
@@ -72,7 +75,7 @@ export function AnswersView({ schema, answers }: { schema: FormSchema; answers: 
                   {a}
                 </a>
               ) : (
-                <span className="text-[15px] whitespace-pre-line">{answerText(q, a)}</span>
+                <RichText text={answerText(q, a)} />
               )}
             </dd>
           </div>

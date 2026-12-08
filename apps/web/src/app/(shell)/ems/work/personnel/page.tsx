@@ -28,6 +28,7 @@ import { executeInternTransfer, executeStaffTransfer, recordAppointment } from "
 import { employeeOptions } from "@/lib/punishments";
 import { canManageRanks, rankRoster } from "@/lib/ranks";
 import { getViewer, initialsOf } from "@/lib/viewer";
+import { RichLine } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Кадровые действия" };
 
@@ -320,7 +321,11 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
                     <td className="px-3 py-2 font-semibold">{e.userName}</td>
                     <td className="px-3 py-2">
                       {STAFF_EVENT_TITLE[e.kind as StaffEventKind] ?? e.kind}: {eventText(e)}
-                      {e.note ? <span className="block text-xs text-muted-foreground">{e.note}</span> : null}
+                      {e.note ? (
+                        <span className="block text-xs text-muted-foreground">
+                          <RichLine text={e.note} />
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2">
                       <a href={e.auditLink} target="_blank" rel="noreferrer" className={link}>

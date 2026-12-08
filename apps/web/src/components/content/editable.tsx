@@ -9,7 +9,7 @@ import { dropOver, useFileDrop } from "@/lib/use-file-drop";
 import type * as React from "react";
 import { useId, useState } from "react";
 import { useBlock, useContentGetter } from "./edit-provider";
-import { RichText } from "./rich-text";
+import { RichLine, RichText } from "./rich-text";
 
 /** Рамка блока в режиме ✎: видно, что можно править. */
 const editFrame = "rounded-md outline-1 outline-offset-4 outline-primary/50 outline-dashed";
@@ -32,7 +32,12 @@ export function EText({
   placeholder?: string;
 }) {
   const { value, set, editing } = useBlock(k, "text");
-  if (!editing) return value.text ? <Tag className={className}>{value.text}</Tag> : null;
+  if (!editing)
+    return value.text ? (
+      <Tag className={className}>
+        <RichLine text={value.text} links={false} />
+      </Tag>
+    ) : null;
   return (
     <input
       aria-label={placeholder ?? k}
@@ -45,7 +50,7 @@ export function EText({
   );
 }
 
-/** Текст с оформлением: абзацы, **жирный**, *курсив*, [ссылка](адрес), «- » списки. */
+/** Текст с разметкой Discord. */
 export function ERich({ k, className }: { k: string; className?: string }) {
   const { value, set, editing } = useBlock(k, "rich");
   const id = useId();
@@ -62,7 +67,7 @@ export function ERich({ k, className }: { k: string; className?: string }) {
         className={cn(field, "resize-y leading-relaxed")}
       />
       <span id={id} className="text-xs text-muted-foreground">
-        **жирный**, *курсив*, [текст](/путь или https://…), строки с «- » — список, пустая строка — новый
+        Разметка как в Discord: текст можно скопировать оттуда («Копировать текст»). Пустая строка — новый
         абзац.
       </span>
     </div>
@@ -235,7 +240,7 @@ export function EFaq({ k, filter }: { k: string; filter?: string }) {
               <span className="mr-2 inline-block text-primary transition-transform group-open:rotate-90">
                 ›
               </span>
-              {item.q}
+              <RichLine text={item.q} links={false} />
             </summary>
             <RichText text={item.a} className="mt-3 text-muted-foreground" />
           </details>
@@ -269,7 +274,7 @@ export function EFaq({ k, filter }: { k: string; filter?: string }) {
           </div>
           <textarea
             aria-label={`Ответ ${i + 1}`}
-            placeholder="Ответ: **жирный**, *курсив*, [ссылка](/путь), «- » список"
+            placeholder="Ответ — можно с разметкой Discord"
             value={item.a}
             rows={3}
             maxLength={CONTENT_LIMITS.rich}

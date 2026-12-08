@@ -8,6 +8,7 @@ import type { FeedbackRow } from "@shelby/db/site";
 import Link from "next/link";
 import type * as React from "react";
 import { formatMsk } from "@/lib/format";
+import { RichText } from "@/components/content/rich-text";
 
 const STATUS_TONE: Record<string, string> = {
   new: "border-primary/60 text-amber-300",
@@ -45,7 +46,7 @@ export function FeedbackItem({
           </Link>
         ) : null}
       </header>
-      <p className="m-0 text-sm whitespace-pre-line break-words">{item.text}</p>
+      <RichText text={item.text} className="text-sm" />
       {item.files.length ? (
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
           {item.files.map((key) => (
@@ -65,7 +66,7 @@ export function FeedbackItem({
       {item.reply ? (
         <div className="rounded-lg border-l-4 border-primary/60 bg-muted px-3 py-2 text-sm">
           <span className="block text-xs text-muted-foreground">Ответ</span>
-          <span className="whitespace-pre-line">{item.reply}</span>
+          <RichText text={item.reply} className="text-sm" />
         </div>
       ) : null}
       {children}

@@ -15,6 +15,7 @@ import { pageByPath } from "@/lib/pages";
 import { disciplineRights } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
 import { workPeriod, workReportAccess } from "@/lib/work";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Отчёт о работе", robots: { index: false, follow: false } };
 
@@ -94,7 +95,9 @@ export default async function WorkReportPage({ params }: { params: Promise<{ id:
                 <Row label="Запрос">
                   №{request.id} от {formatMsk(request.createdAt)}
                   {request.note ? (
-                    <span className="block text-sm text-muted-foreground">{request.note}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      <RichLine text={request.note} />
+                    </span>
                   ) : null}
                 </Row>
                 <Row label="Срок ответа, МСК">
@@ -108,7 +111,7 @@ export default async function WorkReportPage({ params }: { params: Promise<{ id:
           </dl>
           <div className="grid gap-1.5">
             <h2 className="m-0 text-sm font-semibold">Выполненная работа</h2>
-            <p className="m-0 text-[15px] break-words whitespace-pre-line">{r.work}</p>
+            <RichText text={r.work} />
           </div>
           <div className="grid gap-1.5">
             <h2 className="m-0 text-sm font-semibold">Доказательства</h2>
@@ -124,7 +127,7 @@ export default async function WorkReportPage({ params }: { params: Promise<{ id:
                 {r.decidedBy ? (names.get(r.decidedBy) ?? r.decidedBy) : "—"}, {formatMsk(r.decidedAt)} МСК
               </p>
             ) : null}
-            {r.decisionComment ? <p className="m-0 text-[15px]">{r.decisionComment}</p> : null}
+            {r.decisionComment ? <RichText text={r.decisionComment} /> : null}
             {access.own && r.status === "pending" ? (
               <p className="m-0 text-sm text-muted-foreground">
                 Это подали вы, решение принимает другой человек.

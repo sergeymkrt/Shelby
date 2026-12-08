@@ -21,6 +21,7 @@ import { useState, useTransition } from "react";
 import { FileField } from "@/components/forms/form-fill";
 import { createAbsence } from "@/lib/absence-actions";
 import { requestEvidenceUpload } from "@/lib/punishment-actions";
+import { RichLine } from "@/components/content/rich-text";
 
 const control =
   "h-9 w-full rounded-md border border-input bg-card px-3 text-[15px] text-foreground placeholder:text-muted-foreground";
@@ -126,7 +127,12 @@ export function AbsenceForm({
           : highStaff
             ? "Отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
             : "Отпуск начнётся после одобрения HAD."}
-        {note ? ` ${note}` : ""}
+        {note ? (
+          <>
+            {" "}
+            <RichLine text={note} />
+          </>
+        ) : null}
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2">

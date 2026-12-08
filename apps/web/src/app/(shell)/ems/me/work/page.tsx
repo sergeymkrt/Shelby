@@ -11,6 +11,7 @@ import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 import { workPeriod } from "@/lib/work";
 import { answerWorkRequest } from "@/lib/work-actions";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Отчёты о работе" };
 
@@ -58,7 +59,7 @@ export default async function MyWorkPage() {
                       ? `Срок ответа истёк ${formatMsk(r.dueAt)} МСК — ответ будет помечен «Поздно».`
                       : `Ответить до ${formatMsk(r.dueAt)} МСК.`}
                   </p>
-                  {r.note ? <p className="m-0 text-[15px] whitespace-pre-line">{r.note}</p> : null}
+                  {r.note ? <RichText text={r.note} /> : null}
                 </div>
                 {now < r.periodTo ? (
                   <p className="m-0 text-sm text-muted-foreground">Сдать можно после конца периода.</p>
@@ -89,7 +90,9 @@ export default async function MyWorkPage() {
                   <span className="ml-auto font-mono text-xs text-muted-foreground">{workPeriod(r)}</span>
                 </div>
                 {r.decisionComment ? (
-                  <span className="text-muted-foreground">Комментарий: {r.decisionComment}</span>
+                  <span className="text-muted-foreground">
+                    Комментарий: <RichLine text={r.decisionComment} />
+                  </span>
                 ) : null}
               </li>
             ))}

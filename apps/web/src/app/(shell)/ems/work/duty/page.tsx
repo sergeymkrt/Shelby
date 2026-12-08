@@ -26,6 +26,7 @@ import { endDuty, fixDuty, startDuty } from "@/lib/duty-actions";
 import { formatMsk, formatMskDay } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Дежурства" };
 
@@ -132,9 +133,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
           ) : null
         }
       />
-      {rules.note ? (
-        <p className="m-0 text-[15px] whitespace-pre-line text-muted-foreground">{rules.note}</p>
-      ) : null}
+      {rules.note ? <RichText text={rules.note} className="text-muted-foreground" /> : null}
 
       {rights.own ? (
         <section className={card}>

@@ -19,6 +19,7 @@ import { examAccess, examRights, voiceChannels, voiceUrl } from "@/lib/exams";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Экзамен", robots: { index: false, follow: false } };
 
@@ -126,7 +127,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
           {e.note ? (
             <div className="grid gap-1.5">
               <h2 className="m-0 text-sm font-semibold">Комментарий при записи</h2>
-              <p className="m-0 text-[15px] break-words whitespace-pre-line">{e.note}</p>
+              <RichText text={e.note} />
             </div>
           ) : null}
           {e.resultComment ? (
@@ -134,7 +135,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
               <h2 className="m-0 text-sm font-semibold">
                 {e.status === "cancelled" ? "Причина отмены" : "Комментарий экзаменатора"}
               </h2>
-              <p className="m-0 text-[15px] break-words whitespace-pre-line">{e.resultComment}</p>
+              <RichText text={e.resultComment} />
             </div>
           ) : null}
           {e.evidence ? (

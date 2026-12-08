@@ -30,6 +30,7 @@ import {
 import { getDb } from "@/lib/db";
 import { formatMsk, formatMskDay, formatMskTime } from "@/lib/format";
 import { getViewer } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Событие" };
 
@@ -116,7 +117,7 @@ export default async function CalendarEventPage({ params }: { params: Promise<{ 
             </>
           ) : null}
         </dl>
-        {e.description ? <p className="m-0 text-[15px] whitespace-pre-line">{e.description}</p> : null}
+        {e.description ? <RichText text={e.description} /> : null}
         {access.rsvp ? <RsvpButton going={access.going} submit={rsvpCalendar.bind(null, id)} /> : null}
       </section>
 

@@ -20,6 +20,7 @@ import {
   emsAuditLog,
   emsGrants,
   emsMemberRoles,
+  emsChannels,
   emsMembers,
   emsRoleMap,
   emsRoles,
@@ -319,6 +320,22 @@ export async function getEmsMemberNames(db: Db, ids: readonly string[]): Promise
     for (const r of rows) out.set(r.discordId, r.nick ?? r.globalName ?? r.username);
   }
   return out;
+}
+
+/** Названия ролей и каналов сервера по ID: для упоминаний в тексте. Удалённых нет в ответе. */
+export async function getEmsMentionNames(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const [roles, channels] = await Promise.all([
+    db
+      .select({ id: emsRoles.roleId, name: emsRoles.name })
+      .from(emsRoles)
+      .where(and(inArray(emsRoles.roleId, [...ids]), isNull(emsRoles.deletedAt))),
+    db
+      .select({ id: emsChannels.channelId, name: emsChannels.name })
+      .from(emsChannels)
+      .where(and(inArray(emsChannels.channelId, [...ids]), isNull(emsChannels.deletedAt))),
+  ]);
+  return new Map([...roles, ...channels].map((x) => [x.id, x.name]));
 }
 
 /** Сколько участников на сервере: для админки. */

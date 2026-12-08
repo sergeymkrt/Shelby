@@ -4,6 +4,7 @@ export * from "./ems-nick";
 export * from "./ems-roles";
 export * from "./ems-rights";
 export * from "./content";
+export * from "./rich";
 export * from "./notifications";
 export * from "./changelog";
 export * from "./feedback";

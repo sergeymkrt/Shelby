@@ -26,6 +26,7 @@ import {
   saveCategory,
   saveItem,
 } from "@/lib/price-actions";
+import { RichText } from "@/components/content/rich-text";
 
 export interface PriceCategoryView {
   id: number;
@@ -347,7 +348,7 @@ function Item({
           </span>
         </div>
         {item.description ? (
-          <p className="m-0 text-sm whitespace-pre-line text-muted-foreground">{item.description}</p>
+          <RichText text={item.description} className="text-sm text-muted-foreground" />
         ) : null}
         {editing ? (
           <div className="mt-1 flex flex-wrap gap-0.5">

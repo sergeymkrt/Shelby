@@ -1,4 +1,5 @@
 import { FORM_QUESTION_TYPE_TITLE, type FormSchema } from "@shelby/core/site";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 /** Вопросы формы только для просмотра: без полей и отправки. */
 export function FormPreview({ schema }: { schema: FormSchema }) {
@@ -12,12 +13,10 @@ export function FormPreview({ schema }: { schema: FormSchema }) {
         {schema.questions.map((q, i) => (
           <li key={q.id} className="grid gap-1.5 rounded-xl border bg-card p-5">
             <span className="text-[15px] font-medium">
-              {i + 1}. {q.title}
+              {i + 1}. <RichLine text={q.title} />
               {q.required ? <span className="text-ems-foreground"> *</span> : null}
             </span>
-            {q.hint ? (
-              <span className="text-sm whitespace-pre-line text-muted-foreground">{q.hint}</span>
-            ) : null}
+            {q.hint ? <RichText text={q.hint} className="text-sm text-muted-foreground" /> : null}
             {q.type === "select" || q.type === "checkboxes" ? (
               <ul className="m-0 pl-5 text-sm">
                 {q.options.map((o) => (

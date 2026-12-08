@@ -118,6 +118,31 @@ describe("устав", () => {
         },
       ],
     });
+    expect(
+      checkCharterText(
+        [
+          "# **Глава 1. Общее**",
+          "**1.1.** Первая __важная__",
+          "- раз",
+          "  - два",
+          "➤ **Примечание к п.1.1:** да",
+          "**1.2. Вся жирная**",
+          "> цитата [i](https://example.com)",
+        ].join("\n"),
+      ),
+    ).toEqual({
+      skipped: [],
+      chapters: [
+        {
+          number: 1,
+          title: "Общее",
+          articles: [
+            { number: "1.1", title: "", body: "Первая __важная__\n- раз\n  - два\nПримечание: Да" },
+            { number: "1.2", title: "", body: "**Вся жирная**\n> цитата [i](https://example.com)" },
+          ],
+        },
+      ],
+    });
     expect(checkCharterText("текст")).toBeTypeOf("string");
     expect(checkCharterText("Глава 1. А\n1.1. раз\n1.1. два")).toBe("Повторяется статья 1.1.");
   });

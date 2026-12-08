@@ -1,5 +1,6 @@
 "use client";
 
+import { richToPlain } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { CheckIcon, DownloadIcon, FileTextIcon, FileTypeIcon, LinkIcon, SearchIcon } from "lucide-react";
@@ -80,7 +81,7 @@ export function DocCard({ d }: { d: DocCardView }) {
         </span>
       </Link>
       {d.description ? (
-        <p className="m-0 line-clamp-3 text-sm text-muted-foreground">{d.description}</p>
+        <p className="m-0 line-clamp-3 text-sm text-muted-foreground">{richToPlain(d.description)}</p>
       ) : null}
       <div className="mt-auto flex flex-wrap gap-1">
         {d.open ? (

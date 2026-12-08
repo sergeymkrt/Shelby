@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { canLicense, getLicenseTerm, licenseView } from "@/lib/licenses";
 import { getViewer } from "@/lib/viewer";
+import { RichLine } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Лицензия парамедика" };
 
@@ -80,7 +81,11 @@ export default async function LicensePage({ params }: { params: Promise<{ id: st
                     {e.expiresAt ? (
                       <span className="text-muted-foreground">до {formatMsk(e.expiresAt)}</span>
                     ) : null}
-                    {e.comment ? <span className="text-muted-foreground">{e.comment}</span> : null}
+                    {e.comment ? (
+                      <span className="text-muted-foreground">
+                        <RichLine text={e.comment} />
+                      </span>
+                    ) : null}
                   </li>
                 ))}
               </ul>

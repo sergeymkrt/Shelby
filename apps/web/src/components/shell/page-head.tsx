@@ -48,7 +48,7 @@ export function PageHead({
           <h1 className="m-0 font-display text-2xl leading-[1.15] font-bold tracking-[-0.025em] text-balance md:text-[28px]">
             {title}
           </h1>
-          {lead ? <p className="m-0 max-w-[65ch] text-[15px] text-muted-foreground">{lead}</p> : null}
+          {lead ? <div className="max-w-[65ch] text-[15px] text-muted-foreground">{lead}</div> : null}
         </div>
         {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
       </div>

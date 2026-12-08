@@ -11,6 +11,7 @@ import {
   PUNISHMENT_TRACK_TITLE,
   type PunishmentKind,
   type PunishmentTrack,
+  richToPlain,
 } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
@@ -365,7 +366,7 @@ export function PunishmentForm({
                         <span className="font-medium">
                           {a.number} {a.title}
                         </span>
-                        <span className="line-clamp-2 text-muted-foreground">{a.text}</span>
+                        <span className="line-clamp-2 text-muted-foreground">{richToPlain(a.text)}</span>
                       </button>
                     </li>
                   ))}

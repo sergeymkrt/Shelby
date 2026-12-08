@@ -19,6 +19,7 @@ import { pageByPath } from "@/lib/pages";
 import { deletePsidSlot, recordPsidCheck, savePsidSlot } from "@/lib/psid-actions";
 import { currentPsidRules, psidPeople, psidRights } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
+import { RichLine, RichText } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "График проверок PSID" };
 
@@ -83,9 +84,7 @@ export default async function PsidChecksPage({ searchParams }: { searchParams: P
           ) : null
         }
       />
-      {rules.note ? (
-        <p className="m-0 text-[15px] whitespace-pre-line text-muted-foreground">{rules.note}</p>
-      ) : null}
+      {rules.note ? <RichText text={rules.note} className="text-muted-foreground" /> : null}
 
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -163,7 +162,11 @@ export default async function PsidChecksPage({ searchParams }: { searchParams: P
                     <span className="font-mono">{slotText(s)}</span>
                     <span className="font-semibold">{s.faction}</span>
                     <span className="text-sm text-muted-foreground">{s.responsibleName}</span>
-                    {s.note ? <span className="text-sm text-muted-foreground">· {s.note}</span> : null}
+                    {s.note ? (
+                      <span className="text-sm text-muted-foreground">
+                        · <RichLine text={s.note} />
+                      </span>
+                    ) : null}
                   </PsidSlotEdit>
                 </li>
               ))}
@@ -204,7 +207,7 @@ export default async function PsidChecksPage({ searchParams }: { searchParams: P
                       {who.map((p) => p.name).join(", ")}
                     </p>
                   ) : null}
-                  {c.comment ? <p className="m-0 text-sm whitespace-pre-line">{c.comment}</p> : null}
+                  {c.comment ? <RichText text={c.comment} className="text-sm" /> : null}
                   {c.evidence ? <EvidenceView json={c.evidence} empty="" /> : null}
                 </li>
               );

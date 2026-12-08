@@ -11,6 +11,7 @@ import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { myPromotion, type PromotionChoice, type WeeklyChoice } from "@/lib/ranks";
 import { getViewer } from "@/lib/viewer";
+import { RichLine } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Отчётность и ранг" };
 
@@ -23,7 +24,11 @@ function NormLine({ c }: { c: PromotionChoice }) {
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
       {n.minPoints !== null ? <span>норматив: {n.minPoints} баллов</span> : null}
-      {n.note ? <span className="basis-full">{n.note}</span> : null}
+      {n.note ? (
+        <span className="basis-full">
+          <RichLine text={n.note} />
+        </span>
+      ) : null}
     </span>
   );
 }

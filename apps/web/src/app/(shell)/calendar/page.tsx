@@ -37,6 +37,7 @@ import { getDb } from "@/lib/db";
 import { formatMsk, formatMskDay } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { RichLine } from "@/components/content/rich-text";
 
 export const metadata: Metadata = { title: "Календарь" };
 
@@ -263,7 +264,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                   {CALENDAR_STATUS_TITLE[e.status as CalendarStatus]}
                 </span>
                 {e.decisionComment ? (
-                  <span className="text-muted-foreground">{e.decisionComment}</span>
+                  <span className="text-muted-foreground">
+                    <RichLine text={e.decisionComment} />
+                  </span>
                 ) : null}
               </li>
             ))}

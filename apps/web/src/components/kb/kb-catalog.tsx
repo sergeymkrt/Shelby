@@ -5,6 +5,7 @@ import { BookOpenIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { mediaUrl } from "@/lib/media-url";
+import { RichLine } from "@/components/content/rich-text";
 
 export interface KbCardView {
   id: number;
@@ -105,7 +106,9 @@ export function KbCatalog({
                     {a.title}
                   </span>
                   {a.summary ? (
-                    <span className="line-clamp-3 text-sm text-muted-foreground">{a.summary}</span>
+                    <span className="line-clamp-3 text-sm text-muted-foreground">
+                      <RichLine text={a.summary} links={false} />
+                    </span>
                   ) : null}
                   <span className="text-xs text-muted-foreground">
                     {a.sections.join(" · ")} · {a.updated}

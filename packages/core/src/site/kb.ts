@@ -1,4 +1,5 @@
-import { parseRich, SITE_MEDIA_KEY } from "./content";
+import { SITE_MEDIA_KEY } from "./content";
+import { codeFences, inlineToPlain, parseInline, parseRich } from "./rich";
 import { EMS_DEPARTMENTS, isEmsDepartment } from "./ems-roles";
 
 /**
@@ -139,7 +140,7 @@ export function checkKbArticle(raw: {
 }
 
 /**
- * Текст статьи — как блоки ✎ (абзацы, списки, **жирный**, *курсив*, [ссылки](…)) и ещё три вида строк:
+ * Текст статьи — разметка Discord, как блоки ✎ (`parseRich`), и ещё три вида строк:
  * `## Заголовок`; `![подпись](site/….png)` — картинка; `![подпись](https://…)` — видео
  * (YouTube встраивается, остальное — ссылкой).
  */
@@ -202,13 +203,23 @@ export function parseKbBody(body: string): KbBlock[] {
     if (parseRich(text).length) blocks.push({ type: "rich", text });
     buf = [];
   };
-  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+  const src = body.replace(/\r\n/g, "\n");
+  // Внутри ```кода``` заголовков и картинок нет.
+  const code = codeFences(src);
+  let pos = 0;
+  for (const line of src.split("\n")) {
+    const start = pos;
+    pos += line.length + 1;
+    if (code.some((f) => start > f.start && start < f.end)) {
+      buf.push(line);
+      continue;
+    }
     const t = line.trim();
     const h = HEADING.exec(t);
     const m = MEDIA.exec(t);
     if (h) {
       flush();
-      const text = h[1]!.trim();
+      const text = inlineToPlain(parseInline(h[1]!.trim()));
       blocks.push({ type: "heading", text, id: anchor(text, ++headings) });
     } else if (m && m[2]!.startsWith("site/") && SITE_MEDIA_KEY.test(m[2]!)) {
       flush();
@@ -228,5 +239,5 @@ export function kbPlainText(body: string): string {
     .replace(/^##\s+/gm, "")
     .replace(/^!\[([^\]]*)\]\([^)]*\)$/gm, "$1")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_]/g, "");
+    .replace(/[*_~|`]/g, "");
 }

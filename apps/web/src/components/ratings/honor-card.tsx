@@ -2,6 +2,7 @@ import { Avatar } from "@shelby/ui/avatar";
 import type { EmsHonorRow } from "@shelby/db/site";
 import { formatMskDay } from "@/lib/format";
 import { initialsOf } from "@/lib/viewer";
+import { RichText } from "@/components/content/rich-text";
 
 /** Карточка победителя недели: фото (или аватар Discord), имя, Static, отдел, неделя, за что. */
 export function HonorCard({
@@ -40,7 +41,7 @@ export function HonorCard({
           {h.staticId ? <span className="font-mono text-xs text-muted-foreground">{h.staticId}</span> : null}
         </div>
       </div>
-      <p className="m-0 text-sm whitespace-pre-line">{h.description}</p>
+      <RichText text={h.description} className="text-sm" />
     </article>
   );
 }
