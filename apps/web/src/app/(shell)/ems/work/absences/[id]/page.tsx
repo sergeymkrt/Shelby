@@ -27,6 +27,7 @@ import {
   adminSetAbsenceEnd,
   decideAbsence,
   decideExtension,
+  revokeAbsence,
 } from "@/lib/absence-actions";
 import { absenceAccess } from "@/lib/absences";
 import { getDb } from "@/lib/db";
@@ -73,6 +74,8 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
   );
   const nameOf = (x: string | null) => (x ? (names.get(x) ?? x) : "—");
   const phase = absencePhase(a);
+  const revoked = a.status === "cancelled" && events.some((e) => e.action === "revoke");
+  const canRevoke = a.status === "approved" && a.kind !== "break" && phase !== "finished" && access.revoke;
   const staged = needsStagedApproval(a, a.kind);
   const given = new Map(approvals.map((x) => [x.slot as AbsenceSlot, x]));
 
@@ -136,7 +139,7 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
           </Row>
           {absenceLength(a) ? <Row label="Длительность">{absenceLength(a)}</Row> : null}
           {a.decidedBy ? (
-            <Row label={a.status === "rejected" ? "Отклонил" : "Одобрил"}>
+            <Row label={revoked ? "Отменил" : a.status === "rejected" ? "Отклонил" : "Одобрил"}>
               {nameOf(a.decidedBy)}
               {a.decidedAt ? (
                 <span className="block font-mono text-xs text-muted-foreground">
@@ -217,6 +220,25 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
           ) : (
             <p className="m-0 text-sm text-muted-foreground">Ждёт решения рассматривающего.</p>
           )}
+        </section>
+      ) : null}
+
+      {canRevoke ? (
+        <section className="rounded-xl border bg-card p-5">
+          <CommentActions
+            title="Отменить отпуск"
+            label="Комментарий с причиной"
+            placeholder="Почему отпуск отменён — увидит сотрудник"
+            actions={[
+              {
+                label: "Отменить отпуск",
+                variant: "ems",
+                needsComment: true,
+                confirm: `Отменить отпуск — ${a.subjectName}?`,
+                run: revokeAbsence.bind(null, id),
+              },
+            ]}
+          />
         </section>
       ) : null}
 

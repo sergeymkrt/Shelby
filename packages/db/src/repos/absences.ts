@@ -317,6 +317,74 @@ export async function cancelEmsAbsence(
   });
 }
 
+/**
+ * Старший отменяет одобренный отпуск, который ещё не кончился (№90): причина — сотруднику и в историю.
+ * Перерыв так не отменяют: его отклоняют (decideEmsAbsence).
+ */
+export async function revokeEmsAbsence(
+  db: Db,
+  input: { id: number; actorId: string; comment: string; kindTitle: string },
+  now = new Date(),
+): Promise<EmsAbsenceRow | "status"> {
+  return db.transaction(async (tx) => {
+    const [a] = await tx.select().from(emsAbsences).where(eq(emsAbsences.id, input.id)).for("update");
+    if (!a || a.status !== "approved" || a.kind === "break" || a.endsAt.getTime() <= now.getTime())
+      return "status";
+    await tx
+      .update(emsAbsences)
+      .set({
+        status: "cancelled",
+        decidedBy: input.actorId,
+        decidedAt: now,
+        decisionComment: input.comment.slice(0, 1000),
+        pendingEndsAt: null,
+        updatedAt: now,
+      })
+      .where(eq(emsAbsences.id, a.id));
+    await settleRequests(tx, a, now);
+    await event(
+      tx,
+      {
+        absenceId: a.id,
+        actorId: input.actorId,
+        action: "revoke",
+        from: a.status,
+        to: "cancelled",
+        comment: input.comment,
+      },
+      now,
+    );
+    await recordEmsAction(
+      tx,
+      {
+        actorId: input.actorId,
+        kind: "absence_review",
+        objectKey: absenceActionKey(a.id, "revoke"),
+        result: "cancelled",
+        subjectId: a.subjectId,
+        department: a.department,
+        summary: summaryOf(a, input.kindTitle),
+        link: link(a.id),
+      },
+      now,
+    );
+    await notify(
+      tx,
+      {
+        recipients: [a.subjectId],
+        category: "absences",
+        tone: "bad",
+        title: `${input.kindTitle} №${a.id}: отменено`,
+        body: input.comment,
+        link: "/ems/me/absences",
+        dedupeKey: `absence:${a.id}:revoke`,
+      },
+      now,
+    );
+    return (await getEmsAbsence(tx, a.id))!;
+  });
+}
+
 /** Завершить досрочно: одобренное, которое идёт сейчас, кончается в этот момент. */
 export async function endEmsAbsence(
   db: Db,

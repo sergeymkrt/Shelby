@@ -310,6 +310,29 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(who("pm", "hs"), { ...abs(hsAuthor, "PM"), permission: "view" })).toBe(true);
   });
 
+  it("№90: одобренный отпуск отменяет HighStaff HAD, отпуск HighStaff — куратор и CD/DCD; свой — никто", () => {
+    const rev = (author: EmsActor, department: EmsDepartment) =>
+      ({
+        permission: "revoke",
+        object: "absences",
+        department,
+        authorId: author.discordId,
+        subjectId: author.discordId,
+        author,
+      }) as EmsRightsRequest;
+    const pm = { ...who("pm"), discordId: "subject" };
+    const hs = { ...who("pm", "hs"), discordId: "subject" };
+    expect(can(who("had", "hs"), rev(pm, "PM"))).toBe(true);
+    expect(can(who("cd"), rev(pm, "PM"))).toBe(true);
+    expect(can(who("had"), rev(pm, "PM"))).toBe(false);
+    expect(can(who("pm", "hs"), rev(pm, "PM"))).toBe(false);
+    expect(can(who("pm", "curator"), rev(hs, "PM"))).toBe(true);
+    expect(can(who("cd"), rev(hs, "PM"))).toBe(true);
+    expect(can(who("had", "hs"), rev(hs, "PM"))).toBe(false);
+    for (const self of [who("had", "hs"), who("had", "curator"), who("cd")])
+      expect(can(self, rev(self, "HAD"))).toBe(false);
+  });
+
   it("документы: публикуют PSID, инструкторы, HighStaff, руководство; удаляют CD/DCD", () => {
     const pub = { permission: "publish", object: "docs" } as const;
     expect(can(who("psid"), pub)).toBe(true);

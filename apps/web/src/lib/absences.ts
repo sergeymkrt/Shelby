@@ -87,7 +87,7 @@ type Given = readonly { slot: string; actorId: string }[];
 
 /**
  * Что можно с отсутствием: смотреть, решать (обычное — одобрить или отклонить; отпуск HighStaff — в свою
- * очередь дать согласование, slot), отклонять и решать продление (reject). stage — чья сейчас очередь у
+ * очередь дать согласование, slot), отклонять и решать продление (reject), отменить одобренный отпуск (revoke). stage — чья сейчас очередь у
  * отпуска HighStaff, curatorNeeded — есть ли в ней куратор.
  */
 export async function absenceAccess(viewer: Viewer, a: EmsAbsenceRow, approvals?: Given) {
@@ -98,6 +98,7 @@ export async function absenceAccess(viewer: Viewer, a: EmsAbsenceRow, approvals?
     own: false,
     decide: false,
     reject: false,
+    revoke: false,
     slot: null as AbsenceSlot | null,
     stage: null as AbsenceSlot | null,
     curatorNeeded: false,
@@ -113,11 +114,12 @@ export async function absenceAccess(viewer: Viewer, a: EmsAbsenceRow, approvals?
     absenceBreak: a.kind === "break",
   };
   const own = a.subjectId === me;
-  const [view, approve] = await Promise.all([
+  const [view, approve, revoke] = await Promise.all([
     can(actor, { ...base, permission: "view" }),
     can(actor, { ...base, permission: "approve" }),
+    can(actor, { ...base, permission: "revoke" }),
   ]);
-  const out = { ...none, view: view || own || approve, own };
+  const out = { ...none, view: view || own || approve || revoke, own, revoke };
   // Перерыв, обычный отпуск и продление — одно решение любого рассматривающего.
   if (!needsStagedApproval(a, a.kind) || a.status !== "pending")
     return { ...out, decide: approve, reject: approve };

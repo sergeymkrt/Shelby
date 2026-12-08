@@ -397,6 +397,17 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     },
   },
   {
+    id: "absences-revoke",
+    source: "№90",
+    text: "Одобренный отпуск отменяет с причиной HighStaff HAD; отпуск HighStaff — куратор отдела и CD/DCD. Свой — нельзя.",
+    allows: (a, r) => {
+      if (r.object !== "absences" || r.permission !== "revoke" || !r.author) return false;
+      if (!r.author.highStaff) return isHighStaffOf(a, "HAD");
+      const d = dept(r);
+      return !!d && holds(a, "curator", d);
+    },
+  },
+  {
     id: "duty-view",
     source: "Д9",
     text: "Кто сейчас дежурит — видит любой сотрудник EMS.",

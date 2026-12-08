@@ -110,6 +110,7 @@ import {
   absenceDashboard,
   adminChangeEmsAbsence,
   cancelEmsAbsence,
+  revokeEmsAbsence,
   createEmsAbsence,
   decideEmsAbsence,
   decideEmsExtension,
@@ -1822,6 +1823,36 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "slot",
         "approve",
       ]);
+
+      // №90: одобренный отпуск отменяют с причиной; отклонённый, перерыв и закончившийся — нет.
+      const revoke = (id: number, at = T0) =>
+        revokeEmsAbsence(
+          db(),
+          { id, actorId: "444444444444444444", comment: "нарушение", kindTitle: "x" },
+          at,
+        );
+      expect(await revoke(a2.id)).toBe("status");
+      expect(await revoke(a1.id, new Date(T0.getTime() + 4 * day))).toBe("status");
+      expect(await revoke(a1.id, new Date(T0.getTime() + 2 * day))).toMatchObject({
+        status: "cancelled",
+        decidedBy: "444444444444444444",
+        decisionComment: "нарушение",
+      });
+      expect(await revoke(a1.id)).toBe("status");
+      expect((await listEmsAbsenceEvents(db(), a1.id)).at(-1)).toMatchObject({
+        action: "revoke",
+        comment: "нарушение",
+      });
+      expect(
+        (await listNotifications(db(), a1.subjectId)).find((n) => n.title === `x №${a1.id}: отменено`),
+      ).toMatchObject({ body: "нарушение" });
+      const bre = await createEmsAbsence(
+        db(),
+        { ...hs, kind: "break", startsAt: T0, endsAt: new Date(T0.getTime() + H / 2), immediate: true },
+        T0,
+      );
+      if (bre === "overlap") throw new Error("overlap");
+      expect(await revoke(bre.id)).toBe("status");
     });
 
     it("приёмка 16–18: проект не действует до одобрения, просрочка без автовыдачи, чужие отпуска не видны", async () => {

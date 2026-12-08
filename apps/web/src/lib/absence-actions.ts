@@ -23,6 +23,7 @@ import {
   extendEmsAbsence,
   foreignEmsMedia,
   getEmsAbsence,
+  revokeEmsAbsence,
   saveEmsNorms,
   writeEmsAudit,
 } from "@shelby/db/site";
@@ -130,6 +131,24 @@ export async function decideAbsence(id: number, approve: boolean, raw: unknown):
     ok: true,
     message: !approve ? "Отклонено." : r.done ? "Одобрено." : "Согласовано — теперь решает CD/DCD.",
   };
+}
+
+/** Старший отменяет одобренный отпуск с причиной (№90). */
+export async function revokeAbsence(id: number, raw: unknown): Promise<AbsenceResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  if (!me) return fail("Войдите через Discord.");
+  const db = getDb();
+  const a = await getEmsAbsence(db, id);
+  if (!a) return fail("Отсутствие не найдено.");
+  if (!(await absenceAccess(viewer, a)).revoke) return fail("Отменить этот отпуск вы не можете.");
+  const text = comment(raw);
+  if (!text) return fail("Напишите причину отмены.");
+  const r = await revokeEmsAbsence(db, { id, actorId: me, comment: text, kindTitle: kindTitle(a.kind) });
+  if (r === "status") return fail("Отпуск уже закончился или его статус изменился. Обновите страницу.");
+  refresh(id);
+  revalidatePath("/calendar");
+  return { ok: true, message: "Отпуск отменён." };
 }
 
 /** Своё: отменить заявку или ещё не начавшееся. */

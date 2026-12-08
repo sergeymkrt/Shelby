@@ -53,6 +53,7 @@ export const EMS_ACTION_RESULT_TITLE: Record<string, string> = {
   approved: "принят",
   rejected: "отклонён",
   revision: "на доработку",
+  cancelled: "отменён",
   grant: "выдан ранг",
   up: "повышение",
   down: "понижение",
