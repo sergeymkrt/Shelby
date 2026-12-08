@@ -21,15 +21,19 @@ import {
   SearchIcon,
   StarIcon,
   Trash2Icon,
+  UploadIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { confirmAction } from "@/components/confirm";
 import {
   addToSheet,
+  type CharterPreview,
   type CharterResult,
   createSheet,
   deleteArticle,
   deleteChapter,
+  loadCharter,
+  previewCharter,
   saveArticle,
   saveChapter,
 } from "@/lib/charter-actions";
@@ -153,6 +157,7 @@ export function CharterView({
             </Button>
           ) : null}
         </div>
+        {editing ? <LoadText /> : null}
         {q ? (
           <p className="m-0 text-sm text-muted-foreground" role="status">
             {found.length ? `Найдено статей: ${found.length}` : "Ничего не найдено."}
@@ -540,6 +545,104 @@ function ArticleForm({
         <ErrorLine message={error} />
       </div>
     </form>
+  );
+}
+
+/** Загрузить устав целиком: вставить текст (можно с форума), посмотреть, что изменится, применить. */
+function LoadText() {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [preview, setPreview] = useState<(CharterPreview & { ok: true }) | null>(null);
+  const [checking, startCheck] = useTransition();
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const { pending, error, run } = useAction();
+  const reset = () => {
+    setOpen(false);
+    setText("");
+    setPreview(null);
+    setCheckError(null);
+  };
+  if (!open)
+    return (
+      <Button variant="secondary" className="justify-self-start" onClick={() => setOpen(true)}>
+        <UploadIcon />
+        Загрузить текстом
+      </Button>
+    );
+  const rows: [string, string[]][] = preview
+    ? [
+        ["Новые статьи", preview.diff.added],
+        ["Изменятся", preview.diff.changed],
+        ["Будут убраны", preview.diff.removed],
+      ]
+    : [];
+  return (
+    <div className="grid gap-3 rounded-xl border border-primary/40 bg-card p-5">
+      <label className="grid gap-1.5">
+        <span className="text-sm font-medium">Текст устава целиком</span>
+        <textarea
+          value={text}
+          rows={10}
+          disabled={pending || checking}
+          onChange={(e) => {
+            setText(e.target.value);
+            setPreview(null);
+          }}
+          className={cn(field, "py-2 font-mono text-xs")}
+        />
+        <span className="text-sm text-muted-foreground">
+          Можно вставить с форума, с разметкой. Заменит весь устав: статей, которых нет в тексте, не станет.
+        </span>
+      </label>
+      {preview ? (
+        <div className="grid gap-2 text-sm" role="status">
+          <p className="m-0">
+            Глав: {preview.chapters}. Без изменений статей: {preview.diff.same}.
+          </p>
+          {rows.map(([title, numbers]) =>
+            numbers.length ? (
+              <p key={title} className="m-0">
+                <span className="font-medium">
+                  {title} ({numbers.length}):
+                </span>{" "}
+                <span className="text-muted-foreground">{numbers.join(", ")}</span>
+              </p>
+            ) : null,
+          )}
+          {preview.skipped.length ? (
+            <p className="m-0">
+              <span className="font-medium">Не войдёт в устав:</span>{" "}
+              <span className="text-muted-foreground">{preview.skipped.join(" · ")}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {preview ? (
+          <Button disabled={pending} onClick={() => run(() => loadCharter(text), reset)}>
+            {pending ? "Загружаем" : "Заменить устав"}
+          </Button>
+        ) : (
+          <Button
+            disabled={checking || !text.trim()}
+            onClick={() =>
+              startCheck(async () => {
+                setCheckError(null);
+                const r = await previewCharter(text);
+                if (r.ok) setPreview(r);
+                else setCheckError(r.message);
+              })
+            }
+          >
+            {checking ? "Проверяем" : "Проверить"}
+          </Button>
+        )}
+        <Button variant="ghost" disabled={pending} onClick={reset}>
+          Отмена
+        </Button>
+        <ErrorLine message={error ?? checkError} />
+      </div>
+    </div>
   );
 }
 

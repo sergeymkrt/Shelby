@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkArticle,
   checkChapter,
+  checkCharterText,
   checkPriceItem,
   compareArticleNumbers,
   formatPrice,
@@ -78,6 +79,47 @@ describe("устав", () => {
       },
       { number: 2, title: "Права", articles: [{ number: "2.1", title: "", body: "Право" }] },
     ]);
+  });
+
+  it("разбор текста с форума: BBCode, пометки, перечни, подпись", () => {
+    const parsed = checkCharterText(
+      [
+        "[CENTER][SIZE=7][B]УСТАВ[/B][/SIZE][/CENTER]",
+        '[IMG size="1x1"]https://example.com/a.png[/IMG]',
+        "[SIZE=6][COLOR=#B8312F]ГЛАВА 1. ОБЩЕЕ[/COLOR][/SIZE]",
+        "[B][COLOR=#B8312F]1.1.[/COLOR] Первая:[/B]",
+        "",
+        "перечень",
+        "[COLOR=#FFD700]➤ Примечание 2 к п.1.1:[/COLOR] места выдачи:",
+        "",
+        "кабинет",
+        "",
+        "дальше",
+        "➤ Пояснение к п.1.1 и 1.2: оба",
+        "➤ К этому относится",
+        "",
+        "С уважением, Chief Doctor",
+        "Дата",
+      ].join("\r\n"),
+    );
+    expect(parsed).toEqual({
+      skipped: ["УСТАВ", "С уважением, Chief Doctor", "Дата"],
+      chapters: [
+        {
+          number: 1,
+          title: "ОБЩЕЕ",
+          articles: [
+            {
+              number: "1.1",
+              title: "",
+              body: "Первая:\n\nперечень\nПримечание: Места выдачи:\nкабинет\n\nдальше\nПояснение: К п.1.1 и 1.2: оба\nК этому относится",
+            },
+          ],
+        },
+      ],
+    });
+    expect(checkCharterText("текст")).toBeTypeOf("string");
+    expect(checkCharterText("Глава 1. А\n1.1. раз\n1.1. два")).toBe("Повторяется статья 1.1.");
   });
 });
 

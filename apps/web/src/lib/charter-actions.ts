@@ -1,6 +1,13 @@
 "use server";
 
-import { CHARTER_LIMITS, checkArticle, checkChapter } from "@shelby/core/site";
+import {
+  CHARTER_LIMITS,
+  type CharterDiff,
+  checkArticle,
+  checkChapter,
+  checkCharterText,
+  diffCharter,
+} from "@shelby/core/site";
 import {
   addCheatsheetItem,
   createCharterArticle,
@@ -10,6 +17,7 @@ import {
   deleteCharterChapter,
   deleteCheatsheet,
   getCharterArticleVersion,
+  importCharter,
   listCharter,
   markCheatsheetItemSeen,
   removeCheatsheetItem,
@@ -110,6 +118,34 @@ export async function deleteArticle(id: number): Promise<CharterResult> {
   const by = await editor();
   if (!by) return DENIED;
   if (!(await deleteCharterArticle(getDb(), id, by))) return { ok: false, message: "Статья не найдена." };
+  refresh();
+  return { ok: true };
+}
+
+export type CharterPreview =
+  { ok: true; chapters: number; diff: CharterDiff; skipped: string[] } | { ok: false; message: string };
+
+/** Что изменит загрузка текста — до применения. */
+export async function previewCharter(text: unknown): Promise<CharterPreview> {
+  if (!(await editor())) return { ok: false, message: "Устав правят CD/DCD и техадминистратор." };
+  const parsed = checkCharterText(text);
+  if (typeof parsed === "string") return { ok: false, message: parsed };
+  const { articles } = await listCharter(getDb());
+  return {
+    ok: true,
+    chapters: parsed.chapters.length,
+    diff: diffCharter(articles, parsed),
+    skipped: parsed.skipped,
+  };
+}
+
+/** Заменить устав текстом: статьи сверяются по номеру, прошлые редакции сохраняются. */
+export async function loadCharter(text: unknown): Promise<CharterResult> {
+  const by = await editor();
+  if (!by) return DENIED;
+  const parsed = checkCharterText(text);
+  if (typeof parsed === "string") return { ok: false, message: parsed };
+  await importCharter(getDb(), parsed, by);
   refresh();
   return { ok: true };
 }

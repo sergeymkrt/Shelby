@@ -6,7 +6,9 @@ import {
   CHARTER_LIMITS,
   type CharterArticleInput,
   type CharterChapterInput,
+  type CharterDiff,
   compareArticleNumbers,
+  diffCharter,
   PRICE_LIMITS,
   type ParsedCharter,
   type PriceItemInput,
@@ -307,25 +309,74 @@ export async function getCharterArticleVersion(
   return cur ?? null;
 }
 
-/** Импорт разобранного текста в пустой устав. false — в уставе уже есть главы. */
+/**
+ * Загрузить устав целиком из разобранного текста. Статьи сверяются по номеру: изменённые получают новую
+ * редакцию (id и заголовок остаются — на них ссылаются шпаргалки), которых нет в тексте — убираются.
+ */
 export async function importCharter(
   db: Db,
   parsed: ParsedCharter,
   by: string,
   now = new Date(),
-): Promise<boolean> {
+): Promise<CharterDiff> {
   return db.transaction(async (tx) => {
-    const { n } = (await tx.select({ n: count() }).from(emsCharterChapters))[0]!;
-    if (n) return false;
+    const chapters = await tx.select().from(emsCharterChapters).for("update");
+    const articles = await tx
+      .select()
+      .from(emsCharterArticles)
+      .where(isNull(emsCharterArticles.deletedAt))
+      .for("update");
+    const diff = diffCharter(articles, parsed);
+    const byNumber = new Map(articles.map((a) => [a.number, a]));
+    const stamp = { updatedAt: now, updatedBy: by };
+
     for (const ch of parsed.chapters) {
-      const [res] = await tx
-        .insert(emsCharterChapters)
-        .values({ number: ch.number, title: ch.title, updatedAt: now, updatedBy: by });
-      if (ch.articles.length)
+      const old = chapters.find((c) => c.number === ch.number);
+      let chapterId: number;
+      if (old) {
+        chapterId = old.id;
+        if (old.title !== ch.title)
+          await tx
+            .update(emsCharterChapters)
+            .set({ title: ch.title, ...stamp })
+            .where(eq(emsCharterChapters.id, old.id));
+      } else {
+        const [res] = await tx
+          .insert(emsCharterChapters)
+          .values({ number: ch.number, title: ch.title, ...stamp });
+        chapterId = res.insertId;
+      }
+      const added = ch.articles.filter((a) => !byNumber.has(a.number));
+      if (added.length)
+        await tx.insert(emsCharterArticles).values(added.map((a) => ({ ...a, chapterId, ...stamp })));
+      for (const a of ch.articles) {
+        const cur = byNumber.get(a.number);
+        if (!cur || cur.body === a.body) continue;
+        await tx.insert(emsCharterArticleVersions).values({
+          articleId: cur.id,
+          version: cur.version,
+          number: cur.number,
+          title: cur.title,
+          body: cur.body,
+          savedAt: cur.updatedAt,
+          savedBy: cur.updatedBy,
+        });
         await tx
-          .insert(emsCharterArticles)
-          .values(ch.articles.map((a) => ({ ...a, chapterId: res.insertId, updatedAt: now, updatedBy: by })));
+          .update(emsCharterArticles)
+          .set({ body: a.body, version: cur.version + 1, ...stamp })
+          .where(eq(emsCharterArticles.id, cur.id));
+      }
     }
+
+    const removed = diff.removed.map((n) => byNumber.get(n)!.id);
+    if (removed.length)
+      await tx
+        .update(emsCharterArticles)
+        .set({ deletedAt: now, ...stamp })
+        .where(inArray(emsCharterArticles.id, removed));
+    const gone = chapters.filter((c) => !parsed.chapters.some((p) => p.number === c.number)).map((c) => c.id);
+    if (gone.length) await tx.delete(emsCharterChapters).where(inArray(emsCharterChapters.id, gone));
+
     await writeEmsAudit(
       tx,
       {
@@ -333,15 +384,12 @@ export async function importCharter(
         action: "charter.import",
         objectType: "charter",
         objectId: "all",
-        newValue: {
-          chapters: parsed.chapters.length,
-          articles: parsed.chapters.reduce((s, c) => s + c.articles.length, 0),
-        },
-        summary: `Устав загружен из текста: глав ${parsed.chapters.length}`,
+        newValue: diff,
+        summary: `Устав загружен из текста: глав ${parsed.chapters.length}, новых статей ${diff.added.length}, изменено ${diff.changed.length}, убрано ${diff.removed.length}`,
       },
       now,
     );
-    return true;
+    return diff;
   });
 }
 

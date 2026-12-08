@@ -2731,14 +2731,31 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect(await listCharter(db())).toEqual({ chapters: [], articles: [] });
     });
 
-    it("устав: импорт только в пустой", async () => {
-      const parsed = {
-        chapters: [{ number: 1, title: "Общее", articles: [art("1.1"), art("1.2")] }],
-        skipped: [],
-      };
-      expect(await importCharter(db(), parsed, BIG, T0)).toBe(true);
-      expect(await importCharter(db(), parsed, BIG, T0)).toBe(false);
-      expect((await listCharter(db())).articles).toHaveLength(2);
+    it("устав: загрузка текста — новые, изменённые и убранные статьи", async () => {
+      const load = (
+        chapters: { number: number; title: string; articles: ReturnType<typeof art>[] }[],
+        at = T0,
+      ) => importCharter(db(), { chapters, skipped: [] }, BIG, at);
+      const first = [{ number: 1, title: "Общее", articles: [art("1.1"), art("1.2")] }];
+      expect(await load(first)).toEqual({ added: ["1.1", "1.2"], changed: [], removed: [], same: 0 });
+      expect(await load(first)).toEqual({ added: [], changed: [], removed: [], same: 2 });
+      const before = (await listCharter(db())).articles[0]!;
+      expect(
+        await load(
+          [
+            { number: 1, title: "Положения", articles: [art("1.1", "Новый"), art("1.3")] },
+            { number: 2, title: "Права", articles: [art("2.1")] },
+          ],
+          T1,
+        ),
+      ).toEqual({ added: ["1.3", "2.1"], changed: ["1.1"], removed: ["1.2"], same: 0 });
+      const { chapters, articles } = await listCharter(db());
+      expect(chapters.map((c) => c.title)).toEqual(["Положения", "Права"]);
+      expect(articles.map((a) => a.number)).toEqual(["1.1", "1.3", "2.1"]);
+      expect(articles[0]).toMatchObject({ id: before.id, version: 2, body: "Новый" });
+      expect((await getCharterArticleVersion(db(), before.id, 1))!.body).toBe("Текст");
+      await load(first, T1);
+      expect((await listCharter(db())).chapters.map((c) => c.number)).toEqual([1]);
     });
 
     it("шпаргалки: только свои, пометка изменённой статьи, заметки и порядок", async () => {

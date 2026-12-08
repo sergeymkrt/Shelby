@@ -15,6 +15,8 @@ export const CHARTER_LIMITS = {
   sheets: 30,
   sheetItems: 300,
   note: 2000,
+  /** Текст всего устава для загрузки, с разметкой форума. */
+  importText: 400_000,
 } as const;
 
 /** Номер статьи — числа через точку: «1.1», «3.12.2». */
@@ -113,33 +115,122 @@ export interface ParsedCharter {
   skipped: string[];
 }
 
+/** Разметка форума: картинки убираем целиком, у остальных тегов — только скобки. */
+function stripBbCode(text: string): string {
+  return text
+    .replace(/\[img\b[^\]]*\][\s\S]*?\[\/img\]/gi, "")
+    .replace(/\[\*\]\s*/g, "- ")
+    .replace(
+      /\[\/?(?:b|i|u|s|color|size|font|center|left|right|justify|url|list|quote|spoiler)\b[^\]]*\]/gi,
+      "",
+    );
+}
+
 /**
  * Разбор текста устава для импорта: «Глава 1. Название», дальше статьи «1.1. Текст…». Строки без номера
- * дописываются к предыдущей статье. Заголовков у статей в таком тексте нет — их добавит редактор.
+ * дописываются к предыдущей статье, пустые строки внутри статьи остаются. Разметка форума (BBCode)
+ * убирается, «➤ Примечание к п.1.1: …» становится пометкой «Примечание: …», подпись в конце пропускается.
+ * Заголовков у статей в таком тексте нет — их добавит редактор.
  */
 export function parseCharterText(text: string): ParsedCharter {
   const out: ParsedCharter = { chapters: [], skipped: [] };
-  const chapterRe = /^\s*глава\s+(\d{1,3})\s*[.:)\-–—]?\s*(.*)$/i;
-  const articleRe = /^\s*(\d{1,3}(?:\.\d{1,3}){1,3})\.?\s+(.+)$/;
-  for (const line of text.replace(/\r\n/g, "\n").split("\n")) {
+  const chapterRe = /^глава\s+(\d{1,3})\s*[.:)\-–—]?\s*(.*)$/i;
+  const articleRe = /^(\d{1,3}(?:\.\d{1,3}){1,3})\.?\s+(.+)$/;
+  const markRe = /^➤\s*(примечание|пояснение|исключение)(?:\s+\d+)?(?:\s+к\s+пп?\.\s*([^:]+))?:\s*(.*)$/i;
+  let signature = false;
+  let inMark = false;
+  for (const line of stripBbCode(text.replace(/\r\n/g, "\n")).split("\n")) {
     const t = line.trim();
-    if (!t) continue;
+    const chapter = out.chapters.at(-1);
+    const last = chapter?.articles.at(-1);
+    if (!t) {
+      // «Пояснение: места выдачи:» и пустая строка перед перечнем — перечень остаётся в пометке.
+      if (last && !signature && !(inMark && last.body.endsWith(":"))) {
+        last.body += "\n";
+        inMark = false;
+      }
+      continue;
+    }
+    if (/^с уважением,/i.test(t)) signature = true;
+    if (signature) {
+      out.skipped.push(t);
+      continue;
+    }
     const ch = chapterRe.exec(t);
     if (ch) {
       out.chapters.push({ number: Number(ch[1]), title: ch[2]!.trim() || `Глава ${ch[1]}`, articles: [] });
+      inMark = false;
       continue;
     }
-    const chapter = out.chapters.at(-1);
     const art = articleRe.exec(t);
     if (art && chapter && Number(art[1]!.split(".")[0]) === chapter.number) {
       chapter.articles.push({ number: art[1]!, title: "", body: art[2]!.trim() });
+      inMark = false;
       continue;
     }
-    const last = chapter?.articles.at(-1);
-    if (last) last.body += `\n${t}`;
-    else out.skipped.push(t);
+    if (!last) {
+      out.skipped.push(t);
+      continue;
+    }
+    const m = markRe.exec(t);
+    if (m) {
+      inMark = true;
+      const kind = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
+      const ref = m[2]?.trim().replace(/\.$/, "");
+      // Пометка к другому пункту — ссылка на него остаётся в тексте.
+      const body =
+        ref && ref !== last.number ? `К п.${ref}: ${m[3]}` : m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+      last.body += `\n${kind}: ${body}`;
+    } else last.body += `\n${t.replace(/^➤\s*/, "")}`;
   }
+  for (const c of out.chapters) for (const a of c.articles) a.body = a.body.replace(/\n{3,}/g, "\n\n").trim();
   return out;
+}
+
+/** Текст устава для загрузки: разобран и проверен; строка — что не так. */
+export function checkCharterText(raw: unknown): string | ParsedCharter {
+  if (typeof raw !== "string" || !raw.trim()) return "Вставьте текст устава.";
+  if (raw.length > CHARTER_LIMITS.importText) return "Текст слишком длинный.";
+  const parsed = parseCharterText(raw);
+  if (!parsed.chapters.length) return "Не нашли ни одной главы: нужны строки вида «Глава 1. Название».";
+  const seen = new Set<string>();
+  for (const c of parsed.chapters) {
+    const chapter = checkChapter(c);
+    if (typeof chapter === "string") return `Глава ${c.number}: ${chapter}`;
+    if (!c.articles.length) return `В главе ${c.number} нет статей.`;
+    for (const key of [`глава ${c.number}`, ...c.articles.map((a) => `статья ${a.number}`)]) {
+      if (seen.has(key)) return `Повторяется ${key}.`;
+      seen.add(key);
+    }
+    for (const a of c.articles) {
+      const article = checkArticle(a, c.number);
+      if (typeof article === "string") return `Статья ${a.number}: ${article}`;
+    }
+  }
+  return parsed;
+}
+
+/** Что загрузка сделает с уставом: номера статей. */
+export interface CharterDiff {
+  added: string[];
+  changed: string[];
+  removed: string[];
+  same: number;
+}
+
+export function diffCharter(
+  current: readonly { number: string; body: string }[],
+  parsed: ParsedCharter,
+): CharterDiff {
+  const old = new Map(current.map((a) => [a.number, a.body]));
+  const next = new Map(parsed.chapters.flatMap((c) => c.articles.map((a) => [a.number, a.body] as const)));
+  const numbers = [...next.keys()];
+  return {
+    added: numbers.filter((n) => !old.has(n)),
+    changed: numbers.filter((n) => old.has(n) && old.get(n) !== next.get(n)),
+    removed: [...old.keys()].filter((n) => !next.has(n)),
+    same: numbers.filter((n) => old.get(n) === next.get(n)).length,
+  };
 }
 
 // ---------------- Прейскурант ----------------
