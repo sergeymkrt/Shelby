@@ -23,6 +23,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { confirmAction } from "@/components/confirm";
 import {
   addToSheet,
   type CharterResult,
@@ -101,7 +102,7 @@ export function CharterView({
     <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav aria-label="Главы устава" className="hidden lg:block">
         <div className="sticky top-20 grid gap-0.5">
-          <p className="overline m-0 px-2 pb-1 text-[11px] text-muted-foreground">Содержание</p>
+          <p className="eyebrow m-0 px-2 pb-1 text-[11px] text-muted-foreground">Содержание</p>
           {chapters.map((c) => (
             <a
               key={c.id}
@@ -253,10 +254,11 @@ function Chapter({
                 size="sm"
                 variant="ghost"
                 disabled={pending}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
+                    await confirmAction(
                       `Удалить главу ${chapter.number} со всеми статьями (${articles.length})? В чужих шпаргалках они останутся с пометкой «убрана».`,
+                      { action: "Удалить", danger: true },
                     )
                   )
                     run(() => deleteChapter(chapter.id));
@@ -366,8 +368,13 @@ function Article({
                 variant="ghost"
                 disabled={pending}
                 aria-label={`Удалить статью ${article.number}`}
-                onClick={() => {
-                  if (window.confirm(`Удалить статью ${article.number}?`))
+                onClick={async () => {
+                  if (
+                    await confirmAction(`Удалить статью ${article.number}?`, {
+                      action: "Удалить",
+                      danger: true,
+                    })
+                  )
                     run(() => deleteArticle(article.id));
                 }}
               >

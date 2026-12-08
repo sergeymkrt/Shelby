@@ -16,6 +16,7 @@ import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
+import { confirmAction } from "@/components/confirm";
 import { FileField } from "@/components/forms/form-fill";
 import {
   createPunishment,
@@ -163,10 +164,16 @@ export function PunishmentForm({
     evidence,
   });
 
-  const submit = (issueNow: boolean) =>
+  const submit = async (issueNow: boolean) => {
+    if (
+      mass &&
+      !(await confirmAction(`Выдать взыскание сразу нескольким сотрудникам (${picked.length})?`, {
+        action: "Выдать",
+      }))
+    )
+      return;
     start(async () => {
       if (mass) {
-        if (!window.confirm(`Выдать взыскание сразу ${picked.length} сотрудникам?`)) return;
         const r = await issueMass(payload(), picked, batchKey);
         setResult(r);
         if (r.ok) router.push("/ems/work/discipline?tab=registry");
@@ -179,6 +186,7 @@ export function PunishmentForm({
       setResult(r);
       if (r.ok) router.push(`/ems/work/discipline/${mode.kind === "resubmit" ? mode.id : (r.id ?? "")}`);
     });
+  };
 
   const runPreview = () =>
     start(async () => {

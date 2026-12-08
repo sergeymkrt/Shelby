@@ -99,7 +99,7 @@ export default async function KbArticlePage({ params }: Props) {
         <aside className="grid content-start gap-5 text-sm lg:sticky lg:top-20 lg:self-start">
           <KbToc body={a.body} />
           <div className="grid gap-1">
-            <span className="overline text-[11px] text-muted-foreground">Разделы</span>
+            <span className="eyebrow text-[11px] text-muted-foreground">Разделы</span>
             <div className="flex flex-wrap gap-1.5">
               {a.sections
                 .filter((s) => readable.includes(s))
@@ -123,7 +123,7 @@ export default async function KbArticlePage({ params }: Props) {
           </div>
           {related.length ? (
             <div className="grid gap-1">
-              <span className="overline text-[11px] text-muted-foreground">Связанные статьи</span>
+              <span className="eyebrow text-[11px] text-muted-foreground">Связанные статьи</span>
               {related.map((r) => (
                 <Link
                   key={r.id}

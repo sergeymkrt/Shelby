@@ -2,6 +2,7 @@
 
 import { CHARTER_LIMITS } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
+import { confirmAction } from "@/components/confirm";
 import { LoginButton } from "@/components/login-button";
 import { cn } from "@shelby/ui/utils";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
@@ -221,8 +222,13 @@ function Sheet({
           variant="ghost"
           className="ml-auto"
           disabled={pending}
-          onClick={() => {
-            if (window.confirm(`Удалить шпаргалку «${sheet.title}»? Устав это не затронет.`))
+          onClick={async () => {
+            if (
+              await confirmAction(`Удалить шпаргалку «${sheet.title}»? Устав это не затронет.`, {
+                action: "Удалить",
+                danger: true,
+              })
+            )
               run(() => deleteSheet(sheet.id), onDeleted);
           }}
         >

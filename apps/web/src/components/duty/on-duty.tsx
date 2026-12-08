@@ -18,32 +18,30 @@ const PLACES: { key: string; title: string; has: (d: EmsDutyRow) => boolean }[] 
   })),
 ];
 
-/** Кто сейчас дежурит — ПМП и по больницам (виджет В1 и реестр Д9). */
+/** Кто сейчас дежурит — ПМП и по больницам, только где кто-то есть (виджет В1 и реестр Д9). */
 export function OnDutyBoard({ duties, me }: { duties: EmsDutyRow[]; me: string | null }) {
+  if (!duties.length) return <p className="m-0 text-sm text-muted-foreground">Сейчас никто не дежурит.</p>;
   return (
     <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4">
       {PLACES.map((p) => {
         const list = duties.filter(p.has);
+        if (!list.length) return null;
         return (
           <li key={p.key} className="grid content-start gap-2 rounded-lg border bg-muted p-3">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-semibold">{p.title}</span>
               <span className="font-mono text-xs text-muted-foreground">{list.length}</span>
             </div>
-            {list.length ? (
-              <ul className="m-0 grid list-none gap-1 p-0">
-                {list.map((d) => (
-                  <li key={d.id} className="flex items-baseline gap-2 text-sm">
-                    <span className={cn("min-w-0 flex-1 truncate", d.userId === me && "text-amber-300")}>
-                      {d.userName}
-                    </span>
-                    <span className="text-xs text-muted-foreground">с {time.format(d.startedAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <span className="text-sm text-muted-foreground">Никого</span>
-            )}
+            <ul className="m-0 grid list-none gap-1 p-0">
+              {list.map((d) => (
+                <li key={d.id} className="flex items-baseline gap-2 text-sm">
+                  <span className={cn("min-w-0 flex-1 truncate", d.userId === me && "text-amber-300")}>
+                    {d.userName}
+                  </span>
+                  <span className="text-xs text-muted-foreground">с {time.format(d.startedAt)}</span>
+                </li>
+              ))}
+            </ul>
           </li>
         );
       })}

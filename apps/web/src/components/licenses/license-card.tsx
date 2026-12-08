@@ -28,7 +28,7 @@ export function LicenseCard({ l }: { l: LicenseCardView }) {
       <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-primary" />
       <div className="flex items-start justify-between gap-4">
         <div className="grid gap-1">
-          <span className="overline text-[11px] text-primary">Emergency Medical Services</span>
+          <span className="eyebrow text-[11px] text-primary">Emergency Medical Services</span>
           <span className="font-display text-xl font-semibold tracking-[-0.02em] sm:text-2xl">
             Лицензия парамедика
           </span>
@@ -43,8 +43,8 @@ export function LicenseCard({ l }: { l: LicenseCardView }) {
       </div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <dl className="m-0 grid grid-cols-2 gap-x-8 gap-y-1">
-          <dt className="overline text-[10px] text-muted-foreground">Выдана</dt>
-          <dt className="overline text-[10px] text-muted-foreground">Действует до</dt>
+          <dt className="eyebrow text-[10px] text-muted-foreground">Выдана</dt>
+          <dt className="eyebrow text-[10px] text-muted-foreground">Действует до</dt>
           <dd className="m-0 font-mono text-sm">{l.issuedAt}</dd>
           <dd className="m-0 font-mono text-sm">{l.expiresAt}</dd>
         </dl>

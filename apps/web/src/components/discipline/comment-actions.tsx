@@ -3,6 +3,7 @@
 import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { confirmAction } from "@/components/confirm";
 
 const area =
   "w-full resize-y rounded-md border border-input bg-card px-3 py-2 text-[15px] text-foreground placeholder:text-muted-foreground";
@@ -35,12 +36,13 @@ export function CommentActions({
   const [result, setResult] = useState<Result | null>(null);
   const [pending, start] = useTransition();
   if (!actions.length) return null;
-  const go = (a: CommentAction) => {
+  const go = async (a: CommentAction) => {
     if (a.needsComment && !comment.trim()) {
       setResult({ ok: false, message: "Напишите комментарий." });
       return;
     }
-    if (a.confirm && !window.confirm(a.confirm)) return;
+    if (a.confirm && !(await confirmAction(a.confirm, { action: a.label, danger: a.variant === "ems" })))
+      return;
     start(async () => {
       const r = await a.run(comment);
       setResult(r);

@@ -181,20 +181,15 @@ describe("база знаний", () => {
 describe("главная EMS", () => {
   it("состояние блоков: неизвестное выкидывается, недостающее — на место по ТЗ", () => {
     expect(normalizeEmsHomeLayout(null)).toEqual(DEFAULT_EMS_HOME_LAYOUT);
-    expect(normalizeEmsHomeLayout({ order: ["ems", "x", "ems", "widgets"], collapsed: ["ems", 1] })).toEqual({
-      order: [
-        "ems",
-        "duty",
-        "events",
-        "honor",
-        "leadership",
-        "highstaff",
-        "highstaff-dept",
-        "instructor",
-        "department",
-        "widgets",
-      ],
-      collapsed: ["ems"],
+    // «ems» и другие блоки-повторы меню убраны 2026-12-08: в сохранённом порядке они просто выпадают.
+    expect(
+      normalizeEmsHomeLayout({
+        order: ["department", "ems", "department", "widgets"],
+        collapsed: ["ems", "duty", 1],
+      }),
+    ).toEqual({
+      order: ["department", "duty", "events", "honor", "highstaff-dept", "instructor", "widgets"],
+      collapsed: ["duty"],
     });
   });
 });

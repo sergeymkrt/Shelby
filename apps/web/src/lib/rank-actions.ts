@@ -88,6 +88,6 @@ export async function setRank(
   const toPm = isIntern(subject) && to >= EMS_RANK.internMax;
   return {
     ok: true,
-    message: toPm ? `${done} Теперь переведите в PM: команда — в «Ждут исполнения».` : done,
+    message: toPm ? `${done} Теперь переведите в PM: команда — во вкладке «Ждут действий».` : done,
   };
 }

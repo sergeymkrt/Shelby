@@ -61,7 +61,7 @@ function Counter({ label, value, href }: { label: string; value: number; href: s
       href={href}
       className="grid gap-1 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
     >
-      <span className="overline text-[11px] text-muted-foreground">{label}</span>
+      <span className="eyebrow text-[11px] text-muted-foreground">{label}</span>
       <span className="font-display text-2xl font-semibold">{value}</span>
     </Link>
   );

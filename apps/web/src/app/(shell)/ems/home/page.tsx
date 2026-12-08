@@ -31,7 +31,7 @@ function Widget({ title, href, children }: { title: string; href: string; childr
       className="group grid content-start gap-2 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="overline text-[11px] text-muted-foreground">{title}</span>
+        <span className="eyebrow text-[11px] text-muted-foreground">{title}</span>
         <ArrowRightIcon aria-hidden className="size-4 text-muted-foreground group-hover:text-primary" />
       </span>
       {children}
@@ -151,11 +151,11 @@ export default async function EmsHomePage() {
       content: (
         <div className="grid gap-4 md:grid-cols-2">
           <div className="grid content-start gap-2">
-            <span className="overline text-[11px] text-muted-foreground">События на неделю</span>
+            <span className="eyebrow text-[11px] text-muted-foreground">События на неделю</span>
             <UpcomingList items={upcomingOf(soon, now, 5)} empty="На неделю вперёд событий нет." />
           </div>
           <div className="grid content-start gap-2">
-            <span className="overline text-[11px] text-muted-foreground">Мои сроки</span>
+            <span className="eyebrow text-[11px] text-muted-foreground">Мои сроки</span>
             <DeadlineList
               items={deadlinesOf(soon, now).slice(0, 5)}
               empty="Сроков на две недели вперёд нет."
@@ -208,7 +208,6 @@ export default async function EmsHomePage() {
     ...homeBlocks(viewer).map((b) => ({
       id: b.id,
       title: b.title,
-      accent: b.id === "leadership",
       content: <HomeLinks links={b.links} />,
     })),
   ];

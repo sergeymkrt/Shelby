@@ -107,7 +107,7 @@ export default async function EmsInfoPage() {
           <div className="flex items-center gap-3 justify-self-start rounded-lg border bg-muted px-4 py-3">
             {chief ? <Avatar src={chief.avatarUrl} initials={initialsOf(chief.name)} /> : null}
             <div className="grid gap-0.5">
-              <span className="overline text-[11px] text-primary">Chief Doctor</span>
+              <span className="eyebrow text-[11px] text-primary">Chief Doctor</span>
               <span className="text-[15px] font-semibold">{chief?.name ?? "Не назначен"}</span>
               {chief?.staticId ? (
                 <span className="font-mono text-xs text-muted-foreground">Static {chief.staticId}</span>

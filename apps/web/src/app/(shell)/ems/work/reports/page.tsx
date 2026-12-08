@@ -58,6 +58,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     to: mskDay(sp.to, 1),
     rankTo: Number.isInteger(rank) && rank > 0 ? rank : undefined,
   });
+  const more = !!(sp.kind || sp.from || sp.to || sp.rank);
+  const filtered = more || !!(sp.q || sp.dept || sp.mine);
   const keep = (patch: Partial<Search>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...sp, ...patch })) if (v) q.set(k, v);
@@ -88,76 +90,86 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </Link>
         ))}
       </nav>
-      <form method="get" className="flex flex-wrap items-end gap-2">
-        <input type="hidden" name="tab" value={tab} />
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Отдел
-          <select name="dept" defaultValue={sp.dept ?? ""} className={field}>
-            <option value="">Все</option>
-            {EMS_DEPARTMENTS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-            <option value="HS">High Staff</option>
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Тип
-          <select name="kind" defaultValue={kind ?? ""} className={field}>
-            <option value="">Все</option>
-            <option value="promotion">Повышение</option>
-            <option value="weekly">Недельник</option>
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Автор
-          <input
-            name="q"
-            defaultValue={sp.q ?? ""}
-            placeholder="Имя или Static"
-            className={cn(field, "w-40")}
-          />
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          Подан с
-          <input type="date" name="from" defaultValue={sp.from ?? ""} className={field} />
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          по
-          <input type="date" name="to" defaultValue={sp.to ?? ""} className={field} />
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          На ранг
-          <input
-            type="number"
-            name="rank"
-            min={1}
-            max={16}
-            defaultValue={sp.rank ?? ""}
-            className={cn(field, "w-20")}
-          />
-        </label>
-        <label className="flex h-9 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="mine"
-            value="1"
-            defaultChecked={sp.mine === "1"}
-            className="accent-primary"
-          />
-          Мои проверки
-        </label>
-        <button
-          type="submit"
-          className="h-9 rounded-md bg-secondary px-4 text-sm text-secondary-foreground hover:bg-ink-700"
-        >
-          Показать
-        </button>
-        <Link href={`?tab=${tab}`} className="h-9 px-2 text-sm leading-9 text-muted-foreground">
-          Сбросить
-        </Link>
-      </form>
+      {rows.length || filtered ? (
+        <form key={JSON.stringify(sp)} method="get" className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="tab" value={tab} />
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            Автор
+            <input
+              name="q"
+              defaultValue={sp.q ?? ""}
+              placeholder="Имя или Static"
+              className={cn(field, "w-40")}
+            />
+          </label>
+          <label className="grid gap-1 text-xs text-muted-foreground">
+            Отдел
+            <select name="dept" defaultValue={sp.dept ?? ""} className={field}>
+              <option value="">Все</option>
+              {EMS_DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+              <option value="HS">High Staff</option>
+            </select>
+          </label>
+          <label className="flex h-9 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="mine"
+              value="1"
+              defaultChecked={sp.mine === "1"}
+              className="accent-primary"
+            />
+            Мои проверки
+          </label>
+          <button
+            type="submit"
+            className="h-9 rounded-md bg-secondary px-4 text-sm text-secondary-foreground hover:bg-ink-700"
+          >
+            Показать
+          </button>
+          <Link href={`?tab=${tab}`} className="h-9 px-2 text-sm leading-9 text-muted-foreground">
+            Сбросить
+          </Link>
+          {/* Закрытые поля тоже отправляются. */}
+          <details open={more} className="basis-full">
+            <summary className="inline-flex cursor-pointer text-sm text-amber-300 hover:underline">
+              Ещё фильтры
+            </summary>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Тип
+                <select name="kind" defaultValue={kind ?? ""} className={field}>
+                  <option value="">Все</option>
+                  <option value="promotion">Повышение</option>
+                  <option value="weekly">Недельник</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                Подан с
+                <input type="date" name="from" defaultValue={sp.from ?? ""} className={field} />
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                по
+                <input type="date" name="to" defaultValue={sp.to ?? ""} className={field} />
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                На ранг
+                <input
+                  type="number"
+                  name="rank"
+                  min={1}
+                  max={16}
+                  defaultValue={sp.rank ?? ""}
+                  className={cn(field, "w-20")}
+                />
+              </label>
+            </div>
+          </details>
+        </form>
+      ) : null}
 
       {rows.length ? (
         <div className="overflow-x-auto rounded-xl border">
@@ -219,7 +231,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </table>
         </div>
       ) : (
-        <p className="m-0 text-sm text-muted-foreground">Отчётов нет.</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          {filtered ? "По этим фильтрам ничего нет." : "Отчётов нет."}
+        </p>
       )}
     </>
   );

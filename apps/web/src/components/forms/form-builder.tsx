@@ -21,7 +21,8 @@ import { cn } from "@shelby/ui/utils";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useUnsavedGuard } from "@/components/confirm";
 import {
   archiveForm,
   type BuilderSettings,
@@ -69,7 +70,7 @@ function blank(type: FormQuestionType, n: number): Draft {
   } as Draft;
 }
 
-const LEAVE = "Есть несохранённые изменения формы. Уйти без сохранения?";
+const LEAVE = "Уйти со страницы? Несохранённые изменения формы пропадут.";
 
 /**
  * Конструктор формы (Ж3): настройки, вопросы с типами, условия показа, предпросмотр, черновик
@@ -106,24 +107,7 @@ export function FormBuilder({
   const [result, setResult] = useState<SaveResult | null>(null);
   const [pending, start] = useTransition();
 
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-    const onClick = (e: MouseEvent) => {
-      const a = (e.target as Element | null)?.closest?.("a[href]");
-      if (!a || a.getAttribute("target") === "_blank") return;
-      if (!window.confirm(LEAVE)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, [dirty]);
+  useUnsavedGuard(dirty, LEAVE);
 
   const touch = () => {
     setDirty(true);

@@ -300,7 +300,7 @@ export function Sidebar({
 
   return (
     <nav aria-label="Разделы" className="flex min-h-0 flex-1 flex-col gap-4">
-      <p className="overline px-2 text-[11px] text-primary">{tree.context}</p>
+      <p className="eyebrow px-2 text-[11px] text-primary">{tree.context}</p>
 
       {pinned.length > 0 ? (
         <div className="grid gap-0.5">

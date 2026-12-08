@@ -9,7 +9,6 @@ import {
   type EmsHomeLayout,
   holds,
   isHighStaffOf,
-  isLeadership,
   normalizeEmsHomeLayout,
 } from "@shelby/core/site";
 import { getUserPref } from "@shelby/db/site";
@@ -44,7 +43,7 @@ const seniorOf = (actor: NonNullable<Viewer["actor"]>, d: EmsDepartment) =>
   holds(actor, "dep_head", d);
 
 /**
- * Ролевые блоки В1 в порядке ТЗ: руководство → HighStaff → HighStaff отдела → инструктор → мой отдел → EMS.
+ * Блоки отделов на В1: HighStaff отдела → инструктор → мой отдел. Ссылки из левой панели здесь не повторяем.
  * Блок «Мой отдел» не дублирует отделы, где человек уже в старшем составе. «Мои квалификации» — этап 10.
  */
 export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
@@ -55,28 +54,6 @@ export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
   const instructor = EMS_DEPARTMENTS.filter((d) => holds(a, "instructor", d));
   const blocks: HomeBlockLinks[] = [];
 
-  if (isLeadership(a) || a.admin)
-    blocks.push({
-      id: "leadership",
-      title: "Руководство EMS",
-      links: [
-        page("/ems/work/management"),
-        page("/ems/work/personnel", "Ранги и кадровый аудит"),
-        page("/ems/work/reports", "Отчёты всех отделов"),
-        page("/ems/work/ratings", "Рейтинги и премии"),
-        page("/ems/work/control", "Брифинги и проделанная работа"),
-      ],
-    });
-  if (a.highStaff)
-    blocks.push({
-      id: "highstaff",
-      title: "HighStaff",
-      links: [
-        page("/ems/work/highstaff", "Общие обязанности старшего состава"),
-        page("/ems/work/reports", "Отчёты на проверку"),
-        page("/ems/work/control", "Контроль работы"),
-      ],
-    });
   if (senior.length)
     blocks.push({
       id: "highstaff-dept",
@@ -87,7 +64,7 @@ export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
           label: `Главная ${d}`,
           hint: "Отдел и его формы",
         })),
-        page("/ems/work/personnel", "Выдать и сменить ранг"),
+        { ...page("/ems/work/personnel", "Выдать и сменить ранг"), href: "/ems/work/personnel?tab=ranks" },
         ...senior.map((d) => ({
           href: `/ems/${deptSlug(d)}/kb`,
           label: `База знаний ${d}`,
@@ -121,18 +98,6 @@ export function homeBlocks(viewer: Viewer): HomeBlockLinks[] {
         { href: `/ems/${deptSlug(d)}/kb`, label: `База знаний ${d}`, hint: "Регламенты и гайды" },
       ]),
     });
-  blocks.push({
-    id: "ems",
-    title: "EMS",
-    links: [
-      page("/ems/tools", "Кадровые, рабочее время, отчётность"),
-      page("/ems/kb", "Общая база знаний"),
-      page("/ems/me/applications", "Черновики и поданные"),
-      page("/ems/me/discipline", "Взыскания и отработка"),
-      page("/ems/me/absences", "Перерыв, IC- и OOC-отпуск"),
-      page("/ems/charter", "Правила фракции"),
-    ],
-  });
   return blocks;
 }
 

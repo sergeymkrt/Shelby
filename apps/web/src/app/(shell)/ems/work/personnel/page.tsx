@@ -10,9 +10,11 @@ import {
   type SubmissionStatus,
 } from "@shelby/core/site";
 import { EmptyState } from "@shelby/ui/empty-state";
+import { cn } from "@shelby/ui/utils";
 import { LockIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
 import { AppointmentForm, ExecuteTransferForm } from "@/components/personnel/personnel-forms";
@@ -45,6 +47,14 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
   );
 }
 
+const TABS = {
+  todo: "Ждут действий",
+  ranks: "Ранги",
+  appoint: "Назначения",
+  history: "Журнал",
+} as const;
+type Tab = keyof typeof TABS;
+
 const eventText = (e: {
   kind: string;
   departmentFrom: string;
@@ -61,9 +71,10 @@ const eventText = (e: {
 
 /**
  * Д5 «Кадровые действия»: кадровые заявления на рассмотрении, одобренные переводы с командой `/перевод`
- * и ссылкой на кадровый аудит, назначения и снятия (§7.3), ранги и журнал со сверкой ролей Discord.
+ * и ссылкой на кадровый аудит, назначения и снятия (§7.3), ранги и журнал со сверкой ролей Discord — по
+ * вкладкам, каждый видит доступные ему.
  */
-export default async function PersonnelPage() {
+export default async function PersonnelPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const viewer = await getViewer();
   const page = pageByPath("/ems/work/personnel");
   if (!canOpen(viewer.access, page.audience))
@@ -80,7 +91,7 @@ export default async function PersonnelPage() {
     <PageHead
       crumbs={[{ label: "Служебное" }, { label: page.title }]}
       title={page.title}
-      lead="Кадровые заявления, исполнение переводов, назначения и ранги — со ссылкой на кадровый аудит. Роли Discord сайт не меняет: расхождения видны в журнале."
+      lead="Роли Discord сайт не меняет: расхождения видны в журнале."
     />
   );
   const nothing =
@@ -95,15 +106,54 @@ export default async function PersonnelPage() {
       </>
     );
 
+  const todo = view.queue.length + view.executions.length;
+  const shown: Record<Tab, boolean> = {
+    todo: true,
+    ranks,
+    appoint: view.appoint,
+    history: view.history.length > 0,
+  };
+  const tabs = (Object.keys(TABS) as Tab[]).filter((t) => shown[t]);
+  const asked = (await searchParams).tab;
+  const tab = tabs.find((t) => t === asked);
+  // Вкладка — в адресе: иначе после последнего действия страница сама перескочила бы на другую.
+  if (!tab) redirect(`${page.path}?tab=${todo ? "todo" : (tabs[1] ?? "todo")}`);
+
   return (
     <>
       {head}
 
-      {view.queue.length ? (
+      <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
+        {tabs.map((t) => (
+          <Link
+            key={t}
+            href={`?tab=${t}`}
+            aria-current={t === tab ? "page" : undefined}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2 text-sm no-underline",
+              t === tab
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {TABS[t]}
+            {t === "todo" && todo ? <span className="ml-1.5 font-mono text-primary">{todo}</span> : null}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "todo" && !todo ? (
+        <p className="m-0 text-sm text-muted-foreground">Ничего не ждёт действий.</p>
+      ) : null}
+
+      {tab === "todo" && view.queue.length ? (
         <Card title={`Кадровые заявления (${view.queue.length})`}>
-          <ul className="m-0 grid list-none gap-2 p-0">
+          <ul className="m-0 grid list-none divide-y p-0">
             {view.queue.map((q) => (
-              <li key={q.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+              <li
+                key={q.id}
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm first:pt-0 last:pb-0"
+              >
                 <Link href={q.link} className={link}>
                   {STAFF_FORM_KIND_TITLE[q.kind]} №{q.id}
                 </Link>
@@ -126,7 +176,7 @@ export default async function PersonnelPage() {
         </Card>
       ) : null}
 
-      {view.executions.length ? (
+      {tab === "todo" && view.executions.length ? (
         <Card
           title={`Ждут исполнения (${view.executions.length})`}
           hint="Одобренные переводы и интерны, получившие 3 ранг: выполните команду кадрового бота, вставьте ссылку на сообщение кадрового аудита."
@@ -168,7 +218,7 @@ export default async function PersonnelPage() {
         </Card>
       ) : null}
 
-      {view.appoint ? (
+      {tab === "appoint" ? (
         <Card
           title="Назначение и снятие"
           hint="Команды «/назначение на должность» пока нет: запишите действие со ссылкой на кадровый аудит."
@@ -187,39 +237,55 @@ export default async function PersonnelPage() {
         </Card>
       ) : null}
 
-      {ranks ? (
-        <section className="grid gap-3">
-          <h2 className={h2}>Ранги</h2>
-          <RankRoster people={roster.map((p) => ({ ...p, initials: initialsOf(p.name) }))} />
-        </section>
+      {tab === "ranks" ? (
+        <RankRoster people={roster.map((p) => ({ ...p, initials: initialsOf(p.name) }))} />
       ) : null}
 
-      {view.history.length ? (
-        <Card
-          title="Журнал кадровых действий"
-          hint="Последние 100. Расхождение — роли в Discord не совпадают с записью."
-        >
-          <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
-            {view.history.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <span className="font-mono">{formatMsk(e.createdAt)}</span>
-                <span className="font-semibold">{e.userName}</span>
-                <span>
-                  {STAFF_EVENT_TITLE[e.kind as StaffEventKind] ?? e.kind}: {eventText(e)}
-                </span>
-                <a href={e.auditLink} target="_blank" rel="noreferrer" className={link}>
-                  аудит
-                </a>
-                {e.note ? <span className="text-muted-foreground">{e.note}</span> : null}
-                {e.mismatch.length ? (
-                  <span className="text-ems-foreground">⚠ {e.mismatch.join("; ")}</span>
-                ) : (
-                  <span className="text-success">роли сходятся</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
+      {tab === "history" ? (
+        <section className="grid gap-2">
+          <p className="m-0 text-sm text-muted-foreground">
+            Последние 100. «Роли» — совпадают ли роли в Discord с записью.
+          </p>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full border-collapse text-sm">
+              <thead className="bg-muted text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Дата</th>
+                  <th className="px-3 py-2 font-medium">Сотрудник</th>
+                  <th className="px-3 py-2 font-medium">Действие</th>
+                  <th className="px-3 py-2 font-medium">Аудит</th>
+                  <th className="px-3 py-2 font-medium">Роли</th>
+                </tr>
+              </thead>
+              <tbody>
+                {view.history.map((e) => (
+                  <tr key={e.id} className="border-t bg-card align-top">
+                    <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-muted-foreground">
+                      {formatMsk(e.createdAt)}
+                    </td>
+                    <td className="px-3 py-2 font-semibold">{e.userName}</td>
+                    <td className="px-3 py-2">
+                      {STAFF_EVENT_TITLE[e.kind as StaffEventKind] ?? e.kind}: {eventText(e)}
+                      {e.note ? <span className="block text-xs text-muted-foreground">{e.note}</span> : null}
+                    </td>
+                    <td className="px-3 py-2">
+                      <a href={e.auditLink} target="_blank" rel="noreferrer" className={link}>
+                        Открыть
+                      </a>
+                    </td>
+                    <td className="px-3 py-2">
+                      {e.mismatch.length ? (
+                        <span className="text-ems-foreground">⚠ {e.mismatch.join("; ")}</span>
+                      ) : (
+                        <span className="text-success">сходятся</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       ) : null}
     </>
   );

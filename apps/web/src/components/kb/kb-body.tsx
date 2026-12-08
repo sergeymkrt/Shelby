@@ -79,7 +79,7 @@ export function KbToc({ body }: { body: string }) {
   if (heads.length < 2) return null;
   return (
     <nav aria-label="Содержание" className="grid gap-1 text-sm">
-      <span className="overline text-[11px] text-muted-foreground">Содержание</span>
+      <span className="eyebrow text-[11px] text-muted-foreground">Содержание</span>
       {heads.map((h) => (
         <a key={h.id} href={`#${h.id}`} className="text-muted-foreground no-underline hover:text-foreground">
           {h.text}

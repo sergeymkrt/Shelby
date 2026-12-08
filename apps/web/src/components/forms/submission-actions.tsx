@@ -4,6 +4,7 @@ import { Button } from "@shelby/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { confirmAction } from "@/components/confirm";
 import { type SubmissionCommand, submissionCommand } from "@/lib/form-actions";
 import type { SubmissionAccess } from "@/lib/forms";
 
@@ -28,8 +29,8 @@ export function SubmissionActions({
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
 
-  const run = (cmd: SubmissionCommand, confirm?: string) => {
-    if (confirm && !window.confirm(confirm)) return;
+  const run = async (cmd: SubmissionCommand, ask?: () => Promise<boolean>) => {
+    if (ask && !(await ask())) return;
     start(async () => {
       const r = await submissionCommand(token, cmd);
       setResult(r);
@@ -74,7 +75,11 @@ export function SubmissionActions({
         <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="secondary"
-            onClick={() => run({ action: "takeover" }, "Забрать заявку у другого проверяющего?")}
+            onClick={() =>
+              run({ action: "takeover" }, () =>
+                confirmAction("Забрать заявку у другого проверяющего?", { action: "Забрать" }),
+              )
+            }
             disabled={pending}
           >
             Перехватить
@@ -134,9 +139,10 @@ export function SubmissionActions({
           <Button
             variant="secondary"
             onClick={() =>
-              run(
-                { action: "override", to: decided === "approved" ? "rejected" : "approved", comment },
-                "Изменить решение другого проверяющего? Это попадёт в журнал.",
+              run({ action: "override", to: decided === "approved" ? "rejected" : "approved", comment }, () =>
+                confirmAction("Изменить решение другого проверяющего? Это попадёт в журнал.", {
+                  action: "Изменить решение",
+                }),
               )
             }
             disabled={pending}
@@ -161,7 +167,14 @@ export function SubmissionActions({
           {access.withdraw ? (
             <Button
               variant="ghost"
-              onClick={() => run({ action: "withdraw" }, "Отозвать заявление? Вернуть его будет нельзя.")}
+              onClick={() =>
+                run({ action: "withdraw" }, () =>
+                  confirmAction("Отозвать заявление? Вернуть его будет нельзя.", {
+                    action: "Отозвать",
+                    danger: true,
+                  }),
+                )
+              }
               disabled={pending}
             >
               Отозвать

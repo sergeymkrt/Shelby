@@ -179,7 +179,7 @@ async function submissionTodo(viewer: Viewer, visible: boolean): Promise<TodoGro
   }
   return [
     { id: "reports", title: "Отчёты на проверку", href: "/ems/work/reports", items: reports },
-    { id: "staff", title: "Кадровые заявления", href: "/ems/work/personnel", items: staff },
+    { id: "staff", title: "Кадровые заявления", href: "/ems/work/personnel?tab=todo", items: staff },
     { id: "help", title: "Помощь старшего состава", href: "/ems/work/management", items: help },
     { id: "forms", title: "Другие заявления", href: other[0]?.link ?? "/ems/forms", items: other },
   ];
@@ -310,12 +310,12 @@ export async function reviewTodo(
   const executions: TodoGroup = {
     id: "executions",
     title: "Переводы ждут исполнения",
-    href: "/ems/work/personnel",
+    href: "/ems/work/personnel?tab=todo",
     items: personnel.executions.map((x) => ({
       key: `tr-${x.submissionId ?? x.userId}`,
       title: x.userName,
       note: x.kind === "transfer" ? `${x.from || "—"} → ${x.to}` : "перевод из EMS",
-      link: "/ems/work/personnel",
+      link: "/ems/work/personnel?tab=todo",
     })),
   };
   return filled([...submissions, executions, ...rest]);

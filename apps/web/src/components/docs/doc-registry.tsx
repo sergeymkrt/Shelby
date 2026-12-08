@@ -72,7 +72,7 @@ export function DocCard({ d }: { d: DocCardView }) {
       <Link href={`/ems/documents/${d.id}`} className="grid gap-3 text-foreground no-underline">
         <Cover d={d} />
         <span className="grid gap-1">
-          {d.category ? <span className="overline text-[11px] text-primary">{d.category}</span> : null}
+          {d.category ? <span className="eyebrow text-[11px] text-primary">{d.category}</span> : null}
           <span className="font-display text-[17px] font-semibold tracking-[-0.015em]">{d.title}</span>
           <span className="text-xs text-muted-foreground">
             {d.author} · {d.date}

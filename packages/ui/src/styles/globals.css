@@ -174,7 +174,8 @@
   .font-mono {
     font-variant-numeric: tabular-nums;
   }
-  .overline {
+  /* Надзаголовок. Не overline: так называется утилита Tailwind, она рисует черту. */
+  .eyebrow {
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 500;

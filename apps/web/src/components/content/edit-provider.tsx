@@ -6,7 +6,8 @@ import { cn } from "@shelby/ui/utils";
 import { PencilIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
-import { createContext, use, useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { createContext, use, useCallback, useMemo, useState, useTransition } from "react";
+import { confirmAction, useUnsavedGuard } from "@/components/confirm";
 import type { LoadedBlocks } from "@/content/types";
 import { saveContent } from "@/lib/content-actions";
 
@@ -38,7 +39,7 @@ export function useContentGetter(): EditContext["get"] {
 }
 
 const same = (a: SiteBlock, b: SiteBlock) => JSON.stringify(a) === JSON.stringify(b);
-const LEAVE = "Есть несохранённые изменения. Уйти со страницы без сохранения?";
+const LEAVE = "Уйти со страницы? Несохранённые изменения пропадут.";
 
 /**
  * Режим ✎ (§13): у техадминистратора внизу кнопка ✎ включает правку всех блоков страницы. Правки копятся
@@ -82,25 +83,7 @@ export function EditProvider({
 
   const dirty = Object.keys(draft).filter((k) => !same(draft[k]!, saved[k]!));
 
-  useEffect(() => {
-    if (!dirty.length) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-    // Переход по ссылке внутри сайта: спросить раньше, чем его обработает Next.
-    const onClick = (e: MouseEvent) => {
-      const a = (e.target as Element | null)?.closest?.("a[href]");
-      if (!a || a.getAttribute("target") === "_blank" || a.getAttribute("href")?.startsWith("#")) return;
-      if (!window.confirm(LEAVE)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, [dirty.length]);
+  useUnsavedGuard(dirty.length > 0, LEAVE);
 
   const get = useCallback(
     <K extends SiteBlock["kind"]>(key: string, kind: K) => {
@@ -136,8 +119,16 @@ export function EditProvider({
     setMessage(null);
   };
 
-  const leave = () => {
-    if (dirty.length && !window.confirm("Выйти из правки и отменить несохранённые изменения?")) return;
+  const leave = async () => {
+    if (
+      dirty.length &&
+      !(await confirmAction("Выйти из правки? Несохранённые изменения пропадут.", {
+        action: "Выйти без сохранения",
+        cancel: "Остаться",
+        danger: true,
+      }))
+    )
+      return;
     cancel();
     setEditing(false);
   };

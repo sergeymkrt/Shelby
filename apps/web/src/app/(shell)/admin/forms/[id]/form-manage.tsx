@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@shelby/ui/button";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { cloneForm, deleteForm, type FormActionState } from "../actions";
+import { confirmAction } from "@/components/confirm";
 
 const control = "h-10 w-full rounded-md border border-input bg-muted px-3 text-[15px] text-foreground";
 
@@ -98,13 +99,26 @@ export function DeleteForm({
   const [confirm, setConfirm] = useState("");
   const locked = submissions > 0 && !admin;
   const needsTitle = submissions > 0;
+  const confirmed = useRef(false);
 
   return (
     <form
       action={action}
       onSubmit={(e) => {
-        if (!needsTitle && !window.confirm(`Удалить форму «${title}»? Вернуть её будет нельзя.`))
-          e.preventDefault();
+        if (needsTitle || confirmed.current) {
+          confirmed.current = false;
+          return;
+        }
+        e.preventDefault();
+        const form = e.currentTarget;
+        void confirmAction(`Удалить форму «${title}»? Вернуть её будет нельзя.`, {
+          action: "Удалить",
+          danger: true,
+        }).then((ok) => {
+          if (!ok) return;
+          confirmed.current = true;
+          form.requestSubmit();
+        });
       }}
       className="grid content-start gap-4 rounded-xl border border-primary/40 bg-card p-5"
     >

@@ -7,12 +7,9 @@ export const EMS_HOME_BLOCKS = [
   "duty",
   "events",
   "honor",
-  "leadership",
-  "highstaff",
   "highstaff-dept",
   "instructor",
   "department",
-  "ems",
 ] as const;
 export type EmsHomeBlock = (typeof EMS_HOME_BLOCKS)[number];
 export const isEmsHomeBlock = (v: unknown): v is EmsHomeBlock =>

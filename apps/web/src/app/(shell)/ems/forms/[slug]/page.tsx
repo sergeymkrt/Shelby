@@ -112,7 +112,7 @@ export default async function FillPage({ params, searchParams }: Props) {
           role="note"
           className="m-0 flex max-w-[760px] flex-wrap items-baseline gap-x-3 rounded-md border bg-card px-4 py-3 text-sm"
         >
-          <span className="overline text-[11px] text-primary">Повышение</span>
+          <span className="eyebrow text-[11px] text-primary">Повышение</span>
           <span className="font-mono text-[15px] font-semibold">
             {allowed.rank.from} → {allowed.rank.to} ранг
           </span>
@@ -124,7 +124,7 @@ export default async function FillPage({ params, searchParams }: Props) {
           role="note"
           className="m-0 flex max-w-[760px] flex-wrap items-baseline gap-x-3 rounded-md border bg-card px-4 py-3 text-sm"
         >
-          <span className="overline text-[11px] text-primary">Сейчас</span>
+          <span className="eyebrow text-[11px] text-primary">Сейчас</span>
           <span className="font-mono text-[15px] font-semibold">
             {allowed.staff.department ?? "без отдела"} ·{" "}
             {allowed.staff.rank === null ? "ранг не выдан" : `${allowed.staff.rank} ранг`}

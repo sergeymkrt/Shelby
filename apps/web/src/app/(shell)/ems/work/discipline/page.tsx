@@ -96,7 +96,7 @@ function Counter({
       href={href}
       className="grid grid-cols-[minmax(0,1fr)] content-between gap-1 rounded-lg border bg-muted p-3 text-foreground sm:p-4 no-underline hover:border-primary/50"
     >
-      <span className="overline text-[11px] text-muted-foreground">{label}</span>
+      <span className="eyebrow text-[11px] text-muted-foreground">{label}</span>
       <span
         className={cn("font-display text-2xl font-semibold", alert && value ? "text-ems-foreground" : "")}
       >
@@ -150,13 +150,17 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
       listEmsPunishments(db, { overdue: true, departments }),
       listEmsPunishments(db, { final: true, departments }),
     ]);
-    body = (
+    // Блоки — только те, где что-то есть: нули видны в счётчиках.
+    const any = pending.length + requests.length + overdue.length + finals.length > 0;
+    body = any ? (
       <>
-        <Section title="Ждут одобрения">
-          <PunishmentTable rows={pending} rules={rules} empty="Проектов на одобрении нет." />
-        </Section>
-        <Section title="Отработки и обжалования">
-          {requests.length ? (
+        {pending.length ? (
+          <Section title="Ждут одобрения">
+            <PunishmentTable rows={pending} rules={rules} empty="" />
+          </Section>
+        ) : null}
+        {requests.length ? (
+          <Section title="Отработки и обжалования">
             <ul className="m-0 grid list-none gap-0 divide-y rounded-lg border p-0">
               {requests.map(({ request: r, punishment: p }) => (
                 <li key={r.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm">
@@ -173,17 +177,21 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="m-0 text-sm text-muted-foreground">Отработок и обжалований на рассмотрении нет.</p>
-          )}
-        </Section>
-        <Section title="Просрочена отработка">
-          <PunishmentTable rows={overdue} rules={rules} empty="Просроченных нет." />
-        </Section>
-        <Section title="Предел выговоров — итоговая мера">
-          <PunishmentTable rows={finals} rules={rules} empty="Никто не дошёл до предела." />
-        </Section>
+          </Section>
+        ) : null}
+        {overdue.length ? (
+          <Section title="Просрочена отработка">
+            <PunishmentTable rows={overdue} rules={rules} empty="" />
+          </Section>
+        ) : null}
+        {finals.length ? (
+          <Section title="Предел выговоров — итоговая мера">
+            <PunishmentTable rows={finals} rules={rules} empty="" />
+          </Section>
+        ) : null}
       </>
+    ) : (
+      <p className="m-0 text-sm text-muted-foreground">Ничего не ждёт внимания.</p>
     );
   } else if (tab === "registry") {
     const status = sp.status && sp.status in STATUS_FILTER ? sp.status : "current";
@@ -319,7 +327,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
         }
       />
       {dash ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           <Counter label="Действуют" value={dash.active} href="?tab=registry&status=active" />
           <Counter label="Ждут одобрения" value={dash.pending} href="?tab=attention" />
           <Counter label="Отработки и обжалования" value={dash.requests} href="?tab=attention" />

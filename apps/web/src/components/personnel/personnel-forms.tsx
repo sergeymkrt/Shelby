@@ -141,24 +141,24 @@ export function AppointmentForm({
             ))}
           </select>
         </Field>
+        <Field label="Кадровый аудит">
+          <input
+            value={auditLink}
+            onChange={(e) => setAuditLink(e.target.value)}
+            placeholder="https://discord.com/channels/…"
+            className={control}
+          />
+        </Field>
+        <Field label="Заметка">
+          <input
+            value={note}
+            maxLength={STAFF_LIMITS.note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Необязательно"
+            className={control}
+          />
+        </Field>
       </div>
-      <Field label="Кадровый аудит">
-        <input
-          value={auditLink}
-          onChange={(e) => setAuditLink(e.target.value)}
-          placeholder="https://discord.com/channels/…"
-          className={control}
-        />
-      </Field>
-      <Field label="Заметка">
-        <input
-          value={note}
-          maxLength={STAFF_LIMITS.note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Необязательно"
-          className={control}
-        />
-      </Field>
       <div>
         <Button
           type="button"

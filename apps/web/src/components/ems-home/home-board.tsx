@@ -12,7 +12,6 @@ export interface HomeBoardBlock {
   id: EmsHomeBlock;
   title: string;
   /** Блок руководства — отдельной панелью, выделен. */
-  accent?: boolean;
   content: React.ReactNode;
 }
 
@@ -57,10 +56,7 @@ export function HomeBoard({ blocks, initial }: { blocks: HomeBoardBlock[]; initi
           <section
             key={id}
             aria-labelledby={`${bodyId}-title`}
-            className={cn(
-              "grid grid-cols-[minmax(0,1fr)] rounded-xl border bg-card",
-              b.accent && "border-primary/40",
-            )}
+            className={cn("grid grid-cols-[minmax(0,1fr)] rounded-xl border bg-card")}
           >
             <div className="flex items-center gap-1 py-2 pr-2 pl-4">
               <button
@@ -79,10 +75,7 @@ export function HomeBoard({ blocks, initial }: { blocks: HomeBoardBlock[]; initi
                 />
                 <h2
                   id={`${bodyId}-title`}
-                  className={cn(
-                    "m-0 truncate font-display text-lg font-semibold tracking-[-0.015em]",
-                    b.accent && "text-primary",
-                  )}
+                  className={cn("m-0 truncate font-display text-lg font-semibold tracking-[-0.015em]")}
                 >
                   {b.title}
                 </h2>

@@ -100,9 +100,7 @@ export function KbCatalog({
                   </div>
                 )}
                 <span className="grid gap-1">
-                  {a.category ? (
-                    <span className="overline text-[11px] text-primary">{a.category}</span>
-                  ) : null}
+                  {a.category ? <span className="eyebrow text-[11px] text-primary">{a.category}</span> : null}
                   <span className="font-display text-[17px] font-semibold tracking-[-0.015em]">
                     {a.title}
                   </span>

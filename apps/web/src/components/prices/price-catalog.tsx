@@ -14,6 +14,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useState, useTransition } from "react";
+import { confirmAction } from "@/components/confirm";
 import { mediaUrl } from "@/components/content/editable";
 import { dropOver, useFileDrop } from "@/lib/use-file-drop";
 import {
@@ -241,8 +242,13 @@ function Category({
                 size="sm"
                 variant="ghost"
                 disabled={pending}
-                onClick={() => {
-                  if (window.confirm(`Удалить категорию «${category.title}»?`))
+                onClick={async () => {
+                  if (
+                    await confirmAction(`Удалить категорию «${category.title}»?`, {
+                      action: "Удалить",
+                      danger: true,
+                    })
+                  )
                     run(() => removeCategory(category.id));
                 }}
               >
@@ -372,8 +378,13 @@ function Item({
               variant="ghost"
               aria-label={`Удалить «${item.title}»`}
               disabled={pending}
-              onClick={() => {
-                if (window.confirm(`Удалить «${item.title}» из прейскуранта?`))
+              onClick={async () => {
+                if (
+                  await confirmAction(`Удалить «${item.title}» из прейскуранта?`, {
+                    action: "Удалить",
+                    danger: true,
+                  })
+                )
                   run(() => removeItem(item.id));
               }}
             >

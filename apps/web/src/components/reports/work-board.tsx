@@ -12,7 +12,7 @@ function Count({ title, value, href }: { title: string; value: number; href: str
       className="group grid content-start gap-2 rounded-lg border bg-muted p-4 text-foreground no-underline hover:border-primary/50"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="overline text-[11px] text-muted-foreground">{title}</span>
+        <span className="eyebrow text-[11px] text-muted-foreground">{title}</span>
         <ArrowRightIcon aria-hidden className="size-4 text-muted-foreground group-hover:text-primary" />
       </span>
       <span className="font-display text-2xl font-semibold">{value}</span>

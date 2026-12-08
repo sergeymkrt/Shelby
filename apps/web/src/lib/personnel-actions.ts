@@ -97,7 +97,10 @@ export async function executeStaffTransfer(
   });
   refresh();
   revalidatePath(submissionLink(s.token));
-  return { ok: true, message: "Исполнено. Проверьте роли в Discord — расхождения видны в журнале ниже." };
+  return {
+    ok: true,
+    message: "Исполнено. Проверьте роли в Discord — расхождения видны во вкладке «Журнал».",
+  };
 }
 
 /** Исполнить перевод интерна в PM на 3 ранге: заявления нет, ссылка на кадровый аудит обязательна (№71). */
@@ -128,7 +131,10 @@ export async function executeInternTransfer(userId: string, raw: unknown): Promi
     summary: `${STAFF_EVENT_TITLE.transfer}: ${name} IN → PM`,
   });
   refresh();
-  return { ok: true, message: "Исполнено. Проверьте роли в Discord — расхождения видны в журнале ниже." };
+  return {
+    ok: true,
+    message: "Исполнено. Проверьте роли в Discord — расхождения видны во вкладке «Журнал».",
+  };
 }
 
 /** Назначить или снять должность (§7.3): права — по должности и отделу, себя — нельзя. */

@@ -41,7 +41,7 @@ export function PageHead({
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="grid min-w-0 gap-2">
-          {overline ? <p className="overline m-0 text-primary">{overline}</p> : null}
+          {overline ? <p className="eyebrow m-0 text-primary">{overline}</p> : null}
           <h1 className="m-0 font-display text-2xl leading-[1.15] font-bold tracking-[-0.025em] text-balance md:text-[28px]">
             {title}
           </h1>

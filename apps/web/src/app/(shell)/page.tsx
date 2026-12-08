@@ -70,7 +70,7 @@ export default async function HomePage() {
     <EditProvider {...content}>
       <section className="grid items-center gap-6 rounded-xl border bg-card p-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:p-8">
         <div className="grid content-start gap-2">
-          <EText k="hero.overline" as="p" className="overline m-0 text-primary" />
+          <EText k="hero.overline" as="p" className="eyebrow m-0 text-primary" />
           <EText
             k="hero.title"
             as="h1"

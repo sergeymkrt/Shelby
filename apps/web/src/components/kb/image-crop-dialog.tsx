@@ -217,7 +217,7 @@ export function ImageCropDialog({
                 <div className="grid gap-3 rounded-xl border bg-card p-4">
                   <Cut url={url} crop={crop} size={size} />
                   <span className="grid gap-1">
-                    {category ? <span className="overline text-[11px] text-primary">{category}</span> : null}
+                    {category ? <span className="eyebrow text-[11px] text-primary">{category}</span> : null}
                     <span className="font-display text-[17px] font-semibold tracking-[-0.015em]">
                       {title || "Заголовок статьи"}
                     </span>

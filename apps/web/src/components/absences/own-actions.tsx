@@ -3,6 +3,7 @@
 import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { confirmAction } from "@/components/confirm";
 
 type Result = { ok: boolean; message: string };
 
@@ -29,8 +30,8 @@ export function AbsenceOwnActions({
   const [until, setUntil] = useState(extendFrom ?? "");
   const [pending, start] = useTransition();
   if (!cancel && !end && !extend) return null;
-  const run = (fn: () => Promise<Result>, confirm?: string) => {
-    if (confirm && !window.confirm(confirm)) return;
+  const run = async (fn: () => Promise<Result>, ask?: () => Promise<boolean>) => {
+    if (ask && !(await ask())) return;
     start(async () => {
       const r = await fn();
       setResult(r);
@@ -46,7 +47,7 @@ export function AbsenceOwnActions({
             variant="secondary"
             size="sm"
             disabled={pending}
-            onClick={() => run(end, "Завершить сейчас?")}
+            onClick={() => run(end, () => confirmAction("Завершить сейчас?", { action: "Завершить" }))}
           >
             Завершить досрочно
           </Button>
@@ -57,7 +58,15 @@ export function AbsenceOwnActions({
             variant="ghost"
             size="sm"
             disabled={pending}
-            onClick={() => run(cancel, "Отменить?")}
+            onClick={() =>
+              run(cancel, () =>
+                confirmAction("Отменить отсутствие?", {
+                  action: "Отменить отсутствие",
+                  cancel: "Оставить",
+                  danger: true,
+                }),
+              )
+            }
           >
             Отменить
           </Button>

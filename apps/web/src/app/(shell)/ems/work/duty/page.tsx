@@ -161,12 +161,12 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
         <OnDutyBoard duties={onDuty} me={me} />
       </section>
 
-      <section className={card}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className={h2}>Мои дежурства на этой неделе</h2>
-          <span className="font-display text-xl font-semibold">{minutesText(myMinutes)}</span>
-        </div>
-        {mine.length ? (
+      {mine.length ? (
+        <section className={card}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className={h2}>Мои дежурства на этой неделе</h2>
+            <span className="font-display text-xl font-semibold">{minutesText(myMinutes)}</span>
+          </div>
           <ul className="m-0 grid list-none gap-1.5 p-0">
             {mine.map((d) => (
               <li key={d.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
@@ -177,10 +177,8 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="m-0 text-sm text-muted-foreground">На этой неделе дежурств ещё не было.</p>
-        )}
-      </section>
+        </section>
+      ) : null}
 
       {rights.departments.length ? (
         <section className={card}>
