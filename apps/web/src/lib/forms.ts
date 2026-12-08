@@ -18,6 +18,7 @@ import {
   isStaffFormKind,
   isTakeStale,
   parseFormSchema,
+  positionOption,
   primaryDepartment,
   promotionOptions,
   resolveEmsActor,
@@ -31,6 +32,7 @@ import {
   getEmsFormVersion,
   getEmsMember,
   getEmsRank,
+  listEmsVacancies,
 } from "@shelby/db/site";
 import { getDb } from "./db";
 import { readEnv } from "./env";
@@ -102,6 +104,10 @@ export function staffRequestOf(form: EmsFormRow, s: EmsSubmissionRow): Partial<E
 }
 
 export const staffKindOf = (form: EmsFormRow) => (isStaffFormKind(form.staffKind) ? form.staffKind : null);
+
+/** Открытые вакансии вариантами вопроса «На какую вакансию?». */
+export const openVacancyOptions = async () =>
+  (await listEmsVacancies(getDb(), { open: true })).map(positionOption);
 
 export const isPromotionForm = (form: EmsFormRow) =>
   form.rightsObject === "reports" && form.reportKind === "promotion";
@@ -182,6 +188,8 @@ export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<Submi
               ? `Это форма отдела ${form.department}.`
               : "Этот отчёт подаёт старший состав.",
     };
+  if (form.staffKind === "position" && !(await openVacancyOptions()).length)
+    return { ok: false, reason: "Открытых вакансий сейчас нет." };
   if (isStaffFormKind(form.staffKind)) {
     const department = primaryDepartment(viewer.actor);
     if (form.staffKind === "blat" && !department && !isLeadership(viewer.actor))

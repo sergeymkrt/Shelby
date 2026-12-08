@@ -176,6 +176,13 @@
       "when": 1796684743651,
       "tag": "0024_read_closed_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1796724073836,
+      "tag": "0025_ems_briefings",
+      "breakpoints": true
     }
   ]
 }

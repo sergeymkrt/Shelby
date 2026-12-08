@@ -13,6 +13,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { savePunishmentRules } from "@/lib/punishment-actions";
 
+/** «Без отдела» не настраивают: сотрудников без отдела не бывает (№85), категория — для старых записей. */
+const EDITABLE_TRACKS = PUNISHMENT_TRACKS.filter((t) => t !== "ordinary");
+
 const field =
   "h-9 w-full rounded-md border border-input bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground";
 
@@ -52,7 +55,7 @@ export function PunishmentRulesEditor({ version, initial }: { version: number; i
             </tr>
           </thead>
           <tbody>
-            {PUNISHMENT_TRACKS.map((t) => (
+            {EDITABLE_TRACKS.map((t) => (
               <tr key={t} className="border-t bg-card">
                 <td className="px-3 py-2">{PUNISHMENT_TRACK_TITLE[t]}</td>
                 <td className="px-3 py-2">
@@ -98,7 +101,7 @@ export function PunishmentRulesEditor({ version, initial }: { version: number; i
         <p className="m-0 text-sm text-muted-foreground">
           Видит сотрудник и проверяющий. На 2-й ступени каждое взыскание отрабатывается отдельно.
         </p>
-        {PUNISHMENT_TRACKS.map((t) => (
+        {EDITABLE_TRACKS.map((t) => (
           <fieldset key={t} className="m-0 grid gap-3 rounded-xl border bg-card p-4">
             <legend className="px-1 text-sm font-semibold">{PUNISHMENT_TRACK_TITLE[t]}</legend>
             {Array.from({ length: Math.min(Math.max(rules.limits[t] - 1, 0), top) }, (_, i) => (

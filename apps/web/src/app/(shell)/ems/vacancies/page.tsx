@@ -1,12 +1,15 @@
-import { canOpen, EMS_DEPARTMENTS } from "@shelby/core/site";
+import { canOpen, EMS_DEPARTMENTS, positionOption } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { openPositionForm } from "@/app/(shell)/admin/forms/actions";
 import { Denied } from "@/components/denied";
 import { CloseVacancyButton, VacancyForm } from "@/components/personnel/personnel-forms";
 import { PageHead } from "@/components/shell/page-head";
+import { canConfigureForms } from "@/lib/form-builder";
 import { formatMskDay } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
-import { openVacancies, vacancyDepartments } from "@/lib/personnel";
+import { getPositionForm, openVacancies, vacancyDepartments } from "@/lib/personnel";
 import { closeVacancy, openVacancy } from "@/lib/personnel-actions";
 import { getViewer } from "@/lib/viewer";
 
@@ -17,14 +20,21 @@ const h2 = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
 /**
  * Вакансии (В2 «Заявление на должность»): открытые должности по отделам. Открывают и закрывают HighStaff
- * и куратор отдела и ACD; сами по сроку не закрываются. Заявление на должность — когда будут его вопросы.
+ * и куратор отдела и ACD; сами по сроку не закрываются. Заявление — одна анкета на все вакансии, вопросы
+ * пишут CD/DCD в конструкторе (№86).
  */
 export default async function VacanciesPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/vacancies");
   if (!canOpen(viewer.access, page.audience))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
-  const [vacancies, departments] = await Promise.all([openVacancies(), vacancyDepartments(viewer)]);
+  const [vacancies, departments, form, editsForm] = await Promise.all([
+    openVacancies(),
+    vacancyDepartments(viewer),
+    getPositionForm(),
+    canConfigureForms(viewer, ""),
+  ]);
+  const ready = form?.publishedVersion ? form : null;
   const byDept = EMS_DEPARTMENTS.map((d) => ({
     d,
     list: vacancies.filter((v) => v.department === d),
@@ -35,7 +45,16 @@ export default async function VacanciesPage() {
       <PageHead
         crumbs={[{ href: "/ems", label: "EMS" }, { label: page.title }]}
         title={page.title}
-        lead="Открытые должности отделов. Заявление на должность откроется, когда будут готовы его вопросы."
+        lead="Открытые должности отделов. Выберите вакансию и подайте заявление."
+        actions={
+          editsForm ? (
+            <form action={openPositionForm}>
+              <Button type="submit" size="sm" variant="secondary">
+                {form ? "Вопросы анкеты" : "Создать анкету"}
+              </Button>
+            </form>
+          ) : null
+        }
       />
       {byDept.length ? (
         byDept.map(({ d, list }) => (
@@ -54,10 +73,26 @@ export default async function VacanciesPage() {
                 ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex flex-wrap items-center gap-3">
-                    <Button type="button" size="sm" disabled>
-                      Подать заявление
-                    </Button>
-                    <span className="text-xs text-muted-foreground">Форма заявления ещё готовится.</span>
+                    {ready ? (
+                      <Button asChild size="sm">
+                        <Link
+                          href={`/ems/forms/${ready.slug}?vacancy=${encodeURIComponent(positionOption(v))}`}
+                        >
+                          Подать заявление
+                        </Link>
+                      </Button>
+                    ) : (
+                      <>
+                        <Button type="button" size="sm" disabled>
+                          Подать заявление
+                        </Button>
+                        <span className="text-xs text-muted-foreground">
+                          {editsForm
+                            ? "Анкета не опубликована: допишите вопросы кнопкой вверху страницы."
+                            : "Форма заявления ещё готовится."}
+                        </span>
+                      </>
+                    )}
                   </span>
                   {(departments as string[]).includes(v.department) ? (
                     <CloseVacancyButton close={closeVacancy.bind(null, v.id)} />

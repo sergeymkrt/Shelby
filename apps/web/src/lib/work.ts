@@ -37,11 +37,12 @@ export async function workRights(viewer: Viewer) {
   const a = viewer.actor;
   const me = viewer.discordId;
   if (!a || !me || !viewer.access.signedIn)
-    return { view: false, all: false, request: [] as string[], configure: false };
-  const [view, all, configure] = await Promise.all([
+    return { view: false, all: false, request: [] as string[], configure: false, briefing: false };
+  const [view, all, configure, briefing] = await Promise.all([
     can(a, { permission: "view", object: "work" }),
     can(a, { permission: "view_all", object: "work" }),
     can(a, { permission: "configure", object: "work", department: null }),
+    can(a, { permission: "assign", object: "work" }),
   ]);
   const request: string[] = [];
   // Не свой ID: «у себя» запрашивать нельзя, а правило create-own разрешило бы.
@@ -55,7 +56,7 @@ export async function workRights(viewer: Viewer) {
       })
     )
       request.push(d);
-  return { view: view || all, all, request, configure };
+  return { view: view || all, all, request, configure, briefing };
 }
 
 /** Можно ли запросить работу у сотрудника: хоть один его отдел (или «без отдела») разрешён. */

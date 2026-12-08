@@ -449,7 +449,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "staff-forms",
     source: "Д5, §10.1",
-    text: "Кадровые заявления: перевод — HighStaff и куратор отдела, куда переводятся (исходный отдел видит); переаттестация — HighStaff HAD; блат — HighStaff отдела сотрудника; помощь старшего состава — руководство; перевод из EMS — CD/DCD. Одобренный перевод исполняют те же, кто его рассматривает.",
+    text: "Кадровые заявления: перевод — HighStaff и куратор отдела, куда переводятся (исходный отдел видит); переаттестация — HighStaff HAD; блат — HighStaff отдела сотрудника; помощь старшего состава — руководство; перевод из EMS — CD/DCD; на должность — HighStaff и куратор отдела вакансии (на ACD и куратора — CD/DCD). Одобренный перевод исполняют те же, кто его рассматривает.",
     allows: (a, r) => {
       if (r.object !== "staff" || !r.staffForm) return false;
       const d = dept(r);
@@ -460,6 +460,8 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
           if (decide || r.permission === "assign") return target;
           return false;
         }
+        case "position":
+          return decide && !!d && (isHighStaffOf(a, d) || holds(a, "curator", d));
         case "recert":
           return decide && isHighStaffOf(a, "HAD");
         case "blat":
@@ -657,13 +659,14 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "work-request",
     source: "Г5в, Д6",
-    text: "Запросить проделанную работу: весь HAD и ACD — у любого, HighStaff и инструкторы — у сотрудников своего отдела.",
-    allows: (a, r) => {
-      if (r.object !== "work" || r.permission !== "create" || r.subjectId == null) return false;
-      if (inHad(a) || a.acd) return true;
-      const d = dept(r);
-      return !!d && (isHighStaffOf(a, d) || isInstructorOf(a, d));
-    },
+    text: "Запросить проделанную работу у любого сотрудника может только HAD (и CD/DCD).",
+    allows: (a, r) => r.object === "work" && r.permission === "create" && r.subjectId != null && inHad(a),
+  },
+  {
+    id: "work-briefing",
+    source: "Д6",
+    text: "Брифинги создают и отменяют HighStaff HAD (и CD/DCD).",
+    allows: (a, r) => r.object === "work" && r.permission === "assign" && isHighStaffOf(a, "HAD"),
   },
   {
     id: "work-review",

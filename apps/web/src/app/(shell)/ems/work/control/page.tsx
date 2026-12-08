@@ -1,7 +1,15 @@
-import { isTakeStale, WORK_KIND_TITLE, WORK_REQUEST_PHASE_TITLE, workRequestPhase } from "@shelby/core/site";
+import {
+  isTakeStale,
+  toMskLocal,
+  WORK_KIND_TITLE,
+  WORK_REQUEST_PHASE_TITLE,
+  workDueAt,
+  workRequestPhase,
+} from "@shelby/core/site";
 import {
   type EmsWorkReportRow,
   type EmsWorkRequestRow,
+  listEmsBriefings,
   listEmsWorkReports,
   listEmsWorkRequests,
   workDashboard,
@@ -13,6 +21,7 @@ import type * as React from "react";
 import { AbsenceOwnActions } from "@/components/absences/own-actions";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
+import { BriefingCreate } from "@/components/work/briefing-create";
 import { RequestForm } from "@/components/work/request-form";
 import { WorkCard, WorkStatus } from "@/components/work/work-card";
 import { getDb } from "@/lib/db";
@@ -29,13 +38,14 @@ import {
   workRequestAccess,
   workRights,
 } from "@/lib/work";
-import { cancelWorkRequest } from "@/lib/work-actions";
+import { cancelBriefing, cancelWorkRequest } from "@/lib/work-actions";
 
 export const metadata: Metadata = { title: "Контроль работы" };
 
 type Search = { kind?: string; tab?: string; q?: string; phase?: string };
 
 const TABS = {
+  briefings: "Брифинги",
   requests: "Запросы",
   waiting: "Ожидают",
   taken: "Взято",
@@ -163,7 +173,7 @@ async function RequestTable({
                       </Link>
                     ) : null}
                     {access[i]!.cancel ? (
-                      <AbsenceOwnActions cancel={cancelWorkRequest.bind(null, r.id)} />
+                      <AbsenceOwnActions cancel={cancelWorkRequest.bind(null, r.id)} what="запрос" />
                     ) : null}
                   </div>
                 </td>
@@ -178,7 +188,8 @@ async function RequestTable({
 
 /**
  * Д6 «Контроль работы»: один реестр с переключателем «После брифинга» / «Проделанная работа»; вкладки
- * Ожидают, Взято, Проверено мной, История; у запросов — ещё «Запросы» с формой нового запроса.
+ * Ожидают, Взято, Проверено мной, История; ещё «Брифинги» и «Запросы» с формами создания
+ * (запросы после брифингов — тоже в «Запросах»).
  * HighStaff HAD и руководство видят и проверяют всё; остальные — где они организатор или инициатор.
  */
 export default async function WorkControlPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -189,8 +200,10 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
   const rights = await workRights(viewer);
   if (!rights.view) return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const sp = await searchParams;
-  const kind = sp.kind === "request" ? "request" : "briefing";
-  const tabs = (Object.keys(TABS) as Tab[]).filter((t) => t !== "requests" || kind === "request");
+  const kind = sp.kind === "briefing" ? "briefing" : "request";
+  const tabs = (Object.keys(TABS) as Tab[]).filter(
+    (t) => t !== (kind === "request" ? "briefings" : "requests"),
+  );
   const tab: Tab = tabs.includes(sp.tab as Tab) ? (sp.tab as Tab) : tabs[0]!;
   const scope = rights.all ? undefined : me;
   const db = getDb();
@@ -202,7 +215,62 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
   };
 
   let body: React.ReactNode;
-  if (tab === "requests") {
+  if (tab === "briefings") {
+    const [rows, staff] = await Promise.all([
+      listEmsBriefings(db, { organizerId: scope }),
+      rights.briefing ? workEmployees() : Promise.resolve([]),
+    ]);
+    body = (
+      <>
+        {rights.briefing ? (
+          <section className="grid gap-3">
+            <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Создать брифинг</h2>
+            <BriefingCreate employees={staff.filter((e) => e.discordId !== me)} />
+          </section>
+        ) : null}
+        <section className="grid gap-3">
+          <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Брифинги</h2>
+          {rows.length ? null : <p className="m-0 text-sm text-muted-foreground">Брифингов нет.</p>}
+          {rows.map((b) => (
+            <article key={b.id} className="grid gap-2 rounded-xl border bg-card p-5 text-sm">
+              <h3 className="m-0 font-display text-base font-semibold">
+                №{b.id} · {b.title}
+                {b.cancelledAt ? <span className="text-muted-foreground"> — отменён</span> : null}
+              </h3>
+              <p className="m-0">
+                <span className="font-mono">{formatMsk(b.heldAt)} МСК</span>, организатор — {b.organizerName}
+              </p>
+              <p className="m-0 text-muted-foreground">
+                Участники:{" "}
+                {(JSON.parse(b.participants) as { id: string; name: string }[])
+                  .map((p) => {
+                    const r = b.requests.find((x) => x.subjectId === p.id);
+                    return r
+                      ? `${p.name} (${WORK_REQUEST_PHASE_TITLE[workRequestPhase(r, now)].toLowerCase()})`
+                      : p.name;
+                  })
+                  .join(", ")}
+              </p>
+              {b.periodFrom && b.periodTo && b.dueAt ? (
+                <p className="m-0">
+                  Отчёт за{" "}
+                  <span className="font-mono">
+                    {workPeriod({ periodFrom: b.periodFrom, periodTo: b.periodTo })}
+                  </span>
+                  , сдать до <span className="font-mono">{formatMsk(b.dueAt)}</span> МСК. Сдали:{" "}
+                  {b.requests.filter((r) => r.status === "answered").length} из {b.requests.length}.
+                </p>
+              ) : null}
+              {b.note ? <p className="m-0 whitespace-pre-line">{b.note}</p> : null}
+              {rights.briefing && !b.cancelledAt ? (
+                <AbsenceOwnActions cancel={cancelBriefing.bind(null, b.id)} what="брифинг" />
+              ) : null}
+            </article>
+          ))}
+        </section>
+      </>
+    );
+  } else if (tab === "requests") {
     const phase = sp.phase && sp.phase in PHASES ? sp.phase : "waiting";
     const [rows, staff, { rules }, discipline] = await Promise.all([
       listEmsWorkRequests(db, {
@@ -226,7 +294,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
             <RequestForm
               employees={employees}
               presets={rules.periodPresets}
-              responseHours={rules.responseHours}
+              defaultDue={toMskLocal(workDueAt(now, rules))}
               note={rules.note}
             />
           </section>

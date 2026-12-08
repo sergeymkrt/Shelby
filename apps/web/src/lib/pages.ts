@@ -309,7 +309,7 @@ export const PAGES: SitePage[] = [
     path: "/ems/me/work",
     code: "В2",
     title: "Отчёты о работе",
-    lead: "Отчёт после брифинга и ответы на запросы проделанной работы.",
+    lead: "Отчёты после брифингов и по запросам HAD.",
     audience: "ems",
     section: "ems",
     stage: 9,

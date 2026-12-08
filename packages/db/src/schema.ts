@@ -1664,8 +1664,32 @@ export const emsAbsenceEvents = mysqlTable(
 );
 
 /**
- * Запрос «проделанной работы» (Д6, Q18): инициатор просит у сотрудника отчёт за период; срок ответа —
- * настройка. Просрочку (overdue_at) помечает бот EMS и уведомляет инициатора; взыскание само не выдаётся.
+ * Брифинг (Д6): создаёт HighStaff HAD. participants — JSON [{id, name}]; с отчётом — период и срок
+ * (иначе null), а с кого отчёт — запросы ems_work_requests с этим briefing_id.
+ */
+export const emsBriefings = mysqlTable(
+  "ems_briefings",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    title: varchar("title", { length: 200 }).notNull(),
+    heldAt: utc("held_at").notNull(),
+    organizerId: discordId("organizer_id").notNull(),
+    organizerName: varchar("organizer_name", { length: 100 }).notNull(),
+    participants: text("participants").notNull(),
+    note: varchar("note", { length: 1000 }).notNull().default(""),
+    periodFrom: utc("period_from"),
+    periodTo: utc("period_to"),
+    dueAt: utc("due_at"),
+    cancelledAt: utc("cancelled_at"),
+    cancelledBy: discordId("cancelled_by"),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [index("ix_ems_briefings_organizer").on(t.organizerId, t.createdAt)],
+);
+
+/**
+ * Запрос «проделанной работы» (Д6, Q18): инициатор просит у сотрудника отчёт за период; срок ответа
+ * задаёт он. Просрочку (overdue_at) помечает бот EMS и уведомляет инициатора; взыскание само не выдаётся.
  */
 export const emsWorkRequests = mysqlTable(
   "ems_work_requests",
@@ -1681,6 +1705,8 @@ export const emsWorkRequests = mysqlTable(
     periodTo: utc("period_to").notNull(),
     note: varchar("note", { length: 1000 }).notNull().default(""),
     dueAt: utc("due_at").notNull(),
+    /** Брифинг, после которого нужен отчёт; null — отдельный запрос. */
+    briefingId: bigint("briefing_id", { mode: "number" }),
     /** open — ждёт ответа, answered — ответ дан (report_id), cancelled — отменён инициатором. */
     status: varchar("status", { length: 16 }).notNull(),
     reportId: bigint("report_id", { mode: "number" }),
@@ -1691,6 +1717,7 @@ export const emsWorkRequests = mysqlTable(
   },
   (t) => [
     index("ix_ems_work_requests_subject").on(t.subjectId, t.status),
+    index("ix_ems_work_requests_briefing").on(t.briefingId),
     index("ix_ems_work_requests_due").on(t.status, t.dueAt),
     index("ix_ems_work_requests_initiator").on(t.initiatorId, t.createdAt),
   ],

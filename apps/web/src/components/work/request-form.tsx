@@ -15,12 +15,13 @@ const minutesLabel = (m: number) =>
 export function RequestForm({
   employees,
   presets,
-  responseHours,
+  defaultDue,
   note,
 }: {
   employees: WorkEmployee[];
   presets: number[];
-  responseHours: number;
+  /** «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК — предлагаемый срок. */
+  defaultDue: string;
   note: string;
 }) {
   const router = useRouter();
@@ -29,6 +30,7 @@ export function RequestForm({
   const [range, setRange] = useState(presets.length === 0);
   const [periodFrom, setFrom] = useState("");
   const [periodTo, setTo] = useState("");
+  const [dueAt, setDueAt] = useState(defaultDue);
   const [comment, setComment] = useState("");
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
@@ -40,6 +42,7 @@ export function RequestForm({
         minutes: range ? null : minutes,
         periodFrom: range ? periodFrom : null,
         periodTo: range ? periodTo : null,
+        dueAt,
         note: comment,
       });
       setResult(r);
@@ -59,8 +62,8 @@ export function RequestForm({
   return (
     <div className="grid gap-4 rounded-xl border bg-card p-5">
       <p className="m-0 text-sm text-muted-foreground">
-        Сотрудник получит уведомление и ответит отчётом. Срок ответа — {responseHours} ч. Нет ответа или он
-        отклонён — вам придёт уведомление; взыскание само не выдаётся.{note ? ` ${note}` : ""}
+        Сотрудник получит уведомление и ответит отчётом. Нет ответа или он отклонён — вам придёт уведомление;
+        взыскание само не выдаётся.{note ? ` ${note}` : ""}
       </p>
       <EmployeePicker label="Сотрудник" employees={employees} value={subjectId} onChange={setSubjectId} />
       <div className="grid gap-2">
@@ -107,6 +110,15 @@ export function RequestForm({
           </label>
         </div>
       ) : null}
+      <label className="grid gap-1.5 sm:max-w-xs">
+        <span className="text-sm font-medium">Ответить до, МСК</span>
+        <input
+          type="datetime-local"
+          value={dueAt}
+          onChange={(e) => setDueAt(e.target.value)}
+          className={control}
+        />
+      </label>
       <label className="grid gap-1.5">
         <span className="text-sm font-medium">Комментарий (необязательно)</span>
         <textarea

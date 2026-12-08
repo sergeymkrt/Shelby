@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { FormAnswers } from "@shelby/core/site";
+import { type FormAnswers, POSITION_QUESTION, withOpenVacancies } from "@shelby/core/site";
 import {
   getEmsFillDraft,
   getEmsFormBySlug,
@@ -18,13 +18,21 @@ import { LoginButton } from "@/components/login-button";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { canEditForm } from "@/lib/form-builder";
-import { answersOf, authorIdentity, canSubmit, isPromotionForm, schemaOf, staffKindOf } from "@/lib/forms";
+import {
+  answersOf,
+  authorIdentity,
+  canSubmit,
+  isPromotionForm,
+  openVacancyOptions,
+  schemaOf,
+  staffKindOf,
+} from "@/lib/forms";
 import { seniorStaffOptions } from "@/lib/personnel";
 import { getViewer } from "@/lib/viewer";
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ retry?: string | string[] }>;
+  searchParams: Promise<{ retry?: string | string[]; vacancy?: string | string[] }>;
 };
 
 async function load(slug: string) {
@@ -108,6 +116,15 @@ export default async function FillPage({ params, searchParams }: Props) {
     }
   }
 
+  let schema = schemaOf(version.schema);
+  if (staffKindOf(form) === "position") {
+    const open = await openVacancyOptions();
+    schema = withOpenVacancies(schema, open);
+    const vacancy = (await searchParams).vacancy;
+    if (typeof vacancy === "string" && open.includes(vacancy))
+      initial = { ...initial, [POSITION_QUESTION]: vacancy };
+  }
+
   return (
     <>
       {head}
@@ -146,7 +163,7 @@ export default async function FillPage({ params, searchParams }: Props) {
       ) : null}
       <FormFill
         formId={form.id}
-        schema={schemaOf(version.schema)}
+        schema={schema}
         initial={initial}
         identity={authorIdentity(viewer)}
         mode={{ kind: "new", parentId, submitKey: randomBytes(18).toString("base64url") }}

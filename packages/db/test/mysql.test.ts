@@ -64,7 +64,9 @@ import {
   flagOverduePunishments,
   answerEmsWorkRequest,
   cancelEmsWorkRequest,
-  createEmsBriefingReport,
+  cancelEmsBriefing,
+  createEmsBriefing,
+  listEmsBriefings,
   createEmsWorkRequest,
   decideEmsWorkReport,
   flagOverdueWorkRequests,
@@ -689,6 +691,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       "ems_absences",
       "ems_absence_approvals",
       "ems_absence_events",
+      "ems_briefings",
       "ems_work_requests",
       "ems_work_reports",
       "ems_exams",
@@ -1899,20 +1902,41 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       const ORG = "333333333333333333";
       const author = { authorName: "Иван", staticId: "123", department: "PM", rank: 3 };
       const ev = '{"files":[],"links":["https://x.test/a"]}';
-      const brief = await createEmsBriefingReport(
-        db(),
-        {
-          ...author,
-          authorId: BIG,
-          organizerId: ORG,
-          organizerName: "Организатор",
+      const briefing = {
+        title: "Инструктаж",
+        heldAt: T0,
+        heldText: "h",
+        organizerId: ORG,
+        organizerName: "Организатор",
+        participants: [BIG, BIG2].map((id) => ({ id, name: "Иван", staticId: "123", department: "PM" })),
+        note: "",
+        report: {
+          reporters: [BIG],
           periodFrom: new Date(T0.getTime() - H),
           periodTo: T0,
-          work: "ПМП",
-          evidence: ev,
+          dueAt: new Date(T0.getTime() + H),
+          periodText: "p",
+          dueText: "d",
         },
+      };
+      // Брифинг: запрос — только тому, с кого отчёт; отмена снимает запросы без ответа.
+      const b1 = await createEmsBriefing(db(), briefing, T0);
+      const b2 = await createEmsBriefing(db(), briefing, T0);
+      expect(await cancelEmsBriefing(db(), { id: b2.id, actorId: ORG }, T0)).toMatchObject({
+        cancelledBy: ORG,
+      });
+      expect(await cancelEmsBriefing(db(), { id: b2.id, actorId: ORG }, T0)).toBe("status");
+      const [second, first] = await listEmsBriefings(db());
+      expect(second!.requests.map((r) => r.status)).toEqual(["cancelled"]);
+      expect(first!.requests.map((r) => [r.subjectId, r.status, r.briefingId])).toEqual([
+        [BIG, "open", b1.id],
+      ]);
+      const brief = await answerEmsWorkRequest(
+        db(),
+        { ...author, authorId: BIG, requestId: first!.requests[0]!.id, work: "ПМП", evidence: ev },
         T0,
       );
+      if (brief === "status") throw new Error("status");
       expect(brief).toMatchObject({ kind: "briefing", status: "pending", organizerId: ORG, late: false });
       expect(await listNotifications(db(), ORG)).toHaveLength(1);
 

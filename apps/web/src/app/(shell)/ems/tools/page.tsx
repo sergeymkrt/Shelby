@@ -85,7 +85,7 @@ export default async function ToolsPage() {
           <ToolPage
             href="/ems/me/work"
             label="Отчёты о работе"
-            hint="После брифинга и по запросу проделанной работы"
+            hint="Ответить на запрос проделанной работы"
           />
         </Group>
         <Group title="Дисциплина">

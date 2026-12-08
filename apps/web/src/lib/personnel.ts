@@ -21,6 +21,7 @@ import {
 import {
   type EmsStaffEventRow,
   listInternTransfers,
+  listEmsForms,
   listEmsVacancies,
   listStaffEvents,
   listStaffSubmissions,
@@ -279,6 +280,12 @@ export async function vacancyDepartments(viewer: Viewer): Promise<EmsDepartment[
   return EMS_DEPARTMENTS.filter(
     (department) => emsCan(a, { permission: "publish", object: "staff", department }, grants).allowed,
   );
+}
+
+/** Анкета на вакансии: та, что принимает заявления, иначе последняя заготовка; архивная не в счёт. */
+export async function getPositionForm() {
+  const forms = (await listEmsForms(getDb())).filter((f) => f.staffKind === "position" && !f.archivedAt);
+  return forms.find((f) => f.publishedVersion) ?? forms[0] ?? null;
 }
 
 export const openVacancies = () => listEmsVacancies(getDb(), { open: true });

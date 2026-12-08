@@ -1,12 +1,11 @@
 /**
  * Контроль работы (Д6, Г5в; решено 2026-12-04, этап 9).
  *
- * - Отчёт после брифинга: участник указывает организатора (сотрудник из списка — сверка по Discord ID,
- *   не по имени), период, выполненную работу и доказательства.
- * - Запрос «проделанной работы»: HAD, HighStaff, инструктор или руководство запрашивает у сотрудника
- *   период активности (например, последние 30 минут); сотрудник отвечает отчётом. Срок ответа (Q18) —
- *   настройка, по умолчанию 2 часа. Не ответил или ответ отклонён — уведомление инициатору и кнопка
- *   «Создать взыскание»; взыскание само не выдаётся.
+ * - Брифинг (решено 2026-12-08) создаёт HighStaff HAD: участники и, если он с отчётом, — с кого отчёт,
+ *   за какой период и до какого времени. Каждому из них открывается запрос, привязанный к брифингу.
+ * - Запрос «проделанной работы»: HAD запрашивает у сотрудника период активности (например, последние
+ *   30 минут) и задаёт срок. Без брифинга или запроса отчёт не подать. Не ответил или ответ отклонён —
+ *   уведомление инициатору и кнопка «Создать взыскание»; взыскание само не выдаётся.
  * - Рассматривают: HighStaff HAD, руководство — все отчёты; остальные уполномоченные — только те, где
  *   они организатор брифинга или инициатор запроса. При отказе комментарий обязателен.
  */
@@ -49,7 +48,7 @@ export function workRequestPhase(r: { status: string; dueAt: Date }, now = new D
 // ---------------- Настройки (Ж4) ----------------
 
 export interface WorkRules {
-  /** Срок ответа на запрос, часов (Q18). */
+  /** Срок ответа, который предлагает форма запроса, часов (Q18); решает инициатор. */
   responseHours: number;
   /** Готовые варианты запрашиваемого периода, минут: «последние N минут». */
   periodPresets: number[];
@@ -61,6 +60,12 @@ export const WORK_LIMITS = {
   presets: 6,
   presetMinutes: 24 * 60,
   periodMs: 24 * 3_600_000,
+  /** Срок сдачи и время брифинга — не дальше недели. */
+  aheadMs: 7 * 24 * 3_600_000,
+  title: 200,
+  /** Комментарий брифинга: вместе с темой уходит в запросы (note). */
+  briefingNote: 700,
+  participants: 100,
   work: 2000,
   note: 1000,
   comment: 1000,
@@ -103,7 +108,7 @@ export function parseWorkRules(json: string | null | undefined): WorkRules {
   }
 }
 
-/** Срок ответа на запрос, созданный в createdAt. */
+/** Срок ответа, который предлагает форма запроса. */
 export const workDueAt = (createdAt: Date, rules: WorkRules): Date =>
   new Date(createdAt.getTime() + rules.responseHours * 3_600_000);
 
@@ -127,43 +132,72 @@ export function checkWorkEvidence(raw: unknown, mediaKey: RegExp): FormMediaAnsw
   return { files, links };
 }
 
-function period(raw: Record<string, unknown>, now: Date): { from: Date; to: Date } | string {
+function period(raw: Record<string, unknown>, now: Date, future = false): { from: Date; to: Date } | string {
   const from = parseMskLocal(raw.periodFrom);
   const to = parseMskLocal(raw.periodTo);
   if (!from || !to) return "Укажите период: начало и конец.";
   if (to.getTime() <= from.getTime()) return "Конец периода должен быть позже начала.";
-  if (to.getTime() > now.getTime() + SLACK_MS) return "Период ещё не закончился.";
+  if (!future && to.getTime() > now.getTime() + SLACK_MS) return "Период ещё не закончился.";
   if (to.getTime() - from.getTime() > WORK_LIMITS.periodMs) return "Период не длиннее суток.";
   return { from, to };
 }
 
-export interface BriefingDraft {
-  organizerId: string;
-  periodFrom: Date;
-  periodTo: Date;
-  work: string;
-  evidence: FormMediaAnswer;
+/** Срок сдачи: в будущем, после конца периода, не дальше недели. */
+function due(raw: unknown, periodTo: Date, now: Date): Date | string {
+  const at = parseMskLocal(raw);
+  if (!at) return "Укажите срок сдачи.";
+  if (at.getTime() <= now.getTime()) return "Срок сдачи уже прошёл.";
+  if (at.getTime() <= periodTo.getTime()) return "Срок сдачи должен быть позже конца периода.";
+  if (at.getTime() > now.getTime() + WORK_LIMITS.aheadMs) return "Срок сдачи — не дальше недели.";
+  return at;
 }
 
-/** Отчёт после брифинга. Организатор — Discord ID из списка; самого себя указать нельзя. */
-export function checkBriefingDraft(
-  raw: unknown,
-  me: string,
-  mediaKey: RegExp,
-  now = new Date(),
-): BriefingDraft | string {
+export interface BriefingDraft {
+  title: string;
+  heldAt: Date;
+  participants: string[];
+  note: string;
+  /** null — брифинг без отчёта. reporters — часть участников. */
+  report: { reporters: string[]; periodFrom: Date; periodTo: Date; dueAt: Date } | null;
+}
+
+const idList = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))] : [];
+
+/** Новый брифинг: тема, время, участники; с отчётом — с кого, за какой период и до какого времени. */
+export function checkBriefingDraft(raw: unknown, me: string, now = new Date()): BriefingDraft | string {
   if (!isObj(raw)) return "Форма не прочитана.";
-  const organizerId = typeof raw.organizerId === "string" ? raw.organizerId : "";
-  if (!DISCORD_ID.test(organizerId)) return "Выберите организатора из списка.";
-  if (organizerId === me) return "Организатор — другой сотрудник.";
-  const p = period(raw, now);
+  const title = text(raw.title);
+  if (!title) return "Укажите тему брифинга.";
+  if (title.length > WORK_LIMITS.title) return `Тема — не длиннее ${WORK_LIMITS.title} знаков.`;
+  const heldAt = parseMskLocal(raw.heldAt);
+  if (!heldAt) return "Укажите время брифинга.";
+  if (Math.abs(heldAt.getTime() - now.getTime()) > WORK_LIMITS.aheadMs)
+    return "Время брифинга — не дальше недели от сегодня.";
+  const participants = idList(raw.participants);
+  if (!participants.length) return "Выберите участников.";
+  if (participants.length > WORK_LIMITS.participants)
+    return `Не больше ${WORK_LIMITS.participants} участников.`;
+  if (participants.some((id) => !DISCORD_ID.test(id))) return "Выберите участников из списка.";
+  if (participants.includes(me)) return "Себя участником добавлять не нужно: вы организатор.";
+  const note = text(raw.note);
+  if (note.length > WORK_LIMITS.briefingNote)
+    return `Комментарий не длиннее ${WORK_LIMITS.briefingNote} знаков.`;
+  if (raw.withReport !== true) return { title, heldAt, participants, note, report: null };
+  const reporters = idList(raw.reporters);
+  if (!reporters.length) return "Отметьте, с кого нужен отчёт.";
+  if (reporters.some((id) => !participants.includes(id))) return "Отчёт — только с участников брифинга.";
+  const p = period(raw, now, true);
   if (typeof p === "string") return p;
-  const w = text(raw.work);
-  if (!w) return "Опишите выполненную работу.";
-  if (w.length > WORK_LIMITS.work) return `Работа — не длиннее ${WORK_LIMITS.work} знаков.`;
-  const evidence = checkWorkEvidence(raw.evidence, mediaKey);
-  if (typeof evidence === "string") return evidence;
-  return { organizerId, periodFrom: p.from, periodTo: p.to, work: w, evidence };
+  const dueAt = due(raw.dueAt, p.to, now);
+  if (typeof dueAt === "string") return dueAt;
+  return {
+    title,
+    heldAt,
+    participants,
+    note,
+    report: { reporters, periodFrom: p.from, periodTo: p.to, dueAt },
+  };
 }
 
 /** Ответ на запрос: работа и доказательства (период задан запросом). */
@@ -185,6 +219,7 @@ export interface WorkRequestDraft {
   periodFrom: Date;
   periodTo: Date;
   note: string;
+  dueAt: Date;
 }
 
 /**
@@ -207,8 +242,11 @@ export function checkWorkRequestDraft(raw: unknown, me: string, now = new Date()
   if (typeof p === "string") return p;
   const note = text(raw.note);
   if (note.length > WORK_LIMITS.note) return `Комментарий не длиннее ${WORK_LIMITS.note} знаков.`;
-  return { subjectId, periodFrom: p.from, periodTo: p.to, note };
+  const dueAt = due(raw.dueAt, p.to, now);
+  if (typeof dueAt === "string") return dueAt;
+  return { subjectId, periodFrom: p.from, periodTo: p.to, note, dueAt };
 }
 
+export const briefingActionKey = (id: number): string => `briefing:${id}`;
 export const workActionKey = (reportId: number): string => `work:${reportId}`;
 export const workRequestActionKey = (requestId: number): string => `work-request:${requestId}`;

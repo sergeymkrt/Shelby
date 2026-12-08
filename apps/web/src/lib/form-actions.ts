@@ -19,6 +19,7 @@ import {
   SUBMISSION_TAKE_TIMEOUT_MS,
   checkHelper,
   isEmsDepartment,
+  POSITION_QUESTION,
   STAFF_FORM_KIND_TITLE,
   staffFormDepartment,
   submissionEmbed,
@@ -44,6 +45,7 @@ import { getDb } from "./db";
 import {
   authorIdentity,
   canSubmit,
+  openVacancyOptions,
   schemaOf,
   staffKindOf,
   submissionAccess,
@@ -155,6 +157,8 @@ export async function submitForm(
     const department = staffFormDepartment(kind, answers, viewer.actor!);
     if (department !== null && !isEmsDepartment(department)) return { ok: false, message: department };
     staff = { department, subjectId: null, subjectName: null };
+    if (kind === "position" && !(await openVacancyOptions()).includes(String(answers[POSITION_QUESTION])))
+      return { ok: false, message: "Эта вакансия уже закрыта: выберите другую." };
     if (kind === "hs_help") {
       const senior = await seniorStaffOptions();
       const bad = checkHelper(extra.helperId, viewer.discordId, new Set(senior.map((p) => p.discordId)));
@@ -399,6 +403,12 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
       if (!access[cmd.action]) return denied;
       const { answers, errors } = checkAnswers(schema, cmd.answers, true);
       if (Object.keys(errors).length) return { ok: false, message: "Проверьте ответы.", errors };
+      // По ответу заявку уже направили в отдел: сменить его правкой нельзя.
+      if (
+        staffKindOf(form) === "position" &&
+        answers[POSITION_QUESTION] !== parseAnswers(s.answers)[POSITION_QUESTION]
+      )
+        return { ok: false, message: "Вакансию сменить нельзя: отзовите заявление и подайте новое." };
       const keys = answerMediaKeys(answers);
       if ((await foreignEmsMedia(db, me, keys, s.id)).length)
         return { ok: false, message: "Часть файлов не найдена: загрузите их заново." };

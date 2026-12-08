@@ -1,21 +1,29 @@
 /**
- * Контроль работы (Д6, Г5в): отчёты после брифинга, запросы «проделанной работы» и ответы на них.
+ * Контроль работы (Д6, Г5в): брифинги, запросы «проделанной работы» и ответы на них.
  * Переходы — под блокировкой строки (SELECT … FOR UPDATE). Решения и запросы — в журнал служебных
  * действий (ems_actions). Просрочку ответа помечает бот EMS (flagOverdueWorkRequests); взыскание
  * само не выдаётся — инициатор получает уведомление и решает сам.
  */
-import { decisionTone, isTakeStale, workActionKey, workRequestActionKey } from "@shelby/core/site";
+import {
+  briefingActionKey,
+  decisionTone,
+  isTakeStale,
+  workActionKey,
+  workRequestActionKey,
+} from "@shelby/core/site";
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { emsWorkReports, emsWorkRequests } from "../schema";
+import { emsBriefings, emsWorkReports, emsWorkRequests } from "../schema";
 import { recordEmsAction } from "./actions";
 import { notify, settleNotifications } from "./site";
 
 export type EmsWorkReportRow = typeof emsWorkReports.$inferSelect;
+export type EmsBriefingRow = typeof emsBriefings.$inferSelect;
 export type EmsWorkRequestRow = typeof emsWorkRequests.$inferSelect;
 
 const reportLink = (id: number) => `/ems/work/control/${id}`;
 const REQUESTS_LINK = "/ems/work/control?kind=request&tab=requests";
+const BRIEFINGS_LINK = "/ems/work/control?kind=briefing";
 const MY_LINK = "/ems/me/work";
 const KIND_TITLE: Record<string, string> = {
   briefing: "Отчёт после брифинга",
@@ -38,52 +46,160 @@ interface Author {
   rank: number | null;
 }
 
-/** Отчёт после брифинга: сразу «Ожидает», организатору — уведомление. */
-export async function createEmsBriefingReport(
+export const getEmsBriefing = async (db: Db, id: number): Promise<EmsBriefingRow | null> =>
+  (await db.select().from(emsBriefings).where(eq(emsBriefings.id, id)))[0] ?? null;
+
+/** Последние брифинги, у каждого — запросы отчётов. organizerId — только свои. */
+export async function listEmsBriefings(db: Db, f: { organizerId?: string; limit?: number } = {}) {
+  const rows = await db
+    .select()
+    .from(emsBriefings)
+    .where(f.organizerId ? eq(emsBriefings.organizerId, f.organizerId) : undefined)
+    .orderBy(desc(emsBriefings.id))
+    .limit(f.limit ?? 50);
+  const ids = rows.map((r) => r.id);
+  const requests = ids.length
+    ? await db.select().from(emsWorkRequests).where(inArray(emsWorkRequests.briefingId, ids))
+    : [];
+  return rows.map((r) => ({ ...r, requests: requests.filter((x) => x.briefingId === r.id) }));
+}
+
+/** Создать брифинг: участникам — уведомление; с кого отчёт — запрос с периодом и сроком брифинга. */
+export async function createEmsBriefing(
   db: Db,
-  input: Author & {
+  input: {
+    title: string;
+    heldAt: Date;
     organizerId: string;
     organizerName: string;
-    periodFrom: Date;
-    periodTo: Date;
-    work: string;
-    evidence: string;
+    participants: { id: string; name: string; staticId: string | null; department: string }[];
+    note: string;
+    report: {
+      reporters: readonly string[];
+      periodFrom: Date;
+      periodTo: Date;
+      dueAt: Date;
+      periodText: string;
+      dueText: string;
+    } | null;
+    heldText: string;
   },
   now = new Date(),
-): Promise<EmsWorkReportRow> {
+): Promise<EmsBriefingRow> {
   return db.transaction(async (tx) => {
-    const [res] = await tx.insert(emsWorkReports).values({
-      kind: "briefing",
-      requestId: null,
-      authorId: input.authorId,
-      authorName: input.authorName.slice(0, 100),
-      staticId: input.staticId,
-      department: input.department,
-      rank: input.rank,
+    const { report } = input;
+    const organizerName = input.organizerName.slice(0, 100);
+    const [res] = await tx.insert(emsBriefings).values({
+      title: input.title,
+      heldAt: input.heldAt,
       organizerId: input.organizerId,
-      organizerName: input.organizerName.slice(0, 100),
-      periodFrom: input.periodFrom,
-      periodTo: input.periodTo,
-      work: input.work,
-      evidence: input.evidence,
-      status: "pending",
+      organizerName,
+      participants: JSON.stringify(input.participants.map((p) => ({ id: p.id, name: p.name }))),
+      note: input.note,
+      periodFrom: report?.periodFrom ?? null,
+      periodTo: report?.periodTo ?? null,
+      dueAt: report?.dueAt ?? null,
       createdAt: now,
-      updatedAt: now,
     });
     const id = Number(res.insertId);
-    await notify(
+    const reporters = input.participants.filter((p) => report?.reporters.includes(p.id));
+    if (report && reporters.length)
+      await tx.insert(emsWorkRequests).values(
+        reporters.map((p) => ({
+          briefingId: id,
+          subjectId: p.id,
+          subjectName: p.name.slice(0, 100),
+          staticId: p.staticId,
+          department: p.department,
+          initiatorId: input.organizerId,
+          initiatorName: organizerName,
+          periodFrom: report.periodFrom,
+          periodTo: report.periodTo,
+          note: `Брифинг «${input.title}». ${input.note}`.trim().slice(0, 1000),
+          dueAt: report.dueAt,
+          status: "open",
+          createdAt: now,
+          updatedAt: now,
+        })),
+      );
+    await recordEmsAction(
       tx,
       {
-        recipients: [input.organizerId],
-        category: "discipline",
-        title: `Отчёт после брифинга №${id} — ${input.authorName}`,
-        body: "Вы указаны организатором. Отчёт ждёт проверки.",
-        link: reportLink(id),
-        dedupeKey: `work:${id}:new`,
+        actorId: input.organizerId,
+        kind: "briefing",
+        objectKey: briefingActionKey(id),
+        result: "created",
+        subjectId: null,
+        department: "HAD",
+        summary: `Брифинг №${id} — ${input.title}`.slice(0, 200),
+        link: BRIEFINGS_LINK,
       },
       now,
     );
-    return (await getEmsWorkReport(tx, id))!;
+    for (const p of input.participants) {
+      const ask =
+        report && report.reporters.includes(p.id)
+          ? ` Отчёт за период ${report.periodText} сдайте до ${report.dueText}.`
+          : "";
+      await notify(
+        tx,
+        {
+          recipients: [p.id],
+          category: "discipline",
+          title: `Брифинг: ${input.title}`.slice(0, 200),
+          body: `Время: ${input.heldText}, организатор — ${organizerName}.${ask}${input.note ? ` ${input.note}` : ""}`,
+          link: MY_LINK,
+          dedupeKey: `briefing:${id}:new`,
+        },
+        now,
+      );
+    }
+    return (await getEmsBriefing(tx, id))!;
+  });
+}
+
+/** Отменить брифинг и его запросы без ответа; сданные отчёты остаются. */
+export async function cancelEmsBriefing(
+  db: Db,
+  input: { id: number; actorId: string },
+  now = new Date(),
+): Promise<EmsBriefingRow | "status"> {
+  return db.transaction(async (tx) => {
+    const [b] = await tx.select().from(emsBriefings).where(eq(emsBriefings.id, input.id)).for("update");
+    if (!b || b.cancelledAt) return "status";
+    const open = await tx
+      .select()
+      .from(emsWorkRequests)
+      .where(and(eq(emsWorkRequests.briefingId, b.id), eq(emsWorkRequests.status, "open")))
+      .for("update");
+    await tx
+      .update(emsBriefings)
+      .set({ cancelledAt: now, cancelledBy: input.actorId })
+      .where(eq(emsBriefings.id, b.id));
+    const ids = open.map((r) => r.id);
+    if (ids.length)
+      await tx
+        .update(emsWorkRequests)
+        .set({ status: "cancelled", cancelledBy: input.actorId, updatedAt: now })
+        .where(inArray(emsWorkRequests.id, ids));
+    await settleNotifications(
+      tx,
+      { keys: [`briefing:${b.id}:new`, ...ids.map((id) => `work-request:${id}:overdue`)] },
+      now,
+    );
+    await notify(
+      tx,
+      {
+        recipients: (JSON.parse(b.participants) as { id: string }[]).map((p) => p.id),
+        category: "discipline",
+        title: `Брифинг отменён: ${b.title}`.slice(0, 200),
+        body: "Если отчёт ещё не сдан, сдавать его не нужно.",
+        link: MY_LINK,
+        dedupeKey: `briefing:${b.id}:cancel`,
+      },
+      now,
+    );
+    return (await getEmsBriefing(tx, b.id))!;
   });
 }
 
@@ -206,7 +322,7 @@ export async function answerEmsWorkRequest(
     if (!r || r.status !== "open" || r.subjectId !== input.authorId) return "status";
     const late = now.getTime() >= r.dueAt.getTime();
     const [res] = await tx.insert(emsWorkReports).values({
-      kind: "request",
+      kind: r.briefingId === null ? "request" : "briefing",
       requestId: r.id,
       authorId: input.authorId,
       authorName: input.authorName.slice(0, 100),
@@ -239,7 +355,7 @@ export async function answerEmsWorkRequest(
       {
         recipients: [r.initiatorId],
         category: "discipline",
-        title: `Ответ на запрос работы — ${input.authorName}`,
+        title: `${r.briefingId === null ? "Ответ на запрос работы" : "Отчёт после брифинга"} — ${input.authorName}`,
         body: late ? "Ответ пришёл после срока. Отчёт ждёт проверки." : "Отчёт ждёт проверки.",
         link: reportLink(id),
         dedupeKey: `work:${id}:new`,
@@ -328,7 +444,7 @@ export async function decideEmsWorkReport(
       },
       now,
     );
-    if (!input.approve && r.kind === "request" && r.organizerId !== input.actorId)
+    if (!input.approve && r.requestId !== null && r.organizerId !== input.actorId)
       await notify(
         tx,
         {

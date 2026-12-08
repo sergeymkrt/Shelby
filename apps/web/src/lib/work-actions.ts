@@ -5,16 +5,15 @@ import {
   checkWorkAnswer,
   checkWorkRequestDraft,
   checkWorkRules,
-  emsCan,
   FORM_MEDIA_KEY,
   WORK_LIMITS,
   WORK_RULES_SCOPE,
-  workDueAt,
 } from "@shelby/core/site";
 import {
   answerEmsWorkRequest,
+  cancelEmsBriefing,
   cancelEmsWorkRequest,
-  createEmsBriefingReport,
+  createEmsBriefing,
   createEmsWorkRequest,
   decideEmsWorkReport,
   foreignEmsMedia,
@@ -27,11 +26,9 @@ import {
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { formatMsk } from "./format";
-import { getGrants } from "./rights";
 import { getViewer } from "./viewer";
 import {
   canRequestFrom,
-  currentWorkRules,
   workAuthor,
   workEmployees,
   workPeriod,
@@ -64,35 +61,7 @@ async function employee() {
   return { viewer, me, actor };
 }
 
-/** Отчёт после брифинга: организатор — сотрудник из списка, сверка по ID. */
-export async function submitBriefing(raw: unknown): Promise<WorkResult> {
-  const e = await employee();
-  if (!e) return fail("Только для сотрудников EMS.");
-  if (!emsCan(e.actor, { permission: "create", object: "work", subjectId: e.me }, await getGrants()).allowed)
-    return fail("Подать отчёт вы не можете.");
-  const draft = checkBriefingDraft(raw, e.me, FORM_MEDIA_KEY);
-  if (typeof draft === "string") return fail(draft);
-  const organizer = (await workEmployees()).find((x) => x.discordId === draft.organizerId);
-  if (!organizer) return fail("Организатор не найден среди сотрудников EMS.");
-  const db = getDb();
-  if ((await foreignEmsMedia(db, e.me, draft.evidence.files)).length)
-    return fail("Часть файлов не найдена: загрузите их заново.");
-  const author = await workAuthor(e.viewer);
-  if (!author) return fail("Обновите страницу.");
-  const row = await createEmsBriefingReport(db, {
-    ...author,
-    organizerId: organizer.discordId,
-    organizerName: organizer.name,
-    periodFrom: draft.periodFrom,
-    periodTo: draft.periodTo,
-    work: draft.work,
-    evidence: JSON.stringify(draft.evidence),
-  });
-  refresh(row.id);
-  return { ok: true, message: `Отчёт №${row.id} отправлен организатору.`, id: row.id };
-}
-
-/** Запросить проделанную работу у сотрудника за период; срок ответа — из настроек. */
+/** Запросить проделанную работу у сотрудника за период; срок ответа задаёт инициатор. */
 export async function requestWork(raw: unknown): Promise<WorkResult> {
   const e = await employee();
   if (!e) return fail("Только для сотрудников EMS.");
@@ -107,29 +76,70 @@ export async function requestWork(raw: unknown): Promise<WorkResult> {
     return fail("У сотрудника этого отдела запросить работу вы не можете.");
   const initiator = await workAuthor(e.viewer);
   if (!initiator) return fail("Обновите страницу.");
-  const { rules } = await currentWorkRules();
-  const now = new Date();
-  const dueAt = workDueAt(now, rules);
-  const row = await createEmsWorkRequest(
-    getDb(),
-    {
-      subjectId: subject.discordId,
-      subjectName: subject.name,
-      staticId: subject.staticId,
-      department: subject.departments.find((d) => rights.request.includes(d)) ?? subject.departments[0] ?? "",
-      initiatorId: e.me,
-      initiatorName: initiator.authorName,
-      periodFrom: draft.periodFrom,
-      periodTo: draft.periodTo,
-      note: draft.note,
-      dueAt,
-      periodText: `${workPeriod(draft)} МСК`,
-      dueText: `${formatMsk(dueAt)} МСК`,
-    },
-    now,
-  );
+  const { dueAt } = draft;
+  const row = await createEmsWorkRequest(getDb(), {
+    subjectId: subject.discordId,
+    subjectName: subject.name,
+    staticId: subject.staticId,
+    department: subject.departments.find((d) => rights.request.includes(d)) ?? subject.departments[0] ?? "",
+    initiatorId: e.me,
+    initiatorName: initiator.authorName,
+    periodFrom: draft.periodFrom,
+    periodTo: draft.periodTo,
+    note: draft.note,
+    dueAt,
+    periodText: `${workPeriod(draft)} МСК`,
+    dueText: `${formatMsk(dueAt)} МСК`,
+  });
   refresh();
   return { ok: true, message: `Запрос №${row.id} отправлен: ${subject.name}.`, id: row.id };
+}
+
+/** Создать брифинг (HighStaff HAD); с отчётом — запросы тем, с кого он нужен. */
+export async function createBriefing(raw: unknown): Promise<WorkResult> {
+  const e = await employee();
+  if (!e) return fail("Только для сотрудников EMS.");
+  if (!(await workRights(e.viewer)).briefing) return fail("Брифинги создаёт старший состав HAD.");
+  const draft = checkBriefingDraft(raw, e.me);
+  if (typeof draft === "string") return fail(draft);
+  const staff = await workEmployees();
+  const participants = staff.filter((x) => draft.participants.includes(x.discordId));
+  if (participants.length !== draft.participants.length)
+    return fail("Часть участников не найдена среди сотрудников EMS. Обновите страницу.");
+  const organizer = await workAuthor(e.viewer);
+  if (!organizer) return fail("Обновите страницу.");
+  const { report } = draft;
+  const row = await createEmsBriefing(getDb(), {
+    title: draft.title,
+    heldAt: draft.heldAt,
+    heldText: `${formatMsk(draft.heldAt)} МСК`,
+    organizerId: e.me,
+    organizerName: organizer.authorName,
+    participants: participants.map((p) => ({
+      id: p.discordId,
+      name: p.name,
+      staticId: p.staticId,
+      department: p.departments[0] ?? "",
+    })),
+    note: draft.note,
+    report: report && {
+      ...report,
+      periodText: `${workPeriod(report)} МСК`,
+      dueText: `${formatMsk(report.dueAt)} МСК`,
+    },
+  });
+  refresh();
+  return { ok: true, message: `Брифинг №${row.id} создан, участники получат уведомление.`, id: row.id };
+}
+
+export async function cancelBriefing(id: number): Promise<WorkResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  if (!me || !(await workRights(viewer)).briefing) return fail("Брифинги отменяет старший состав HAD.");
+  if ((await cancelEmsBriefing(getDb(), { id, actorId: me })) === "status")
+    return fail("Брифинг уже отменён.");
+  refresh();
+  return { ok: true, message: "Брифинг отменён." };
 }
 
 export async function cancelWorkRequest(id: number): Promise<WorkResult> {
@@ -152,6 +162,7 @@ export async function answerWorkRequest(id: number, raw: unknown): Promise<WorkR
   const db = getDb();
   const r = await getEmsWorkRequest(db, id);
   if (!r || r.subjectId !== e.me) return fail("Запрос не найден.");
+  if (new Date() < r.periodTo) return fail("Период ещё не закончился.");
   const answer = checkWorkAnswer(raw, FORM_MEDIA_KEY);
   if (typeof answer === "string") return fail(answer);
   if ((await foreignEmsMedia(db, e.me, answer.evidence.files)).length)

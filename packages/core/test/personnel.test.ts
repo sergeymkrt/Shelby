@@ -10,6 +10,8 @@ import {
   emsCan,
   isQuestionVisible,
   parseFormSchema,
+  POSITION_FORM,
+  positionSchemaError,
   primaryDepartment,
   resolveEmsActor,
   STAFF_FORM_PRESETS,
@@ -58,6 +60,12 @@ describe("кадровые формы: пресеты и маршрут", () => 
     expect(staffFormDepartment("recert", {}, pm)).toBe("HAD");
     expect(staffFormDepartment("hs_help", {}, pm)).toBe("HAD");
     expect(staffFormDepartment("transfer_out", {}, pm)).toBeNull();
+    expect(staffFormDepartment("position", { vacancy: "DI · Instructor" }, pm)).toBe("DI");
+    expect(staffFormDepartment("position", { vacancy: "DI · Curator of Department" }, pm)).toBeNull();
+    expect(staffFormDepartment("position", {}, pm)).toBe("Выберите вакансию.");
+    expect(parseFormSchema(POSITION_FORM.schema).errors).toEqual([]);
+    expect(positionSchemaError(parseFormSchema(POSITION_FORM.schema).schema)).toBeNull();
+    expect(positionSchemaError({ questions: [] })).toMatch(/Верните/);
     expect(primaryDepartment(who("psid", "pm"))).toBe("PM");
   });
 
@@ -113,6 +121,14 @@ describe("кадровые формы: права", () => {
     expect(can(who("pm", "hs"), r("recert", { department: "HAD" }))).toBe(false);
     expect(can(who("pm", "hs"), r("blat", { department: "PM" }))).toBe(true);
     expect(can(who("di", "hs"), r("blat", { department: "PM" }))).toBe(false);
+  });
+
+  it("на должность: HighStaff и куратор отдела вакансии; без отдела (ACD, куратор) — CD/DCD", () => {
+    expect(can(who("di", "hs"), r("position", { department: "DI" }))).toBe(true);
+    expect(can(who("di", "curator"), r("position", { department: "DI" }))).toBe(true);
+    expect(can(who("pm", "hs"), r("position", { department: "DI" }))).toBe(false);
+    expect(can(who("di", "hs"), r("position", { department: null }))).toBe(false);
+    expect(can(who("cd"), r("position", { department: null }))).toBe(true);
   });
 
   it("помощь старшего состава: только руководство, помогавший не видит", () => {

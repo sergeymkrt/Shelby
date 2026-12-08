@@ -80,7 +80,10 @@ export async function ownTodo(
     const late = workRequestPhase(r, now) === "overdue";
     items.push({
       key: `work-${r.id}`,
-      title: `Ответить на запрос о работе №${r.id}`,
+      title:
+        r.briefingId === null
+          ? `Ответить на запрос о работе №${r.id}`
+          : `Отчёт после брифинга №${r.briefingId}`,
       note: late ? `срок истёк ${formatMsk(r.dueAt)}` : `до ${formatMsk(r.dueAt)}`,
       link: "/ems/me/work",
       late,

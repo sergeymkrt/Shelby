@@ -16,47 +16,45 @@ import {
 const ME = "100000000000000001";
 const ORG = "100000000000000002";
 const NOW = new Date("2026-12-04T10:00:00.000Z"); // 13:00 МСК
-const PHOTO = "forms/0123456789abcdef01234567.png";
-const VIDEO = "forms/0123456789abcdef01234567.mp4";
+const DUE = "2026-12-04T15:00";
 
-describe("контроль работы: отчёт после брифинга", () => {
+describe("контроль работы: брифинг", () => {
   const ok = {
-    organizerId: ORG,
-    periodFrom: "2026-12-04T11:40",
-    periodTo: "2026-12-04T12:40",
-    work: " ПМП ",
-    evidence: { files: [PHOTO, VIDEO], links: ["https://x.test/a"] },
+    title: " Инструктаж ",
+    heldAt: "2026-12-04T13:30",
+    participants: [ORG, "100000000000000003"],
+    withReport: true,
+    reporters: [ORG],
+    periodFrom: "2026-12-04T14:00",
+    periodTo: "2026-12-04T16:00",
+    dueAt: "2026-12-04T18:00",
+    note: "",
   };
-  it("организатор из списка, период, работа, доказательства", () => {
-    expect(checkBriefingDraft(ok, ME, FORM_MEDIA_KEY, NOW)).toMatchObject({
-      organizerId: ORG,
-      periodFrom: new Date("2026-12-04T08:40:00.000Z"),
-      work: "ПМП",
-      evidence: { files: [PHOTO, VIDEO], links: ["https://x.test/a"] },
+  it("с отчётом — с кого, период и срок; без отчёта — только участники", () => {
+    expect(checkBriefingDraft(ok, ME, NOW)).toMatchObject({
+      title: "Инструктаж",
+      report: {
+        reporters: [ORG],
+        periodFrom: new Date("2026-12-04T11:00:00.000Z"),
+        dueAt: new Date("2026-12-04T15:00:00.000Z"),
+      },
     });
-    expect(checkBriefingDraft({ ...ok, organizerId: "Amelia Casta" }, ME, FORM_MEDIA_KEY, NOW)).toMatch(
-      /из списка/,
-    );
-    expect(checkBriefingDraft({ ...ok, organizerId: ME }, ME, FORM_MEDIA_KEY, NOW)).toMatch(/другой/);
-    expect(checkBriefingDraft({ ...ok, work: "" }, ME, FORM_MEDIA_KEY, NOW)).toMatch(/работу/);
-    expect(
-      checkBriefingDraft({ ...ok, evidence: { files: [], links: [] } }, ME, FORM_MEDIA_KEY, NOW),
-    ).toMatch(/доказательства/);
-    expect(checkBriefingDraft({ ...ok, evidence: { files: ["x.png"] } }, ME, FORM_MEDIA_KEY, NOW)).toMatch(
-      /загрузите/,
-    );
+    expect(checkBriefingDraft({ ...ok, withReport: false, reporters: [] }, ME, NOW)).toMatchObject({
+      report: null,
+    });
+    expect(checkBriefingDraft({ ...ok, title: "" }, ME, NOW)).toMatch(/тему/);
+    expect(checkBriefingDraft({ ...ok, participants: [] }, ME, NOW)).toMatch(/участников/);
+    expect(checkBriefingDraft({ ...ok, participants: [ME] }, ME, NOW)).toMatch(/организатор/);
+    expect(checkBriefingDraft({ ...ok, reporters: [] }, ME, NOW)).toMatch(/с кого/);
+    expect(checkBriefingDraft({ ...ok, reporters: ["100000000000000009"] }, ME, NOW)).toMatch(/участников/);
   });
 
-  it("период: конец позже начала, уже прошёл, не длиннее суток", () => {
-    expect(checkBriefingDraft({ ...ok, periodTo: "2026-12-04T11:00" }, ME, FORM_MEDIA_KEY, NOW)).toMatch(
-      /позже начала/,
-    );
-    expect(checkBriefingDraft({ ...ok, periodTo: "2026-12-04T15:00" }, ME, FORM_MEDIA_KEY, NOW)).toMatch(
-      /не закончился/,
-    );
-    expect(checkBriefingDraft({ ...ok, periodFrom: "2026-12-02T11:00" }, ME, FORM_MEDIA_KEY, NOW)).toMatch(
-      /суток/,
-    );
+  it("период и срок", () => {
+    expect(checkBriefingDraft({ ...ok, periodTo: "2026-12-04T13:00" }, ME, NOW)).toMatch(/позже начала/);
+    expect(checkBriefingDraft({ ...ok, dueAt: "2026-12-04T15:00" }, ME, NOW)).toMatch(/конца периода/);
+    expect(checkBriefingDraft({ ...ok, dueAt: "2026-12-04T12:00" }, ME, NOW)).toMatch(/прошёл/);
+    expect(checkBriefingDraft({ ...ok, dueAt: "2026-12-20T12:00" }, ME, NOW)).toMatch(/недели/);
+    expect(checkBriefingDraft({ ...ok, dueAt: "" }, ME, NOW)).toMatch(/срок/);
   });
 
   it("лимиты доказательств: 200 фото и 10 видео", () => {
@@ -78,20 +76,22 @@ describe("контроль работы: отчёт после брифинга"
 
 describe("контроль работы: запрос", () => {
   it("последние N минут или от–до; у себя нельзя", () => {
-    expect(checkWorkRequestDraft({ subjectId: ORG, minutes: 30, note: " a " }, ME, NOW)).toEqual({
+    expect(checkWorkRequestDraft({ subjectId: ORG, minutes: 30, note: " a ", dueAt: DUE }, ME, NOW)).toEqual({
       subjectId: ORG,
       periodFrom: new Date(NOW.getTime() - 30 * 60_000),
       periodTo: NOW,
       note: "a",
+      dueAt: new Date("2026-12-04T12:00:00.000Z"),
     });
     expect(
       checkWorkRequestDraft(
-        { subjectId: ORG, periodFrom: "2026-12-04T12:00", periodTo: "2026-12-04T12:30" },
+        { subjectId: ORG, periodFrom: "2026-12-04T12:00", periodTo: "2026-12-04T12:30", dueAt: DUE },
         ME,
         NOW,
       ),
     ).toMatchObject({ periodTo: new Date("2026-12-04T09:30:00.000Z") });
     expect(checkWorkRequestDraft({ subjectId: ME, minutes: 30 }, ME, NOW)).toMatch(/себя/);
+    expect(checkWorkRequestDraft({ subjectId: ORG, minutes: 30 }, ME, NOW)).toMatch(/срок/);
     expect(checkWorkRequestDraft({ subjectId: ORG }, ME, NOW)).toMatch(/период/);
   });
 
@@ -166,10 +166,14 @@ describe("контроль работы: права (Г5в, §7.4)", () => {
       subjectId: "9",
     });
     expect(emsCan(had, ask("DI")).allowed).toBe(true);
-    expect(emsCan(ins, ask("PM")).allowed).toBe(true);
-    expect(emsCan(ins, ask("DI")).allowed).toBe(false);
+    // Запрашивает только HAD, брифинги создаёт только HighStaff HAD (решено 2026-12-08).
+    expect(emsCan(ins, ask("PM")).allowed).toBe(false);
+    expect(emsCan(acd, ask("PM")).allowed).toBe(false);
+    const brief = { permission: "assign" as const, object: "work" as const };
+    expect(emsCan(hsHad, brief).allowed).toBe(true);
+    for (const a of [had, ins, acd, plain]) expect(emsCan(a, brief).allowed).toBe(false);
     expect(emsCan(plain, ask("PM")).allowed).toBe(false);
-    // Свой отчёт после брифинга подаёт любой сотрудник.
+    // Свой отчёт подаёт любой сотрудник.
     expect(emsCan(plain, { permission: "create", object: "work", subjectId: plain.discordId }).allowed).toBe(
       true,
     );

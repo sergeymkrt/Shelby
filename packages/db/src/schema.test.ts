@@ -22,6 +22,7 @@ describe("schema", () => {
       "ems_absences",
       "ems_actions",
       "ems_audit_log",
+      "ems_briefings",
       "ems_channels",
       "ems_charter_article_versions",
       "ems_charter_articles",

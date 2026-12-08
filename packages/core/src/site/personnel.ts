@@ -12,8 +12,8 @@
  * - Назначения и снятия (§7.3) — запись со ссылкой на кадровый аудит; команды `/назначение на должность`
  *   пока нет (синтаксис ждём от владельца кадрового бота). Роли Discord сайт не меняет: Д5 показывает
  *   расхождения, синхронизация — этап 12 (Q04).
- * - Вакансии создают HighStaff и куратор отдела и руководство; заявление на должность — когда придут
- *   вопросы, до этого «Подать» неактивна. Сами по сроку не закрываются.
+ * - Вакансии создают HighStaff и куратор отдела и руководство; заявление на должность —
+ *   одна форма на все вакансии, её вопросы пишут в конструкторе (№86). Сами по сроку не закрываются.
  */
 import {
   EMS_DEPARTMENTS,
@@ -26,7 +26,14 @@ import {
 import type { FormAnswers, FormQuestion, FormSchema } from "./forms";
 import { checkAuditUrl, presetEvidence as evidence, presetLine as line } from "./ranks";
 
-export const STAFF_FORM_KINDS = ["transfer", "transfer_out", "recert", "blat", "hs_help"] as const;
+export const STAFF_FORM_KINDS = [
+  "transfer",
+  "transfer_out",
+  "recert",
+  "blat",
+  "hs_help",
+  "position",
+] as const;
 export type StaffFormKind = (typeof STAFF_FORM_KINDS)[number];
 export const isStaffFormKind = (v: unknown): v is StaffFormKind =>
   typeof v === "string" && (STAFF_FORM_KINDS as readonly string[]).includes(v);
@@ -37,6 +44,7 @@ export const STAFF_FORM_KIND_TITLE: Record<StaffFormKind, string> = {
   recert: "Переаттестация",
   blat: "Запрос на блат",
   hs_help: "Помощь старшего состава",
+  position: "Заявление на должность",
 };
 
 /** Кто рассматривает: для подсказок на страницах. */
@@ -46,6 +54,7 @@ export const STAFF_FORM_REVIEWERS: Record<StaffFormKind, string> = {
   recert: "HighStaff HAD и CD/DCD",
   blat: "HighStaff отдела сотрудника и CD/DCD",
   hs_help: "руководство (CD, DCD, ACD)",
+  position: "HighStaff и куратор отдела вакансии и CD/DCD; на ACD и куратора — CD/DCD",
 };
 
 /** Куда можно перевестись: ветка IN закрыта до подтверждения (§10.1). */
@@ -94,6 +103,12 @@ export function staffFormDepartment(
     case "recert":
     case "hs_help":
       return "HAD";
+    case "position": {
+      const v = parsePositionOption(answers[POSITION_QUESTION]);
+      if (!v) return "Выберите вакансию.";
+      // На ACD и куратора решают CD/DCD, а не их будущие подчинённые.
+      return LEADING_VACANCIES.includes(v.title) ? null : v.department;
+    }
     case "transfer_out":
       return null;
   }
@@ -218,6 +233,60 @@ export const VACANCY_TITLES = [
   "Deputy Head of Department",
   "Instructor",
 ] as const;
+
+const LEADING_VACANCIES: readonly string[] = ["Assistant Chief Doctor", "Curator of Department"];
+
+/** Вопрос выбора вакансии в заявлении на должность: его ответ решает, кто рассматривает. */
+export const POSITION_QUESTION = "vacancy";
+export const positionOption = (v: { department: string; title: string }) => `${v.department} · ${v.title}`;
+const POSITIONS = EMS_DEPARTMENTS.flatMap((department) =>
+  VACANCY_TITLES.map((title) => ({ department, title })),
+);
+
+function parsePositionOption(raw: unknown) {
+  return POSITIONS.find((v) => positionOption(v) === raw) ?? null;
+}
+
+/** Заготовка заявления на должность: только выбор вакансии, остальные вопросы пишет CD/DCD. */
+export const POSITION_FORM = {
+  slug: "position",
+  title: "Заявление на должность",
+  schema: {
+    questions: [
+      {
+        id: POSITION_QUESTION,
+        title: "На какую вакансию?",
+        hint: "",
+        required: true,
+        showIf: null,
+        type: "select",
+        options: POSITIONS.map(positionOption),
+      },
+    ],
+  } satisfies FormSchema as FormSchema,
+};
+
+/** Без выбора вакансии заявление некому рассматривать — такую форму не публикуем. */
+export function positionSchemaError(schema: FormSchema): string | null {
+  const q = schema.questions.find((x) => x.id === POSITION_QUESTION);
+  const ok =
+    q?.type === "select" &&
+    q.required &&
+    !q.showIf &&
+    POSITIONS.every((v) => q.options.includes(positionOption(v)));
+  return ok
+    ? null
+    : "Верните обязательный вопрос «На какую вакансию?» со всеми вариантами: по нему выбирается, кто рассматривает.";
+}
+
+/** Вопросы для заполнения: в выборе — только открытые вакансии. */
+export const withOpenVacancies = (schema: FormSchema, open: readonly string[]): FormSchema => ({
+  questions: schema.questions.map((q) =>
+    q.id === POSITION_QUESTION && q.type === "select"
+      ? { ...q, options: q.options.filter((o) => open.includes(o)) }
+      : q,
+  ),
+});
 
 /** Вакансия: отдел, должность из списка, описание. */
 export function checkVacancy(

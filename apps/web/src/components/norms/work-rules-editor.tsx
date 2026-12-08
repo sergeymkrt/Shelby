@@ -37,7 +37,7 @@ export function WorkRulesEditor({ version, initial }: { version: number; initial
     <div className="grid gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5">
-          <span className="text-sm font-medium">Срок ответа на запрос работы, часов</span>
+          <span className="text-sm font-medium">Срок ответа по умолчанию, часов</span>
           <input
             type="number"
             min={1}
@@ -47,7 +47,8 @@ export function WorkRulesEditor({ version, initial }: { version: number; initial
             className={cn(field, "font-mono")}
           />
           <span className="text-xs text-muted-foreground">
-            Нет ответа в срок — уведомление инициатору. Взыскание само не выдаётся.
+            Инициатор может поменять его в запросе. Нет ответа в срок — уведомление инициатору. Взыскание само
+            не выдаётся.
           </span>
         </label>
         <label className="grid gap-1.5">

@@ -11,6 +11,8 @@ import {
   QUALIFICATION_FORM_PRESETS,
   STAFF_FORM_PRESETS,
   parseFormSchema,
+  POSITION_FORM,
+  positionSchemaError,
   trackDepartment,
   WEEKLY_FORM_PRESETS,
 } from "@shelby/core/site";
@@ -32,6 +34,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { canConfigureForms } from "@/lib/form-builder";
 import { getStorage } from "@/lib/media";
+import { getPositionForm } from "@/lib/personnel";
 import { getViewer } from "@/lib/viewer";
 
 /** Создать с этим адресом; составленный сайтом и занятый — с номером: …-2, …-3. */
@@ -79,6 +82,42 @@ export async function createForm(_prev: CreateState, data: FormData): Promise<Cr
   if (!id) return { ok: false, message: "Такой адрес уже занят." };
   revalidatePath("/admin/forms");
   redirect(`/admin/forms/${id}`);
+}
+
+/**
+ * Анкета на вакансии (№86): открыть в конструкторе, а если её ещё нет — создать черновик с выбором вакансии.
+ * Остальные вопросы пишут CD/DCD.
+ */
+export async function openPositionForm(): Promise<void> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  if (!me || !(await canConfigureForms(viewer, ""))) redirect("/ems/vacancies");
+  const db = getDb();
+  let id = (await getPositionForm())?.id ?? null;
+  if (!id) {
+    id = await withSlug(POSITION_FORM.slug, true, (slug) =>
+      createEmsForm(
+        db,
+        {
+          slug,
+          title: POSITION_FORM.title,
+          description: "",
+          department: "",
+          audience: "ems",
+          rightsObject: "staff",
+          staffKind: "position",
+          reportKind: null,
+          anonymous: false,
+          channelId: null,
+          draft: JSON.stringify(POSITION_FORM.schema),
+        },
+        me,
+      ),
+    );
+    revalidatePath("/admin/forms");
+    revalidatePath("/ems/vacancies");
+  }
+  redirect(id ? `/admin/forms/${id}` : "/admin/forms");
 }
 
 export type PresetState = { ok: boolean; message: string } | null;
@@ -235,6 +274,8 @@ export async function publishForm(id: number, revision: number): Promise<SaveRes
     return { ok: false, message: "Формы этого отдела вам править нельзя." };
   const { schema, errors } = parseFormSchema(JSON.parse(form.draft));
   if (errors.length) return { ok: false, message: "Исправьте ошибки, потом публикуйте.", errors };
+  const broken = form.staffKind === "position" ? positionSchemaError(schema) : null;
+  if (broken) return { ok: false, message: broken };
   const version = await publishEmsForm(getDb(), id, revision, JSON.stringify(schema), viewer.discordId);
   if (!version) return { ok: false, message: "Форму за это время изменили. Обновите страницу." };
   revalidatePath(`/admin/forms/${id}`);

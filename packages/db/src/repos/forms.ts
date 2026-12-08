@@ -154,10 +154,10 @@ export async function getEmsFormBySlug(db: Db, slug: string): Promise<EmsFormRow
   return row ?? null;
 }
 
-/** Новая форма с пустым черновиком схемы. false — адрес (slug) занят. */
+/** Новая форма с черновиком схемы (по умолчанию пустым). false — адрес (slug) занят. */
 export async function createEmsForm(
   db: Db,
-  input: EmsFormSettings & { slug: string },
+  { draft, ...input }: EmsFormSettings & { slug: string; draft?: string },
   by: string,
   now = new Date(),
 ): Promise<number | null> {
@@ -167,7 +167,7 @@ export async function createEmsForm(
       .ignore()
       .values({
         ...input,
-        draft: JSON.stringify({ questions: [] }),
+        draft: draft ?? JSON.stringify({ questions: [] }),
         createdAt: now,
         createdBy: by,
         updatedAt: now,

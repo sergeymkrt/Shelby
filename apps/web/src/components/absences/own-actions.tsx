@@ -17,6 +17,7 @@ export function AbsenceOwnActions({
   extend,
   extendFrom,
   extendLabel,
+  what = "отсутствие",
 }: {
   cancel?: () => Promise<Result>;
   end?: () => Promise<Result>;
@@ -24,6 +25,8 @@ export function AbsenceOwnActions({
   /** Текущее окончание «ГГГГ-ММ-ДДTЧЧ:ММ» по МСК — начальное значение поля продления. */
   extendFrom?: string;
   extendLabel?: string;
+  /** Что отменяют — в вопросе подтверждения. */
+  what?: string;
 }) {
   const router = useRouter();
   const [result, setResult] = useState<Result | null>(null);
@@ -60,8 +63,8 @@ export function AbsenceOwnActions({
             disabled={pending}
             onClick={() =>
               run(cancel, () =>
-                confirmAction("Отменить отсутствие?", {
-                  action: "Отменить отсутствие",
+                confirmAction(`Отменить ${what}?`, {
+                  action: `Отменить ${what}`,
                   cancel: "Оставить",
                   danger: true,
                 }),
