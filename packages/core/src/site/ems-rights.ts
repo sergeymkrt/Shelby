@@ -20,7 +20,10 @@ import {
   isHighStaffOf,
   isInstructorOf,
   isLeadership,
+  isSeniorOf,
+  staffLevel,
 } from "./ems-roles";
+import { type AbsenceSlot, givesAbsenceSlot } from "./absences";
 import type { CalendarPublicScope } from "./calendar";
 import { managesVacancy, type StaffFormKind } from "./personnel";
 
@@ -138,10 +141,14 @@ export interface EmsRightsRequest {
   author?: EmsActor | null;
   /** Взыскание старшему составу (объект punishments). */
   seniorSubject?: boolean;
+  /** Кому взыскание (объект punishments): его отдел и ступень иерархии (№97). Не указан — право вообще. */
+  subject?: EmsActor | null;
   /** База знаний: раздел инструкторов или HighStaff (без отдела, но не общий). */
   kbStaff?: "inst" | "hs" | null;
   /** Перерыв, а не отпуск (объект absences). */
   absenceBreak?: boolean;
+  /** Отпуск: какой этап согласования (№96). */
+  absenceSlot?: AbsenceSlot | null;
   /** О ком объект: наказанный, отпускник, назначаемый. */
   subjectId?: string | null;
   /** Вид отчёта (§7.2): на повышение или недельник. */
@@ -259,6 +266,15 @@ interface DefaultRule {
 const dept = (r: EmsRightsRequest): EmsDepartment | null =>
   r.department && isEmsDepartment(r.department) ? r.department : null;
 const inHad = (a: EmsActor) => a.departments.has("HAD");
+/** Старший состав HAD, начиная с инструктора (№97). */
+const seniorHad = (a: EmsActor) => isSeniorOf(a, "HAD");
+/** Взыскание по иерархии отдела: наказуемый ниже. Не указан — только не старшему составу. */
+const outranks = (a: EmsActor, r: EmsRightsRequest, d: EmsDepartment) =>
+  r.subject ? staffLevel(a, d) > staffLevel(r.subject) : !r.seniorSubject;
+const ofHad = (r: EmsRightsRequest) => dept(r) === "HAD" || (!!r.subject && inHad(r.subject));
+/** Старший состав HAD наказывает всех, в своём отделе — только нижестоящих. */
+const hadMayPunish = (a: EmsActor, r: EmsRightsRequest) =>
+  seniorHad(a) && (!r.subject || !ofHad(r) || outranks(a, r, "HAD"));
 const isPromotionDecision = (r: EmsRightsRequest) =>
   r.object === "reports" &&
   r.reportKind === "promotion" &&
@@ -347,32 +363,39 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "punishments-view",
     source: "§7.4",
-    text: "Взыскания видят: весь HAD — все отделы, HighStaff и инструкторы — своего отдела.",
+    text: "Взыскания видят: весь HAD — все отделы, старший состав — своего отдела, DI — ещё IN.",
     allows: (a, r) => {
       if (r.object !== "punishments" || r.permission !== "view") return false;
       const d = dept(r);
-      return inHad(a) || (!!d && (isHighStaffOf(a, d) || isInstructorOf(a, d)));
+      return inHad(a) || seniorHad(a) || (!!d && (isSeniorOf(a, d) || (d === "IN" && isSeniorOf(a, "DI"))));
     },
   },
   {
     id: "punishments-draft",
-    source: "§7.4",
-    text: "Проект взыскания создают: средний состав и HighStaff HAD — кому угодно, HighStaff и инструкторы отдела — только своему отделу и не старшему составу.",
+    source: "№97",
+    text: "Проект взыскания создают: старший состав HAD — всем (в HAD — нижестоящим); средний состав HAD — IN, среднему составу и инструкторам, кроме HAD; старший состав отдела (инструктор и выше) — нижестоящим своего отдела, DI — ещё IN; ACD — нижестоящим, кроме HAD.",
     allows: (a, r) => {
       if (r.object !== "punishments" || r.permission !== "create") return false;
       const d = dept(r);
-      return inHad(a) || (!r.seniorSubject && !!d && (isHighStaffOf(a, d) || isInstructorOf(a, d)));
+      if (seniorHad(a)) return hadMayPunish(a, r);
+      if (a.acd) return !ofHad(r) && (!r.subject || staffLevel(r.subject) < staffLevel(a));
+      if (inHad(a) && !r.seniorSubject && !ofHad(r)) return true;
+      if (!d || d === "HAD") return false;
+      if (isSeniorOf(a, d)) return outranks(a, r, d);
+      return d === "IN" && isSeniorOf(a, "DI") && outranks(a, r, "DI");
     },
   },
   {
     id: "punishments-had",
     source: "§7.4",
-    text: "HighStaff HAD выдаёт взыскание сразу, одобряет и отклоняет проекты — кроме взысканий старшему составу, их решают CD/DCD; рассматривает отработку и обжалование, отменяет действующее.",
+    text: "Старший состав HAD (инструктор и выше) выдаёт взыскание сразу, одобряет и отклоняет проекты — кроме взысканий старшему составу, их решают CD/DCD; рассматривает отработку и обжалование, отменяет действующее.",
     allows: (a, r) =>
       r.object === "punishments" &&
-      isHighStaffOf(a, "HAD") &&
+      seniorHad(a) &&
       (["review", "return_for_revision", "revoke"].includes(r.permission) ||
-        (!r.seniorSubject && ["assign", "approve", "reject"].includes(r.permission))),
+        (!r.seniorSubject &&
+          ["assign", "approve", "reject"].includes(r.permission) &&
+          (r.permission !== "assign" || hadMayPunish(a, r)))),
   },
   {
     id: "absences-view",
@@ -387,10 +410,11 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "absences-review",
     source: "§7.4",
-    text: "Обычный отпуск или перерыв рассматривают средний состав и HighStaff HAD. Отпуск HighStaff — сначала куратор отдела, потом CD/DCD; перерыв HighStaff — HighStaff HAD, куратор отдела и CD/DCD.",
+    text: "Отпуск (№96): IN и средний состав — HAD; средний состав HAD — старший состав HAD; инструктор HAD — Dep Head, Head или куратор HAD; инструктор отдела — Dep Head, Head или куратор отдела, потом HAD; Dep Head и Head — куратор отдела, потом CD/DCD; куратор и ACD — CD/DCD. Перерыв — HAD; перерыв HighStaff — HighStaff HAD, куратор отдела и CD/DCD.",
     allows: (a, r) => {
       if (r.object !== "absences" || !["review", "approve", "reject"].includes(r.permission)) return false;
       if (!r.author) return false;
+      if (r.absenceSlot) return givesAbsenceSlot(a, r.absenceSlot, dept(r));
       if (!r.author.highStaff) return inHad(a);
       const d = dept(r);
       return (!!r.absenceBreak && isHighStaffOf(a, "HAD")) || (!!d && holds(a, "curator", d));

@@ -7,7 +7,9 @@ import {
   decisionTone,
   type AbsenceSlot,
   absenceActionKey,
-  absenceStage,
+  ABSENCE_SLOTS,
+  ABSENCE_SLOT_TITLE,
+  nextAbsenceSlot,
   isLongBreak,
   toMskLocal,
 } from "@shelby/core/site";
@@ -92,6 +94,8 @@ export interface NewEmsAbsence {
   evidence: string;
   /** Перерыв короче часа: одобрен сразу. */
   immediate: boolean;
+  /** Отпуск Dep Head или Head без куратора отдела — отмечается в истории (№96). */
+  noCurator?: boolean;
   /** Кому сообщить о новой заявке (рассматривающие). */
   reviewers: readonly string[];
   kindTitle: string;
@@ -124,6 +128,7 @@ export async function createEmsAbsence(
     });
     const id = Number(res.insertId);
     await event(tx, { absenceId: id, actorId: input.subjectId, action: "create", to: status }, now);
+    if (input.noCurator) await event(tx, { absenceId: id, actorId: null, action: "no_curator" }, now);
     if (input.immediate) await event(tx, { absenceId: id, actorId: null, action: "auto", to: status }, now);
     const reviewers = input.reviewers.filter((r) => r !== input.subjectId);
     if (!input.immediate && reviewers.length)
@@ -133,10 +138,9 @@ export async function createEmsAbsence(
           recipients: reviewers,
           category: "absences",
           title: `Заявка: ${summaryOf({ id, subjectName: input.subjectName }, input.kindTitle)}`,
-          body:
-            input.highStaff && input.kind !== "break"
-              ? "Отпуск HighStaff: ждёт вашего согласования."
-              : "Ждёт рассмотрения.",
+          body: input.noCurator
+            ? "Ждёт рассмотрения. Куратора отдела нет — решают CD/DCD."
+            : "Ждёт рассмотрения.",
           link: link(id),
           dedupeKey: `absence:${id}:new`,
         },
@@ -151,8 +155,8 @@ export type AbsenceDecision =
 
 /**
  * Решение по отсутствию. Отклонить можно заявку на рассмотрении и одобренный перерыв (HAD отклоняет
- * перерыв, который уже действует). Одобрить: обычное — сразу; отпуск HighStaff — согласование slot по
- * очереди: куратор отдела (если нужен), потом CD/DCD — и одобрено. Отказ — отказ всей заявки.
+ * перерыв, который уже действует). Одобрить: без этапов (route пуст) — сразу; с этапами — согласование slot
+ * в свою очередь, после последнего — одобрено. Отказ — отказ всей заявки.
  */
 export async function decideEmsAbsence(
   db: Db,
@@ -161,11 +165,11 @@ export async function decideEmsAbsence(
     actorId: string;
     approve: boolean;
     comment: string | null;
-    /** Отпуск HighStaff: какое согласование даёт человек. */
+    /** Какое согласование даёт человек. */
     slot: AbsenceSlot | null;
-    /** Отпуск HighStaff: первым согласует куратор отдела. */
-    curatorNeeded?: boolean;
-    /** Кому сообщить, когда куратор согласовал: CD/DCD. */
+    /** Этапы согласования по порядку; пусто — одно решение. */
+    route?: readonly AbsenceSlot[];
+    /** Кому сообщить, если согласование не последнее. */
     nextReviewers?: readonly string[];
     kindTitle: string;
   },
@@ -183,23 +187,22 @@ export async function decideEmsAbsence(
       return { ok: false, error: "overlap" } as const;
     let done = true;
     let result: string = input.approve ? "approved" : "rejected";
-    if (input.approve && a.highStaff && a.kind !== "break") {
+    const route = input.route ?? [];
+    if (input.approve && a.kind !== "break" && route.length) {
       if (!input.slot) return { ok: false, error: "slot" } as const;
-      const curatorNeeded = input.curatorNeeded ?? false;
       const given = (
         await tx
           .select({ slot: emsAbsenceApprovals.slot })
           .from(emsAbsenceApprovals)
           .where(eq(emsAbsenceApprovals.absenceId, a.id))
       ).map((x) => x.slot);
-      if (absenceStage(given, curatorNeeded) !== input.slot) return { ok: false, error: "slot" } as const;
+      if (nextAbsenceSlot(route, given) !== input.slot) return { ok: false, error: "slot" } as const;
       const [res] = await tx
         .insert(emsAbsenceApprovals)
         .ignore()
         .values({ absenceId: a.id, slot: input.slot, actorId: input.actorId, at: now });
       if (!res.affectedRows) return { ok: false, error: "slot" } as const;
-      // CD/DCD уже могли согласовать до 2026-12-07, когда порядка не было.
-      done = input.slot === "chief" || given.includes("chief");
+      done = nextAbsenceSlot(route, [...given, input.slot]) === null;
       result = done ? "approved" : "agreed";
       await event(tx, { absenceId: a.id, actorId: input.actorId, action: "slot", comment: input.slot }, now);
     }
@@ -258,7 +261,7 @@ export async function decideEmsAbsence(
         },
         now,
       );
-    // Решение или согласование куратора: просьбы, отправленные раньше, больше не новые.
+    // Решение или согласование: просьбы, отправленные раньше, больше не новые.
     await settleRequests(tx, a, now);
     const next = (input.nextReviewers ?? []).filter((r) => r !== a.subjectId && r !== input.actorId);
     if (to === "pending" && next.length)
@@ -268,9 +271,11 @@ export async function decideEmsAbsence(
           recipients: next,
           category: "absences",
           title: `Заявка: ${summaryOf(a, input.kindTitle)}`,
-          body: "Куратор отдела согласовал отпуск HighStaff: ждёт вашего решения.",
+          body: input.slot
+            ? `Согласовано (${ABSENCE_SLOT_TITLE[input.slot]}): ждёт вашего решения.`
+            : "Ждёт вашего решения.",
           link: link(a.id),
-          dedupeKey: `absence:${a.id}:chief`,
+          dedupeKey: `absence:${a.id}:after:${input.slot}`,
         },
         now,
       );
@@ -283,7 +288,11 @@ const settleRequests = (tx: Db, a: { id: number; subjectId: string }, now: Date)
   settleNotifications(
     tx,
     {
-      keys: [`absence:${a.id}:new`, `absence:${a.id}:chief`],
+      keys: [
+        `absence:${a.id}:new`,
+        `absence:${a.id}:chief`,
+        ...ABSENCE_SLOTS.map((s) => `absence:${a.id}:after:${s}`),
+      ],
       prefixes: [`absence:${a.id}:ext:`],
       except: a.subjectId,
     },

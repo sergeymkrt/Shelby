@@ -320,7 +320,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
       <PageHead
         crumbs={[{ href: "/ems", label: "EMS" }, { label: "Проверка и управление" }, { label: page.title }]}
         title={page.title}
-        lead="Строгий выговор, переаттестация, увольнение. Проект одобряет HighStaff HAD, старшему составу — CD/DCD; HighStaff HAD выдаёт остальным сразу, принимает отработку и рассматривает обжалование."
+        lead="Строгий выговор, переаттестация, увольнение. Проект одобряет старший состав HAD, старшему составу — CD/DCD; старший состав HAD выдаёт остальным сразу, принимает отработку и рассматривает обжалование."
         actions={
           <Link href="/ems/charter" className="text-sm text-amber-300 no-underline hover:underline">
             Устав

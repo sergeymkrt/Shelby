@@ -133,6 +133,14 @@ async function promotionCheck(viewer: Viewer, form: EmsFormRow): Promise<SubmitC
   const options = promotionOptions(viewer.actor!, rank);
   const mine = options.find((o) => trackDepartment(o.track) === form.department);
   if (mine && mine.to !== null) return { ok: true, reason: "", rank: { from: mine.from, to: mine.to } };
+  // Выше 13 ранга отчёта нет (№91) — и без рангов его не подать.
+  if (
+    mine?.track.kind === "high_staff" &&
+    mine.blocked &&
+    !isLeadership(viewer.actor!) &&
+    !viewer.access.admin
+  )
+    return { ok: false, reason: mine.blocked };
   if (canFillPromotion(viewer.actor!, form.department)) return { ok: true, reason: "" };
   if (rank === null)
     return {

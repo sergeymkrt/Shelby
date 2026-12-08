@@ -23,7 +23,7 @@ describe("меню сотрудника EMS", () => {
         "Календарь",
         "Мой отдел · PM",
         "База знаний",
-        "Об EMS",
+        "О EMS",
       ],
     ]);
   });
@@ -55,7 +55,7 @@ describe("меню сотрудника EMS", () => {
       active: "/ems/me/exams",
     });
     expect(hubOf(tree, "/ems/licenses/5")).toMatchObject({
-      hub: { label: "Об EMS" },
+      hub: { label: "О EMS" },
       active: "/ems/licenses",
     });
     expect(hubOf(tree, "/calendar")).toBeNull();

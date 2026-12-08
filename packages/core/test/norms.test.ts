@@ -34,8 +34,8 @@ const who = (...roles: string[]): EmsActor =>
   resolveEmsActor({ discordId: `u${++seq}`, roleIds: ["ems", ...roles], mappings: MAP });
 
 describe("нормативы", () => {
-  it("ранги набора: отдел — с инструкторами до 16, IN до 3, старший состав с 10", () => {
-    expect(normRankTargets("PM")).toHaveLength(15);
+  it("ранги набора: отдел — до 9 (№99), IN до 3, у старшего состава нет", () => {
+    expect(normRankTargets("PM")).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
     expect(normRankTargets("IN")).toEqual([2, 3]);
     expect(normRankTargets("")).toEqual([]);
     // №78: до 9 ранга и у инструкторов — норматив отдела, дальше — старшего состава.
@@ -60,7 +60,7 @@ describe("нормативы", () => {
     expect(typeof n).toBe("object");
     if (typeof n === "string") return;
     expect(rankNorm(n, 5)).toEqual({ to: 5, minPoints: 40, note: "ПМП = вакцина" });
-    expect(n.ranks).toHaveLength(15);
+    expect(n.ranks).toHaveLength(8);
     expect(n.weeklyMinPoints).toBe(20);
     expect(checkNorms("PM", { ranks: [{ to: 3, minPoints: -1 }] })).toMatch(/Ранг 3, баллы/);
     expect(checkNorms("PM", { ranks: [{ to: 3, note: "x".repeat(301) }] })).toMatch(/пояснение/);

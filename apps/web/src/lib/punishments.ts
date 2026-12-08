@@ -7,7 +7,7 @@ import {
   emsCan,
   isChief,
   isEmsDepartment,
-  isHighStaffOf,
+  isSeniorOf,
   isSeniorSubject,
   PUNISHMENT_RULES_SCOPE,
   type PunishmentRules,
@@ -143,8 +143,9 @@ async function isSeniorRow(p: { subjectId: string | null; track: string }): Prom
   return isSeniorSubject(found.actor, (await listEmsRanks(getDb())).get(found.m.discordId) ?? null);
 }
 
-/** Выдаёт кому угодно: HAD, CD/DCD, техадминистратор. Остальные — только сотрудникам своего отдела. */
-const punishesAnyone = (a: EmsActor) => a.admin || isChief(a) || a.departments.has("HAD");
+/** Не привязан к своему отделу: HAD, ACD, CD/DCD, техадминистратор (кому именно — решает `emsCan`). Остальные — только сотрудникам своего отдела. */
+const punishesAnyone = (a: EmsActor) =>
+  a.admin || isChief(a) || a.acd || a.departments.has("HAD") || isSeniorOf(a, "HAD");
 
 /**
  * Почему этому сотруднику нельзя создать проект (create) или выдать сразу (assign); null — можно
@@ -166,27 +167,31 @@ export async function punishDenied(
     department: dep(department),
     subjectId: subject.discordId,
     seniorSubject: subject.senior,
+    subject: (await staffActors()).find(({ m }) => m.discordId === subject.discordId)?.actor ?? null,
   });
   if (ok) return null;
   if (subject.senior)
     return permission === "assign"
       ? "Старшему составу — только после одобрения CD/DCD: отправьте на одобрение."
-      : "Старшему составу взыскание создаёт HAD.";
+      : "Взыскание этому сотруднику создаёт вышестоящий или старший состав HAD.";
   return permission === "assign"
     ? "Выдать сразу в этом отделе вы не можете — отправьте на одобрение."
     : "Создать взыскание в этом отделе вы не можете.";
 }
 
-/** Кого показать в форме: HAD и руководству — всех, остальным — свой отдел без старшего состава. */
+/** Кого показать в форме: кому человек может создать взыскание (№97). */
 export async function punishableEmployees(viewer: Viewer): Promise<EmployeeOption[]> {
-  const a = viewer.actor;
-  if (!a) return [];
-  const { create } = await disciplineRights(viewer);
-  return (await employeeOptions()).filter(
-    (e) =>
-      e.discordId !== viewer.discordId &&
-      (punishesAnyone(a) || (!e.senior && e.departments.some((d) => create.includes(d)))),
-  );
+  if (!viewer.actor) return [];
+  const out: EmployeeOption[] = [];
+  for (const e of await employeeOptions()) {
+    if (e.discordId === viewer.discordId) continue;
+    for (const d of e.departments.length ? e.departments : [""])
+      if ((await punishDenied(viewer, "create", d, e)) === null) {
+        out.push(e);
+        break;
+      }
+  }
+  return out;
 }
 
 /** Может ли выдать старшему составу сразу: CD/DCD и техадминистратор. */
@@ -199,9 +204,9 @@ export async function projectReviewerIds(senior: boolean): Promise<string[]> {
   return (await staffActors()).filter(({ actor }) => isChief(actor)).map(({ m }) => m.discordId);
 }
 
-/** HighStaff HAD: проекты, отработки и обжалования. */
+/** Старший состав HAD (№97): проекты, отработки и обжалования. */
 export async function hadHighStaffIds(): Promise<string[]> {
-  return (await staffActors()).filter(({ actor }) => isHighStaffOf(actor, "HAD")).map(({ m }) => m.discordId);
+  return (await staffActors()).filter(({ actor }) => isSeniorOf(actor, "HAD")).map(({ m }) => m.discordId);
 }
 
 /** Сотрудники EMS для выбора в форме взыскания: имя, Static, отделы, ранговая категория. */

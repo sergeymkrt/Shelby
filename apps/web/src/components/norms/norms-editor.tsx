@@ -79,8 +79,7 @@ export function NormsEditor({
         <section className="grid gap-3 rounded-xl border bg-card p-5">
           <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Повышение</h2>
           <p className="m-0 text-sm text-muted-foreground">
-            Баллы — сумма засчитанных доказательств × вес вопроса (вес задаётся в конструкторе форм).{" "}
-            {scope && scope !== "IN" ? "Строки с 10 ранга — для инструкторов отдела. " : ""}Отчёт за
+            Баллы — сумма засчитанных доказательств × вес вопроса (вес задаётся в конструкторе форм). Отчёт за
             невыполнение не блокируется — норматив видят сотрудник и проверяющий.
           </p>
           <div className="overflow-x-auto">

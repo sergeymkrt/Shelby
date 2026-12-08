@@ -130,7 +130,8 @@ describe("ранги", () => {
       expect(options[0]!.track).toEqual({ kind: "high_staff" });
       expect(options[0]!.to).toBe(rank + 1);
     }
-    expect(promotionOptions(who("hs", "pm"), 16)[0]!.to).toBeNull();
+    expect(promotionOptions(who("hs", "pm"), 12)[0]!.to).toBe(13);
+    for (const rank of [13, 14, 16]) expect(promotionOptions(who("hs", "pm"), rank)[0]!.to).toBeNull();
     expect(promotionOptions({ ...who("hs"), dcd: true }, 14)[0]!.to).toBeNull();
     expect(promotionOptions({ ...who("hs"), cd: true }, 15)[0]!.to).toBeNull();
   });

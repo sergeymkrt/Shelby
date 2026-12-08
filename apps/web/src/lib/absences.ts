@@ -2,10 +2,10 @@ import "server-only";
 
 import {
   ABSENCE_RULES_SCOPE,
+  ABSENCE_SLOTS,
   type AbsenceRules,
   type AbsenceSlot,
-  absenceSlotsOf,
-  absenceStage,
+  absenceRoute,
   EMS_DEPARTMENTS,
   type EmsActor,
   type EmsDepartment,
@@ -14,8 +14,10 @@ import {
   isChief,
   isEmsDepartment,
   isHighStaffOf,
-  needsStagedApproval,
+  givesAbsenceSlot,
+  nextAbsenceSlot,
   parseAbsenceRules,
+  wantsCurator,
 } from "@shelby/core/site";
 import { type EmsAbsenceRow, getEmsNorms, listEmsAbsenceApprovals, listEmsRanks } from "@shelby/db/site";
 import { cache } from "react";
@@ -69,26 +71,35 @@ export async function visibleAbsenceDepartments(viewer: Viewer): Promise<string[
   return r.all ? undefined : r.view;
 }
 
-/** Кураторы отдела, кроме самого отпускника: они согласуют отпуск HighStaff первыми. */
-async function curatorsFor(a: { subjectId: string; department: string }): Promise<string[]> {
+/** Кто может дать согласование, кроме самого отпускника. */
+async function slotHolders(a: { subjectId: string; department: string }, slot: AbsenceSlot) {
   const d = dep(a.department);
-  if (!d) return [];
   return (await staffActors())
-    .filter(({ m, actor }) => m.discordId !== a.subjectId && holds(actor, "curator", d))
+    .filter(({ m, actor }) => m.discordId !== a.subjectId && givesAbsenceSlot(actor, slot, d))
     .map(({ m }) => m.discordId);
 }
 
-/** CD и DCD. */
-export async function chiefIds(): Promise<string[]> {
-  return (await staffActors()).filter(({ actor }) => isChief(actor)).map(({ m }) => m.discordId);
+/** Этапы согласования отпуска (№96) по должности автора сейчас; noCurator — куратора отдела нет. */
+export async function absenceRouteOf(a: {
+  subjectId: string;
+  department: string;
+  highStaff: boolean;
+}): Promise<{ route: AbsenceSlot[]; noCurator: boolean }> {
+  const author = (await staffActors()).find(({ m }) => m.discordId === a.subjectId)?.actor ?? authorOf(a);
+  const open = new Set<AbsenceSlot>();
+  for (const s of ABSENCE_SLOTS) if ((await slotHolders(a, s)).length) open.add(s);
+  return {
+    route: absenceRoute(author, (s) => open.has(s)),
+    noCurator: wantsCurator(author) && !open.has("curator"),
+  };
 }
 
 type Given = readonly { slot: string; actorId: string }[];
 
 /**
- * Что можно с отсутствием: смотреть, решать (обычное — одобрить или отклонить; отпуск HighStaff — в свою
- * очередь дать согласование, slot), отклонять и решать продление (reject), отменить одобренный отпуск (revoke). stage — чья сейчас очередь у
- * отпуска HighStaff, curatorNeeded — есть ли в ней куратор.
+ * Что можно с отсутствием: смотреть, решать (перерыв — одобрить или отклонить; отпуск — в свою очередь дать
+ * согласование, slot), отклонять и решать продление (reject), отменить одобренный отпуск (revoke). route — этапы
+ * согласования отпуска, stage — чья сейчас очередь. Продление решает последний этап, одним решением.
  */
 export async function absenceAccess(viewer: Viewer, a: EmsAbsenceRow, approvals?: Given) {
   const actor = viewer.actor;
@@ -101,7 +112,7 @@ export async function absenceAccess(viewer: Viewer, a: EmsAbsenceRow, approvals?
     revoke: false,
     slot: null as AbsenceSlot | null,
     stage: null as AbsenceSlot | null,
-    curatorNeeded: false,
+    route: [] as AbsenceSlot[],
   };
   if (!actor || !me) return none;
   const department = dep(a.department);
@@ -114,28 +125,30 @@ export async function absenceAccess(viewer: Viewer, a: EmsAbsenceRow, approvals?
     absenceBreak: a.kind === "break",
   };
   const own = a.subjectId === me;
+  const route = a.kind === "break" ? [] : (await absenceRouteOf(a)).route;
+  const pending = route.length > 0 && a.status === "pending";
+  const given = pending ? (approvals ?? (await listEmsAbsenceApprovals(getDb(), [a.id]))) : [];
+  const stage = pending
+    ? (nextAbsenceSlot(
+        route,
+        given.map((x) => x.slot),
+      ) ?? route.at(-1)!)
+    : null;
   const [view, approve, revoke] = await Promise.all([
     can(actor, { ...base, permission: "view" }),
-    can(actor, { ...base, permission: "approve" }),
+    can(actor, { ...base, permission: "approve", absenceSlot: stage ?? route.at(-1) ?? null }),
     can(actor, { ...base, permission: "revoke" }),
   ]);
-  const out = { ...none, view: view || own || approve || revoke, own, revoke };
-  // Перерыв, обычный отпуск и продление — одно решение любого рассматривающего.
-  if (!needsStagedApproval(a, a.kind) || a.status !== "pending")
-    return { ...out, decide: approve, reject: approve };
-  const given = approvals ?? (await listEmsAbsenceApprovals(getDb(), [a.id]));
-  const curatorNeeded = (await curatorsFor(a)).length > 0;
-  const stage = absenceStage(
-    given.map((x) => x.slot),
-    curatorNeeded,
-  );
-  const turn = approve && absenceSlotsOf(actor, department ? [department] : []).includes(stage);
+  const out = { ...none, view: view || own || approve || revoke, own, revoke, route };
+  if (!stage) return { ...out, decide: approve, reject: approve };
+  // За куратора CD/DCD и техадминистратор не согласуют.
+  const turn = approve && (stage !== "curator" || givesAbsenceSlot(actor, stage, department));
   // Человек даёт одно согласование.
-  const free = turn && !given.some((x) => x.actorId === me || x.slot === stage);
-  return { ...out, decide: free, reject: turn, slot: free ? stage : null, stage, curatorNeeded };
+  const free = turn && !given.some((x) => x.actorId === me);
+  return { ...out, decide: free, reject: turn, slot: free ? stage : null, stage };
 }
 
-/** Заявки, которые человек может решить: обычные — рассматривающим, отпуск HighStaff — у кого есть согласование. */
+/** Заявки, которые человек может решить сейчас. */
 export async function decidableAbsences(viewer: Viewer, rows: EmsAbsenceRow[]) {
   const approvals = await listEmsAbsenceApprovals(
     getDb(),
@@ -154,15 +167,15 @@ export async function decidableAbsences(viewer: Viewer, rows: EmsAbsenceRow[]) {
 }
 
 /**
- * Кому сообщить о заявке или продлении: обычное — весь HAD; отпуск HighStaff — куратор отдела (нет его —
- * CD/DCD), продление такого отпуска — и куратор, и CD/DCD.
+ * Кому сообщить: перерыв — HAD (HighStaff — старшим); отпуск — кто даёт согласование slot (новая заявка —
+ * первый этап, продление — последний).
  */
 export async function absenceReviewers(
   a: { subjectId: string; department: string; highStaff: boolean; kind: string },
-  extension = false,
+  slot: AbsenceSlot | "first" | "last" = "first",
 ) {
   const d = dep(a.department);
-  if (!needsStagedApproval(a, a.kind))
+  if (a.kind === "break")
     return (await staffActors())
       .filter(({ actor }) =>
         // Перерыв HighStaff средний состав HAD не решает.
@@ -171,9 +184,8 @@ export async function absenceReviewers(
           : actor.departments.has("HAD"),
       )
       .map(({ m }) => m.discordId);
-  const curators = await curatorsFor(a);
-  if (curators.length && !extension) return curators;
-  return [...new Set([...curators, ...(await chiefIds())])];
+  const { route } = await absenceRouteOf(a);
+  return slotHolders(a, slot === "first" ? route[0]! : slot === "last" ? route.at(-1)! : slot);
 }
 
 /** Карточка подающего: имя и Static с сайта, отдел (первый), ранг, HighStaff. */

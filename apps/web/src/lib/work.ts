@@ -15,7 +15,7 @@ import { cache } from "react";
 import { absenceProfile } from "./absences";
 import { getDb } from "./db";
 import { formatMsk } from "./format";
-import { type EmployeeOption, employeeOptions } from "./punishments";
+import { type EmployeeOption, employeeOptions, staffActors } from "./punishments";
 import { getGrants } from "./rights";
 import type { Viewer } from "./viewer";
 
@@ -112,6 +112,14 @@ export async function workAuthor(viewer: Viewer) {
 
 /** Сотрудники EMS для выбора организатора и того, у кого запрашивают работу. */
 export const workEmployees = cache(async (): Promise<EmployeeOption[]> => employeeOptions());
+
+/** Кого можно сделать ответственным за брифинг: кто сам их создаёт (старший состав HAD, CD/DCD). */
+export async function briefingOrganizers(): Promise<EmployeeOption[]> {
+  const ids = new Set<string>();
+  for (const { m, actor } of await staffActors())
+    if (await can({ ...actor, admin: false }, { permission: "assign", object: "work" })) ids.add(m.discordId);
+  return (await workEmployees()).filter((x) => ids.has(x.discordId));
+}
 
 /** «04.12 13:00 — 13:30 МСК»: период в одну строку. */
 export function workPeriod(r: { periodFrom: Date; periodTo: Date }): string {

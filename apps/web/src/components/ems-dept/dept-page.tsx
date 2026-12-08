@@ -5,6 +5,7 @@ import {
   isChief,
   needsForm,
   personalTools,
+  seesDepartment,
   mskWeekStart,
   WEEK_MS,
 } from "@shelby/core/site";
@@ -110,14 +111,15 @@ async function psidWeek(viewer: Awaited<ReturnType<typeof getViewer>>) {
 
 /**
  * Главная отдела (Г1–Г5): об отделе (✎), мой ранг и отчёт на повышение, формы отдела, база знаний и
- * сервисы. Открыта любому сотруднику EMS; формы видят те, кому они нужны самим (`needsForm`).
+ * сервисы. Открыта своему отделу, старшему составу HAD и руководству (`seesDepartment`); формы видят те, кому они нужны самим (`needsForm`).
  */
 export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: string }) {
   const viewer = await getViewer();
   const path = `/ems/${dept.toLowerCase()}`;
   const page = pageByPath(path);
-  if (!canReadKb(viewer)) return <Denied page={page} signedIn={viewer.access.signedIn} path={path} />;
-  const a = viewer.actor!;
+  if (!canReadKb(viewer) || !viewer.actor || !seesDepartment(viewer.actor, dept))
+    return <Denied page={page} signedIn={viewer.access.signedIn} path={path} />;
+  const a = viewer.actor;
   const member = a.departments.has(dept);
   // Формы — тем, кому они нужны самим; остальные открытые формы — внизу «Заявлений и услуг».
   const own = !isChief(a) && (member || holds(a, "curator", dept) || holds(a, "instructor", dept));

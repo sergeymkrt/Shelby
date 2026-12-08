@@ -64,26 +64,54 @@ export async function listEmsBriefings(db: Db, f: { organizerId?: string; limit?
   return rows.map((r) => ({ ...r, requests: requests.filter((x) => x.briefingId === r.id) }));
 }
 
+export interface BriefingInput {
+  title: string;
+  heldAt: Date;
+  organizerId: string;
+  organizerName: string;
+  participants: { id: string; name: string; staticId: string | null; department: string }[];
+  note: string;
+  report: {
+    reporters: readonly string[];
+    periodFrom: Date;
+    periodTo: Date;
+    dueAt: Date;
+    periodText: string;
+    dueText: string;
+  } | null;
+  heldText: string;
+}
+
+const briefingNote = (b: BriefingInput) => `Брифинг «${b.title}». ${b.note}`.trim().slice(0, 1000);
+
+/** Запрос отчёта участнику брифинга. */
+const requestOf = (
+  briefingId: number,
+  b: BriefingInput,
+  report: NonNullable<BriefingInput["report"]>,
+  p: BriefingInput["participants"][number],
+  now: Date,
+) => ({
+  briefingId,
+  subjectId: p.id,
+  subjectName: p.name.slice(0, 100),
+  staticId: p.staticId,
+  department: p.department,
+  initiatorId: b.organizerId,
+  initiatorName: b.organizerName.slice(0, 100),
+  periodFrom: report.periodFrom,
+  periodTo: report.periodTo,
+  note: briefingNote(b),
+  dueAt: report.dueAt,
+  status: "open",
+  createdAt: now,
+  updatedAt: now,
+});
+
 /** Создать брифинг: участникам — уведомление; с кого отчёт — запрос с периодом и сроком брифинга. */
 export async function createEmsBriefing(
   db: Db,
-  input: {
-    title: string;
-    heldAt: Date;
-    organizerId: string;
-    organizerName: string;
-    participants: { id: string; name: string; staticId: string | null; department: string }[];
-    note: string;
-    report: {
-      reporters: readonly string[];
-      periodFrom: Date;
-      periodTo: Date;
-      dueAt: Date;
-      periodText: string;
-      dueText: string;
-    } | null;
-    heldText: string;
-  },
+  input: BriefingInput,
   now = new Date(),
 ): Promise<EmsBriefingRow> {
   return db.transaction(async (tx) => {
@@ -104,24 +132,7 @@ export async function createEmsBriefing(
     const id = Number(res.insertId);
     const reporters = input.participants.filter((p) => report?.reporters.includes(p.id));
     if (report && reporters.length)
-      await tx.insert(emsWorkRequests).values(
-        reporters.map((p) => ({
-          briefingId: id,
-          subjectId: p.id,
-          subjectName: p.name.slice(0, 100),
-          staticId: p.staticId,
-          department: p.department,
-          initiatorId: input.organizerId,
-          initiatorName: organizerName,
-          periodFrom: report.periodFrom,
-          periodTo: report.periodTo,
-          note: `Брифинг «${input.title}». ${input.note}`.trim().slice(0, 1000),
-          dueAt: report.dueAt,
-          status: "open",
-          createdAt: now,
-          updatedAt: now,
-        })),
-      );
+      await tx.insert(emsWorkRequests).values(reporters.map((p) => requestOf(id, input, report, p, now)));
     await recordEmsAction(
       tx,
       {
@@ -155,6 +166,113 @@ export async function createEmsBriefing(
       );
     }
     return (await getEmsBriefing(tx, id))!;
+  });
+}
+
+/**
+ * Изменить брифинг (№100): тему, время, организатора, участников и отчёт. Запросы без ответа обновляются; у тех,
+ * с кого отчёт больше не нужен, — отменяются; сданные отчёты остаются. Участникам — уведомление.
+ */
+export async function updateEmsBriefing(
+  db: Db,
+  input: BriefingInput & { id: number; actorId: string },
+  now = new Date(),
+): Promise<EmsBriefingRow | "status"> {
+  return db.transaction(async (tx) => {
+    const { report } = input;
+    const [b] = await tx.select().from(emsBriefings).where(eq(emsBriefings.id, input.id)).for("update");
+    if (!b || b.cancelledAt) return "status";
+    const requests = await tx
+      .select()
+      .from(emsWorkRequests)
+      .where(and(eq(emsWorkRequests.briefingId, b.id), inArray(emsWorkRequests.status, ["open", "answered"])))
+      .for("update");
+    const organizerName = input.organizerName.slice(0, 100);
+    await tx
+      .update(emsBriefings)
+      .set({
+        title: input.title,
+        heldAt: input.heldAt,
+        organizerId: input.organizerId,
+        organizerName,
+        participants: JSON.stringify(input.participants.map((p) => ({ id: p.id, name: p.name }))),
+        note: input.note,
+        periodFrom: report?.periodFrom ?? null,
+        periodTo: report?.periodTo ?? null,
+        dueAt: report?.dueAt ?? null,
+      })
+      .where(eq(emsBriefings.id, b.id));
+
+    const wanted = new Set(report?.reporters ?? []);
+    const open = requests.filter((r) => r.status === "open");
+    const drop = open.filter((r) => !wanted.has(r.subjectId)).map((r) => r.id);
+    const keep = open.filter((r) => wanted.has(r.subjectId)).map((r) => r.id);
+    if (drop.length)
+      await tx
+        .update(emsWorkRequests)
+        .set({ status: "cancelled", cancelledBy: input.actorId, updatedAt: now })
+        .where(inArray(emsWorkRequests.id, drop));
+    if (report && keep.length) {
+      // Новый срок — просрочку считаем заново; прежний — второй раз о ней не сообщаем.
+      const moved = b.dueAt?.getTime() !== report.dueAt.getTime();
+      await tx
+        .update(emsWorkRequests)
+        .set({
+          initiatorId: input.organizerId,
+          initiatorName: organizerName,
+          periodFrom: report.periodFrom,
+          periodTo: report.periodTo,
+          dueAt: report.dueAt,
+          note: briefingNote(input),
+          ...(moved ? { overdueAt: null } : {}),
+          updatedAt: now,
+        })
+        .where(inArray(emsWorkRequests.id, keep));
+    }
+    const have = new Set(requests.map((r) => r.subjectId));
+    const fresh = input.participants.filter((p) => wanted.has(p.id) && !have.has(p.id));
+    if (report && fresh.length)
+      await tx.insert(emsWorkRequests).values(fresh.map((p) => requestOf(b.id, input, report, p, now)));
+
+    await settleNotifications(
+      tx,
+      { keys: [`briefing:${b.id}:new`, ...drop.map((id) => `work-request:${id}:overdue`)] },
+      now,
+    );
+    const before = (JSON.parse(b.participants) as { id: string }[]).map((p) => p.id);
+    const after = input.participants.map((p) => p.id);
+    const key = `briefing:${b.id}:edit:${now.getTime()}`;
+    for (const id of after) {
+      const ask =
+        report && wanted.has(id) ? ` Отчёт за период ${report.periodText} сдайте до ${report.dueText}.` : "";
+      await notify(
+        tx,
+        {
+          recipients: [id],
+          category: "discipline",
+          title: `${before.includes(id) ? "Брифинг изменён" : "Брифинг"}: ${input.title}`.slice(0, 200),
+          body: `Время: ${input.heldText}, организатор — ${organizerName}.${ask}${input.note ? ` ${input.note}` : ""}`,
+          link: MY_LINK,
+          dedupeKey: key,
+        },
+        now,
+      );
+    }
+    const removed = before.filter((id) => !after.includes(id));
+    if (removed.length)
+      await notify(
+        tx,
+        {
+          recipients: removed,
+          category: "discipline",
+          title: `Вы больше не участник брифинга: ${input.title}`.slice(0, 200),
+          body: "Если отчёт ещё не сдан, сдавать его не нужно.",
+          link: MY_LINK,
+          dedupeKey: key,
+        },
+        now,
+      );
+    return (await getEmsBriefing(tx, b.id))!;
   });
 }
 

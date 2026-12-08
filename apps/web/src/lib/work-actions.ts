@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  type BriefingDraft,
   checkBriefingDraft,
   checkWorkAnswer,
   checkWorkRequestDraft,
@@ -17,10 +18,12 @@ import {
   createEmsWorkRequest,
   decideEmsWorkReport,
   foreignEmsMedia,
+  getEmsBriefing,
   getEmsWorkReport,
   getEmsWorkRequest,
   saveEmsNorms,
   takeEmsWorkReport,
+  updateEmsBriefing,
   writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
@@ -28,6 +31,7 @@ import { getDb } from "./db";
 import { formatMsk } from "./format";
 import { getViewer } from "./viewer";
 import {
+  briefingOrganizers,
   canRequestFrom,
   workAuthor,
   workEmployees,
@@ -95,26 +99,25 @@ export async function requestWork(raw: unknown): Promise<WorkResult> {
   return { ok: true, message: `Запрос №${row.id} отправлен: ${subject.name}.`, id: row.id };
 }
 
-/** Создать брифинг (HighStaff HAD); с отчётом — запросы тем, с кого он нужен. */
-export async function createBriefing(raw: unknown): Promise<WorkResult> {
-  const e = await employee();
-  if (!e) return fail("Только для сотрудников EMS.");
-  if (!(await workRights(e.viewer)).briefing) return fail("Брифинги создаёт старший состав HAD.");
-  const draft = checkBriefingDraft(raw, e.me);
-  if (typeof draft === "string") return fail(draft);
+/** Поля брифинга для базы из проверенной формы; строка — ошибка. */
+async function briefingFields(
+  draft: BriefingDraft,
+  organizer: { id: string; name: string },
+  former: readonly string[],
+) {
   const staff = await workEmployees();
   const participants = staff.filter((x) => draft.participants.includes(x.discordId));
-  if (participants.length !== draft.participants.length)
-    return fail("Часть участников не найдена среди сотрудников EMS. Обновите страницу.");
-  const organizer = await workAuthor(e.viewer);
-  if (!organizer) return fail("Обновите страницу.");
+  // Ушедшего с сервера участника при правке просто не остаётся.
+  if (draft.participants.some((id) => !former.includes(id) && !staff.some((x) => x.discordId === id)))
+    return "Часть участников не найдена среди сотрудников EMS. Обновите страницу.";
+  if (!participants.length) return "Выберите участников.";
   const { report } = draft;
-  const row = await createEmsBriefing(getDb(), {
+  return {
     title: draft.title,
     heldAt: draft.heldAt,
     heldText: `${formatMsk(draft.heldAt)} МСК`,
-    organizerId: e.me,
-    organizerName: organizer.authorName,
+    organizerId: organizer.id,
+    organizerName: organizer.name,
     participants: participants.map((p) => ({
       id: p.discordId,
       name: p.name,
@@ -127,9 +130,57 @@ export async function createBriefing(raw: unknown): Promise<WorkResult> {
       periodText: `${workPeriod(report)} МСК`,
       dueText: `${formatMsk(report.dueAt)} МСК`,
     },
-  });
+  };
+}
+
+/** Создать брифинг (HighStaff HAD); с отчётом — запросы тем, с кого он нужен. */
+export async function createBriefing(raw: unknown): Promise<WorkResult> {
+  const e = await employee();
+  if (!e) return fail("Только для сотрудников EMS.");
+  if (!(await workRights(e.viewer)).briefing) return fail("Брифинги создаёт старший состав HAD.");
+  const draft = checkBriefingDraft(raw, e.me);
+  if (typeof draft === "string") return fail(draft);
+  const organizer = await workAuthor(e.viewer);
+  if (!organizer) return fail("Обновите страницу.");
+  const fields = await briefingFields(draft, { id: e.me, name: organizer.authorName }, []);
+  if (typeof fields === "string") return fail(fields);
+  const row = await createEmsBriefing(getDb(), fields);
   refresh();
   return { ok: true, message: `Брифинг №${row.id} создан, участники получат уведомление.`, id: row.id };
+}
+
+/** Изменить брифинг (№100): тема, время, ответственный, участники, отчёт. */
+export async function updateBriefing(id: number, raw: unknown): Promise<WorkResult> {
+  const e = await employee();
+  if (!e) return fail("Только для сотрудников EMS.");
+  if (!(await workRights(e.viewer)).briefing) return fail("Брифинги меняет старший состав HAD.");
+  const db = getDb();
+  const b = await getEmsBriefing(db, id);
+  if (!b || b.cancelledAt) return fail("Брифинг не найден или отменён.");
+  const wanted = (raw as { organizerId?: unknown } | null)?.organizerId;
+  let organizer = { id: b.organizerId, name: b.organizerName };
+  if (wanted !== b.organizerId) {
+    const found = (await briefingOrganizers()).find((x) => x.discordId === wanted);
+    if (!found) return fail("Ответственный — старший состав HAD или CD/DCD.");
+    organizer = { id: found.discordId, name: found.name };
+  }
+  const draft = checkBriefingDraft(raw, organizer.id, new Date(), b);
+  if (typeof draft === "string") return fail(draft);
+  const former = (JSON.parse(b.participants) as { id: string }[]).map((p) => p.id);
+  const fields = await briefingFields(draft, organizer, former);
+  if (typeof fields === "string") return fail(fields);
+  if ((await updateEmsBriefing(db, { ...fields, id, actorId: e.me })) === "status")
+    return fail("Брифинг уже отменён.");
+  await writeEmsAudit(db, {
+    actorId: e.me,
+    action: "briefing.update",
+    objectType: "briefing",
+    objectId: String(id),
+    newValue: { title: fields.title, heldAt: fields.heldAt, organizerId: fields.organizerId },
+    summary: `Брифинг №${id} изменён: ${fields.title}`.slice(0, 200),
+  });
+  refresh();
+  return { ok: true, message: "Брифинг изменён, участники получат уведомление.", id };
 }
 
 export async function cancelBriefing(id: number): Promise<WorkResult> {

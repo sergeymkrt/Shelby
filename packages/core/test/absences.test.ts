@@ -2,15 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   absenceDays,
   absencePhase,
-  absenceSlotsOf,
-  absenceStage,
+  absenceRoute,
   checkAbsenceDraft,
   checkAbsenceRules,
   checkExtension,
   daysText,
   DEFAULT_ABSENCE_RULES,
   isLongBreak,
-  needsStagedApproval,
+  givesAbsenceSlot,
+  nextAbsenceSlot,
+  wantsCurator,
   parseAbsenceRules,
   parseMskLocal,
   resolveEmsActor,
@@ -154,26 +155,45 @@ describe("отсутствия: отпуск HighStaff", () => {
     { discordRoleId: "pm", siteRole: "department" as const, department: "PM" as const },
     { discordRoleId: "cur", siteRole: "curator" as const, department: "PM" as const },
     { discordRoleId: "cd", siteRole: "cd" as const, department: null },
+    { discordRoleId: "acd", siteRole: "acd" as const, department: null },
+    { discordRoleId: "head", siteRole: "head" as const, department: null },
+    { discordRoleId: "ins", siteRole: "instructor" as const, department: null },
   ];
   const actor = (...roleIds: string[]) => resolveEmsActor({ discordId: "1", roleIds, mappings: map });
 
-  it("согласования по очереди нужны только отпуску HighStaff", () => {
-    expect(needsStagedApproval({ highStaff: true }, "ic")).toBe(true);
-    expect(needsStagedApproval({ highStaff: true }, "break")).toBe(false);
-    expect(needsStagedApproval({ highStaff: false }, "ooc")).toBe(false);
+  const all = () => true;
+
+  it("№96: кто согласует — по должности автора", () => {
+    expect(absenceRoute(actor("e", "pm"), all)).toEqual(["had"]);
+    expect(absenceRoute(actor("e", "had"), all)).toEqual(["had_sr"]);
+    expect(absenceRoute(actor("e", "had", "ins"), all)).toEqual(["had_dep"]);
+    expect(absenceRoute(actor("e", "pm", "ins"), all)).toEqual(["dept", "had"]);
+    expect(absenceRoute(actor("e", "pm", "head"), all)).toEqual(["curator", "chief"]);
+    expect(absenceRoute(actor("e", "pm", "hs"), all)).toEqual(["curator", "chief"]);
+    expect(absenceRoute(actor("e", "pm", "cur"), all)).toEqual(["chief"]);
+    expect(absenceRoute(actor("e", "acd"), all)).toEqual(["chief"]);
+    // Некому согласовать — этап пропускается.
+    expect(absenceRoute(actor("e", "pm", "head"), () => false)).toEqual(["chief"]);
+    expect(absenceRoute(actor("e", "had"), () => false)).toEqual(["chief"]);
+    expect(wantsCurator(actor("e", "pm", "head"))).toBe(true);
+    expect(wantsCurator(actor("e", "pm", "cur"))).toBe(false);
   });
 
   it("кто какое согласование даёт", () => {
-    expect(absenceSlotsOf(actor("e", "hs", "had"), ["PM"])).toEqual([]);
-    expect(absenceSlotsOf(actor("e", "pm", "cur"), ["PM"])).toEqual(["curator"]);
-    expect(absenceSlotsOf(actor("e", "pm", "cur"), ["DI"])).toEqual([]);
-    expect(absenceSlotsOf(actor("e", "cd"), ["PM"])).toEqual(["chief"]);
+    expect(givesAbsenceSlot(actor("e", "had"), "had", "PM")).toBe(true);
+    expect(givesAbsenceSlot(actor("e", "had"), "had_sr", "HAD")).toBe(false);
+    expect(givesAbsenceSlot(actor("e", "had", "ins"), "had_sr", "HAD")).toBe(true);
+    expect(givesAbsenceSlot(actor("e", "had", "ins"), "had_dep", "HAD")).toBe(false);
+    expect(givesAbsenceSlot(actor("e", "had", "head"), "had_dep", "HAD")).toBe(true);
+    expect(givesAbsenceSlot(actor("e", "pm", "head"), "dept", "PM")).toBe(true);
+    expect(givesAbsenceSlot(actor("e", "pm", "head"), "dept", "DI")).toBe(false);
+    expect(givesAbsenceSlot(actor("e", "pm", "cur"), "curator", "PM")).toBe(true);
+    expect(givesAbsenceSlot(actor("e", "cd"), "chief", "PM")).toBe(true);
   });
 
-  it("сначала куратор, потом CD/DCD; без куратора — сразу CD/DCD", () => {
-    expect(absenceStage([], true)).toBe("curator");
-    expect(absenceStage(["chief"], true)).toBe("curator");
-    expect(absenceStage(["curator"], true)).toBe("chief");
-    expect(absenceStage([], false)).toBe("chief");
+  it("этапы — по порядку", () => {
+    expect(nextAbsenceSlot(["curator", "chief"], [])).toBe("curator");
+    expect(nextAbsenceSlot(["curator", "chief"], ["curator"])).toBe("chief");
+    expect(nextAbsenceSlot(["curator", "chief"], ["curator", "chief"])).toBeNull();
   });
 });

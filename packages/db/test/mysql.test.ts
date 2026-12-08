@@ -66,6 +66,7 @@ import {
   cancelEmsWorkRequest,
   cancelEmsBriefing,
   createEmsBriefing,
+  updateEmsBriefing,
   listEmsBriefings,
   createEmsWorkRequest,
   decideEmsWorkReport,
@@ -1750,7 +1751,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
             approve: true,
             comment: null,
             slot,
-            curatorNeeded: true,
+            route: ["curator", "chief"],
             nextReviewers: ["555555555555555555"],
             kindTitle: "x",
           },
@@ -1789,7 +1790,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
           approve: true,
           comment: null,
           slot: "curator",
-          curatorNeeded: true,
+          route: ["curator", "chief"],
           kindTitle: "x",
         },
         T0,
@@ -1966,6 +1967,33 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       };
       // Брифинг: запрос — только тому, с кого отчёт; отмена снимает запросы без ответа.
       const b1 = await createEmsBriefing(db(), briefing, T0);
+      // №100: правка — убранному запрос отменяется, добавленному создаётся.
+      const b3 = await createEmsBriefing(db(), briefing, T0);
+      const due2 = new Date(briefing.report.dueAt.getTime() + H);
+      const other = { id: "777777777777777777", name: "Пётр", staticId: "7", department: "PM" };
+      const changed = {
+        ...briefing,
+        id: b3.id,
+        actorId: ORG,
+        title: "Новая тема",
+        participants: [other],
+        report: { ...briefing.report, reporters: [other.id], dueAt: due2 },
+      };
+      expect(await updateEmsBriefing(db(), changed, T0)).toMatchObject({ title: "Новая тема", dueAt: due2 });
+      const edited = (await listEmsBriefings(db()))[0]!.requests;
+      expect(edited.map((r) => [r.subjectId, r.status])).toEqual([
+        [BIG, "cancelled"],
+        [other.id, "open"],
+      ]);
+      expect(edited[1]!.dueAt).toEqual(due2);
+      await updateEmsBriefing(db(), { ...changed, report: null }, T0);
+      expect((await listEmsBriefings(db()))[0]!.requests.every((r) => r.status === "cancelled")).toBe(true);
+      await cancelEmsBriefing(db(), { id: b3.id, actorId: ORG }, T0);
+      expect(await updateEmsBriefing(db(), changed, T0)).toBe("status");
+      await database.pool.query("DELETE FROM ems_work_requests WHERE briefing_id = ?", [b3.id]);
+      await database.pool.query("DELETE FROM ems_briefings WHERE id = ?", [b3.id]);
+      await database.pool.query("DELETE FROM ems_actions WHERE object_key = ?", [`briefing:${b3.id}`]);
+
       const b2 = await createEmsBriefing(db(), briefing, T0);
       expect(await cancelEmsBriefing(db(), { id: b2.id, actorId: ORG }, T0)).toMatchObject({
         cancelledBy: ORG,

@@ -21,7 +21,7 @@ import type * as React from "react";
 import { AbsenceOwnActions } from "@/components/absences/own-actions";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
-import { BriefingCreate } from "@/components/work/briefing-create";
+import { BriefingCreate, type BriefingEdit, BriefingEditToggle } from "@/components/work/briefing-create";
 import { RequestForm } from "@/components/work/request-form";
 import { WorkCard, WorkStatus } from "@/components/work/work-card";
 import { getDb } from "@/lib/db";
@@ -30,6 +30,7 @@ import { pageByPath } from "@/lib/pages";
 import { disciplineRights } from "@/lib/punishments";
 import { getViewer, type Viewer } from "@/lib/viewer";
 import {
+  briefingOrganizers,
   canRequestFrom,
   currentWorkRules,
   workEmployees,
@@ -221,10 +222,33 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
 
   let body: React.ReactNode;
   if (tab === "briefings") {
-    const [rows, staff] = await Promise.all([
+    const [rows, staff, organizers] = await Promise.all([
       listEmsBriefings(db, { organizerId: scope }),
       rights.briefing ? workEmployees() : Promise.resolve([]),
+      rights.briefing ? briefingOrganizers() : Promise.resolve([]),
     ]);
+    // Что уже выбрано — в форму правки (№100).
+    const editOf = (b: (typeof rows)[number]): BriefingEdit => {
+      const participants = JSON.parse(b.participants) as { id: string; name: string }[];
+      const asked = new Set(b.requests.filter((r) => r.status !== "cancelled").map((r) => r.subjectId));
+      const time = (d: Date | null) => (d ? toMskLocal(d) : "");
+      return {
+        id: b.id,
+        form: {
+          title: b.title,
+          heldAt: time(b.heldAt),
+          periodFrom: time(b.periodFrom),
+          periodTo: time(b.periodTo),
+          dueAt: time(b.dueAt),
+          note: b.note,
+        },
+        organizer: { id: b.organizerId, name: b.organizerName },
+        organizers: organizers.map((o) => ({ id: o.discordId, name: o.name })),
+        participants,
+        withReport: b.dueAt !== null,
+        skip: b.dueAt ? participants.map((p) => p.id).filter((id) => !asked.has(id)) : [],
+      };
+    };
     body = (
       <>
         {rights.briefing ? (
@@ -249,7 +273,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
                 Участники:{" "}
                 {(JSON.parse(b.participants) as { id: string; name: string }[])
                   .map((p) => {
-                    const r = b.requests.find((x) => x.subjectId === p.id);
+                    const r = b.requests.findLast((x) => x.subjectId === p.id);
                     return r
                       ? `${p.name} (${WORK_REQUEST_PHASE_TITLE[workRequestPhase(r, now)].toLowerCase()})`
                       : p.name;
@@ -263,12 +287,16 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
                     {workPeriod({ periodFrom: b.periodFrom, periodTo: b.periodTo })}
                   </span>
                   , сдать до <span className="font-mono">{formatMsk(b.dueAt)}</span> МСК. Сдали:{" "}
-                  {b.requests.filter((r) => r.status === "answered").length} из {b.requests.length}.
+                  {b.requests.filter((r) => r.status === "answered").length} из{" "}
+                  {b.requests.filter((r) => b.cancelledAt || r.status !== "cancelled").length}.
                 </p>
               ) : null}
               {b.note ? <RichText text={b.note} className="text-sm" /> : null}
               {rights.briefing && !b.cancelledAt ? (
-                <AbsenceOwnActions cancel={cancelBriefing.bind(null, b.id)} what="брифинг" />
+                <>
+                  <BriefingEditToggle employees={staff} edit={editOf(b)} />
+                  <AbsenceOwnActions cancel={cancelBriefing.bind(null, b.id)} what="брифинг" />
+                </>
               ) : null}
             </article>
           ))}

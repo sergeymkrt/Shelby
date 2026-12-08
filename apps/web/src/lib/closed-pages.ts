@@ -1,6 +1,6 @@
 import "server-only";
 
-import { hasWeekly, isLeadership, personalTools } from "@shelby/core/site";
+import { EMS_DEPARTMENTS, hasWeekly, isLeadership, personalTools, seesDepartment } from "@shelby/core/site";
 import { absenceRights } from "./absences";
 import { examRights } from "./exams";
 import { canSeeManagement } from "./management";
@@ -17,7 +17,10 @@ import type { Viewer } from "./viewer";
 export async function closedPages(viewer: Viewer): Promise<string[]> {
   const a = viewer.actor;
   if (!a || a.admin) return [];
-  const closed: string[] = [];
+  // Страницы чужих отделов (№94).
+  const closed: string[] = EMS_DEPARTMENTS.filter((d) => !seesDepartment(a, d)).map(
+    (d) => `/ems/${d.toLowerCase()}`,
+  );
   // Видны рейтинги только отделов без недельника (интерн) — смотреть нечего.
   const ratings = await ratingRights(viewer);
   if (!ratings.premiums && !ratings.honor.length && !ratings.view.some(hasWeekly))
@@ -35,8 +38,9 @@ export async function closedPages(viewer: Viewer): Promise<string[]> {
     getGrants(),
   ]);
   if (!management) closed.push("/ems/work/management");
-  // Куратор согласует отпуска старшего состава, даже если реестр ему не виден.
-  if (!absences.view.length && !positions.some((p) => p.has("curator"))) closed.push("/ems/work/absences");
+  // Куратор, Head и Dep Head согласуют отпуска отдела (№96), даже если реестр им не виден.
+  if (!absences.view.length && !positions.some((p) => p.has("curator") || p.has("head") || p.has("dep_head")))
+    closed.push("/ems/work/absences");
   const personnel =
     senior ||
     ranks ||

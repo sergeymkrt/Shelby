@@ -11,6 +11,7 @@ import {
   emsCan,
   FORM_MEDIA_KEY,
   isLongBreak,
+  isStagedRoute,
   parseMskLocal,
 } from "@shelby/core/site";
 import {
@@ -33,7 +34,7 @@ import {
   absenceProfile,
   absenceReviewers,
   absenceRights,
-  chiefIds,
+  absenceRouteOf,
   currentAbsenceRules,
 } from "./absences";
 import { getDb } from "./db";
@@ -84,6 +85,7 @@ export async function createAbsence(raw: unknown): Promise<AbsenceResult> {
     reason: draft.reason,
     evidence: JSON.stringify({ files: draft.files, links: [] }),
     immediate,
+    noCurator: draft.kind !== "break" && (await absenceRouteOf(profile)).noCurator,
     reviewers,
     kindTitle: kindTitle(draft.kind),
   });
@@ -108,14 +110,16 @@ export async function decideAbsence(id: number, approve: boolean, raw: unknown):
   if (!(approve ? access.decide : access.reject)) return fail("Решение по этому отсутствию вам недоступно.");
   const text = comment(raw);
   if (!approve && !text) return fail("Напишите причину отказа.");
+  const staged = approve && isStagedRoute(access.route);
+  const next = staged && access.slot ? access.route[access.route.indexOf(access.slot) + 1] : undefined;
   const r = await decideEmsAbsence(db, {
     id,
     actorId: me,
     approve,
     comment: text,
-    slot: approve ? access.slot : null,
-    curatorNeeded: access.curatorNeeded,
-    nextReviewers: approve && access.slot === "curator" ? await chiefIds() : [],
+    slot: staged ? access.slot : null,
+    route: staged ? access.route : [],
+    nextReviewers: next ? await absenceReviewers(a, next) : [],
     kindTitle: kindTitle(a.kind),
   });
   if (!r.ok)
@@ -129,7 +133,7 @@ export async function decideAbsence(id: number, approve: boolean, raw: unknown):
   refresh(id);
   return {
     ok: true,
-    message: !approve ? "Отклонено." : r.done ? "Одобрено." : "Согласовано — теперь решает CD/DCD.",
+    message: !approve ? "Отклонено." : r.done ? "Одобрено." : "Согласовано — ждёт следующего этапа.",
   };
 }
 
@@ -185,7 +189,7 @@ export async function extendAbsence(id: number, endsAt: unknown): Promise<Absenc
   const err = checkExtension(a, newEnd, rules);
   if (err) return fail(err);
   const now = a.kind === "break" && !isLongBreak({ ...a, endsAt: newEnd! });
-  const reviewers = now ? [] : await absenceReviewers(a, true);
+  const reviewers = now ? [] : await absenceReviewers(a, "last");
   const r = await extendEmsAbsence(db, {
     id,
     subjectId: me,
@@ -233,7 +237,7 @@ export async function decideExtension(id: number, approve: boolean, raw: unknown
   const db = getDb();
   const a = await getEmsAbsence(db, id);
   if (!a) return fail("Отсутствие не найдено.");
-  // Продление решает любой, кто может рассматривать такое отсутствие (для HighStaff — куратор или CD/DCD, одно решение).
+  // Продление решает любой, кто может рассматривать такое отсутствие (последний этап, одно решение).
   const access = await absenceAccess(viewer, a);
   if (!access.reject) return fail("Решение по продлению вам недоступно.");
   const text = comment(raw);

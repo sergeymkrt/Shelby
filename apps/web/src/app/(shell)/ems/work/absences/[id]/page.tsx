@@ -1,10 +1,9 @@
 import {
   ABSENCE_ACTION_TITLE,
   ABSENCE_SLOT_TITLE,
-  ABSENCE_SLOTS,
   type AbsenceSlot,
   absencePhase,
-  needsStagedApproval,
+  isStagedRoute,
   toMskLocal,
 } from "@shelby/core/site";
 import {
@@ -76,7 +75,7 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
   const phase = absencePhase(a);
   const revoked = a.status === "cancelled" && events.some((e) => e.action === "revoke");
   const canRevoke = a.status === "approved" && a.kind !== "break" && phase !== "finished" && access.revoke;
-  const staged = needsStagedApproval(a, a.kind);
+  const staged = isStagedRoute(access.route);
   const given = new Map(approvals.map((x) => [x.slot as AbsenceSlot, x]));
 
   const decision: CommentAction[] = [];
@@ -168,9 +167,9 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
 
       {staged ? (
         <section className="grid gap-3 rounded-xl border bg-card p-5">
-          <h2 className="m-0 text-sm font-medium">Согласования отпуска HighStaff</h2>
+          <h2 className="m-0 text-sm font-medium">Согласования отпуска</h2>
           <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
-            {ABSENCE_SLOTS.map((s) => {
+            {access.route.map((s) => {
               const g = given.get(s);
               return (
                 <li key={s} className="grid gap-0.5 rounded-lg border bg-muted p-3">
@@ -178,11 +177,11 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
                   <span className={g ? "text-success" : ""}>
                     {g
                       ? `✓ ${nameOf(g.actorId)}`
-                      : a.status !== "pending" || (s === "curator" && !access.curatorNeeded)
+                      : a.status !== "pending"
                         ? "—"
                         : s === access.stage
                           ? "ждём"
-                          : "после куратора"}
+                          : "на следующем этапе"}
                   </span>
                   {g ? (
                     <span className="font-mono text-xs text-muted-foreground">{formatMsk(g.at)}</span>

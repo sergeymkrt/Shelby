@@ -103,7 +103,7 @@ export const PAGES: SitePage[] = [
     code: "Б1",
     title: "Информация EMS",
     nav: "Информация EMS",
-    lead: "Об EMS, руководство, устав, документы, цены и лицензии на одной странице.",
+    lead: "О EMS, руководство, устав, документы, цены и лицензии на одной странице.",
     audience: "public",
     section: "ems",
     stage: 6,

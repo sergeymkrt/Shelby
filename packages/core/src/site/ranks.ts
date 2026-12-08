@@ -18,7 +18,8 @@ import {
   isLeadership,
 } from "./ems-roles";
 
-export const EMS_RANK = { min: 1, max: 16, ordinaryMax: 9, internMax: 3 } as const;
+/** reportMax — до какого ранга повышаются отчётом: 13 — куратор, выше — назначение (№91). */
+export const EMS_RANK = { min: 1, max: 16, ordinaryMax: 9, internMax: 3, reportMax: 13 } as const;
 
 export const isEmsRank = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= EMS_RANK.min && v <= EMS_RANK.max;
@@ -53,8 +54,11 @@ export function promotionOptions(actor: EmsActor, rank: number | null): Promotio
       {
         track: { kind: "high_staff" },
         from: rank,
-        to: rank < EMS_RANK.max ? rank + 1 : null,
-        blocked: rank < EMS_RANK.max ? null : `${EMS_RANK.max} ранг — высший.`,
+        to: rank < EMS_RANK.reportMax ? rank + 1 : null,
+        blocked:
+          rank < EMS_RANK.reportMax
+            ? null
+            : `Отчётом повышаются до ${EMS_RANK.reportMax} ранга (куратор), выше — назначение.`,
       },
     ];
   return [...actor.departments].map((department) => {

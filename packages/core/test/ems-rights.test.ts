@@ -263,11 +263,41 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(who("pm", "hs"), pun("approve", "PM"))).toBe(false);
   });
 
-  it("старшему составу: проект — только HAD, решают CD/DCD", () => {
+  it("№97: кому можно — по отделу и иерархии", () => {
+    const to = (d: EmsDepartment, subject: EmsActor, seniorSubject = false) =>
+      pun("create", d, { subject, seniorSubject });
+    // Средний HAD — не своему отделу, инструктору другого — можно.
+    expect(can(who("had"), to("HAD", who("had")))).toBe(false);
+    expect(can(who("had"), to("PM", who("had", "pm")))).toBe(false);
+    expect(can(who("had"), to("PM", who("pm", "instr")))).toBe(true);
+    // Инструктор и выше HAD выдаёт сразу, в HAD — нижестоящим.
+    const assign = (subject: EmsActor) => pun("assign", "HAD", { subject });
+    expect(can(who("had", "instr"), pun("assign", "PM", { subject: who("pm") }))).toBe(true);
+    expect(can(who("had", "instr"), assign(who("had")))).toBe(true);
+    expect(can(who("had", "instr"), assign(who("had", "instr")))).toBe(false);
+    expect(can(who("had", "head"), assign(who("had", "instr")))).toBe(true);
+    // Отдел: нижестоящим своего, DI — ещё IN.
+    expect(can(who("pm", "curator"), to("PM", who("pm", "head"), true))).toBe(true);
+    expect(can(who("pm", "head"), to("PM", who("pm", "curator"), true))).toBe(false);
+    expect(can(who("pm", "instr"), to("PM", who("pm", "instr")))).toBe(false);
+    expect(can(who("di", "instr"), to("IN", who("in")))).toBe(true);
+    expect(can(who("pm", "instr"), to("IN", who("in")))).toBe(false);
+    // ACD: нижестоящим, кроме HAD; сразу не выдаёт.
+    expect(can(who("acd"), to("PM", who("pm", "curator"), true))).toBe(true);
+    expect(can(who("acd"), to("HAD", who("had")))).toBe(false);
+    expect(can(who("acd"), to("PM", who("cd"), true))).toBe(false);
+    expect(can(who("acd"), pun("assign", "PM", { subject: who("pm") }))).toBe(false);
+    // Снятие после отработки — HAD от инструктора.
+    expect(can(who("had", "instr"), pun("review", "PM"))).toBe(true);
+    expect(can(who("had"), pun("review", "PM"))).toBe(false);
+  });
+
+  it("старшему составу: решают CD/DCD", () => {
     const senior = { seniorSubject: true, authorId: "author" };
     expect(can(who("pm", "hs"), pun("create", "PM", senior))).toBe(false);
     expect(can(who("pm", "instr"), pun("create", "PM", senior))).toBe(false);
-    expect(can(who("had"), pun("create", "PM", senior))).toBe(true);
+    expect(can(who("had"), pun("create", "PM", senior))).toBe(false);
+    expect(can(who("had", "hs"), pun("create", "PM", senior))).toBe(true);
     for (const p of ["assign", "approve", "reject"] as const) {
       expect(can(who("had", "hs"), pun(p, "PM", senior))).toBe(false);
       expect(can(who("cd"), pun(p, "PM", senior))).toBe(true);

@@ -48,12 +48,13 @@ const minutesLabel = (m: number) =>
 export function AbsenceForm({
   presets,
   note,
-  highStaff,
+  route,
   initialKind = "break",
 }: {
   presets: number[];
   note: string;
-  highStaff: boolean;
+  /** Кто одобряет отпуск, по порядку. */
+  route: string;
   /** Вид из ссылки («Подать заявление»). */
   initialKind?: AbsenceKind;
 }) {
@@ -124,9 +125,7 @@ export function AbsenceForm({
           ? long
             ? `Перерыв от часа начнётся после одобрения HAD, не дольше ${BREAK_MAX_MINUTES / 60} часов.`
             : "Перерыв короче часа начинается сразу после отправки; HAD может его отклонить."
-          : highStaff
-            ? "Отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
-            : "Отпуск начнётся после одобрения HAD."}
+          : `Отпуск начнётся после одобрения: ${route}.`}
         {note ? (
           <>
             {" "}

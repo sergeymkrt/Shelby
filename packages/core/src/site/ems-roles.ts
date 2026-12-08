@@ -174,6 +174,37 @@ export const isChief = (actor: EmsActor): boolean => actor.cd || actor.dcd;
 /** Руководство EMS: CD, DCD, ACD. */
 export const isLeadership = (actor: EmsActor): boolean => actor.cd || actor.dcd || actor.acd;
 
+/**
+ * Страница отдела (№94): его сотрудники и должности, у IN — ещё и DI, который его ведёт; все отделы — HighStaff
+ * и должности HAD, руководство.
+ */
+export const seesDepartment = (actor: EmsActor, department: EmsDepartment): boolean =>
+  actor.admin ||
+  isLeadership(actor) ||
+  isSeniorOf(actor, "HAD") ||
+  actor.departments.has(department) ||
+  actor.positions.has(department) ||
+  (department === "IN" && (actor.departments.has("DI") || actor.positions.has("DI")));
+
+/** Старший состав отдела (№97): инструктор, Dep Head, Head, куратор или HighStaff. */
+export const isSeniorOf = (actor: EmsActor, department: EmsDepartment): boolean =>
+  isHighStaffOf(actor, department) || actor.positions.has(department);
+
+const POSITION_LEVEL: Record<EmsPosition, number> = { instructor: 1, dep_head: 2, head: 3, curator: 4 };
+
+/**
+ * Ступень служебной иерархии: 0 — обычный состав, 1 — инструктор … 4 — куратор, 5 — ACD, 6 — CD/DCD.
+ * HighStaff без должности — как Dep Head. С отделом — должность только в нём.
+ */
+export function staffLevel(actor: EmsActor, department?: EmsDepartment): number {
+  if (isChief(actor)) return 6;
+  if (actor.acd) return 5;
+  const sets = department ? [actor.positions.get(department)] : [...actor.positions.values()];
+  const held = sets.flatMap((s) => [...(s ?? [])]);
+  if (held.length) return Math.max(...held.map((p) => POSITION_LEVEL[p]));
+  return (department ? isHighStaffOf(actor, department) : actor.highStaff) ? 2 : 0;
+}
+
 /** Служебные страницы Д: инструктор, HighStaff, должность отдела или руководство. */
 export const isEmsStaff = (actor: EmsActor): boolean =>
   actor.employee && (actor.highStaff || actor.positions.size > 0 || isLeadership(actor));

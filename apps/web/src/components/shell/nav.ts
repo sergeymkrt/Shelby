@@ -199,7 +199,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             deptHub(viewer),
             ["/ems/kb", BookOpenIcon],
             {
-              hub: "Об EMS",
+              hub: "О EMS",
               icon: InfoIcon,
               items: [
                 // Формы — в «Заявлениях», вакансии — в «Карьере».

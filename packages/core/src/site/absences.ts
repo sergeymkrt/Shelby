@@ -5,12 +5,19 @@
  *   действует сразу, HAD может отклонить; от часа до двух — доказательства работы и одобрение HAD; дольше двух
  *   часов нельзя (решено 2026-12-08). IC- и OOC-отпуск (OOC включает прежнюю «OOC-командировку») — причина,
  *   начало, конец; через рассмотрение: обычный — средний или старший HAD, CD/DCD.
- * - Отпуск HighStaff — по очереди (решено 2026-12-07): сначала куратор отдела, после него CD/DCD; отказ в свою
- *   очередь — отказ заявки. Куратора у отдела нет или отпуск берёт он сам — сразу CD/DCD.
+ * - Отпуск согласуют по должности автора (№96, `absenceRoute`): этапы по порядку, отказ на любом — отказ заявки.
  * - Пересечения своих отсутствий (на рассмотрении и одобренных) запрещены. Лимиты — настройка, по
  *   умолчанию пустая. «Завершено» — само по времени: одобренное после окончания уходит в архив.
  */
-import { type EmsActor, type EmsDepartment, holds, isChief } from "./ems-roles";
+import {
+  type EmsActor,
+  type EmsDepartment,
+  holds,
+  isChief,
+  isHighStaffOf,
+  isSeniorOf,
+  staffLevel,
+} from "./ems-roles";
 
 export const ABSENCE_KINDS = ["break", "ic", "ooc"] as const;
 export type AbsenceKind = (typeof ABSENCE_KINDS)[number];
@@ -233,37 +240,75 @@ export function checkExtension(
 
 // ---------------- Согласования ----------------
 
-/** Согласования отпуска HighStaff по порядку: куратор отдела, потом CD/DCD. */
-export const ABSENCE_SLOTS = ["curator", "chief"] as const;
+/**
+ * Кто согласует отпуск (№96): had — любой HAD, had_sr — старший состав HAD (от инструктора), had_dep — Dep Head,
+ * Head, куратор HAD, dept — Dep Head, Head, куратор отдела автора, curator — его куратор, chief — CD/DCD.
+ */
+export const ABSENCE_SLOTS = ["dept", "curator", "had", "had_sr", "had_dep", "chief"] as const;
 export type AbsenceSlot = (typeof ABSENCE_SLOTS)[number];
-/** had — только в истории: до 2026-12-07 отпуск согласовывал и HighStaff HAD. */
-export const ABSENCE_SLOT_TITLE: Record<AbsenceSlot | "had", string> = {
-  had: "HighStaff HAD",
+export const ABSENCE_SLOT_TITLE: Record<AbsenceSlot, string> = {
+  dept: "Dep Head, Head или куратор отдела",
   curator: "Куратор отдела",
+  had: "HAD",
+  had_sr: "Старший состав HAD",
+  had_dep: "Dep Head, Head или куратор HAD",
   chief: "CD/DCD",
 };
 
-/** Нужны ли согласования по очереди: отпуск (не перерыв) HighStaff. */
-export const needsStagedApproval = (author: Pick<EmsActor, "highStaff"> | null, kind: string): boolean =>
-  kind !== "break" && !!author?.highStaff;
-
 /**
- * Какие согласования может дать человек отпуску HighStaff: куратор отдела автора, CD/DCD.
- * Техадминистратор без этих ролей — за CD/DCD.
+ * Этапы согласования отпуска по порядку (№96). `has` — есть ли кому дать согласование, кроме самого автора:
+ * некому — этап пропускается, а не осталось ни одного — решают CD/DCD.
  */
-export function absenceSlotsOf(actor: EmsActor, departments: readonly EmsDepartment[]): AbsenceSlot[] {
-  const out: AbsenceSlot[] = [];
-  if (departments.some((d) => holds(actor, "curator", d))) out.push("curator");
-  if (isChief(actor) || actor.admin) out.push("chief");
-  return out;
+export function absenceRoute(author: EmsActor, has: (slot: AbsenceSlot) => boolean): AbsenceSlot[] {
+  const level = staffLevel(author);
+  let route: AbsenceSlot[];
+  if (level >= 4) route = ["chief"];
+  else if (level >= 2) route = ["curator", "chief"];
+  else if (level === 1) route = holds(author, "instructor", "HAD") ? ["had_dep"] : ["dept", "had"];
+  else route = author.departments.has("HAD") ? ["had_sr"] : ["had"];
+  const open = route.filter((s) => s === "chief" || s === "had" || has(s));
+  return open.length ? open : ["chief"];
 }
 
-/** Чья сейчас очередь. curatorNeeded — у отдела есть куратор, и это не сам отпускник. */
-export const absenceStage = (given: readonly string[], curatorNeeded: boolean): AbsenceSlot =>
-  curatorNeeded && !given.includes("curator") ? "curator" : "chief";
+/** Нужен ли по порядку куратор отдела: его отсутствие фиксируется в заявке (№96). */
+export const wantsCurator = (author: EmsActor): boolean => {
+  const level = staffLevel(author);
+  return level === 2 || level === 3;
+};
+
+/** Согласования показываем и храним по этапам, если их несколько или решают CD/DCD. */
+export const isStagedRoute = (route: readonly AbsenceSlot[]): boolean =>
+  route.length > 1 || route[0] === "chief";
+
+/** Может ли человек дать согласование; department — отдел автора. */
+export function givesAbsenceSlot(a: EmsActor, slot: AbsenceSlot, department: EmsDepartment | null): boolean {
+  const senior = (d: EmsDepartment) =>
+    holds(a, "dep_head", d) || holds(a, "head", d) || holds(a, "curator", d);
+  switch (slot) {
+    case "dept":
+      return !!department && senior(department);
+    case "curator":
+      return !!department && holds(a, "curator", department);
+    case "had":
+      return a.departments.has("HAD") || isSeniorOf(a, "HAD");
+    case "had_sr":
+      return isSeniorOf(a, "HAD");
+    case "had_dep":
+      return senior("HAD") || (isHighStaffOf(a, "HAD") && !holds(a, "instructor", "HAD"));
+    case "chief":
+      return isChief(a);
+  }
+}
+
+/** Чья сейчас очередь; null — согласовали все. */
+export const nextAbsenceSlot = (
+  route: readonly AbsenceSlot[],
+  given: readonly string[],
+): AbsenceSlot | null => route.find((s) => !given.includes(s)) ?? null;
 
 export const ABSENCE_ACTION_TITLE: Record<string, string> = {
   create: "Подано",
+  no_curator: "Куратора отдела нет — сразу CD/DCD",
   auto: "Перерыв начат — действует сразу",
   approve: "Одобрено",
   reject: "Отклонено",

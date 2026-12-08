@@ -44,7 +44,7 @@ describe("контроль работы: брифинг", () => {
     });
     expect(checkBriefingDraft({ ...ok, title: "" }, ME, NOW)).toMatch(/тему/);
     expect(checkBriefingDraft({ ...ok, participants: [] }, ME, NOW)).toMatch(/участников/);
-    expect(checkBriefingDraft({ ...ok, participants: [ME] }, ME, NOW)).toMatch(/организатор/);
+    expect(checkBriefingDraft({ ...ok, participants: [ME] }, ME, NOW)).toMatch(/Организатора/);
     expect(checkBriefingDraft({ ...ok, reporters: [] }, ME, NOW)).toMatch(/с кого/);
     expect(checkBriefingDraft({ ...ok, reporters: ["100000000000000009"] }, ME, NOW)).toMatch(/участников/);
   });

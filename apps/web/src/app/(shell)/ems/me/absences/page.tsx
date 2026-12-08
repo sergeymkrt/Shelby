@@ -1,4 +1,11 @@
-import { BREAK_MAX_MINUTES, absencePhase, canOpen, isAbsenceKind, toMskLocal } from "@shelby/core/site";
+import {
+  ABSENCE_SLOT_TITLE,
+  BREAK_MAX_MINUTES,
+  absencePhase,
+  canOpen,
+  isAbsenceKind,
+  toMskLocal,
+} from "@shelby/core/site";
 import { type EmsAbsenceRow, listEmsAbsences } from "@shelby/db/site";
 import type { Metadata } from "next";
 import { AbsenceForm } from "@/components/absences/absence-form";
@@ -7,7 +14,7 @@ import { AbsenceOwnActions } from "@/components/absences/own-actions";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
 import { cancelAbsence, endAbsence, extendAbsence } from "@/lib/absence-actions";
-import { currentAbsenceRules } from "@/lib/absences";
+import { absenceProfile, absenceRouteOf, currentAbsenceRules } from "@/lib/absences";
 import { getDb } from "@/lib/db";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
@@ -69,12 +76,15 @@ export default async function MyAbsencesPage({ searchParams }: { searchParams: P
     );
   };
 
+  const profile = await absenceProfile(viewer);
+  const route = profile ? (await absenceRouteOf(profile)).route : [];
+
   return (
     <>
       <PageHead
         crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моя служба" }, { label: page.title }]}
         title={page.title}
-        lead="Перерыв короче часа действует сразу, от часа до двух — после одобрения HAD. IC- и OOC-отпуск — после одобрения HAD; отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
+        lead="Перерыв короче часа действует сразу, от часа до двух — после одобрения HAD. IC- и OOC-отпуск — после одобрения; кто одобряет, зависит от должности."
       />
       {viewer.actor?.employee ? (
         <section className="grid gap-3">
@@ -84,7 +94,7 @@ export default async function MyAbsencesPage({ searchParams }: { searchParams: P
             initialKind={initialKind}
             presets={rules.breakPresets.filter((m) => m <= BREAK_MAX_MINUTES)}
             note={rules.note}
-            highStaff={viewer.actor.highStaff}
+            route={route.map((s) => ABSENCE_SLOT_TITLE[s]).join(", затем ")}
           />
         </section>
       ) : null}
