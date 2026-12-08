@@ -57,11 +57,15 @@ function examLinks(
       hint: "Мои экзамены",
     });
   if (dept === "IN" && signup.includes(dept)) {
-    out.push({ href: "/ems/me/exams?dept=IN&kind=lecture", label: "Запись на лекцию IN" });
+    out.push({
+      href: "/ems/me/exams?dept=IN&kind=lecture",
+      label: "Запись на лекцию IN",
+      hint: "Мои лекции",
+    });
     out.push({
       href: "/ems/me/exams?dept=IN",
-      label: "Мои экзамены",
-      hint: "Запись на экзамен IN и результаты",
+      label: "Запись на экзамен IN",
+      hint: "Мои экзамены и результаты",
     });
   }
   const served = dept === "DI" ? "IN" : dept;

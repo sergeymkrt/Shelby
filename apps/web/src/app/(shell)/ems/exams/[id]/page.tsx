@@ -60,7 +60,9 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
       <PageHead
         crumbs={[
           access.own
-            ? { label: "Мои экзамены", href: "/ems/me/exams" }
+            ? lecture
+              ? { label: "Мои лекции", href: "/ems/me/exams?kind=lecture" }
+              : { label: "Мои экзамены", href: "/ems/me/exams" }
             : { label: "Экзамены", href: "/ems/work/exams" },
           { label: `№${e.id}` },
         ]}

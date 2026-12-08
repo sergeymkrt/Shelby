@@ -22,7 +22,7 @@ import { PageHead } from "@/components/shell/page-head";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { personnelView } from "@/lib/personnel";
-import { executeStaffTransfer, recordAppointment } from "@/lib/personnel-actions";
+import { executeInternTransfer, executeStaffTransfer, recordAppointment } from "@/lib/personnel-actions";
 import { employeeOptions } from "@/lib/punishments";
 import { canManageRanks, rankRoster } from "@/lib/ranks";
 import { getViewer, initialsOf } from "@/lib/viewer";
@@ -129,23 +129,39 @@ export default async function PersonnelPage() {
       {view.executions.length ? (
         <Card
           title={`Ждут исполнения (${view.executions.length})`}
-          hint="Одобренные переводы: выполните команду кадрового бота, вставьте ссылку на сообщение кадрового аудита."
+          hint="Одобренные переводы и интерны, получившие 3 ранг: выполните команду кадрового бота, вставьте ссылку на сообщение кадрового аудита."
         >
           <ul className="m-0 grid list-none gap-4 p-0">
             {view.executions.map((x) => (
-              <li key={x.submissionId} className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+              <li
+                key={x.submissionId ?? x.userId}
+                className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0"
+              >
                 <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
                   <span className="font-semibold">{x.userName}</span>
                   <span>{x.kind === "transfer" ? `${x.from || "—"} → ${x.to}` : "перевод из EMS"}</span>
-                  <Link href={x.link} className={link}>
-                    заявление №{x.submissionId}
-                  </Link>
+                  {x.submissionId === null ? (
+                    <span className="text-muted-foreground">интерн получил 3 ранг</span>
+                  ) : x.link ? (
+                    <Link href={x.link} className={link}>
+                      заявление №{x.submissionId}
+                    </Link>
+                  ) : null}
                   {x.decidedAt ? (
-                    <span className="font-mono text-muted-foreground">одобрено {formatMsk(x.decidedAt)}</span>
+                    <span className="font-mono text-muted-foreground">
+                      {x.submissionId === null ? "" : "одобрено "}
+                      {formatMsk(x.decidedAt)}
+                    </span>
                   ) : null}
                 </div>
                 {x.command ? <CopyCommand command={x.command} /> : null}
-                <ExecuteTransferForm submit={executeStaffTransfer.bind(null, x.submissionId)} />
+                <ExecuteTransferForm
+                  submit={
+                    x.submissionId === null
+                      ? executeInternTransfer.bind(null, x.userId)
+                      : executeStaffTransfer.bind(null, x.submissionId)
+                  }
+                />
               </li>
             ))}
           </ul>

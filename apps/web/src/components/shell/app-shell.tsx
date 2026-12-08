@@ -7,7 +7,7 @@ import { getViewer } from "@/lib/viewer";
 import { Header } from "./header";
 import { ReadOnVisit } from "./read-on-visit";
 import { Sidebar } from "./sidebar";
-import { SIDEBAR_COOKIE } from "./sidebar-cookie";
+import { NAV_GROUPS_COOKIE, parseNavGroups, SIDEBAR_COOKIE } from "./sidebar-cookie";
 import { ShellFrame } from "./sidebar-state";
 
 /**
@@ -24,7 +24,10 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     ? await Promise.all([countUnreadNotifications(getDb(), discordId), listUnreadLinks(getDb(), discordId)])
     : [0, []];
   return (
-    <ShellFrame initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}>
+    <ShellFrame
+      initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}
+      initialGroups={parseNavGroups(jar.get(NAV_GROUPS_COOKIE)?.value)}
+    >
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

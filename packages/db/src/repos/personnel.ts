@@ -4,14 +4,24 @@
  */
 import {
   EMS_POSITION_TITLE,
+  EMS_RANK,
   type EmsPosition,
+  rankActionKey,
   STAFF_EVENT_TITLE,
   type StaffEventKind,
   type SubmissionStatus,
 } from "@shelby/core/site";
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { Db } from "../client";
-import { emsForms, emsStaffEvents, emsSubmissions, emsVacancies } from "../schema";
+import {
+  emsActions,
+  emsForms,
+  emsRankHistory,
+  emsRanks,
+  emsStaffEvents,
+  emsSubmissions,
+  emsVacancies,
+} from "../schema";
 import { recordEmsAction } from "./actions";
 import { notify } from "./site";
 
@@ -171,6 +181,104 @@ export async function recordStaffEvent(
     );
     return (await tx.select().from(emsStaffEvents).where(eq(emsStaffEvents.id, res.insertId)))[0]!;
   });
+}
+
+// ---------------- Перевод интерна в PM (№71) ----------------
+
+export interface InternTransferRow {
+  userId: string;
+  /** Когда выдан 3 ранг и ссылка на кадровый аудит; null — в истории нет. */
+  at: Date | null;
+  auditUrl: string | null;
+}
+
+/**
+ * Кого из интернов пора перевести в PM: выдан 3 ранг, перевода после этого не записали. `interns` — у кого
+ * сейчас роль IN. `moved` — кому роль PM уже дали: такой остаётся в списке, если до 3 ранга его повысили
+ * интерном не раньше `since`, — чтобы успеть записать ссылку на кадровый аудит.
+ */
+export async function listInternTransfers(
+  db: Db,
+  opts: { interns: readonly string[]; moved: readonly string[]; since: Date },
+): Promise<InternTransferRow[]> {
+  const ids = [...new Set([...opts.interns, ...opts.moved])];
+  if (!ids.length) return [];
+  const [ranked, history, done] = await Promise.all([
+    db
+      .select({ id: emsRanks.discordId })
+      .from(emsRanks)
+      .where(and(inArray(emsRanks.discordId, ids), gte(emsRanks.rank, EMS_RANK.internMax))),
+    db
+      .select()
+      .from(emsRankHistory)
+      .where(
+        and(
+          inArray(emsRankHistory.discordId, ids),
+          gte(emsRankHistory.rankTo, EMS_RANK.internMax),
+          or(isNull(emsRankHistory.rankFrom), lt(emsRankHistory.rankFrom, EMS_RANK.internMax)),
+        ),
+      )
+      .orderBy(asc(emsRankHistory.id)),
+    db
+      .select({ userId: emsStaffEvents.userId, at: emsStaffEvents.createdAt })
+      .from(emsStaffEvents)
+      .where(
+        and(inArray(emsStaffEvents.userId, ids), inArray(emsStaffEvents.kind, ["transfer", "transfer_out"])),
+      ),
+  ]);
+  const last = new Map(history.map((h) => [h.discordId, h]));
+  const interns = new Set(opts.interns);
+  // Отдел на момент повышения помнит журнал служебных действий.
+  const keys = [...last.values()].filter((h) => !interns.has(h.discordId)).map((h) => rankActionKey(h.id));
+  const asIntern = new Set(
+    keys.length
+      ? (
+          await db
+            .select({ key: emsActions.objectKey })
+            .from(emsActions)
+            .where(and(inArray(emsActions.objectKey, keys), eq(emsActions.department, "IN")))
+        ).map((x) => x.key)
+      : [],
+  );
+  return ranked.flatMap(({ id }) => {
+    const h = last.get(id);
+    if (!interns.has(id) && !(h && h.at >= opts.since && asIntern.has(rankActionKey(h.id)))) return [];
+    if (done.some((d) => d.userId === id && (!h || d.at >= h.at))) return [];
+    return [{ userId: id, at: h?.at ?? null, auditUrl: h?.auditUrl ?? null }];
+  });
+}
+
+/** Записать перевод интерна в PM; уже записан — «done». Блокировка строки ранга: двойного нажатия нет. */
+export async function recordInternTransfer(
+  db: Db,
+  e: { userId: string; userName: string; auditLink: string; note: string; actorId: string },
+  opts: Parameters<typeof listInternTransfers>[1],
+  now = new Date(),
+): Promise<EmsStaffEventRow | "done"> {
+  return db.transaction(
+    async (tx) => {
+      await tx
+        .select({ id: emsRanks.discordId })
+        .from(emsRanks)
+        .where(eq(emsRanks.discordId, e.userId))
+        .for("update");
+      if (!(await listInternTransfers(tx, opts)).some((x) => x.userId === e.userId)) return "done" as const;
+      return recordStaffEvent(
+        tx,
+        {
+          ...e,
+          kind: "transfer",
+          departmentFrom: "IN",
+          departmentTo: "PM",
+          position: null,
+          submissionId: null,
+        },
+        now,
+      );
+    },
+    // Ждавший блокировку должен увидеть запись первого.
+    { isolationLevel: "read committed" },
+  );
 }
 
 // ---------------- Вакансии ----------------

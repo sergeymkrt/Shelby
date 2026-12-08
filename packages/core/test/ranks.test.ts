@@ -78,7 +78,7 @@ describe("ранги", () => {
     expect(canSeeForm(intern, form("PSID", "therapist-application"), 3)).toBe(false);
     expect(canSeeForm(who("pm"), form("PSID", "therapist-application"), 5)).toBe(true);
     const transfer = { ...form("", "transfer"), staffKind: "transfer" };
-    expect([null, 2, 3].map((r) => canSeeForm(intern, transfer, r))).toEqual([false, false, true]);
+    expect([null, 2, 3].map((r) => canSeeForm(intern, transfer, r))).toEqual([false, false, false]);
     expect(canSeeForm(who("pm"), transfer, 2)).toBe(true);
     expect(canSeeForm(intern, form("PSID", "therapist-report"), 2)).toBe(false);
     expect(canSeeForm({ ...intern, therapist: true }, form("PSID", "therapist-report"), 2)).toBe(true);

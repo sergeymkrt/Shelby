@@ -88,6 +88,8 @@ import {
   listEmsQualifications,
   listStaffSubmissions,
   listUnexecutedStaff,
+  listInternTransfers,
+  recordInternTransfer,
   recordStaffEvent,
   createEmsVacancy,
   closeEmsVacancy,
@@ -2427,6 +2429,43 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       };
       expect(typeof (await recordStaffEvent(db(), appoint, T1))).toBe("object");
       expect(typeof (await recordStaffEvent(db(), appoint, T1))).toBe("object");
+
+      // Интерн на 3 ранге — перевод в PM без заявления (№71): один раз, и после смены роли на PM.
+      const PM_HS = "300000000000000072";
+      const IN3 = "300000000000000071";
+      const raise = (rank: number, from: number | null, at: Date) =>
+        setEmsRank(
+          db(),
+          { discordId: IN3, rank, expectedFrom: from, auditUrl: "https://a.test/1", department: "IN" },
+          PM_HS,
+          at,
+        );
+      const scope = { interns: [IN3], moved: [] as string[], since: T0 };
+      const moved = { interns: [] as string[], moved: [IN3], since: T0 };
+      await raise(2, null, T0);
+      expect(await listInternTransfers(db(), scope)).toEqual([]);
+      await raise(3, 2, T0);
+      expect(await listInternTransfers(db(), scope)).toMatchObject([
+        { userId: IN3, auditUrl: "https://a.test/1" },
+      ]);
+      expect(await listInternTransfers(db(), moved)).toHaveLength(1);
+      expect(await listInternTransfers(db(), { ...moved, since: new Date(T0.getTime() + 60_000) })).toEqual(
+        [],
+      );
+      const intern = {
+        userId: IN3,
+        userName: "Интерн",
+        auditLink: "https://a.test/2",
+        note: "",
+        actorId: PM_HS,
+      };
+      const twice = await Promise.all([
+        recordInternTransfer(db(), intern, scope, T1),
+        recordInternTransfer(db(), intern, scope, T1),
+      ]);
+      expect(twice.filter((x) => x === "done")).toHaveLength(1);
+      expect(twice.find((x) => x !== "done")).toMatchObject({ departmentFrom: "IN", departmentTo: "PM" });
+      expect(await listInternTransfers(db(), scope)).toEqual([]);
 
       // Помощь СС: одобрение засчитывается помогавшему, смена решения на отказ — снимает.
       const credit = {

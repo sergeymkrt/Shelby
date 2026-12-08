@@ -3,21 +3,26 @@
 import { cn } from "@shelby/ui/utils";
 import type * as React from "react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { SIDEBAR_COOKIE } from "./sidebar-cookie";
+import { NAV_GROUPS_COOKIE, type NavGroupsState, SIDEBAR_COOKIE } from "./sidebar-cookie";
 
-const SidebarContext = createContext<{ collapsed: boolean; toggle: () => void }>({
-  collapsed: false,
-  toggle: () => {},
-});
+const SidebarContext = createContext<{
+  collapsed: boolean;
+  toggle: () => void;
+  /** Группы, которые человек сам свернул или раскрыл. */
+  groups: NavGroupsState;
+  setGroup: (key: string, open: boolean) => void;
+}>({ collapsed: false, toggle: () => {}, groups: {}, setGroup: () => {} });
 
 export const useSidebar = () => useContext(SidebarContext);
 
 /** Сетка AppShell: ширина левой панели на компьютере — 264px или полоса иконок 64px. */
 export function ShellFrame({
   initialCollapsed,
+  initialGroups,
   children,
 }: {
   initialCollapsed: boolean;
+  initialGroups: NavGroupsState;
   children: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -30,7 +35,18 @@ export function ShellFrame({
       return next;
     });
   }, []);
-  const value = useMemo(() => ({ collapsed, toggle }), [collapsed, toggle]);
+  const [groups, setGroups] = useState(initialGroups);
+  const setGroup = useCallback((key: string, open: boolean) => {
+    setGroups((g) => {
+      const next: NavGroupsState = { ...g, [key]: open ? 1 : 0 };
+      document.cookie = `${NAV_GROUPS_COOKIE}=${encodeURIComponent(JSON.stringify(next))}; path=/; max-age=31536000; samesite=lax`;
+      return next;
+    });
+  }, []);
+  const value = useMemo(
+    () => ({ collapsed, toggle, groups, setGroup }),
+    [collapsed, toggle, groups, setGroup],
+  );
 
   return (
     <SidebarContext.Provider value={value}>

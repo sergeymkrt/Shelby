@@ -15,34 +15,31 @@ export interface SignupOption {
 }
 
 /**
- * Запись на экзамен или лекцию: отдел, вид (лекция — только IN), экзамен из списка отдела, комментарий.
+ * Запись на экзамен или лекцию (вид — вкладка страницы; лекция — только IN): отдел, экзамен из списка отдела, комментарий.
  * Пустой список отдела — записаться нельзя, пока куратор его не заполнит.
  */
 export function ExamSignupForm({
   options,
+  kind,
   initial,
   signUp,
 }: {
   options: SignupOption[];
-  initial?: { department?: ExamDepartment; kind?: "exam" | "lecture" };
+  kind: "exam" | "lecture";
+  initial?: ExamDepartment;
   signUp: (raw: unknown) => Promise<ExamActionResult>;
 }) {
   const router = useRouter();
-  const [department, setDepartment] = useState<ExamDepartment>(
-    initial?.department ?? options[0]?.department ?? "PM",
-  );
-  const [kind, setKind] = useState<"exam" | "lecture">(initial?.kind ?? "exam");
+  const [department, setDepartment] = useState<ExamDepartment>(initial ?? options[0]?.department ?? "PM");
   const [examId, setExamId] = useState("");
   const [note, setNote] = useState("");
   const [result, setResult] = useState<ExamActionResult | null>(null);
   const [pending, start] = useTransition();
   const opt = options.find((o) => o.department === department);
-  const lectureOk = department === "IN";
-  const k = lectureOk ? kind : "exam";
 
   const submit = () =>
     start(async () => {
-      const r = await signUp({ department, kind: k, examId, note });
+      const r = await signUp({ department, kind, examId, note });
       setResult(r);
       if (r.ok) {
         setExamId("");
@@ -70,28 +67,12 @@ export function ExamSignupForm({
           </Button>
         ))}
       </div>
-      {lectureOk ? (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Что">
-          {(["exam", "lecture"] as const).map((x) => (
-            <Button
-              key={x}
-              type="button"
-              size="sm"
-              variant={x === k ? "default" : "ghost"}
-              aria-pressed={x === k}
-              onClick={() => setKind(x)}
-            >
-              {x === "exam" ? "Экзамен" : "Лекция"}
-            </Button>
-          ))}
-        </div>
-      ) : null}
       {opt?.note ? <p className="m-0 text-sm whitespace-pre-line text-muted-foreground">{opt.note}</p> : null}
       {opt?.exams.length ? (
         <>
           <label className="grid gap-1.5">
             <span className="text-sm font-medium">
-              {k === "lecture" ? "Какой экзамен хотите сдать" : "Экзамен"}
+              {kind === "lecture" ? "Какой экзамен хотите сдать" : "Экзамен"}
             </span>
             <select value={examId} onChange={(e) => setExamId(e.target.value)} className={control}>
               <option value="">— выберите —</option>
@@ -115,7 +96,7 @@ export function ExamSignupForm({
           </label>
           <div>
             <Button type="button" onClick={submit} disabled={pending || !examId}>
-              {k === "lecture" ? "Записаться на лекцию" : "Записаться на экзамен"}
+              {kind === "lecture" ? "Записаться на лекцию" : "Записаться на экзамен"}
             </Button>
           </div>
         </>

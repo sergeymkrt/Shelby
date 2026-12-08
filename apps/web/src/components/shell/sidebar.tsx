@@ -14,7 +14,7 @@ import { ChevronRightIcon, LinkIcon, PinIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { findPage, navLabel, sectionOf, type SiteSection } from "@/lib/pages";
 import { flatItems, isActive, isGroup, type NavGroup, navPath, navTree, type NavItem } from "./nav";
 import { usePins } from "./pins";
@@ -57,6 +57,54 @@ function Letter({ label }: { label: string }) {
 }
 
 /**
+ * Группа панели с кнопкой-заголовком. Свёрнутая показывает только `current` — строку открытой страницы,
+ * чтобы было видно, где находишься.
+ */
+function Fold({
+  open,
+  onToggle,
+  head,
+  headClass,
+  listClass,
+  current,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  head: React.ReactNode;
+  headClass: string;
+  listClass: string;
+  current: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const id = useId();
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={onToggle}
+        className={cn("w-full cursor-pointer border-0 bg-transparent text-left", headClass)}
+      >
+        {head}
+        <ChevronRightIcon
+          aria-hidden
+          className={cn(
+            "size-4! shrink-0 text-muted-foreground transition-transform duration-160 motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+          strokeWidth={1.75}
+        />
+      </button>
+      <ul id={id} hidden={!open && !current} className={cn(listClass, !open && !current && "hidden")}>
+        {open ? children : current}
+      </ul>
+    </>
+  );
+}
+
+/**
  * Левая панель (design-system/components/Sidebar): контекст по разделу, группы, закрепление.
  * Пункты фильтруются по доступу; сервер всё равно проверяет каждую страницу.
  * `collapsible` — панель AppShell на компьютере: сворачивается в полосу иконок, группы открываются меню
@@ -71,7 +119,7 @@ export function Sidebar({
   onNavigate?: () => void;
   collapsible?: boolean;
 }) {
-  const { collapsed: strip } = useSidebar();
+  const { collapsed: strip, groups, setGroup } = useSidebar();
   const collapsed = collapsible && strip;
   const pathname = usePathname();
   const tree = useMemo(() => navTree(sectionOf(pathname), viewer), [pathname, viewer]);
@@ -201,51 +249,89 @@ export function Sidebar({
     );
   }
 
+  const activeRow = (list: NavItem[], sub = false) => {
+    const i = list.find((x) => x.href === active);
+    return i ? row(i, sub) : null;
+  };
+
+  // Раздел с надписью («Моё») открыт, пока человек его не свернул.
+  const fold = (label: string, list: NavItem[], rows: React.ReactNode) => {
+    const open = groups[label] !== 0;
+    return (
+      <Fold
+        open={open}
+        onToggle={() => setGroup(label, !open)}
+        head={<span className="min-w-0 flex-1 truncate">{label}</span>}
+        headClass={cn(
+          labelClass,
+          "flex min-h-11 items-center rounded-md py-1 pr-2 transition-colors duration-160 hover:text-foreground focus-visible:outline-offset-[-2px] md:min-h-7",
+        )}
+        listClass="m-0 grid gap-0.5 p-0"
+        current={activeRow(list)}
+      >
+        {rows}
+      </Fold>
+    );
+  };
+
+  // Вложенная группа («Служебное») без выбора человека открыта, только когда в ней открытая страница.
+  const subFold = (g: NavGroup) => {
+    const key = `${g.label}/`;
+    const saved = groups[key];
+    const open = saved === undefined ? g.items.some((i) => i.href === active) : saved === 1;
+    return (
+      <Fold
+        open={open}
+        onToggle={() => setGroup(key, !open)}
+        head={
+          <>
+            <g.icon strokeWidth={1.75} />
+            <span className="min-w-0 flex-1 truncate">{g.label}</span>
+          </>
+        }
+        headClass={itemClass}
+        listClass="m-0 mt-0.5 mb-1 ml-[19px] grid gap-0.5 border-l py-0 pr-0 pl-2"
+        current={activeRow(g.items, true)}
+      >
+        {g.items.map((i) => row(i, true))}
+      </Fold>
+    );
+  };
+
   return (
     <nav aria-label="Разделы" className="flex min-h-0 flex-1 flex-col gap-4">
       <p className="overline px-2 text-[11px] text-primary">{tree.context}</p>
 
       {pinned.length > 0 ? (
         <div className="grid gap-0.5">
-          <p className={labelClass}>Закреплённое</p>
-          <ul className="m-0 grid gap-0.5 p-0">{pinned.map((i) => row(i))}</ul>
+          {fold(
+            "Закреплённое",
+            pinned,
+            pinned.map((i) => row(i)),
+          )}
         </div>
       ) : null}
 
-      {tree.sections.map((s, si) => (
-        <div key={s.label ?? si} className="grid gap-0.5">
-          {s.label ? <p className={labelClass}>{s.label}</p> : null}
-          <ul className="m-0 grid gap-0.5 p-0">
-            {s.items.map((x) =>
-              isGroup(x) ? (
-                <li key={x.label} className="list-none">
-                  <details
-                    className="group/g"
-                    // Группа с активной страницей открыта; дальше человек раскрывает сам.
-                    open={x.items.some((i) => i.href === active) || undefined}
-                  >
-                    <summary
-                      className={cn(itemClass, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}
-                    >
-                      <x.icon strokeWidth={1.75} />
-                      <span className="min-w-0 flex-1 truncate">{x.label}</span>
-                      <ChevronRightIcon
-                        className="size-4! text-muted-foreground transition-transform duration-160 group-open/g:rotate-90"
-                        strokeWidth={1.75}
-                      />
-                    </summary>
-                    <ul className="m-0 mt-0.5 mb-1 ml-[19px] grid gap-0.5 border-l py-0 pr-0 pl-2">
-                      {x.items.map((i) => row(i, true))}
-                    </ul>
-                  </details>
-                </li>
-              ) : (
-                row(x)
-              ),
+      {tree.sections.map((s, si) => {
+        const rows = s.items.map((x) =>
+          isGroup(x) ? (
+            <li key={x.label} className="list-none">
+              {subFold(x)}
+            </li>
+          ) : (
+            row(x)
+          ),
+        );
+        return (
+          <div key={s.label ?? si} className="grid gap-0.5">
+            {s.label ? (
+              fold(s.label, flatItems({ context: "", sections: [s] }), rows)
+            ) : (
+              <ul className="m-0 grid gap-0.5 p-0">{rows}</ul>
             )}
-          </ul>
-        </div>
-      ))}
+          </div>
+        );
+      })}
     </nav>
   );
 }

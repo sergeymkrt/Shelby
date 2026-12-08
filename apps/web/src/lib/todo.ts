@@ -312,7 +312,7 @@ export async function reviewTodo(
     title: "Переводы ждут исполнения",
     href: "/ems/work/personnel",
     items: personnel.executions.map((x) => ({
-      key: `tr-${x.submissionId}`,
+      key: `tr-${x.submissionId ?? x.userId}`,
       title: x.userName,
       note: x.kind === "transfer" ? `${x.from || "—"} → ${x.to}` : "перевод из EMS",
       link: "/ems/work/personnel",

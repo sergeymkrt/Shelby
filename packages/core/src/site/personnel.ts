@@ -314,7 +314,8 @@ export const STAFF_FORM_PRESETS: readonly StaffFormPreset[] = [
           hint: "",
           required: false,
           showIf: null,
-          type: "checkboxes",
+          // Одна фракция (№72).
+          type: "select",
           options: ["LSPD", "LSCSD", "WN", "GOV", "FIB", "SANG"],
         },
       ],

@@ -165,7 +165,7 @@ export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<Submi
         form.slug === "therapist-application" && isIntern(viewer.actor)
           ? "Интерн не подаёт на квалификацию «Терапевт»."
           : form.staffKind === "transfer"
-            ? `Интерн подаёт на перевод с ${EMS_RANK.internMax} ранга.`
+            ? `Заявление не нужно: на ${EMS_RANK.internMax} ранге интерна переводят в PM.`
             : form.department
               ? `Это форма отдела ${form.department}.`
               : "Этот отчёт подаёт старший состав.",

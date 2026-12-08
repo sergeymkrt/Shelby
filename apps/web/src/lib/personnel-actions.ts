@@ -16,12 +16,14 @@ import {
   getEmsForm,
   getEmsSubmission,
   getEmsVacancy,
+  recordInternTransfer,
   recordStaffEvent,
   writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { actorOf, staffKindOf, submissionLink } from "./forms";
+import { canTransferIntern, internTransferScope } from "./personnel";
 import { employeeOptions } from "./punishments";
 import { getGrants } from "./rights";
 import { getViewer } from "./viewer";
@@ -95,6 +97,37 @@ export async function executeStaffTransfer(
   });
   refresh();
   revalidatePath(submissionLink(s.token));
+  return { ok: true, message: "Исполнено. Проверьте роли в Discord — расхождения видны в журнале ниже." };
+}
+
+/** Исполнить перевод интерна в PM на 3 ранге: заявления нет, ссылка на кадровый аудит обязательна (№71). */
+export async function executeInternTransfer(userId: string, raw: unknown): Promise<PersonnelActionResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  if (!me || !/^\d{1,20}$/.test(userId)) return fail("Обновите страницу.");
+  const subject = await actorOf(userId);
+  if (!subject?.employee) return fail("Это не сотрудник EMS.");
+  if (!(await canTransferIntern(viewer, subject)))
+    return fail("Интерна переводят HighStaff и куратор PM, HighStaff его отдела и руководство.");
+  const exec = checkStaffExecution(raw);
+  if (typeof exec === "string") return fail(exec);
+  const name = (await employeeOptions()).find((p) => p.discordId === userId)?.name ?? userId;
+  const db = getDb();
+  const res = await recordInternTransfer(
+    db,
+    { userId, userName: name, ...exec, actorId: me },
+    await internTransferScope(),
+  );
+  if (res === "done") return fail("Этот перевод уже исполнен: обновите страницу.");
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: "staff.transfer",
+    objectType: "staff_event",
+    objectId: String(res.id),
+    newValue: { userId, from: "IN", to: "PM", auditLink: exec.auditLink },
+    summary: `${STAFF_EVENT_TITLE.transfer}: ${name} IN → PM`,
+  });
+  refresh();
   return { ok: true, message: "Исполнено. Проверьте роли в Discord — расхождения видны в журнале ниже." };
 }
 

@@ -67,7 +67,7 @@ export function promotionOptions(actor: EmsActor, rank: number | null): Promotio
       to: null,
       blocked:
         department === "IN"
-          ? `IN повышается до ${EMS_RANK.internMax} ранга, дальше — перевод в PM через кадровый аудит.`
+          ? `IN повышается до ${EMS_RANK.internMax} ранга, дальше — перевод в PM, заявление не нужно.`
           : `${EMS_RANK.ordinaryMax + 1} ранг — назначение старшим составом, не отчёт на повышение.`,
     };
   });
@@ -88,7 +88,7 @@ export function canFillPromotion(actor: EmsActor, department: string): boolean {
  * Чьи формы сотрудников человек видит и подаёт (решено 2026-12-08): общие и своего отдела; HighStaff DI —
  * и IN; отчёты High Staff — старший состав; руководство и техадминистратор — все. Заявление на
  * квалификацию «Терапевт» — всем, кроме интернов, отчёт терапевта — ещё и терапевтам. Заявление на
- * перевод интерн подаёт с 3 ранга.
+ * перевод интерн не подаёт: на 3 ранге его переводят в PM (№71).
  */
 export function canSeeForm(
   actor: EmsActor,
@@ -105,7 +105,7 @@ export function canSeeForm(
   const { department } = form;
   if (isIntern(actor)) {
     if (form.slug === "therapist-application") return false;
-    if (form.staffKind === "transfer") return (rank ?? 0) >= EMS_RANK.internMax;
+    if (form.staffKind === "transfer") return false;
   }
   if (!department) {
     if (form.rightsObject !== "reports") return true;

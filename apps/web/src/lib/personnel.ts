@@ -8,6 +8,8 @@ import {
   type EmsRightsRequest,
   emsCan,
   isEmsDepartment,
+  isEmsStaff,
+  isIntern,
   isLeadership,
   isStaffFormKind,
   primaryDepartment,
@@ -18,6 +20,7 @@ import {
 } from "@shelby/core/site";
 import {
   type EmsStaffEventRow,
+  listInternTransfers,
   listEmsVacancies,
   listStaffEvents,
   listStaffSubmissions,
@@ -29,6 +32,7 @@ import { getDb } from "./db";
 import { readEnv } from "./env";
 import { submissionLink } from "./forms";
 import { employeeOptions, staffActors } from "./punishments";
+import { canAssignRank } from "./ranks";
 import { getGrants } from "./rights";
 import { getRoleMap, type Viewer } from "./viewer";
 
@@ -89,14 +93,17 @@ export interface StaffQueueItem {
 }
 
 export interface StaffExecutionItem {
-  submissionId: number;
+  /** null — перевод интерна в PM на 3 ранге: заявления нет (№71). */
+  submissionId: number | null;
   kind: "transfer" | "transfer_out";
   userId: string;
   userName: string;
   from: string;
   to: string;
+  /** Одобрено заявление или выдан 3 ранг интерну. */
   decidedAt: Date | null;
-  link: string;
+  /** Заявление; у интерна — кадровый аудит повышения, если он есть. */
+  link: string | null;
   /** Команда `/перевод` для копирования (у перевода из EMS команды нет). */
   command: string | null;
 }
@@ -113,6 +120,41 @@ export interface PersonnelView {
   appoint: boolean;
 }
 
+const INTERN_MOVED_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Среди кого искать переводы интернов: с ролью IN и недавние интерны, кому роль PM уже дали. У кого есть
+ * одобренное и не исполненное заявление, тот переводится по нему.
+ */
+export async function internTransferScope() {
+  const [staff, approved] = await Promise.all([staffActors(), listUnexecutedStaff(getDb())]);
+  const byForm = new Set(approved.map((r) => r.s.authorId));
+  const rest = staff.map((x) => x.actor).filter((x) => !byForm.has(x.discordId));
+  return {
+    interns: rest.filter(isIntern).map((x) => x.discordId),
+    moved: rest.filter((x) => x.departments.has("PM") && !isEmsStaff(x)).map((x) => x.discordId),
+    since: new Date(Date.now() - INTERN_MOVED_MS),
+  };
+}
+
+/** Перевод интерна исполняют те, кто принимает в PM, и те, кто выдаёт ему ранг. */
+export async function canTransferIntern(viewer: Viewer, subject: EmsActor): Promise<boolean> {
+  if (!viewer.actor || !viewer.access.signedIn) return false;
+  const byPm = emsCan(
+    viewer.actor,
+    {
+      permission: "assign",
+      object: "staff",
+      staffForm: "transfer",
+      department: "PM",
+      subjectId: subject.discordId,
+    },
+    await getGrants(),
+  ).allowed;
+  // Роль могли уже сменить на PM: ранг выдавал тот, кто вправе менять его интерну.
+  return byPm || canAssignRank(viewer, { ...subject, departments: new Set(["IN"]) });
+}
+
 /**
  * Что из кадровых действий видит человек: заявления, которые он рассматривает или видит, одобренные
  * переводы, которые он исполняет, форма назначения и журнал. Каждое действие сервер проверяет ещё раз.
@@ -122,13 +164,15 @@ export async function personnelView(viewer: Viewer): Promise<PersonnelView> {
   if (!a || !viewer.discordId || !viewer.access.signedIn)
     return { queue: [], executions: [], history: [], appoint: false };
   const db = getDb();
-  const [grants, actors, open, approved, events, roles] = await Promise.all([
+  const [grants, actors, open, approved, events, roles, interns, people] = await Promise.all([
     getGrants(),
     actorsById(),
     listStaffSubmissions(db, ["pending", "taken"]),
     listUnexecutedStaff(db),
     listStaffEvents(db, { limit: 100 }),
     departmentRoleIds(),
+    internTransferScope().then((scope) => listInternTransfers(db, scope)),
+    employeeOptions(),
   ]);
   const can = (r: EmsRightsRequest) => emsCan(a, r, grants).allowed;
   const authorOf = (row: StaffSubmissionRow) => actors.get(row.s.authorId) ?? null;
@@ -182,6 +226,27 @@ export async function personnelView(viewer: Viewer): Promise<PersonnelView> {
               link: `${readEnv().authUrl.replace(/\/$/, "")}${link}`,
             })
           : null,
+    });
+  }
+
+  for (const x of interns) {
+    const actor = actors.get(x.userId);
+    if (!actor || !(await canTransferIntern(viewer, actor))) continue;
+    executions.push({
+      submissionId: null,
+      kind: "transfer",
+      userId: x.userId,
+      userName: people.find((p) => p.discordId === x.userId)?.name ?? x.userId,
+      from: "IN",
+      to: "PM",
+      decidedAt: x.at,
+      link: x.auditUrl,
+      command: transferCommand({
+        userId: x.userId,
+        fromRoleId: roles.get("IN") ?? null,
+        toRoleId: roles.get("PM") ?? null,
+        link: x.auditUrl ?? `${readEnv().authUrl.replace(/\/$/, "")}/ems/work/personnel`,
+      }),
     });
   }
 

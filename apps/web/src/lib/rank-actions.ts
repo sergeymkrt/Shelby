@@ -1,6 +1,6 @@
 "use server";
 
-import { decisionTone, checkAuditUrl, EMS_RANK, isEmsRank } from "@shelby/core/site";
+import { decisionTone, checkAuditUrl, EMS_RANK, isEmsRank, isIntern } from "@shelby/core/site";
 import { getEmsMember, notify, setEmsRank } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
@@ -84,5 +84,10 @@ export async function setRank(
   revalidatePath("/ems/me/rank");
   revalidatePath("/profile");
   revalidatePath("/ems/work/actions");
-  return { ok: true, message: expectedFrom === null ? `Выдан ранг ${to}.` : `Ранг ${expectedFrom} → ${to}.` };
+  const done = expectedFrom === null ? `Выдан ранг ${to}.` : `Ранг ${expectedFrom} → ${to}.`;
+  const toPm = isIntern(subject) && to >= EMS_RANK.internMax;
+  return {
+    ok: true,
+    message: toPm ? `${done} Теперь переведите в PM: команда — в «Ждут исполнения».` : done,
+  };
 }
