@@ -1,10 +1,10 @@
 import {
-  canFillPromotion,
   canOpen,
   type EmsDepartment,
   holds,
-  isHighStaffOf,
-  isLeadership,
+  isChief,
+  needsForm,
+  personalTools,
   mskWeekStart,
   WEEK_MS,
 } from "@shelby/core/site";
@@ -110,7 +110,7 @@ async function psidWeek(viewer: Awaited<ReturnType<typeof getViewer>>) {
 
 /**
  * Главная отдела (Г1–Г5): об отделе (✎), мой ранг и отчёт на повышение, формы отдела, база знаний и
- * сервисы. Открыта любому сотруднику EMS; формы видят сотрудники отдела, его старший состав и руководство.
+ * сервисы. Открыта любому сотруднику EMS; формы видят те, кому они нужны самим (`needsForm`).
  */
 export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: string }) {
   const viewer = await getViewer();
@@ -119,13 +119,8 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
   if (!canReadKb(viewer)) return <Denied page={page} signedIn={viewer.access.signedIn} path={path} />;
   const a = viewer.actor!;
   const member = a.departments.has(dept);
-  const own =
-    member ||
-    isHighStaffOf(a, dept) ||
-    holds(a, "curator", dept) ||
-    holds(a, "instructor", dept) ||
-    isLeadership(a) ||
-    a.admin;
+  // Формы — тем, кому они нужны самим; остальные открытые формы — внизу «Заявлений и услуг».
+  const own = !isChief(a) && (member || holds(a, "curator", dept) || holds(a, "instructor", dept));
   const kbOpen = (await readableKbSections(viewer)).includes(dept);
   const db = getDb();
   const [content, promotion, promoForm, forms, articles, exams, psid, signup] = await Promise.all([
@@ -142,14 +137,14 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
   const services = (SERVICES[dept] ?? [])
     .map(pageByPath)
     .filter((x) => canOpen(viewer.access, x.audience) && !closed.includes(x.path));
-  const examTools = examLinks(dept, signup, exams.conduct);
+  const examTools = examLinks(dept, personalTools(a, null).exams ? signup : [], exams.conduct);
   const choice = promotion?.choices.find((c) => c.track.kind === "department" && c.track.department === dept);
   const deptForms = forms.filter(
     (f) =>
       f.form.department === dept &&
       f.form.audience !== "outside" &&
-      f.form.id !== promoForm?.id &&
-      f.form.reportKind !== "promotion",
+      f.form.reportKind !== "promotion" &&
+      (f.form.audience !== "ems" || needsForm(a, f.form, promotion?.rank ?? null)),
   );
 
   return (
@@ -180,7 +175,7 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {own ? (
+        {own && (member || deptForms.length) ? (
           <Card title="Отчёты и формы">
             <div className="grid gap-2">
               {member ? (
@@ -198,10 +193,7 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
                   }
                 />
               ) : null}
-              {member &&
-              promotion?.rank != null &&
-              !choice &&
-              !canFillPromotion(a, dept) ? null : promoForm ? (
+              {!choice?.to ? null : promoForm ? (
                 <ToolPage
                   href={`/ems/forms/${promoForm.slug}`}
                   label={promoForm.title}

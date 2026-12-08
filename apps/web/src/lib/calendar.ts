@@ -15,6 +15,7 @@ import {
   isEmsDepartment,
   isLeadership,
   occurrencesOf,
+  weeklyDepartments,
   weeklyWindowsIn,
 } from "@shelby/core/site";
 import {
@@ -242,9 +243,8 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
   ]);
 
   // Недельники — тех отделов человека, где они есть ("" — High Staff).
-  const mineWeekly = weeklyDepts.filter((d) =>
-    d === "" ? a.highStaff : a.departments.has(d as EmsDepartment),
-  );
+  const ownWeekly = weeklyDepartments(a);
+  const mineWeekly = weeklyDepts.filter((d) => ownWeekly.includes(d));
   for (const w of weeklyWindowsIn(from, to))
     for (const d of mineWeekly)
       items.push({

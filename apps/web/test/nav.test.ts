@@ -40,6 +40,14 @@ describe("меню сотрудника EMS", () => {
     expect(tree.sections.map((s) => s.label)).toEqual([undefined, "Проверка и управление"]);
   });
 
+  it("CD: без личных разделов, вместо них — управление", () => {
+    const tree = navTree("ems", { ...pm, emsStaff: true, departments: [], closed: [], chief: true });
+    const [main, work] = tree.sections.map((s) => s.items.map((i) => i.label));
+    expect(main).not.toContain("Карьера");
+    expect(main).not.toContain("Моя служба");
+    expect(work).toEqual(expect.arrayContaining(["Вакансии", "Дежурства", "Терапевт"]));
+  });
+
   it("вкладки: своя страница, вложенная и без раздела", () => {
     const tree = navTree("ems", pm);
     expect(hubOf(tree, "/ems/me/exams")).toMatchObject({

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { hasWeekly, isLeadership } from "@shelby/core/site";
+import { hasWeekly, isLeadership, personalTools } from "@shelby/core/site";
 import { absenceRights } from "./absences";
 import { examRights } from "./exams";
 import { canSeeManagement } from "./management";
@@ -49,4 +49,18 @@ export async function closedPages(viewer: Viewer): Promise<string[]> {
     );
   if (!personnel) closed.push("/ems/work/personnel");
   return closed;
+}
+
+/** Личные страницы, которыми человек не пользуется: в меню их нет, по прямой ссылке открываются. */
+export function unneededPages(viewer: Viewer): string[] {
+  if (!viewer.actor?.employee) return [];
+  // Ранг на список не влияет: страница ранга нужна и для недельника.
+  const t = personalTools(viewer.actor, null);
+  return [
+    ...(t.chief ? ["/ems/me/rank", "/ems/me/discipline", "/ems/me/work"] : []),
+    ...(t.exams ? [] : ["/ems/me/exams"]),
+    ...(t.absences ? [] : ["/ems/me/absences"]),
+    // CD и DCD выдают квалификацию: у них страница в управлении.
+    ...(t.therapist || t.chief ? [] : ["/ems/work/therapist"]),
+  ];
 }

@@ -45,6 +45,8 @@ export interface SiteViewer {
   closed?: readonly string[];
   /** Отделы человека («PM»): меню ставит свои первыми. */
   departments?: readonly string[];
+  /** CD или DCD: в меню — управление вместо личных разделов. */
+  chief?: boolean;
 }
 
 export const GUEST: SiteViewer = {

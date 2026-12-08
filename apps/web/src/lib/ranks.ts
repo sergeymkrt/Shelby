@@ -4,7 +4,6 @@ import {
   type EmsActor,
   type EmsDepartment,
   emsCan,
-  hasWeekly,
   isEmptyNorm,
   promotionDue,
   promotionNormScope,
@@ -17,6 +16,7 @@ import {
   resolveEmsActor,
   trackDepartment,
   trackTitle,
+  weeklyDepartments,
 } from "@shelby/core/site";
 import {
   findPromotionForm,
@@ -105,10 +105,7 @@ export async function myPromotion(viewer: Viewer): Promise<{
       };
     }),
   );
-  const weeklyScopes: ("" | EmsDepartment)[] = [
-    ...[...actor.departments].filter(hasWeekly),
-    ...(actor.highStaff ? ["" as const] : []),
-  ];
+  const weeklyScopes = weeklyDepartments(actor) as ("" | EmsDepartment)[];
   const weekly = await Promise.all(
     weeklyScopes.map(async (department) => {
       const [form, { norms }] = await Promise.all([

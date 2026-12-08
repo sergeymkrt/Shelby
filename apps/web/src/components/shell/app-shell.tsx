@@ -1,7 +1,8 @@
+import { isChief } from "@shelby/core/site";
 import { countUnreadNotifications, listUnreadLinks } from "@shelby/db/site";
 import { cookies } from "next/headers";
 import type * as React from "react";
-import { closedPages } from "@/lib/closed-pages";
+import { closedPages, unneededPages } from "@/lib/closed-pages";
 import { getDb } from "@/lib/db";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import { reviewCounts } from "@/lib/todo";
@@ -23,7 +24,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, discordId, realAdmin, viewAsUser } = viewer;
   const access = {
     ...viewer.access,
-    closed: await closedPages(viewer),
+    closed: [...(await closedPages(viewer)), ...unneededPages(viewer)],
+    chief: !!viewer.actor && isChief(viewer.actor),
     departments: [...(viewer.actor?.departments ?? [])],
   };
   // Не ждём: числа у пунктов меню появятся, когда посчитаются.

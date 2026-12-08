@@ -1,4 +1,11 @@
-import { FORM_RIGHTS_OBJECT_TITLE, type FormRightsObject, richToPlain } from "@shelby/core/site";
+import {
+  FORM_RIGHTS_OBJECT_TITLE,
+  type FormRightsObject,
+  isLeadership,
+  needsForm,
+  personalTools,
+  richToPlain,
+} from "@shelby/core/site";
 import { getEmsRank, listPublishedEmsForms } from "@shelby/db/site";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { ArrowUpRightIcon, FilePenLineIcon } from "lucide-react";
@@ -27,7 +34,7 @@ const guestGroups = (rows: Row[]): Group[] =>
   ]);
 
 /** Сотруднику — по делу, а не по отделам: отчёты, кадры, рабочее время (группы прежних «Инструментов», В2). */
-function staffGroups(rows: Row[]): Group[] {
+function staffGroups(rows: Row[], absences: boolean, vacancies: boolean): Group[] {
   const kind = ({ form }: Row) => {
     if (form.audience !== "ems") return form.audience;
     if (form.reportKind || form.staffKind === "hs_help") return "report";
@@ -41,16 +48,20 @@ function staffGroups(rows: Row[]): Group[] {
     {
       title: "Отпуск и рабочее время",
       rows: [],
-      links: [
-        { href: "/ems/me/absences?kind=break", label: "Перерыв / обед", hint: "Отойти во время смены" },
-        { href: "/ems/me/absences?kind=ic", label: "IC-отпуск", hint: "Заявка на отпуск" },
-        { href: "/ems/me/absences?kind=ooc", label: "OOC-отпуск", hint: "Заявка на отпуск" },
-      ],
+      links: !absences
+        ? []
+        : [
+            { href: "/ems/me/absences?kind=break", label: "Перерыв / обед", hint: "Отойти во время смены" },
+            { href: "/ems/me/absences?kind=ic", label: "IC-отпуск", hint: "Заявка на отпуск" },
+            { href: "/ems/me/absences?kind=ooc", label: "OOC-отпуск", hint: "Заявка на отпуск" },
+          ],
     },
     {
       title: "Кадровые заявления",
       rows: of("staff"),
-      links: [{ href: "/ems/vacancies", label: "Вакансии", hint: "Открытые должности отделов" }],
+      links: !vacancies
+        ? []
+        : [{ href: "/ems/vacancies", label: "Вакансии", hint: "Открытые должности отделов" }],
     },
     { title: "Другие заявления EMS", rows: of("other") },
     { title: "Для всех", rows: of("signed-in") },
@@ -78,6 +89,20 @@ function Card({ href, title, hint }: { href: string; title: string; hint: string
   );
 }
 
+function FormCard({ form, version }: Row) {
+  return (
+    <Card
+      href={`/ems/forms/${form.slug}`}
+      title={version.title}
+      hint={
+        richToPlain(form.description) ||
+        FORM_RIGHTS_OBJECT_TITLE[form.rightsObject as FormRightsObject] ||
+        "Заявление"
+      }
+    />
+  );
+}
+
 /**
  * Б6 «Заявления и услуги»: опубликованные формы. Формы для всех видны всем (подать — после входа),
  * формы сотрудников — сотрудникам EMS: общие и своего отдела (`canSeeForm`).
@@ -87,7 +112,21 @@ export default async function FormsPage() {
   const page = pageByPath("/ems/forms");
   const rank = viewer.discordId ? await getEmsRank(getDb(), viewer.discordId) : null;
   const rows = (await listPublishedEmsForms(getDb())).filter((r) => isFormListed(viewer, r.form, rank));
-  const groups = viewer.access.ems || viewer.access.admin ? staffGroups(rows) : guestGroups(rows);
+  const { actor, access } = viewer;
+  const staff = access.ems || access.admin;
+  const tools = actor ? personalTools(actor, rank) : null;
+  // Сотруднику — формы, которые нужны ему самому; остальные открытые ему (руководству, HighStaff,
+  // техадминистратору) — свёрнуты внизу: посмотреть и проверить. Обычному составу лишних не показываем.
+  const needed = (r: Row) =>
+    r.form.audience === "ems"
+      ? !!actor && needsForm(actor, r.form, rank)
+      : r.form.audience !== "outside" || !access.ems;
+  const own = staff ? rows.filter(needed) : rows;
+  const rest =
+    staff && actor && (actor.admin || actor.highStaff || isLeadership(actor))
+      ? rows.filter((r) => !needed(r))
+      : [];
+  const groups = staff ? staffGroups(own, !!tools?.absences, !!tools && !tools.chief) : guestGroups(rows);
 
   return (
     <>
@@ -106,16 +145,7 @@ export default async function FormsPage() {
             <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">{g.title}</h2>
             <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
               {g.rows.map(({ form, version }) => (
-                <Card
-                  key={form.id}
-                  href={`/ems/forms/${form.slug}`}
-                  title={version.title}
-                  hint={
-                    richToPlain(form.description) ||
-                    FORM_RIGHTS_OBJECT_TITLE[form.rightsObject as FormRightsObject] ||
-                    "Заявление"
-                  }
-                />
+                <FormCard key={form.id} form={form} version={version} />
               ))}
               {g.links?.map((l) => (
                 <Card key={l.href} href={l.href} title={l.label} hint={l.hint} />
@@ -123,11 +153,26 @@ export default async function FormsPage() {
             </ul>
           </section>
         ))
-      ) : (
+      ) : rest.length ? null : (
         <EmptyState icon={<FilePenLineIcon strokeWidth={1.75} />} title="Форм пока нет">
           Формы появятся здесь, когда их опубликуют в конструкторе.
         </EmptyState>
       )}
+      {rest.length ? (
+        <details className="grid gap-3">
+          <summary className="cursor-pointer font-display text-lg font-semibold tracking-[-0.015em]">
+            Остальные формы: {rest.length}
+          </summary>
+          <p className="my-3 text-sm text-muted-foreground">
+            Вам самим они не нужны, но их можно открыть и проверить.
+          </p>
+          <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+            {rest.map(({ form, version }) => (
+              <FormCard key={form.id} form={form} version={version} />
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </>
   );
 }

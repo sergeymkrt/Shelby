@@ -114,6 +114,30 @@ const ADMIN_PAGES: Spec[] = [
   ["/admin/feedback", MessageSquareWarningIcon],
 ];
 
+/** Личные разделы сотрудника. */
+const PERSONAL_HUBS: HubSpec[] = [
+  {
+    hub: "Карьера",
+    icon: TrendingUpIcon,
+    items: [
+      ["/ems/me/rank", TrendingUpIcon],
+      ["/ems/me/exams", NotebookPenIcon],
+      ["/ems/work/therapist", StethoscopeIcon],
+      ["/ems/vacancies", BriefcaseIcon],
+    ],
+  },
+  {
+    hub: "Моя служба",
+    icon: ClockIcon,
+    items: [
+      ["/ems/work/duty", ClockIcon],
+      ["/ems/me/absences", CalendarOffIcon],
+      ["/ems/me/discipline", ScaleIcon],
+      ["/ems/me/work", ClipboardListIcon],
+    ],
+  },
+];
+
 const DEPTS = ["pm", "in", "di", "psid", "had"] as const;
 
 /** «Мой отдел»: свои отделы первыми, остальные — следующими вкладками. */
@@ -169,26 +193,8 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
                 ["/ems/me/applications", FilesIcon],
               ],
             },
-            {
-              hub: "Карьера",
-              icon: TrendingUpIcon,
-              items: [
-                ["/ems/me/rank", TrendingUpIcon],
-                ["/ems/me/exams", NotebookPenIcon],
-                ["/ems/work/therapist", StethoscopeIcon],
-                ["/ems/vacancies", BriefcaseIcon],
-              ],
-            },
-            {
-              hub: "Моя служба",
-              icon: ClockIcon,
-              items: [
-                ["/ems/work/duty", ClockIcon],
-                ["/ems/me/absences", CalendarOffIcon],
-                ["/ems/me/discipline", ScaleIcon],
-                ["/ems/me/work", ClipboardListIcon],
-              ],
-            },
+            // У CD и DCD личных отчётов и смен нет: страницы, которыми они управляют, — ниже.
+            ...(viewer.chief ? [] : PERSONAL_HUBS),
             ["/calendar", CalendarDaysIcon],
             deptHub(viewer),
             ["/ems/kb", BookOpenIcon],
@@ -215,6 +221,13 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/ems/work/control", ListChecksIcon],
             ["/ems/work/actions", HistoryIcon],
             ["/ems/work/management", LandmarkIcon],
+            ...(viewer.chief
+              ? ([
+                  ["/ems/vacancies", BriefcaseIcon],
+                  ["/ems/work/duty", ClockIcon],
+                  ["/ems/work/therapist", StethoscopeIcon],
+                ] satisfies Spec[])
+              : []),
           ],
         },
         {

@@ -1,4 +1,4 @@
-import { canOpen, EMS_DEPARTMENTS, parseActionWeek } from "@shelby/core/site";
+import { canOpen, EMS_DEPARTMENTS, parseActionWeek, personalTools } from "@shelby/core/site";
 import { countMyEmsSubmissions, latestHonor, listEmsRankHistory, listOpenEmsDuties } from "@shelby/db/site";
 import { ArrowRightIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -8,12 +8,13 @@ import { Denied } from "@/components/denied";
 import { DeadlineList, UpcomingList } from "@/components/calendar/upcoming";
 import { OnDutyBoard } from "@/components/duty/on-duty";
 import { HomeBoard, type HomeBoardBlock } from "@/components/ems-home/home-board";
-import { HomeActions } from "@/components/ems-home/home-actions";
+import { HomeActions, homeActions } from "@/components/ems-home/home-actions";
 import { HomeLinks } from "@/components/ems-home/home-links";
 import { TodoPanel } from "@/components/ems-home/todo-panel";
 import { HonorCard } from "@/components/ratings/honor-card";
 import { PageHead } from "@/components/shell/page-head";
 import { calendarItems, deadlinesOf, upcomingOf } from "@/lib/calendar";
+import { closedPages } from "@/lib/closed-pages";
 import { getDb } from "@/lib/db";
 import { examSignupDepartments } from "@/lib/exams";
 import { formatMskDay } from "@/lib/format";
@@ -55,17 +56,19 @@ export default async function EmsHomePage() {
   const db = getDb();
   const now = new Date();
   const departments = EMS_DEPARTMENTS.filter((d) => viewer.actor?.departments.has(d));
-  const [promotion, counts, history, layout, onDuty, soon, honors, review, signup] = await Promise.all([
-    myPromotion(viewer),
-    countMyEmsSubmissions(db, viewer.discordId),
-    listEmsRankHistory(db, viewer.discordId),
-    getHomeLayout(viewer),
-    listOpenEmsDuties(db),
-    calendarItems(viewer, now, new Date(now.getTime() + 14 * 86_400_000)),
-    Promise.all(departments.map((d) => latestHonor(db, d))),
-    myReviewTodo(),
-    examSignupDepartments(viewer),
-  ]);
+  const [promotion, counts, history, layout, onDuty, soon, honors, review, signup, closed] =
+    await Promise.all([
+      myPromotion(viewer),
+      countMyEmsSubmissions(db, viewer.discordId),
+      listEmsRankHistory(db, viewer.discordId),
+      getHomeLayout(viewer),
+      listOpenEmsDuties(db),
+      calendarItems(viewer, now, new Date(now.getTime() + 14 * 86_400_000)),
+      Promise.all(departments.map((d) => latestHonor(db, d))),
+      myReviewTodo(),
+      examSignupDepartments(viewer),
+      closedPages(viewer),
+    ]);
   const todo = [...(await ownTodo(viewer, promotion.weekly, now)), ...review];
   const winners = honors.filter((h) => h !== null);
   const avatars = await listMemberDetails(winners.map((h) => h.userId));
@@ -75,6 +78,16 @@ export default async function EmsHomePage() {
     : (viewer.profile?.nick ?? "");
   const positions = positionTitles(viewer);
   const { rank, choices } = promotion;
+  const tools = viewer.actor ? personalTools(viewer.actor, rank) : null;
+  const actions = homeActions(
+    tools && {
+      ...tools,
+      exams: tools.exams && signup.length > 0,
+      weekly: tools.weekly && promotion.weekly.some((x) => x.form),
+    },
+    viewer.access,
+    closed,
+  );
   const open = (counts.get("pending") ?? 0) + (counts.get("taken") ?? 0);
   const revision = counts.get("revision") ?? 0;
   const lastUp = history.find((h) => h.rankFrom !== null && h.rankTo > h.rankFrom);
@@ -99,40 +112,47 @@ export default async function EmsHomePage() {
 
   const widgets = (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      <Widget title="Мой ранг" href="/ems/me/rank">
-        {rank === null ? (
-          <span className="text-[15px]">Ранг ещё не выдан</span>
-        ) : (
-          <span className="font-display text-2xl font-semibold">
-            {rank}
-            {next?.to ? <span className="text-primary"> → {next.to}</span> : null}
-          </span>
-        )}
-        <span className="text-sm text-muted-foreground">{rankHint}</span>
-      </Widget>
+      {tools?.chief ? null : (
+        <Widget title="Мой ранг" href="/ems/me/rank">
+          {rank === null ? (
+            <span className="text-[15px]">Ранг ещё не выдан</span>
+          ) : (
+            <span className="font-display text-2xl font-semibold">
+              {rank}
+              {next?.to ? <span className="text-primary"> → {next.to}</span> : null}
+            </span>
+          )}
+          <span className="text-sm text-muted-foreground">{rankHint}</span>
+        </Widget>
+      )}
       <Widget title="Мои заявления" href="/ems/me/applications">
         <span className="font-display text-2xl font-semibold">{open}</span>
         <span className="text-sm text-muted-foreground">
           ожидают и на рассмотрении{revision ? ` · ${revision} на доработке` : ""}
         </span>
       </Widget>
-      <Widget title="Последнее повышение" href="/ems/me/rank">
-        {lastUp ? (
-          <>
-            <span className="font-display text-2xl font-semibold">
-              {lastUp.rankFrom} → {lastUp.rankTo}
-            </span>
-            <span className="text-sm text-muted-foreground">{formatMskDay(lastUp.at)}</span>
-          </>
-        ) : (
-          <span className="text-[15px] text-muted-foreground">Повышений на сайте пока нет</span>
-        )}
-      </Widget>
+      {tools?.chief ? null : (
+        <Widget title="Последнее повышение" href="/ems/me/rank">
+          {lastUp ? (
+            <>
+              <span className="font-display text-2xl font-semibold">
+                {lastUp.rankFrom} → {lastUp.rankTo}
+              </span>
+              <span className="text-sm text-muted-foreground">{formatMskDay(lastUp.at)}</span>
+            </>
+          ) : (
+            <span className="text-[15px] text-muted-foreground">Повышений на сайте пока нет</span>
+          )}
+        </Widget>
+      )}
     </div>
   );
 
   const blocks: HomeBoardBlock[] = [
-    { id: "widgets", title: "Моё", content: widgets },
+    // У CD и DCD своих рангов и отчётов нет — блок только если есть свои заявления.
+    ...(!tools?.chief || open + revision > 0
+      ? [{ id: "widgets" as const, title: "Моё", content: widgets }]
+      : []),
     {
       id: "duty",
       title: "На дежурстве",
@@ -143,7 +163,7 @@ export default async function EmsHomePage() {
             href="/ems/work/duty"
             className="justify-self-start text-sm text-amber-300 no-underline hover:underline"
           >
-            Начать или завершить дежурство
+            {tools?.duty ? "Начать или завершить дежурство" : "Все дежурства"}
           </Link>
         </div>
       ),
@@ -223,7 +243,7 @@ export default async function EmsHomePage() {
         lead={facts.length ? facts.join(" · ") : undefined}
       />
       <TodoPanel groups={todo} />
-      <HomeActions weekly={promotion.weekly.some((w) => w.form)} exams={signup.length > 0} />
+      <HomeActions actions={actions} />
       <HomeBoard blocks={blocks} initial={layout} />
     </>
   );
