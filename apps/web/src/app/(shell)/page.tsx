@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import type * as React from "react";
 import { EditProvider } from "@/components/content/edit-provider";
 import { EImage, ELink, ERich, EText } from "@/components/content/editable";
 import { QuickActions } from "@/components/home/quick-actions";
 import { EMS_INFO, HOME } from "@/content/pages";
 import { loadPageContent } from "@/lib/content";
-import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: { absolute: "Shelby" } };
 
@@ -67,9 +65,6 @@ function FamqMark() {
  * Служебного (отчёты, взыскания, рейтинги) здесь нет.
  */
 export default async function HomePage() {
-  const { access } = await getViewer();
-  // Сотруднику главная — В1; техадминистратор остаётся: он правит эту страницу.
-  if (access.ems && !access.admin) redirect("/ems/home");
   const [content, info] = await Promise.all([loadPageContent(HOME), loadPageContent(EMS_INFO)]);
   // «Вступить в EMS» — на форму трудоустройства из «Информации EMS»; адрес не вписан — к карточкам форм там же.
   const join = info.blocks["hr.join"]?.value;

@@ -16,7 +16,7 @@ describe("меню сотрудника EMS", () => {
   it("у обычного сотрудника — восемь пунктов, одним списком", () => {
     expect(labels(pm)).toEqual([
       [
-        "Главная",
+        "Главная EMS",
         "Заявления",
         "Карьера",
         "Моя служба",
@@ -53,8 +53,9 @@ describe("меню сотрудника EMS", () => {
     expect(hubOf(tree, "/calendar")).toBeNull();
   });
 
-  it("общие страницы у сотрудника — в кабинете, у гостя — нет", () => {
-    expect(sectionOf("/", pm)).toBe("ems");
+  it("главная Shelby — не в EMS; другие общие страницы у сотрудника — в кабинете", () => {
+    expect(sectionOf("/", pm)).toBe("general");
+    expect(sectionOf("/calendar", pm)).toBe("ems");
     expect(sectionOf("/", GUEST)).toBe("general");
     expect(
       navTree("ems", GUEST)

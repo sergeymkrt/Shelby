@@ -146,7 +146,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
           label: "Разделы",
           items: [
             [emsEntryPath(viewer), SirenIcon],
-            ["/ems/forms", FilePenLineIcon],
+            ["/famq", ShieldIcon],
           ],
         },
         {
@@ -247,14 +247,6 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/admin/roles", UsersIcon],
             ...ADMIN_PAGES,
             ["/admin/audit", HistoryIcon],
-          ],
-        },
-        // Сотруднику эти страницы в меню не нужны, а править их (✎) надо.
-        {
-          label: "Страницы для гостей",
-          items: [
-            ["/", HouseIcon],
-            ["/famq", ShieldIcon],
           ],
         },
       ]);

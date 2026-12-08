@@ -1,6 +1,6 @@
 "use client";
 
-import { canOpen, type SiteViewer } from "@shelby/core/site";
+import type { SiteViewer } from "@shelby/core/site";
 import { Avatar } from "@shelby/ui/avatar";
 import {
   DropdownMenu,
@@ -28,42 +28,19 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { authClient } from "@/lib/auth-client";
 import { LoginButton } from "@/components/login-button";
-import { sectionOf, type SiteSection } from "@/lib/pages";
+import { sectionOf } from "@/lib/pages";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import type { ViewerProfile } from "@/lib/viewer";
 import { type NavCounts, Sidebar } from "./sidebar";
 import { useSidebar } from "./sidebar-state";
 import { FeedbackButton } from "@/components/feedback/feedback-button";
 
-interface TopLink {
-  href: string;
-  label: string;
-  active: (pathname: string, section: SiteSection) => boolean;
-}
-
-/**
- * Центр Header (§1.2, изменено 2026-12-08): гостю — «Главная» и «EMS», сотруднику — «Главная» (EMS),
- * техадминистратору — ещё админка. FAMQ вернётся, когда раздел будет готов.
- */
-function topLinks(viewer: SiteViewer): TopLink[] {
-  if (!canOpen(viewer, "ems"))
-    return [
-      { href: "/", label: "Главная", active: (_, s) => s === "general" },
-      { href: "/ems", label: "EMS", active: (_, s) => s === "ems" },
-    ];
-  return [
-    { href: "/ems/home", label: "Главная", active: (p) => p === "/ems/home" },
-    ...(viewer.admin
-      ? [
-          {
-            href: "/admin",
-            label: "Администрирование",
-            active: (_: string, s: SiteSection) => s === "admin",
-          },
-        ]
-      : []),
-  ];
-}
+/** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
+const NAV = [
+  { href: "/", label: "Главная", section: "general", soon: false },
+  { href: "/ems", label: "EMS", section: "ems", soon: false },
+  { href: "/famq", label: "FAMQ", section: "famq", soon: true },
+];
 
 const iconBtn =
   "relative inline-grid size-11 md:size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-160 hover:bg-accent hover:text-foreground [&_svg]:size-5";
@@ -98,12 +75,12 @@ export function Header({
   }, []);
 
   const navLinks = (onNavigate?: () => void, mobile = false) =>
-    topLinks(viewer).map((n) => (
+    NAV.map((n) => (
       <Link
         key={n.href}
         href={n.href}
         onClick={onNavigate}
-        aria-current={n.active(pathname, sectionOf(pathname, viewer)) ? "page" : undefined}
+        aria-current={n.section === sectionOf(pathname, viewer) ? "page" : undefined}
         className={cn(
           "inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground no-underline transition-colors duration-160 hover:bg-accent hover:text-foreground",
           "aria-[current=page]:bg-secondary aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--primary)]",
@@ -111,6 +88,7 @@ export function Header({
         )}
       >
         {n.label}
+        {n.soon ? <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">скоро</span> : null}
       </Link>
     ));
 
@@ -148,7 +126,7 @@ export function Header({
       </button>
 
       <Link
-        href={canOpen(viewer, "ems") ? "/ems/home" : "/"}
+        href="/"
         className="font-display text-xl font-extrabold tracking-[-0.04em] text-foreground no-underline"
         aria-label="Shelby — на главную"
       >

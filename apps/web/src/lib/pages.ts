@@ -181,7 +181,6 @@ export const PAGES: SitePage[] = [
     path: "/ems/home",
     code: "В1",
     title: "Главная EMS",
-    nav: "Главная",
     lead: "Личные виджеты и рабочие блоки по роли.",
     audience: "ems",
     section: "ems",
@@ -677,7 +676,7 @@ export function pageByPath(path: string): SitePage {
 export function sectionOf(pathname: string, viewer: SiteViewer): SiteSection {
   const section = addressSection(pathname);
   if (!canOpen(viewer, "ems")) return section;
-  if (section === "general") return "ems";
+  if (section === "general" && pathname !== "/") return "ems";
   if (section === "admin" && !viewer.admin) return "ems";
   return section;
 }
