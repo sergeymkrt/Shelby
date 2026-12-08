@@ -30,7 +30,10 @@ export function PageHead({
                     {c.label}
                   </Link>
                 ) : (
-                  <span aria-current="page" className="text-foreground">
+                  <span
+                    aria-current={i === crumbs.length - 1 ? "page" : undefined}
+                    className={i === crumbs.length - 1 ? "text-foreground" : undefined}
+                  >
                     {c.label}
                   </span>
                 )}

@@ -88,7 +88,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
 
   const head = (
     <PageHead
-      crumbs={[{ label: "Служебное" }, { label: page.title }]}
+      crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
       title={page.title}
       lead="Роли Discord сайт не меняет: расхождения видны в журнале."
     />

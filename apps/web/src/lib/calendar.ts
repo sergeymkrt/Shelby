@@ -381,7 +381,8 @@ const sortItems = (items: CalendarItem[]) =>
 export const deadlinesOf = (items: readonly CalendarItem[], now: Date) =>
   items
     .filter((i) => i.mine && (i.deadline || i.kind === "weekly") && i.end.getTime() > now.getTime())
-    .map((i) => ({ ...i, due: i.end }))
+    // Окно недельника кончается в полночь: срок показываем последней минутой субботы, как на «Моём ранге».
+    .map((i) => ({ ...i, due: i.kind === "weekly" ? new Date(i.end.getTime() - 60_000) : i.end }))
     .sort((x, y) => x.due.getTime() - y.due.getTime());
 
 /** Ближайшие события на неделю вперёд: без сроков и недельников, только опубликованные. */

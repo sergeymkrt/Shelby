@@ -325,6 +325,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
         title={page.title}
         lead={
           rights.all

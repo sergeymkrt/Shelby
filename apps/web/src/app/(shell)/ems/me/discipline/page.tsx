@@ -110,6 +110,7 @@ export default async function MyDisciplinePage() {
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моё" }, { label: page.title }]}
         title={page.title}
         lead="Ваши действующие взыскания, отработка и обжалование. Отработку проверяет HighStaff HAD; обжалование рассматривает HighStaff HAD — не тот, кто выдал."
         actions={

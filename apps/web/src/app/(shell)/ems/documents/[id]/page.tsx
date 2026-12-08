@@ -38,7 +38,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
     <>
       <PageHead
         crumbs={[
-          { href: "/ems/info", label: "EMS" },
+          { href: "/ems", label: "EMS" },
           { href: "/ems/documents", label: "Документы" },
           { label: doc.title },
         ]}

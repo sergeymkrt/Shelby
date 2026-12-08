@@ -36,6 +36,7 @@ export default async function MyWorkPage() {
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моё" }, { label: page.title }]}
         title={page.title}
         lead="Отчёт после брифинга проверяет организатор или HighStaff HAD. На запрос проделанной работы ответьте до срока."
       />

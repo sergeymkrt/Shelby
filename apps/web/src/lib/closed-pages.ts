@@ -2,7 +2,9 @@ import "server-only";
 
 import { hasWeekly, isLeadership } from "@shelby/core/site";
 import { absenceRights } from "./absences";
+import { examRights } from "./exams";
 import { canSeeManagement } from "./management";
+import { psidRights } from "./psid-checks";
 import { canManageRanks } from "./ranks";
 import { ratingRights } from "./ratings";
 import { getGrants } from "./rights";
@@ -20,6 +22,9 @@ export async function closedPages(viewer: Viewer): Promise<string[]> {
   const ratings = await ratingRights(viewer);
   if (!ratings.premiums && !ratings.honor.length && !ratings.view.some(hasWeekly))
     closed.push("/ems/work/ratings");
+  const [exams, psid] = await Promise.all([examRights(viewer), psidRights(viewer)]);
+  if (!exams.conduct.length) closed.push("/ems/work/exams");
+  if (!psid.view) closed.push("/ems/psid/checks");
   if (!viewer.access.emsStaff) return closed;
   const positions = [...a.positions.values()];
   const senior = a.highStaff || isLeadership(a);

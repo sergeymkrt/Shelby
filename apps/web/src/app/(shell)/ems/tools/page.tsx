@@ -46,7 +46,7 @@ export default async function ToolsPage() {
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems/home", label: "EMS" }, { label: "Инструменты" }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Инструменты" }]}
         title="Инструменты EMS"
         lead="Кадровые заявления, рабочее время, отчётность и дисциплина."
       />

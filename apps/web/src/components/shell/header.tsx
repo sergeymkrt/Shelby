@@ -28,6 +28,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { authClient } from "@/lib/auth-client";
 import { LoginButton } from "@/components/login-button";
+import { sectionOf } from "@/lib/pages";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import type { ViewerProfile } from "@/lib/viewer";
 import { Sidebar } from "./sidebar";
@@ -36,13 +37,9 @@ import { FeedbackButton } from "@/components/feedback/feedback-button";
 
 /** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
 const NAV = [
-  {
-    href: "/",
-    label: "Главная",
-    match: (p: string) => !/^\/(ems|famq)(\/|$)/.test(p) && !p.startsWith("/admin"),
-  },
-  { href: "/ems", label: "EMS", match: (p: string) => /^\/ems(\/|$)/.test(p) },
-  { href: "/famq", label: "FAMQ", match: (p: string) => /^\/famq(\/|$)/.test(p) },
+  { href: "/", label: "Главная", section: "general" },
+  { href: "/ems", label: "EMS", section: "ems" },
+  { href: "/famq", label: "FAMQ", section: "famq" },
 ];
 
 const iconBtn =
@@ -81,7 +78,7 @@ export function Header({
         key={n.href}
         href={n.href}
         onClick={onNavigate}
-        aria-current={n.match(pathname) ? "page" : undefined}
+        aria-current={n.section === sectionOf(pathname, viewer) ? "page" : undefined}
         className={cn(
           "inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground no-underline transition-colors duration-160 hover:bg-accent hover:text-foreground",
           "aria-[current=page]:bg-secondary aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--primary)]",

@@ -15,7 +15,7 @@ import { ExamStatus, examKindLabel } from "@/components/exams/exam-status";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { cancelExam, resultExam, scheduleExam, takeExam } from "@/lib/exam-actions";
-import { examAccess, voiceChannels, voiceUrl } from "@/lib/exams";
+import { examAccess, examRights, voiceChannels, voiceUrl } from "@/lib/exams";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
@@ -50,6 +50,8 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
     access.conduct ? voiceChannels() : Promise.resolve([]),
     getEmsMemberNames(db, e.cancelledBy ? [e.cancelledBy] : []),
   ]);
+  // Список записей открыт только экзаменаторам.
+  const conducts = (await examRights(viewer)).conduct.length > 0;
   const url = voiceUrl(e.channelId);
   const lecture = e.kind === "lecture";
   const me = viewer.discordId;
@@ -59,11 +61,12 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHead
         crumbs={[
+          { href: "/ems", label: "EMS" },
           access.own
             ? lecture
               ? { label: "Мои лекции", href: "/ems/me/exams?kind=lecture" }
               : { label: "Мои экзамены", href: "/ems/me/exams" }
-            : { label: "Экзамены", href: "/ems/work/exams" },
+            : { label: "Экзамены", href: conducts ? "/ems/work/exams" : undefined },
           { label: `№${e.id}` },
         ]}
         title={`${examKindLabel(e)}: ${e.examTitle}`}

@@ -33,6 +33,7 @@ export default async function VacanciesPage() {
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: page.title }]}
         title={page.title}
         lead="Открытые должности отделов. Заявление на должность откроется, когда будут готовы его вопросы."
       />

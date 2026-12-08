@@ -130,7 +130,12 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems/work/reports", label: "Реестр отчётов" }, { label: `№${s.id}` }]}
+        crumbs={[
+          { href: "/ems", label: "EMS" },
+          { label: "Служебное" },
+          { href: "/ems/work/reports", label: "Реестр отчётов" },
+          { label: `№${s.id}` },
+        ]}
         overline={`Отчёт №${s.id}`}
         title={title}
         lead={

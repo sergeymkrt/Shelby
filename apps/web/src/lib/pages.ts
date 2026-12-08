@@ -1,4 +1,4 @@
-import type { SiteAudience } from "@shelby/core/site";
+import { canOpen, type SiteAudience, type SiteViewer } from "@shelby/core/site";
 
 /**
  * Каталог страниц сайта: адрес, код ТЗ (§1.1), название, кому открыта, на каком этапе появится.
@@ -320,7 +320,6 @@ export const PAGES: SitePage[] = [
     path: "/ems/me/exams",
     code: "Г2",
     title: "Мои экзамены",
-    nav: "Экзамены",
     lead: "Запись на экзамены PM, PSID, IN и лекции IN, назначенное время и результаты.",
     audience: "ems",
     section: "ems",
@@ -339,6 +338,7 @@ export const PAGES: SitePage[] = [
     path: "/ems/work/exams",
     code: "Г3",
     title: "Экзамены и лекции",
+    nav: "Приём экзаменов",
     lead: "Сервис экзаменаторов: записи, назначение, результаты.",
     audience: "ems",
     section: "ems",
@@ -379,6 +379,7 @@ export const PAGES: SitePage[] = [
     path: "/ems/psid/checks",
     code: "Г4",
     title: "График проверок PSID",
+    nav: "Проверки PSID",
     lead: "Недельный график проверок фракций и их результаты.",
     audience: "ems",
     section: "ems",
@@ -699,8 +700,19 @@ export function pageByPath(path: string): SitePage {
   return p;
 }
 
-/** Раздел по адресу: от него зависит содержимое левой панели. */
-export function sectionOf(pathname: string): SiteSection {
+/**
+ * Раздел по адресу и человеку: от него зависят левая панель и пункт Header. У сотрудника EMS общие страницы
+ * (календарь, уведомления, заявление по ссылке…) и открытые ему разделы админки остаются в кабинете EMS.
+ */
+export function sectionOf(pathname: string, viewer: SiteViewer): SiteSection {
+  const section = addressSection(pathname);
+  if (!canOpen(viewer, "ems")) return section;
+  if (section === "general" && pathname !== "/") return "ems";
+  if (section === "admin" && !viewer.admin) return "ems";
+  return section;
+}
+
+function addressSection(pathname: string): SiteSection {
   if (pathname === "/ems" || pathname.startsWith("/ems/")) return "ems";
   if (pathname === "/famq" || pathname.startsWith("/famq/")) return "famq";
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return "admin";

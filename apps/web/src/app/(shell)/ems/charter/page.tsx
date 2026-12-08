@@ -20,7 +20,7 @@ export default async function CharterPage() {
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems/info", label: "EMS" }, { label: "Устав" }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Устав" }]}
         title="Устав EMS"
         lead="Поиск по номеру, тексту и главе. Соберите свои шпаргалки — устав они не меняют."
       />

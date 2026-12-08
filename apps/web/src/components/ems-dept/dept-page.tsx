@@ -155,7 +155,7 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
   return (
     <EditProvider {...content}>
       <PageHead
-        crumbs={[{ href: "/ems/home", label: "EMS" }, { label: dept }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: dept }]}
         title={dept === name ? `Отдел ${dept}` : `${dept} · ${name}`}
         lead={member ? "Ваш отдел." : undefined}
       />

@@ -48,6 +48,11 @@ export default async function MyExamsPage({
   return (
     <>
       <PageHead
+        crumbs={[
+          { href: "/ems", label: "EMS" },
+          { label: "Моё" },
+          { label: lecture ? "Мои лекции" : page.title },
+        ]}
         title={lecture ? "Мои лекции" : page.title}
         lead={`Запишитесь — экзаменатор назначит время и голосовой канал, придёт уведомление. Ссылку на ${lecture ? "посещённую лекцию" : "сданный экзамен"} вставьте в отчёт на повышение.`}
         actions={

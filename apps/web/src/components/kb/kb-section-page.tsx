@@ -73,9 +73,9 @@ export async function KbSectionPage({ section }: { section: KbSection }) {
       <PageHead
         crumbs={
           general
-            ? [{ href: "/ems/home", label: "EMS" }, { label: "База знаний" }]
+            ? [{ href: "/ems", label: "EMS" }, { label: "База знаний" }]
             : [
-                { href: "/ems/home", label: "EMS" },
+                { href: "/ems", label: "EMS" },
                 { href: "/ems/kb", label: "База знаний" },
                 { label: KB_SECTION_TITLE[section] },
               ]

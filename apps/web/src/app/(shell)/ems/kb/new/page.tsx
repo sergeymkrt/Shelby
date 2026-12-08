@@ -26,7 +26,7 @@ export default async function NewKbArticlePage({
     <>
       <PageHead
         crumbs={[
-          { href: "/ems/home", label: "EMS" },
+          { href: "/ems", label: "EMS" },
           { href: "/ems/kb", label: "База знаний" },
           { label: "Новая статья" },
         ]}

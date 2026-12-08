@@ -44,6 +44,7 @@ export default async function ActionsPage({
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
         title={own ? page.title : `Служебные действия: ${whoName}`}
         lead="Проверки отчётов и заявок, изменённые решения, выданные и изменённые ранги — сайт записывает их сам. Недельник показывает проверяющему действия за свою неделю."
       />

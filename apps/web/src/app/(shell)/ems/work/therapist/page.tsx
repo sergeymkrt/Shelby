@@ -63,6 +63,7 @@ export default async function TherapistPage() {
   return (
     <EditProvider {...content}>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
         title="Квалификация «Терапевт»"
         lead={
           mine

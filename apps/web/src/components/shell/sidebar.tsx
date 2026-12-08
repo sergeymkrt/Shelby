@@ -14,7 +14,7 @@ import { ChevronRightIcon, LinkIcon, PinIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { findPage, navLabel, sectionOf, type SiteSection } from "@/lib/pages";
 import { flatItems, isActive, isGroup, type NavGroup, navPath, navTree, type NavItem } from "./nav";
 import { usePins } from "./pins";
@@ -122,7 +122,7 @@ export function Sidebar({
   const { collapsed: strip, groups, setGroup } = useSidebar();
   const collapsed = collapsible && strip;
   const pathname = usePathname();
-  const tree = useMemo(() => navTree(sectionOf(pathname), viewer), [pathname, viewer]);
+  const tree = useMemo(() => navTree(sectionOf(pathname, viewer), viewer), [pathname, viewer]);
   const items = flatItems(tree);
   const { pins, toggle } = usePins();
 
@@ -130,6 +130,17 @@ export function Sidebar({
   const active = [...items, ...pins.map((href) => ({ href }))]
     .filter((i) => isActive(i.href, navPath(pathname)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+  // Открытый пункт ниже края панели — прокрутить к нему саму панель, страницу не трогая.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = nav.current?.querySelector('[aria-current="page"]');
+    const box = nav.current?.parentElement;
+    if (!el || !box) return;
+    const e = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (e.top < b.top || e.bottom > b.bottom) box.scrollTop += e.top - b.top - (b.height - e.height) / 2;
+  }, [active, collapsed]);
 
   const pinned: NavItem[] = pins.flatMap((href) => {
     const p = findPage(href);
@@ -197,7 +208,7 @@ export function Sidebar({
     ];
     return (
       <TooltipProvider delayDuration={200}>
-        <nav aria-label="Разделы" className="flex shrink-0 grow flex-col gap-2">
+        <nav ref={nav} aria-label="Разделы" className="flex shrink-0 grow flex-col gap-2">
           {blocks.map((b, bi) => (
             <div key={b.key} className="grid gap-0.5">
               {bi > 0 ? <hr aria-hidden className="mx-2 mt-0 mb-1.5 border-0 border-t" /> : null}
@@ -299,7 +310,7 @@ export function Sidebar({
   };
 
   return (
-    <nav aria-label="Разделы" className="flex shrink-0 grow flex-col gap-4">
+    <nav ref={nav} aria-label="Разделы" className="flex shrink-0 grow flex-col gap-4">
       <p className="eyebrow px-2 text-[11px] text-primary">{tree.context}</p>
 
       {pinned.length > 0 ? (

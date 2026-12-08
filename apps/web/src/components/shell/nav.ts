@@ -1,11 +1,13 @@
-import { canOpen, type SiteViewer } from "@shelby/core/site";
+import { canOpen, emsEntryPath, type SiteViewer } from "@shelby/core/site";
 import {
   AwardIcon,
   BadgeCheckIcon,
   BellIcon,
+  BookOpenCheckIcon,
   BookOpenIcon,
   BookTextIcon,
   BotIcon,
+  BriefcaseIcon,
   ChartColumnIcon,
   ClockIcon,
   GraduationCapIcon,
@@ -115,6 +117,7 @@ const EMS_PUBLIC: Spec[] = [
   ["/ems/prices", ReceiptIcon],
   ["/ems/licenses", BadgeCheckIcon],
   ["/ems/leadership", UsersIcon],
+  ["/ems/vacancies", BriefcaseIcon],
 ];
 
 /** Разделы админки, открытые и по правам EMS: у техадминистратора они — в панели админки. */
@@ -143,7 +146,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
         {
           label: "Разделы",
           items: [
-            ["/ems/info", SirenIcon],
+            [emsEntryPath(viewer), SirenIcon],
             ["/famq", ShieldIcon],
           ],
         },
@@ -159,6 +162,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
         {
           items: [
             ["/ems/home", HouseIcon],
+            ["/calendar", CalendarDaysIcon],
             ["/ems/tools", WrenchIcon],
             ["/ems/kb", BookOpenIcon],
             ["/ems/honor", AwardIcon],
@@ -185,6 +189,8 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
                 ["/ems/work/reports", ClipboardCheckIcon],
                 ["/ems/work/instructor", GraduationCapIcon],
                 ["/ems/work/highstaff", ShieldHalfIcon],
+                ["/ems/work/actions", HistoryIcon],
+                ["/ems/work/exams", BookOpenCheckIcon],
                 ["/ems/work/personnel", UserCogIcon],
                 ["/ems/work/discipline", GavelIcon],
                 ["/ems/work/absences", CalendarClockIcon],
@@ -198,12 +204,26 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             {
               group: "Отделы",
               icon: Building2Icon,
-              items: DEPTS.map((d): Spec => [`/ems/${d}`, Building2Icon]),
+              items: DEPTS.flatMap((d): Spec[] => [
+                [`/ems/${d}`, Building2Icon],
+                ...(d === "psid" ? [["/ems/psid/checks", CalendarClockIcon] satisfies Spec] : []),
+              ]),
             },
             { group: "Информация EMS", icon: InfoIcon, items: EMS_PUBLIC },
           ],
         },
-        { label: "Администрирование", items: viewer.admin ? [] : ADMIN_PAGES },
+        {
+          label: "Администрирование",
+          items: [["/admin", LayoutDashboardIcon], ...(viewer.admin ? [] : ADMIN_PAGES)],
+        },
+        {
+          label: "Общее",
+          items: [
+            ["/notifications", BellIcon],
+            ["/profile", UserIcon],
+            ["/help", LifeBuoyIcon],
+          ],
+        },
       ]);
 
     case "famq":
@@ -250,9 +270,7 @@ export function isActive(href: string, pathname: string): boolean {
 /** Страницы без своего пункта: какой пункт подсветить. Базы знаний отделов — «База знаний». */
 const NAV_PARENT: [RegExp, string][] = [
   [/^\/ems\/(pm|in|di|psid|had)\/kb(\/|$)/, "/ems/kb"],
-  [/^\/ems\/(work\/)?exams(\/|$)/, "/ems/me/exams"],
-  [/^\/ems\/work\/actions(\/|$)/, "/ems/work/reports"],
-  [/^\/ems\/vacancies(\/|$)/, "/ems/tools"],
+  [/^\/ems\/exams(\/|$)/, "/ems/me/exams"],
 ];
 
 /** Адрес, по которому искать активный пункт. */

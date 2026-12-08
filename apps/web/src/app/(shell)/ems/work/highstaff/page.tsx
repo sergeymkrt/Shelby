@@ -30,6 +30,7 @@ export default async function HighStaffPage() {
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
         title={page.title}
         lead="Отчёты на повышение и недельники, которые вы вправе рассмотреть."
         actions={

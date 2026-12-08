@@ -58,7 +58,7 @@ export default async function KbArticlePage({ params }: Props) {
     <>
       <PageHead
         crumbs={[
-          { href: "/ems/home", label: "EMS" },
+          { href: "/ems", label: "EMS" },
           {
             href: kbSectionPath(home),
             label:

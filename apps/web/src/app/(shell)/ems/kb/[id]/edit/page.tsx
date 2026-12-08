@@ -27,7 +27,7 @@ export default async function EditKbArticlePage({ params }: { params: Promise<{ 
     <>
       <PageHead
         crumbs={[
-          { href: "/ems/home", label: "EMS" },
+          { href: "/ems", label: "EMS" },
           { href: "/ems/kb", label: "База знаний" },
           { href: `/ems/kb/${a.id}`, label: a.title },
           { label: "Правка" },

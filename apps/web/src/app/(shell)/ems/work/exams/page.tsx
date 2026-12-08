@@ -98,6 +98,7 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
         title={page.title}
         lead="Запись → экзаменатор берёт в работу → назначает время и голосовой канал → «Сдан» или «Не сдан». Экзамены и лекции IN ведёт DI."
         actions={

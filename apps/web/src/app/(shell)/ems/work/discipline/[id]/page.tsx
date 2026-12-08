@@ -137,7 +137,12 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems/work/discipline", label: "Дисциплина" }, { label: `№${p.id}` }]}
+        crumbs={[
+          { href: "/ems", label: "EMS" },
+          { label: "Служебное" },
+          { href: "/ems/work/discipline", label: "Дисциплина" },
+          { label: `№${p.id}` },
+        ]}
         overline={`Взыскание №${p.id}`}
         title={`${kind} — ${p.subjectName}`}
         lead={

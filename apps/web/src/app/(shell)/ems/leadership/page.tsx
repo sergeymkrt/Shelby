@@ -12,7 +12,7 @@ export default async function LeadershipPage() {
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems/info", label: "EMS" }, { label: "Руководство" }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Руководство" }]}
         title="Руководство и старший состав"
         lead="Список строится по ролям на сервере EMS. Чтобы написать человеку в Discord, скопируйте его Discord ID."
       />

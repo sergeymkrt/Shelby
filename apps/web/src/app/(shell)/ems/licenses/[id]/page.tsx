@@ -45,7 +45,7 @@ export default async function LicensePage({ params }: { params: Promise<{ id: st
     <>
       <PageHead
         crumbs={[
-          { href: "/ems/info", label: "EMS" },
+          { href: "/ems", label: "EMS" },
           { href: "/ems/licenses", label: "Лицензии" },
           { label: `№ ${v.number}` },
         ]}

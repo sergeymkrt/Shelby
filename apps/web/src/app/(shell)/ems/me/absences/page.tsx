@@ -71,6 +71,7 @@ export default async function MyAbsencesPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHead
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моё" }, { label: page.title }]}
         title={page.title}
         lead="Перерыв короче часа действует сразу, от часа до двух — после одобрения HAD. IC- и OOC-отпуск — после одобрения HAD; отпуск старшего состава одобряет сначала куратор отдела, потом CD/DCD."
       />

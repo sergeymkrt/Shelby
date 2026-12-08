@@ -66,7 +66,7 @@ export default async function PsidChecksPage({ searchParams }: { searchParams: P
     <>
       <PageHead
         crumbs={[
-          { href: "/ems/home", label: "EMS" },
+          { href: "/ems", label: "EMS" },
           { href: "/ems/psid", label: "PSID" },
           { label: "График проверок" },
         ]}

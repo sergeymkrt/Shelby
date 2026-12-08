@@ -28,7 +28,8 @@ function NormLine({ c }: { c: PromotionChoice }) {
   );
 }
 
-function Weekly({ w, late }: { w: WeeklyChoice; late: boolean }) {
+/** past — окно этой недели ещё впереди: подать можно только недельник за прошлую. */
+function Weekly({ w, late, past }: { w: WeeklyChoice; late: boolean; past: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted px-4 py-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
@@ -40,7 +41,7 @@ function Weekly({ w, late }: { w: WeeklyChoice; late: boolean }) {
       {w.form ? (
         <Button asChild variant={late ? "secondary" : "default"}>
           <Link href={`/ems/forms/${w.form.slug}`}>
-            {late ? "Подать с отметкой «Поздно»" : "Подать недельник"}
+            {past ? "Подать за прошлую неделю" : late ? "Подать с отметкой «Поздно»" : "Подать недельник"}
           </Link>
         </Button>
       ) : (
@@ -94,8 +95,10 @@ export default async function MyRankPage() {
   ]);
   const since = history.find((h) => h.rankTo === rank)?.at ?? null;
   const days = since ? daysSince(since) : null;
-  const win = weeklyWindow();
-  const late = isWeeklyLate();
+  const now = new Date();
+  const win = weeklyWindow(now);
+  const late = isWeeklyLate(now);
+  const past = now < win.start;
   const names = await getEmsMemberNames(
     db,
     history.map((h) => h.by).filter((id): id is string => id !== null),
@@ -104,7 +107,7 @@ export default async function MyRankPage() {
   return (
     <>
       <PageHead
-        crumbs={[{ label: "Моё" }, { label: page.title }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моё" }, { label: page.title }]}
         title={page.title}
         lead="Ранг выставляет старший состав после кадрового аудита. Одобренный отчёт сам ранг не меняет: сначала повышение в игре."
       />
@@ -157,11 +160,15 @@ export default async function MyRankPage() {
           <h2 className={cardTitle}>Мой недельник</h2>
           <p className="m-0 text-sm text-muted-foreground">
             Подаётся с {formatMsk(win.start)} по {formatMsk(new Date(win.end.getTime() - 60_000))} МСК
-            {late ? " — сейчас вне окна, отчёт будет с отметкой «Поздно»." : "."}
+            {past
+              ? ". Сейчас можно сдать только недельник за прошлую неделю — с отметкой «Поздно»."
+              : late
+                ? " — окно закрылось, отчёт будет с отметкой «Поздно»."
+                : "."}
           </p>
           <ul className="m-0 grid list-none gap-2 p-0">
             {weekly.map((w) => (
-              <Weekly key={w.department} w={w} late={late} />
+              <Weekly key={w.department} w={w} late={late} past={past} />
             ))}
           </ul>
         </section>

@@ -71,6 +71,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
   const actorOf = (id: string | null) =>
     !access.internal ? null : id === s.authorId && !access.author ? "заявитель" : nameOf(id);
 
+  const cabinet = viewer.access.ems || viewer.access.admin;
   const editing = sp.edit === "1" && (access.edit || access.resubmit);
 
   return (
@@ -78,8 +79,16 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
       <PageHead
         crumbs={
           access.isAuthor
-            ? [{ href: "/ems/me/applications", label: "Мои заявления" }, { label: `№${s.id}` }]
-            : undefined
+            ? [
+                { href: "/ems", label: "EMS" },
+                cabinet
+                  ? { href: "/ems/me/applications", label: "Мои заявления" }
+                  : { href: "/ems/forms", label: "Заявления и услуги" },
+                { label: `№${s.id}` },
+              ]
+            : access.internal
+              ? [{ href: "/ems", label: "EMS" }, { label: `Заявление №${s.id}` }]
+              : undefined
         }
         overline={`Заявление №${s.id}`}
         title={title}
@@ -109,7 +118,7 @@ export default async function SubmissionPage({ params, searchParams }: Props) {
               : "Сохраните ссылку на эту страницу: по ней видно статус и решение. Когда решение примут, придёт уведомление на сайте и в личные сообщения Discord."}
           </p>
           <div className="flex flex-wrap gap-2">
-            {viewer.access.ems || viewer.access.admin ? (
+            {cabinet ? (
               <Button asChild>
                 <Link href="/ems/me/applications">Мои заявления</Link>
               </Button>

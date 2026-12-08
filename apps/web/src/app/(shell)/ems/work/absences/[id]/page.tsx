@@ -88,7 +88,12 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems/work/absences", label: "Отпуска и перерывы" }, { label: `№${a.id}` }]}
+        crumbs={[
+          { href: "/ems", label: "EMS" },
+          { label: "Служебное" },
+          { href: "/ems/work/absences", label: "Отпуска и перерывы" },
+          { label: `№${a.id}` },
+        ]}
         overline={`Отсутствие №${a.id}`}
         title={`${absenceKind(a.kind)} — ${a.subjectName}`}
         lead={
