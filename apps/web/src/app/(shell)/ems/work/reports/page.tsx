@@ -10,8 +10,9 @@ import { pageByPath } from "@/lib/pages";
 import { canSeeReports, REPORT_TABS, type ReportTab, reportRegistry } from "@/lib/reports";
 import { getViewer } from "@/lib/viewer";
 import { LateBadge } from "@/components/reports/late-badge";
+import { WorkBoard } from "@/components/reports/work-board";
 
-export const metadata: Metadata = { title: "Реестр отчётов" };
+export const metadata: Metadata = { title: "Отчёты" };
 
 type Search = {
   tab?: string;
@@ -27,6 +28,15 @@ type Search = {
 const field =
   "h-9 rounded-md border border-input bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground";
 
+const QUEUE = "queue";
+type Tab = typeof QUEUE | ReportTab;
+
+const KINDS = [
+  ["", "Все отчёты"],
+  ["promotion", "Повышения"],
+  ["weekly", "Недельники"],
+] as const;
+
 /** Дата из поля «ГГГГ-ММ-ДД» — начало суток по МСК в UTC. */
 function mskDay(v: string | undefined, plusDays = 0): Date | undefined {
   if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
@@ -35,8 +45,9 @@ function mskDay(v: string | undefined, plusDays = 0): Date | undefined {
 }
 
 /**
- * Д3 «Реестр отчётов»: вкладки «Ожидают / На рассмотрении / Все / История», фильтры по отделу, типу,
- * автору, своему рассмотрению, датам и целевому рангу. Видно то, что разрешает матрица §7.2.
+ * «Отчёты» (Д1–Д3): очередь проверяющего и реестр — «Ожидают / На рассмотрении / Все / История» с фильтрами
+ * по отделу, автору, своему рассмотрению, датам и целевому рангу; сверху — повышения или недельники. Видно то,
+ * что разрешает матрица §7.2.
  */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await getViewer();
@@ -44,22 +55,39 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (!(await canSeeReports(viewer)))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const sp = await searchParams;
-  const tab: ReportTab = sp.tab && sp.tab in REPORT_TABS ? (sp.tab as ReportTab) : "pending";
   const dept = sp.dept === "HS" ? "" : EMS_DEPARTMENTS.find((d) => d === sp.dept);
   const kind = sp.kind === "promotion" || sp.kind === "weekly" ? sp.kind : undefined;
   const rank = Number(sp.rank);
-  const rows = await reportRegistry(viewer, {
-    statuses: REPORT_TABS[tab].statuses,
-    departments: dept === undefined ? undefined : [dept],
-    kinds: kind ? [kind] : undefined,
-    author: sp.q,
-    reviewerId: sp.mine === "1" ? (viewer.discordId ?? undefined) : undefined,
-    from: mskDay(sp.from),
-    to: mskDay(sp.to, 1),
-    rankTo: Number.isInteger(rank) && rank > 0 ? rank : undefined,
-  });
-  const more = !!(sp.kind || sp.from || sp.to || sp.rank);
+  const more = !!(sp.from || sp.to || sp.rank);
   const filtered = more || !!(sp.q || sp.dept || sp.mine);
+  // Очередь — тем, кто проверяет (средний состав HAD только смотрит); ссылка с фильтром — сразу в реестр.
+  const reviewer = viewer.access.emsStaff || viewer.access.admin;
+  const tab: Tab =
+    sp.tab && sp.tab in REPORT_TABS
+      ? (sp.tab as ReportTab)
+      : reviewer && (sp.tab === QUEUE || !filtered)
+        ? QUEUE
+        : "pending";
+  const queue = tab === QUEUE;
+  const rows = await reportRegistry(viewer, {
+    statuses: queue ? ["pending", "taken"] : REPORT_TABS[tab].statuses,
+    kinds: kind ? [kind] : undefined,
+    ...(queue
+      ? {}
+      : {
+          departments: dept === undefined ? undefined : [dept],
+          author: sp.q,
+          reviewerId: sp.mine === "1" ? (viewer.discordId ?? undefined) : undefined,
+          from: mskDay(sp.from),
+          to: mskDay(sp.to, 1),
+          rankTo: Number.isInteger(rank) && rank > 0 ? rank : undefined,
+        }),
+  });
+  const tabs: [Tab, string][] = (Object.keys(REPORT_TABS) as ReportTab[]).map((t) => [
+    t,
+    REPORT_TABS[t].title,
+  ]);
+  if (reviewer) tabs.unshift([QUEUE, "Очередь"]);
   const keep = (patch: Partial<Search>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...sp, ...patch })) if (v) q.set(k, v);
@@ -69,15 +97,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: "Реестр отчётов" }]}
-        title="Реестр отчётов"
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
+        title={page.title}
         lead="Отчёты на повышение и недельники, которые вы видите и проверяете. Бронь на рассмотрении — 30 минут."
       />
       <nav aria-label="Вкладки" className="flex flex-wrap gap-1 border-b">
-        {(Object.keys(REPORT_TABS) as ReportTab[]).map((t) => (
+        {tabs.map(([t, title]) => (
           <Link
             key={t}
-            href={keep({ tab: t })}
+            href={t === QUEUE ? `?tab=${QUEUE}${kind ? `&kind=${kind}` : ""}` : keep({ tab: t })}
             aria-current={t === tab ? "page" : undefined}
             className={cn(
               "-mb-px border-b-2 px-3 py-2 text-sm no-underline",
@@ -86,13 +114,31 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            {REPORT_TABS[t].title}
+            {title}
           </Link>
         ))}
       </nav>
-      {rows.length || filtered ? (
+      <nav aria-label="Тип отчёта" className="flex flex-wrap gap-1">
+        {KINDS.map(([k, title]) => (
+          <Link
+            key={k}
+            href={keep({ tab, kind: k })}
+            aria-current={k === (kind ?? "") ? "true" : undefined}
+            className={cn(
+              "inline-flex h-8 items-center rounded-full px-3 text-sm no-underline",
+              k === (kind ?? "")
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-secondary-foreground hover:bg-ink-700",
+            )}
+          >
+            {title}
+          </Link>
+        ))}
+      </nav>
+      {!queue && (rows.length || filtered) ? (
         <form key={JSON.stringify(sp)} method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="tab" value={tab} />
+          {kind ? <input type="hidden" name="kind" value={kind} /> : null}
           <label className="grid gap-1 text-xs text-muted-foreground">
             Автор
             <input
@@ -130,7 +176,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           >
             Показать
           </button>
-          <Link href={`?tab=${tab}`} className="h-9 px-2 text-sm leading-9 text-muted-foreground">
+          <Link
+            href={`?tab=${tab}${kind ? `&kind=${kind}` : ""}`}
+            className="h-9 px-2 text-sm leading-9 text-muted-foreground"
+          >
             Сбросить
           </Link>
           {/* Закрытые поля тоже отправляются. */}
@@ -139,14 +188,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               Ещё фильтры
             </summary>
             <div className="mt-2 flex flex-wrap items-end gap-2">
-              <label className="grid gap-1 text-xs text-muted-foreground">
-                Тип
-                <select name="kind" defaultValue={kind ?? ""} className={field}>
-                  <option value="">Все</option>
-                  <option value="promotion">Повышение</option>
-                  <option value="weekly">Недельник</option>
-                </select>
-              </label>
               <label className="grid gap-1 text-xs text-muted-foreground">
                 Подан с
                 <input type="date" name="from" defaultValue={sp.from ?? ""} className={field} />
@@ -171,7 +212,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </form>
       ) : null}
 
-      {rows.length ? (
+      {queue ? (
+        <WorkBoard rows={rows} registry={kind ? `&kind=${kind}` : ""} />
+      ) : rows.length ? (
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-muted text-left text-xs text-muted-foreground">

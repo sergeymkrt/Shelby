@@ -34,7 +34,6 @@ export async function closedPages(viewer: Viewer): Promise<string[]> {
     absenceRights(viewer),
     getGrants(),
   ]);
-  if (!senior) closed.push("/ems/work/highstaff");
   if (!management) closed.push("/ems/work/management");
   // Куратор согласует отпуска старшего состава, даже если реестр ему не виден.
   if (!absences.view.length && !positions.some((p) => p.has("curator"))) closed.push("/ems/work/absences");

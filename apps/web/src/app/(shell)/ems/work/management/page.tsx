@@ -19,7 +19,7 @@ import {
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Руководство EMS" };
+export const metadata: Metadata = { title: "Панель руководства" };
 
 const PAGE_SIZE = 30;
 const HELP_SHOWN = 20;
@@ -40,7 +40,7 @@ const SECTIONS: { path: string; label?: string }[] = [
 ];
 
 /**
- * Д8 «Руководство EMS» (CD, DCD, ACD): сводка по отделам, «Требует внимания», ссылки на разделы и
+ * Д8 «Панель руководства» (CD, DCD, ACD): сводка по отделам, «Требует внимания», ссылки на разделы и
  * служебный аудит. Действия — на страницах разделов по их правам (ACD, например, не рассматривает
  * взыскания).
  */

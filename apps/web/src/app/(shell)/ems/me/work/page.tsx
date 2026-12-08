@@ -13,10 +13,10 @@ import { getViewer } from "@/lib/viewer";
 import { workEmployees, workPeriod } from "@/lib/work";
 import { answerWorkRequest } from "@/lib/work-actions";
 
-export const metadata: Metadata = { title: "Брифинги и запросы работы" };
+export const metadata: Metadata = { title: "Отчёты о работе" };
 
 /**
- * В2 «Брифинги и запросы работы»: ответить на запрос проделанной работы (срок — из настроек; после
+ * В2 «Отчёты о работе»: ответить на запрос проделанной работы (срок — из настроек; после
  * срока — с пометкой «Поздно»), подать отчёт после брифинга, свои отчёты и решения по ним.
  */
 export default async function MyWorkPage() {

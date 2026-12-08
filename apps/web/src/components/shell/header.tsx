@@ -37,9 +37,9 @@ import { FeedbackButton } from "@/components/feedback/feedback-button";
 
 /** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
 const NAV = [
-  { href: "/", label: "Главная", section: "general" },
-  { href: "/ems", label: "EMS", section: "ems" },
-  { href: "/famq", label: "FAMQ", section: "famq" },
+  { href: "/", label: "Главная", section: "general", soon: false },
+  { href: "/ems", label: "EMS", section: "ems", soon: false },
+  { href: "/famq", label: "FAMQ", section: "famq", soon: true },
 ];
 
 const iconBtn =
@@ -86,6 +86,7 @@ export function Header({
         )}
       >
         {n.label}
+        {n.soon ? <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">скоро</span> : null}
       </Link>
     ));
 

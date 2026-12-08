@@ -133,7 +133,7 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
         crumbs={[
           { href: "/ems", label: "EMS" },
           { label: "Служебное" },
-          { href: "/ems/work/reports", label: "Реестр отчётов" },
+          { href: "/ems/work/reports", label: "Отчёты" },
           { label: `№${s.id}` },
         ]}
         overline={`Отчёт №${s.id}`}

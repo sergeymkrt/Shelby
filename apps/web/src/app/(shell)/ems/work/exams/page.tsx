@@ -17,7 +17,7 @@ import { examRights } from "@/lib/exams";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Экзамены и лекции" };
+export const metadata: Metadata = { title: "Приём экзаменов" };
 
 type Search = { dept?: string; kind?: string; tab?: string; q?: string };
 

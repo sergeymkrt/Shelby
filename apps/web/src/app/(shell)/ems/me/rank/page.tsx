@@ -12,7 +12,7 @@ import { pageByPath } from "@/lib/pages";
 import { myPromotion, type PromotionChoice, type WeeklyChoice } from "@/lib/ranks";
 import { getViewer } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Отчётность и мой ранг" };
+export const metadata: Metadata = { title: "Отчётность и ранг" };
 
 const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
 const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
@@ -79,7 +79,7 @@ function Choice({ c }: { c: PromotionChoice }) {
 }
 
 /**
- * В4 «Отчётность и мой ранг»: текущий ранг, свой отчёт на повышение (по рангу, отделу и должности) и
+ * В4 «Отчётность и ранг»: текущий ранг, свой отчёт на повышение (по рангу, отделу и должности) и
  * история ранга; нормативы (Ж4) на следующий ранг и недельники с окном Чт–Сб МСК.
  */
 export default async function MyRankPage() {

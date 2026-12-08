@@ -69,7 +69,7 @@ export default async function RatingsPage({
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: page.title }]}
         title={page.title}
         lead="Рейтинг отдела за неделю (ПН–ВС, МСК) — по принятым недельникам: баллы — засчитанные доказательства с весом вопроса, действия — их число. Равные баллы делят место; без принятого недельника — 0 баллов и без места."
       />

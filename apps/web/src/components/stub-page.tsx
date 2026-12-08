@@ -3,7 +3,7 @@ import { HammerIcon } from "lucide-react";
 import { PageHead } from "@/components/shell/page-head";
 import { SECTION_TITLE, type SitePage } from "@/lib/pages";
 
-/** Заглушка раздела: код ТЗ, название, что здесь будет и на каком этапе. */
+/** Заглушка раздела, который ещё не готов. */
 export function StubPage({ page }: { page: SitePage }) {
   // На общих страницах крошка была бы одна и повторяла заголовок.
   const crumbs =
@@ -11,8 +11,8 @@ export function StubPage({ page }: { page: SitePage }) {
   return (
     <>
       <PageHead crumbs={crumbs} title={page.title} lead={page.lead} />
-      <EmptyState icon={<HammerIcon strokeWidth={1.75} />} title={`Раздел появится на этапе ${page.stage}`}>
-        Сейчас здесь только место под раздел. Что и когда появится — в плане сайта.
+      <EmptyState icon={<HammerIcon strokeWidth={1.75} />} title="Скоро откроется">
+        Мы ещё готовим этот раздел.
       </EmptyState>
     </>
   );

@@ -1,13 +1,16 @@
+import { canOpen } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { CompassIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHead } from "@/components/shell/page-head";
+import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Страница не найдена" };
 
-export default function NotFound() {
+export default async function NotFound() {
+  const ems = canOpen((await getViewer()).access, "ems");
   return (
     <>
       <PageHead overline="404" title="Страница не найдена" />
@@ -17,7 +20,7 @@ export default function NotFound() {
         actions={
           <>
             <Button asChild>
-              <Link href="/">Открыть главную</Link>
+              <Link href={ems ? "/ems/home" : "/"}>{ems ? "На главную EMS" : "Открыть главную"}</Link>
             </Button>
             <Button asChild variant="ghost">
               <Link href="/help">Открыть помощь</Link>

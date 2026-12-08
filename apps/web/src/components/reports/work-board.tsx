@@ -21,8 +21,8 @@ function Count({ title, value, href }: { title: string; value: number; href: str
 }
 
 /**
- * Сводка рабочего места (Д1, Д2): сколько ждёт, что у меня, что можно перехватить, и первые отчёты в
- * очереди. Полный список и фильтры — реестр Д3.
+ * Очередь «Отчётов»: сколько ждёт, что у меня, что можно перехватить, и первые отчёты в
+ * очереди. Полный список и фильтры — на других вкладках.
  */
 export function WorkBoard({ rows, registry }: { rows: ReportRow[]; registry: string }) {
   const waiting = rows.filter((r) => r.status === "pending" && r.canTake);

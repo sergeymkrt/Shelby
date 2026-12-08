@@ -73,7 +73,7 @@ export default async function ToolsPage() {
           ) : null}
         </Group>
         <Group title="Отчётность">
-          <ToolPage href="/ems/me/rank" label="Отчётность и мой ранг" hint="Отчёт на повышение" />
+          <ToolPage href="/ems/me/rank" label="Отчётность и ранг" hint="Отчёт на повышение" />
           {forms
             .filter(
               ({ form }) =>

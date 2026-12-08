@@ -216,8 +216,7 @@ export const PAGES: SitePage[] = [
   {
     path: "/ems/me/rank",
     code: "В4",
-    title: "Отчётность и мой ранг",
-    nav: "Отчётность и ранг",
+    title: "Отчётность и ранг",
     lead: "Личные нормативы, отчёты и путь к повышению.",
     audience: "ems",
     section: "ems",
@@ -309,8 +308,7 @@ export const PAGES: SitePage[] = [
   {
     path: "/ems/me/work",
     code: "В2",
-    title: "Брифинги и запросы работы",
-    nav: "Отчёты о работе",
+    title: "Отчёты о работе",
     lead: "Отчёт после брифинга и ответы на запросы проделанной работы.",
     audience: "ems",
     section: "ems",
@@ -337,8 +335,7 @@ export const PAGES: SitePage[] = [
   {
     path: "/ems/work/exams",
     code: "Г3",
-    title: "Экзамены и лекции",
-    nav: "Приём экзаменов",
+    title: "Приём экзаменов",
     lead: "Сервис экзаменаторов: записи, назначение, результаты.",
     audience: "ems",
     section: "ems",
@@ -388,27 +385,9 @@ export const PAGES: SitePage[] = [
 
   // Д. Служебные инструменты
   {
-    path: "/ems/work/instructor",
-    code: "Д1",
-    title: "Отчёты на повышение",
-    lead: "Отчёты сотрудников на повышение и их проверка.",
-    audience: "ems-staff",
-    section: "ems",
-    stage: 8,
-  },
-  {
-    path: "/ems/work/highstaff",
-    code: "Д2",
-    title: "HighStaff",
-    lead: "Инструменты HighStaff отдела и общего HighStaff.",
-    audience: "ems-staff",
-    section: "ems",
-    stage: 8,
-  },
-  {
     path: "/ems/work/reports",
     code: "Д3",
-    title: "Реестр отчётов",
+    title: "Отчёты",
     lead: "Отчёты на проверку и история решений.",
     audience: "ems-had",
     section: "ems",
@@ -508,8 +487,7 @@ export const PAGES: SitePage[] = [
   {
     path: "/ems/work/management",
     code: "Д8",
-    title: "Руководство EMS",
-    nav: "Панель руководства",
+    title: "Панель руководства",
     lead: "Панель руководства.",
     audience: "ems-staff",
     section: "ems",

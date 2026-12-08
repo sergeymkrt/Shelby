@@ -1,4 +1,4 @@
-import type { SiteAudience } from "@shelby/core/site";
+import { canOpen, type SiteAudience } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { LockIcon } from "lucide-react";
@@ -6,6 +6,7 @@ import Link from "next/link";
 import { LoginButton } from "@/components/login-button";
 import { PageHead } from "@/components/shell/page-head";
 import type { SitePage } from "@/lib/pages";
+import { getViewer } from "@/lib/viewer";
 
 const WHO: Record<Exclude<SiteAudience, "public">, string> = {
   "signed-in": "всем, кто вошёл",
@@ -21,7 +22,7 @@ const WHO: Record<Exclude<SiteAudience, "public">, string> = {
 };
 
 /** «Нет доступа»: гостю — войти, вошедшему — кому открыт раздел. Название раздела не раскрываем. */
-export function Denied({
+export async function Denied({
   page,
   signedIn,
   path,
@@ -33,6 +34,7 @@ export function Denied({
   /** Почему закрыто вошедшему — вместо «Раздел открыт …». */
   reason?: string;
 }) {
+  const ems = signedIn && canOpen((await getViewer()).access, "ems");
   const who = page.audience === "public" ? "" : WHO[page.audience];
   return (
     <>
@@ -44,7 +46,7 @@ export function Denied({
         actions={
           signedIn ? (
             <Button asChild variant="secondary">
-              <Link href="/">Открыть главную</Link>
+              <Link href={ems ? "/ems/home" : "/"}>{ems ? "На главную EMS" : "Открыть главную"}</Link>
             </Button>
           ) : (
             <LoginButton next={path} />
