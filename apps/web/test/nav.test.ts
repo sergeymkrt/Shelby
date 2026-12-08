@@ -8,7 +8,7 @@ const pm: SiteViewer = {
   signedIn: true,
   ems: true,
   departments: ["PM"],
-  closed: ["/ems/work/exams", "/ems/psid/checks"],
+  closed: ["/ems/work/exams", "/ems/work/reports", "/ems/psid/checks"],
 };
 const labels = (v: SiteViewer) => navTree("ems", v).sections.map((s) => s.items.map((i) => i.label));
 

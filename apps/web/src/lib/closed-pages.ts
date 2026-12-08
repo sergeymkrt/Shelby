@@ -7,6 +7,7 @@ import { canSeeManagement } from "./management";
 import { psidRights } from "./psid-checks";
 import { canManageRanks } from "./ranks";
 import { ratingRights } from "./ratings";
+import { canSeeReports } from "./reports";
 import { getGrants } from "./rights";
 import type { Viewer } from "./viewer";
 
@@ -27,6 +28,7 @@ export async function closedPages(viewer: Viewer): Promise<string[]> {
     closed.push("/ems/work/ratings");
   const [exams, psid] = await Promise.all([examRights(viewer), psidRights(viewer)]);
   if (!exams.conduct.length) closed.push("/ems/work/exams");
+  if (!(await canSeeReports(viewer))) closed.push("/ems/work/reports");
   if (!psid.view) closed.push("/ems/psid/checks");
   if (!viewer.access.emsStaff) return closed;
   const positions = [...a.positions.values()];

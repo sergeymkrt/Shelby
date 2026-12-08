@@ -140,6 +140,18 @@ describe("§7.2 отчёты", () => {
     expect(can(a, promo("PM"))).toBe(false);
   });
 
+  it("весь DI проверяет повышения IN, но не свой отдел (№102)", () => {
+    const a = who("di");
+    expect(can(a, view("IN"))).toBe(true);
+    expect(can(a, promo("IN"))).toBe(true);
+    expect(can(who("di", "instr"), promo("IN"))).toBe(true);
+    expect(can(who("di", "instr"), promo("DI", who("di", "instr")))).toBe(false);
+    expect(can(a, view("DI"))).toBe(false);
+    expect(can(a, promo("DI"))).toBe(false);
+    expect(can(a, weekly("IN"))).toBe(false);
+    expect(can(a, promo("PM"))).toBe(false);
+  });
+
   it("HighStaff HAD: читает все отделы, утверждает только HAD", () => {
     const a = who("had", "hs");
     expect(can(a, view("PM"))).toBe(true);

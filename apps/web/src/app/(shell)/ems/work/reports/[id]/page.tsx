@@ -73,7 +73,14 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
   if (!s || !form || form.rightsObject !== "reports") notFound();
   const access = await submissionAccess(viewer, form, s);
   if (!access.internal)
-    return <Denied page={page} signedIn={viewer.access.signedIn} path={`/ems/work/reports/${id}`} />;
+    return (
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={`/ems/work/reports/${id}`}
+        reason="Отчёт открыт тем, кто его проверяет: старшему составу и инструкторам отдела, HAD, отчёты IN — отделу DI."
+      />
+    );
 
   const { title, schema } = await submissionSchema(s);
   const answers = answersOf(s.answers);

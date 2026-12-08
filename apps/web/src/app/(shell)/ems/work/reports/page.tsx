@@ -53,15 +53,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const viewer = await getViewer();
   const page = pageByPath("/ems/work/reports");
   if (!(await canSeeReports(viewer)))
-    return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
+    return (
+      <Denied
+        page={page}
+        signedIn={viewer.access.signedIn}
+        path={page.path}
+        reason="Раздел открыт старшему составу, инструкторам, отделам HAD и DI."
+      />
+    );
   const sp = await searchParams;
   const dept = sp.dept === "HS" ? "" : EMS_DEPARTMENTS.find((d) => d === sp.dept);
   const kind = sp.kind === "promotion" || sp.kind === "weekly" ? sp.kind : undefined;
   const rank = Number(sp.rank);
   const more = !!(sp.from || sp.to || sp.rank);
   const filtered = more || !!(sp.q || sp.dept || sp.mine);
-  // Очередь — тем, кто проверяет (средний состав HAD только смотрит); ссылка с фильтром — сразу в реестр.
-  const reviewer = viewer.access.emsStaff || viewer.access.admin;
+  // Очередь — тем, кто проверяет (средний состав HAD только смотрит, DI проверяет IN); ссылка с фильтром — сразу в реестр.
+  const reviewer = viewer.access.emsStaff || viewer.access.admin || !!viewer.actor?.departments.has("DI");
   const tab: Tab =
     sp.tab && sp.tab in REPORT_TABS
       ? (sp.tab as ReportTab)

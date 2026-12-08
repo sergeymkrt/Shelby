@@ -268,6 +268,8 @@ interface DefaultRule {
 const dept = (r: EmsRightsRequest): EmsDepartment | null =>
   r.department && isEmsDepartment(r.department) ? r.department : null;
 const inHad = (a: EmsActor) => a.departments.has("HAD");
+/** Отдел DI, любой состав: ведёт интернов — экзамены и отчёты на повышение (№102). */
+const inDi = (a: EmsActor) => a.departments.has("DI") || a.positions.has("DI");
 /** Старший состав HAD, начиная с инструктора (№97). */
 const seniorHad = (a: EmsActor) => isSeniorOf(a, "HAD");
 /** Взыскание по иерархии отдела: наказуемый ниже. Не указан — только не старшему составу. */
@@ -318,7 +320,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "reports-view",
     source: "§7.2",
-    text: "Отчёты читают: инструктор и HighStaff — своего отдела, HighStaff DI — ещё IN, весь HAD и ACD — все отделы.",
+    text: "Отчёты читают: инструктор и HighStaff — своего отдела, весь DI — ещё IN, весь HAD и ACD — все отделы.",
     allows: (a, r) => {
       if (r.object !== "reports") return false;
       if (r.permission === "view_all") return inHad(a) || a.acd;
@@ -326,7 +328,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       const d = dept(r);
       if (inHad(a) || a.acd) return true;
       if (!d) return false;
-      return isInstructorOf(a, d) || isHighStaffOf(a, d) || (d === "IN" && isHighStaffOf(a, "DI"));
+      return isInstructorOf(a, d) || isHighStaffOf(a, d) || (d === "IN" && inDi(a));
     },
   },
   {
@@ -340,11 +342,11 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   },
   {
     id: "promotion-high-staff",
-    source: "§7.2",
-    text: "HighStaff принимает и отклоняет отчёты на повышение своего отдела; HighStaff DI — ещё IN.",
+    source: "§7.2, №102",
+    text: "HighStaff принимает и отклоняет отчёты на повышение своего отдела; отчёты IN — ещё весь отдел DI.",
     allows: (a, r) => {
       const d = dept(r);
-      return isPromotionDecision(r) && !!d && (isHighStaffOf(a, d) || (d === "IN" && isHighStaffOf(a, "DI")));
+      return isPromotionDecision(r) && !!d && (isHighStaffOf(a, d) || (d === "IN" && inDi(a)));
     },
   },
   {
