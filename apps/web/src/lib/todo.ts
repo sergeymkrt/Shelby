@@ -27,6 +27,7 @@ import {
   listPendingCalendarEvents,
   listPendingPunishmentRequests,
 } from "@shelby/db/site";
+import { cache } from "react";
 import { decidableAbsences } from "./absences";
 import { calendarAccess } from "./calendar";
 import { getDb } from "./db";
@@ -37,7 +38,7 @@ import { personnelView } from "./personnel";
 import { punishmentAccess } from "./punishments";
 import type { WeeklyChoice } from "./ranks";
 import { getGrants } from "./rights";
-import type { Viewer } from "./viewer";
+import { getViewer, type Viewer } from "./viewer";
 import { workReportAccess } from "./work";
 
 export interface TodoItem {
@@ -322,4 +323,22 @@ export async function reviewTodo(
     })),
   };
   return filled([...submissions, executions, ...rest]);
+}
+
+/** То же для того, кто открыл страницу, — один раз на запрос (главная и меню). */
+export const myReviewTodo = cache(async (): Promise<TodoGroup[]> => reviewTodo(await getViewer()));
+
+/** Числа у пунктов меню: адрес раздела → сколько ждёт решения. Ошибка здесь не должна ронять страницу. */
+export async function reviewCounts(): Promise<Record<string, number>> {
+  try {
+    const out: Record<string, number> = {};
+    for (const g of await myReviewTodo()) {
+      const path = g.href.split("?")[0]!;
+      out[path] = (out[path] ?? 0) + g.items.length;
+    }
+    return out;
+  } catch (e) {
+    console.error("Счётчики меню", e);
+    return {};
+  }
 }

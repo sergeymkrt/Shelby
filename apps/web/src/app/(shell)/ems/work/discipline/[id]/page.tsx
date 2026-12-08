@@ -140,7 +140,7 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
       <PageHead
         crumbs={[
           { href: "/ems", label: "EMS" },
-          { label: "Служебное" },
+          { label: "Проверка и управление" },
           { href: "/ems/work/discipline", label: "Дисциплина" },
           { label: `№${p.id}` },
         ]}

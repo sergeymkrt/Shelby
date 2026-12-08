@@ -150,6 +150,7 @@ export const PAGES: SitePage[] = [
     path: "/ems/forms",
     code: "Б6",
     title: "Заявления и услуги",
+    nav: "Подать заявление",
     lead: "Формы, которые можно подать: заявления, отчёты, жалобы, услуги.",
     audience: "public",
     section: "ems",
@@ -180,17 +181,8 @@ export const PAGES: SitePage[] = [
     path: "/ems/home",
     code: "В1",
     title: "Главная EMS",
+    nav: "Главная",
     lead: "Личные виджеты и рабочие блоки по роли.",
-    audience: "ems",
-    section: "ems",
-    stage: 7,
-  },
-  {
-    path: "/ems/tools",
-    code: "В2",
-    title: "Инструменты EMS",
-    nav: "Инструменты",
-    lead: "Общие инструменты сотрудника.",
     audience: "ems",
     section: "ems",
     stage: 7,
@@ -216,7 +208,7 @@ export const PAGES: SitePage[] = [
   {
     path: "/ems/me/rank",
     code: "В4",
-    title: "Отчётность и ранг",
+    title: "Ранг и недельник",
     lead: "Личные нормативы, отчёты и путь к повышению.",
     audience: "ems",
     section: "ems",
@@ -685,7 +677,7 @@ export function pageByPath(path: string): SitePage {
 export function sectionOf(pathname: string, viewer: SiteViewer): SiteSection {
   const section = addressSection(pathname);
   if (!canOpen(viewer, "ems")) return section;
-  if (section === "general" && pathname !== "/") return "ems";
+  if (section === "general") return "ems";
   if (section === "admin" && !viewer.admin) return "ems";
   return section;
 }

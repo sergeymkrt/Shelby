@@ -54,7 +54,7 @@ export function AbsenceForm({
   presets: number[];
   note: string;
   highStaff: boolean;
-  /** Вид из ссылки («Инструменты»). */
+  /** Вид из ссылки («Подать заявление»). */
   initialKind?: AbsenceKind;
 }) {
   const router = useRouter();

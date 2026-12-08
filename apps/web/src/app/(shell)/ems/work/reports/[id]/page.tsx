@@ -133,7 +133,7 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
       <PageHead
         crumbs={[
           { href: "/ems", label: "EMS" },
-          { label: "Служебное" },
+          { label: "Проверка и управление" },
           { href: "/ems/work/reports", label: "Отчёты" },
           { label: `№${s.id}` },
         ]}

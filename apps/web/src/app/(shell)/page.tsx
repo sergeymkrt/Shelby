@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type * as React from "react";
 import { EditProvider } from "@/components/content/edit-provider";
 import { EImage, ELink, ERich, EText } from "@/components/content/editable";
 import { QuickActions } from "@/components/home/quick-actions";
-import { HOME } from "@/content/pages";
+import { EMS_INFO, HOME } from "@/content/pages";
 import { loadPageContent } from "@/lib/content";
+import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: { absolute: "Shelby" } };
 
@@ -60,12 +62,18 @@ function FamqMark() {
 }
 
 /**
- * А1 «Главная Shelby» по схеме ТЗ: баннер, коротко о сайте, карточки EMS и FAMQ, быстрые действия
- * (порядок обязателен), «О проекте», помощь и контакты. Тексты — блоки ✎ (content/pages.ts).
+ * А1 «Главная Shelby» по схеме ТЗ: баннер, быстрые действия (подняты 2026-12-08: с них начинает
+ * новый человек), коротко о сайте, карточки EMS и FAMQ, «О проекте», помощь и контакты. Тексты — блоки ✎ (content/pages.ts).
  * Служебного (отчёты, взыскания, рейтинги) здесь нет.
  */
 export default async function HomePage() {
-  const content = await loadPageContent(HOME);
+  const { access } = await getViewer();
+  // Сотруднику главная — В1; техадминистратор остаётся: он правит эту страницу.
+  if (access.ems && !access.admin) redirect("/ems/home");
+  const [content, info] = await Promise.all([loadPageContent(HOME), loadPageContent(EMS_INFO)]);
+  // «Вступить в EMS» — на форму трудоустройства из «Информации EMS»; адрес не вписан — к карточкам форм там же.
+  const join = info.blocks["hr.join"]?.value;
+  const joinHref = (join?.kind === "link" && join.href) || "/ems/info#join";
   return (
     <EditProvider {...content}>
       <section className="grid items-center gap-6 rounded-xl border bg-card p-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:p-8">
@@ -85,6 +93,13 @@ export default async function HomePage() {
         />
       </section>
 
+      <section className="grid gap-4" aria-labelledby="quick-actions">
+        <span id="quick-actions">
+          <SectionTitle k="actions.title" />
+        </span>
+        <QuickActions joinHref={joinHref} />
+      </section>
+
       <section className="grid gap-3">
         <SectionTitle k="intro.title" />
         <ERich k="intro.body" className="max-w-[65ch] text-muted-foreground" />
@@ -94,13 +109,6 @@ export default async function HomePage() {
         <SideCard href="/ems/info" title="card.ems.title" body="card.ems.body" mark={<EmsMark />} />
         <SideCard href="/famq" title="card.famq.title" body="card.famq.body" mark={<FamqMark />} />
       </div>
-
-      <section className="grid gap-4" aria-labelledby="quick-actions">
-        <span id="quick-actions">
-          <SectionTitle k="actions.title" />
-        </span>
-        <QuickActions />
-      </section>
 
       <section className="grid gap-3">
         <SectionTitle k="about.title" />

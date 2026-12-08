@@ -120,7 +120,7 @@ export default async function EmsInfoPage() {
         </div>
       </section>
 
-      <section className="grid gap-4">
+      <section id="join" className="grid scroll-mt-20 gap-4">
         <EText k="hr.title" as="h2" className={sectionTitle} />
         <div className="grid gap-4 sm:grid-cols-2">
           <FormCard k="hr.blacklist" icon={<BanIcon strokeWidth={1.75} />} />
@@ -130,7 +130,7 @@ export default async function EmsInfoPage() {
         </div>
       </section>
 
-      <section className="grid gap-4">
+      <section id="services" className="grid scroll-mt-20 gap-4">
         <EText k="services.title" as="h2" className={sectionTitle} />
         <div className="grid gap-4 md:grid-cols-3">
           <FormCard k="services.feedback" icon={<MessageSquareWarningIcon strokeWidth={1.75} />} />
@@ -139,7 +139,7 @@ export default async function EmsInfoPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div id="rules" className="grid scroll-mt-20 gap-4 md:grid-cols-2">
         <InfoCard title="charter.title" href="/ems/charter" hrefLabel="Открыть устав">
           {charter.chapters.length ? (
             <ul className="scrollbar-thin m-0 grid max-h-56 list-none gap-0.5 overflow-y-auto p-0">

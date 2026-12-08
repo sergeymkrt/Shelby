@@ -8,18 +8,20 @@ import { Denied } from "@/components/denied";
 import { DeadlineList, UpcomingList } from "@/components/calendar/upcoming";
 import { OnDutyBoard } from "@/components/duty/on-duty";
 import { HomeBoard, type HomeBoardBlock } from "@/components/ems-home/home-board";
+import { HomeActions } from "@/components/ems-home/home-actions";
 import { HomeLinks } from "@/components/ems-home/home-links";
 import { TodoPanel } from "@/components/ems-home/todo-panel";
 import { HonorCard } from "@/components/ratings/honor-card";
 import { PageHead } from "@/components/shell/page-head";
 import { calendarItems, deadlinesOf, upcomingOf } from "@/lib/calendar";
 import { getDb } from "@/lib/db";
+import { examSignupDepartments } from "@/lib/exams";
 import { formatMskDay } from "@/lib/format";
 import { getHomeLayout, homeBlocks, positionTitles } from "@/lib/home";
 import { pageByPath } from "@/lib/pages";
 import { listMemberDetails } from "@/lib/public-ems";
 import { myPromotion } from "@/lib/ranks";
-import { ownTodo, reviewTodo } from "@/lib/todo";
+import { myReviewTodo, ownTodo } from "@/lib/todo";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Главная EMS" };
@@ -53,7 +55,7 @@ export default async function EmsHomePage() {
   const db = getDb();
   const now = new Date();
   const departments = EMS_DEPARTMENTS.filter((d) => viewer.actor?.departments.has(d));
-  const [promotion, counts, history, layout, onDuty, soon, honors, review] = await Promise.all([
+  const [promotion, counts, history, layout, onDuty, soon, honors, review, signup] = await Promise.all([
     myPromotion(viewer),
     countMyEmsSubmissions(db, viewer.discordId),
     listEmsRankHistory(db, viewer.discordId),
@@ -61,7 +63,8 @@ export default async function EmsHomePage() {
     listOpenEmsDuties(db),
     calendarItems(viewer, now, new Date(now.getTime() + 14 * 86_400_000)),
     Promise.all(departments.map((d) => latestHonor(db, d))),
-    reviewTodo(viewer, { now }),
+    myReviewTodo(),
+    examSignupDepartments(viewer),
   ]);
   const todo = [...(await ownTodo(viewer, promotion.weekly, now)), ...review];
   const winners = honors.filter((h) => h !== null);
@@ -218,13 +221,9 @@ export default async function EmsHomePage() {
         overline="Главная EMS"
         title={name ? `Здравствуйте, ${name}` : "Главная EMS"}
         lead={facts.length ? facts.join(" · ") : undefined}
-        actions={
-          <Link href="/ems/tools" className="text-sm text-amber-300 no-underline hover:underline">
-            Все инструменты
-          </Link>
-        }
       />
       <TodoPanel groups={todo} />
+      <HomeActions weekly={promotion.weekly.some((w) => w.form)} exams={signup.length > 0} />
       <HomeBoard blocks={blocks} initial={layout} />
     </>
   );

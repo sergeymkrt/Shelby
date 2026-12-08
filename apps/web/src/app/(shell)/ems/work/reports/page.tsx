@@ -97,7 +97,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Проверка и управление" }, { label: page.title }]}
         title={page.title}
         lead="Отчёты на повышение и недельники, которые вы видите и проверяете. Бронь на рассмотрении — 30 минут."
       />

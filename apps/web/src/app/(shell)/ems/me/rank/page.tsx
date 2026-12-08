@@ -13,7 +13,7 @@ import { myPromotion, type PromotionChoice, type WeeklyChoice } from "@/lib/rank
 import { getViewer } from "@/lib/viewer";
 import { RichLine } from "@/components/content/rich-text";
 
-export const metadata: Metadata = { title: "Отчётность и ранг" };
+export const metadata: Metadata = { title: "Ранг и недельник" };
 
 const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
 const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
@@ -84,7 +84,7 @@ function Choice({ c }: { c: PromotionChoice }) {
 }
 
 /**
- * В4 «Отчётность и ранг»: текущий ранг, свой отчёт на повышение (по рангу, отделу и должности) и
+ * В4 «Ранг и недельник»: текущий ранг, свой отчёт на повышение (по рангу, отделу и должности) и
  * история ранга; нормативы (Ж4) на следующий ранг и недельники с окном Чт–Сб МСК.
  */
 export default async function MyRankPage() {
@@ -112,7 +112,7 @@ export default async function MyRankPage() {
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моё" }, { label: page.title }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Карьера" }, { label: page.title }]}
         title={page.title}
         lead="Ранг выставляет старший состав после кадрового аудита. Одобренный отчёт сам ранг не меняет: сначала повышение в игре."
       />

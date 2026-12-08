@@ -43,6 +43,8 @@ export interface SiteViewer {
   admin: boolean;
   /** Адреса, закрытые человеку по правам, хотя уровень доступа подходит: меню их не показывает. */
   closed?: readonly string[];
+  /** Отделы человека («PM»): меню ставит свои первыми. */
+  departments?: readonly string[];
 }
 
 export const GUEST: SiteViewer = {

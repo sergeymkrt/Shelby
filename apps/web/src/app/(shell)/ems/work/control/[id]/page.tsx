@@ -60,9 +60,9 @@ export default async function WorkReportPage({ params }: { params: Promise<{ id:
         crumbs={[
           { href: "/ems", label: "EMS" },
           ...(r.authorId === viewer.discordId
-            ? [{ label: "Моё" }, { label: "Отчёты о работе", href: "/ems/me/work" }]
+            ? [{ label: "Моя служба" }, { label: "Отчёты о работе", href: "/ems/me/work" }]
             : [
-                { label: "Служебное" },
+                { label: "Проверка и управление" },
                 { label: "Контроль работы", href: `/ems/work/control?kind=${r.kind}` },
               ]),
           { label: `№${r.id}` },

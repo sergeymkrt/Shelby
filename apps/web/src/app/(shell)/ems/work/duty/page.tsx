@@ -119,7 +119,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моё" }, { label: page.title }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моя служба" }, { label: page.title }]}
         title={page.title}
         lead={`Начните дежурство, когда заступаете, и завершите, когда уходите. Забытое закроется само через ${rules.autoCloseHours} ч с пометкой.`}
         actions={

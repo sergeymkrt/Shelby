@@ -4,9 +4,11 @@ import type * as React from "react";
 import { closedPages } from "@/lib/closed-pages";
 import { getDb } from "@/lib/db";
 import { setViewAsUser } from "@/lib/view-as-actions";
+import { reviewCounts } from "@/lib/todo";
 import { getViewer } from "@/lib/viewer";
 import { Header } from "./header";
 import { ReadOnVisit } from "./read-on-visit";
+import { SectionTabs } from "./section-tabs";
 import { Sidebar } from "./sidebar";
 import { NAV_GROUPS_COOKIE, parseNavGroups, SIDEBAR_COOKIE } from "./sidebar-cookie";
 import { ShellFrame } from "./sidebar-state";
@@ -19,7 +21,13 @@ import { ShellFrame } from "./sidebar-state";
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const [viewer, jar] = await Promise.all([getViewer(), cookies()]);
   const { profile, discordId, realAdmin, viewAsUser } = viewer;
-  const access = { ...viewer.access, closed: await closedPages(viewer) };
+  const access = {
+    ...viewer.access,
+    closed: await closedPages(viewer),
+    departments: [...(viewer.actor?.departments ?? [])],
+  };
+  // Не ждём: числа у пунктов меню появятся, когда посчитаются.
+  const counts = reviewCounts();
   const [unread, unreadLinks] = discordId
     ? await Promise.all([countUnreadNotifications(getDb(), discordId), listUnreadLinks(getDb(), discordId)])
     : [0, []];
@@ -37,13 +45,14 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <ReadOnVisit links={unreadLinks} />
       <Header
         viewer={access}
+        counts={counts}
         profile={profile}
         unread={unread}
         adminView={realAdmin ? (viewAsUser ? "user" : "admin") : null}
       />
       {/* Запас снизу: адрес ссылки, который браузер показывает в углу, не закрывает последние пункты. */}
       <aside className="scrollbar-thin sticky top-14 hidden h-[calc(100dvh-56px)] flex-col overflow-x-hidden overflow-y-auto border-r bg-ink-900 px-3 pt-4 pb-12 group-data-collapsed/shell:px-2 md:flex">
-        <Sidebar viewer={access} collapsible />
+        <Sidebar viewer={access} counts={counts} collapsible />
       </aside>
       <main
         id="main"
@@ -65,6 +74,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </form>
         ) : null}
+        <SectionTabs viewer={access} />
         {children}
       </main>
     </ShellFrame>

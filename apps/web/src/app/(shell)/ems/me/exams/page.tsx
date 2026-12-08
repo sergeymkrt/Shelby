@@ -50,7 +50,7 @@ export default async function MyExamsPage({
       <PageHead
         crumbs={[
           { href: "/ems", label: "EMS" },
-          { label: "Моё" },
+          { label: "Карьера" },
           { label: lecture ? "Мои лекции" : page.title },
         ]}
         title={lecture ? "Мои лекции" : page.title}

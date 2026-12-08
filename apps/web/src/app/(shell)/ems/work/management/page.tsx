@@ -103,7 +103,7 @@ export default async function ManagementPage({
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Служебное" }, { label: page.title }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Проверка и управление" }, { label: page.title }]}
         title={page.title}
         lead="Сводка по отделам, что требует внимания, разделы и служебный аудит. Решения принимаются на страницах разделов — по вашим правам."
       />

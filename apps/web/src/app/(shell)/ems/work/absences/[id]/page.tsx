@@ -98,7 +98,7 @@ export default async function AbsencePage({ params }: { params: Promise<{ id: st
       <PageHead
         crumbs={[
           { href: "/ems", label: "EMS" },
-          { label: "Служебное" },
+          { label: "Проверка и управление" },
           { href: "/ems/work/absences", label: "Отпуска и перерывы" },
           { label: `№${a.id}` },
         ]}

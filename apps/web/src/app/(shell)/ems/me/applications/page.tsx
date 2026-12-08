@@ -66,7 +66,7 @@ export default async function MyApplicationsPage({
   return (
     <>
       <PageHead
-        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Моё" }, { label: page.title }]}
+        crumbs={[{ href: "/ems", label: "EMS" }, { label: "Заявления" }, { label: page.title }]}
         title={page.title}
         lead="Пока заявление не взяли на рассмотрение, его можно изменить или отозвать."
         actions={

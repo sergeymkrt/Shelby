@@ -39,34 +39,27 @@ import {
   RulerIcon,
   ScaleIcon,
   ScrollTextIcon,
-  ShieldHalfIcon,
   ShieldIcon,
   SirenIcon,
   TrendingUpIcon,
   UserIcon,
   UsersIcon,
-  WrenchIcon,
 } from "lucide-react";
 import { navLabel, pageByPath, type SiteSection } from "@/lib/pages";
 
-/** Пункт левой панели. Название и доступ берутся из каталога страниц. Иконку пункта внутри группы
- * панель не рисует, она нужна, когда пункт закреплён. */
+/** Пункт левой панели. Название и доступ берутся из каталога страниц. */
 export interface NavItem {
   href: string;
   label: string;
   icon?: LucideIcon;
-}
-
-export interface NavGroup {
-  label: string;
-  icon: LucideIcon;
-  items: NavItem[];
+  /** Пункт-раздел («Карьера»): его страницы — вкладками над страницей (SectionTabs), сам ведёт на первую. */
+  tabs?: NavItem[];
 }
 
 export interface NavSection {
   /** Надпись над разделом; у первого раздела может не быть. */
   label?: string;
-  items: (NavItem | NavGroup)[];
+  items: NavItem[];
 }
 
 export interface NavTree {
@@ -75,35 +68,29 @@ export interface NavTree {
   sections: NavSection[];
 }
 
-export const isGroup = (x: NavItem | NavGroup): x is NavGroup => "items" in x;
-
 type Spec = [path: string, icon?: LucideIcon];
+type HubSpec = { hub: string; icon: LucideIcon; items: Spec[] };
 
-/** Пункты, которые человек не может открыть, не показываем (§1.2); группы без пунктов — тоже. */
+/** Пункты, которые человек не может открыть, не показываем (§1.2); разделы без страниц — тоже. */
 function build(
   viewer: SiteViewer,
   context: string,
-  sections: { label?: string; items: (Spec | { group: string; icon: LucideIcon; items: Spec[] })[] }[],
+  sections: { label?: string; items: (Spec | HubSpec)[] }[],
 ): NavTree {
-  const item = ([path, icon]: Spec): NavItem | null => {
+  const item = ([path, icon]: Spec): NavItem[] => {
     const p = pageByPath(path);
     return canOpen(viewer, p.audience) && !viewer.closed?.includes(path)
-      ? { href: path, label: navLabel(p), icon }
-      : null;
+      ? [{ href: path, label: navLabel(p), icon }]
+      : [];
+  };
+  const hub = (x: HubSpec): NavItem[] => {
+    const tabs = x.items.flatMap(item);
+    return tabs.length ? [{ href: tabs[0]!.href, label: x.hub, icon: x.icon, tabs }] : [];
   };
   return {
     context,
     sections: sections
-      .map((s) => ({
-        label: s.label,
-        items: s.items
-          .map((x): NavItem | NavGroup | null => {
-            if (Array.isArray(x)) return item(x);
-            const items = x.items.map(item).filter((i): i is NavItem => i !== null);
-            return items.length ? { label: x.group, icon: x.icon, items } : null;
-          })
-          .filter((x): x is NavItem | NavGroup => x !== null),
-      }))
+      .map((s) => ({ label: s.label, items: s.items.flatMap((x) => (Array.isArray(x) ? item(x) : hub(x))) }))
       .filter((s) => s.items.length > 0),
   };
 }
@@ -129,6 +116,19 @@ const ADMIN_PAGES: Spec[] = [
 
 const DEPTS = ["pm", "in", "di", "psid", "had"] as const;
 
+/** «Мой отдел»: свои отделы первыми, остальные — следующими вкладками. */
+function deptHub(viewer: SiteViewer): HubSpec {
+  const own = DEPTS.filter((d) => viewer.departments?.includes(d.toUpperCase()));
+  return {
+    hub: own.length === 1 ? `Мой отдел · ${own[0]!.toUpperCase()}` : own.length ? "Мои отделы" : "Отделы",
+    icon: Building2Icon,
+    items: [...own, ...DEPTS.filter((d) => !own.includes(d))].flatMap((d): Spec[] => [
+      [`/ems/${d}`, Building2Icon],
+      ...(d === "psid" ? [["/ems/psid/checks", CalendarClockIcon] satisfies Spec] : []),
+    ]),
+  };
+}
+
 export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
   switch (section) {
     case "general":
@@ -146,7 +146,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
           label: "Разделы",
           items: [
             [emsEntryPath(viewer), SirenIcon],
-            ["/famq", ShieldIcon],
+            ["/ems/forms", FilePenLineIcon],
           ],
         },
         {
@@ -161,71 +161,65 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
         {
           items: [
             ["/ems/home", HouseIcon],
-            ["/calendar", CalendarDaysIcon],
-            ["/ems/tools", WrenchIcon],
-            ["/ems/kb", BookOpenIcon],
-            ["/ems/honor", AwardIcon],
-            ["/ems/work/ratings", ChartColumnIcon],
-          ],
-        },
-        {
-          label: "Моё",
-          items: [
-            ["/ems/me/rank", TrendingUpIcon],
-            ["/ems/me/applications", FilesIcon],
-            ["/ems/forms", FilePenLineIcon],
-            ["/ems/me/exams", NotebookPenIcon],
-            ["/ems/work/duty", ClockIcon],
-            ["/ems/me/absences", CalendarOffIcon],
-            ["/ems/me/discipline", ScaleIcon],
-            ["/ems/me/work", ClipboardListIcon],
-            ["/ems/work/therapist", StethoscopeIcon],
-          ],
-        },
-        {
-          label: "Разделы",
-          items: [
             {
-              group: "Служебное",
-              icon: ShieldHalfIcon,
+              hub: "Заявления",
+              icon: FilePenLineIcon,
               items: [
-                ["/ems/work/reports", ClipboardCheckIcon],
-                ["/ems/work/exams", BookOpenCheckIcon],
-                ["/ems/work/personnel", UserCogIcon],
-                ["/ems/work/discipline", GavelIcon],
-                ["/ems/work/absences", CalendarClockIcon],
-                ["/ems/work/control", ListChecksIcon],
-                ["/ems/work/actions", HistoryIcon],
-                ["/ems/work/management", LandmarkIcon],
+                ["/ems/forms", FilePenLineIcon],
+                ["/ems/me/applications", FilesIcon],
               ],
             },
             {
-              group: "Отделы",
-              icon: Building2Icon,
-              items: DEPTS.flatMap((d): Spec[] => [
-                [`/ems/${d}`, Building2Icon],
-                ...(d === "psid" ? [["/ems/psid/checks", CalendarClockIcon] satisfies Spec] : []),
-              ]),
+              hub: "Карьера",
+              icon: TrendingUpIcon,
+              items: [
+                ["/ems/me/rank", TrendingUpIcon],
+                ["/ems/me/exams", NotebookPenIcon],
+                ["/ems/work/therapist", StethoscopeIcon],
+                ["/ems/vacancies", BriefcaseIcon],
+              ],
             },
             {
-              group: "Об EMS",
-              icon: InfoIcon,
-              // Формы сотрудника — в «Моё».
-              items: EMS_PUBLIC.filter(([path]) => path !== "/ems/forms"),
+              hub: "Моя служба",
+              icon: ClockIcon,
+              items: [
+                ["/ems/work/duty", ClockIcon],
+                ["/ems/me/absences", CalendarOffIcon],
+                ["/ems/me/discipline", ScaleIcon],
+                ["/ems/me/work", ClipboardListIcon],
+              ],
             },
+            ["/calendar", CalendarDaysIcon],
+            deptHub(viewer),
+            ["/ems/kb", BookOpenIcon],
+            {
+              hub: "Об EMS",
+              icon: InfoIcon,
+              items: [
+                // Формы — в «Заявлениях», вакансии — в «Карьере».
+                ...EMS_PUBLIC.filter(([path]) => path !== "/ems/forms" && path !== "/ems/vacancies"),
+                ["/ems/work/ratings", ChartColumnIcon],
+                ["/ems/honor", AwardIcon],
+              ],
+            },
+          ],
+        },
+        {
+          label: "Проверка и управление",
+          items: [
+            ["/ems/work/reports", ClipboardCheckIcon],
+            ["/ems/work/exams", BookOpenCheckIcon],
+            ["/ems/work/personnel", UserCogIcon],
+            ["/ems/work/discipline", GavelIcon],
+            ["/ems/work/absences", CalendarClockIcon],
+            ["/ems/work/control", ListChecksIcon],
+            ["/ems/work/actions", HistoryIcon],
+            ["/ems/work/management", LandmarkIcon],
           ],
         },
         {
           label: "Администрирование",
           items: [["/admin", LayoutDashboardIcon], ...(viewer.admin ? [] : ADMIN_PAGES)],
-        },
-        {
-          label: "Общее",
-          items: [
-            ["/notifications", BellIcon],
-            ["/profile", UserIcon],
-            ["/help", LifeBuoyIcon],
-          ],
         },
       ]);
 
@@ -255,13 +249,21 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/admin/audit", HistoryIcon],
           ],
         },
+        // Сотруднику эти страницы в меню не нужны, а править их (✎) надо.
+        {
+          label: "Страницы для гостей",
+          items: [
+            ["/", HouseIcon],
+            ["/famq", ShieldIcon],
+          ],
+        },
       ]);
   }
 }
 
-/** Все пункты дерева подряд: для закреплённого и поиска активного. */
+/** Все страницы дерева подряд, вкладки разделов тоже: для закреплённого и поиска активного. */
 export function flatItems(tree: NavTree): NavItem[] {
-  return tree.sections.flatMap((s) => s.items.flatMap((x) => (isGroup(x) ? x.items : [x])));
+  return tree.sections.flatMap((s) => s.items.flatMap((x) => x.tabs ?? [x]));
 }
 
 /** Пункт активен на своей странице и на вложенных (реестр — и на проверке отчёта). */
@@ -279,3 +281,14 @@ const NAV_PARENT: [RegExp, string][] = [
 /** Адрес, по которому искать активный пункт. */
 export const navPath = (pathname: string): string =>
   NAV_PARENT.find(([re]) => re.test(pathname))?.[1] ?? pathname;
+
+/** Страница из списка, которая открыта, — самый длинный подходящий адрес. */
+export const activeHref = (items: readonly { href: string }[], pathname: string): string | undefined =>
+  items.filter((i) => isActive(i.href, pathname)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+/** Раздел с вкладками, которому принадлежит страница, и открытая вкладка; одна вкладка — не раздел. */
+export function hubOf(tree: NavTree, pathname: string): { hub: NavItem; active: string } | null {
+  const active = activeHref(flatItems(tree), pathname);
+  const hub = tree.sections.flatMap((x) => x.items).find((i) => i.tabs?.some((t) => t.href === active));
+  return hub && active && hub.tabs!.length > 1 ? { hub, active } : null;
+}

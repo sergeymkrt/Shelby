@@ -1,22 +1,15 @@
 "use client";
 
 import { canOpen, type SiteViewer } from "@shelby/core/site";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@shelby/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@shelby/ui/tooltip";
 import { cn } from "@shelby/ui/utils";
 import { ChevronRightIcon, LinkIcon, PinIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type * as React from "react";
-import { useEffect, useId, useMemo, useRef } from "react";
+import { Suspense, use, useEffect, useId, useMemo, useRef } from "react";
 import { findPage, navLabel, sectionOf, type SiteSection } from "@/lib/pages";
-import { flatItems, isActive, isGroup, type NavGroup, navPath, navTree, type NavItem } from "./nav";
+import { activeHref, flatItems, navPath, navTree, type NavItem } from "./nav";
 import { usePins } from "./pins";
 import { useSidebar } from "./sidebar-state";
 
@@ -30,6 +23,24 @@ const ADMIN: SiteViewer = {
   adminTools: [],
   admin: true,
 };
+
+/** Сколько дел ждёт человека на странице: адрес → число. Считается после показа страницы. */
+export type NavCounts = Promise<Record<string, number>>;
+
+function Count({ counts, href, dot }: { counts: NavCounts; href: string; dot: boolean }) {
+  const n = use(counts)[href];
+  if (!n) return null;
+  return dot ? (
+    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary">
+      <span className="sr-only">Ждёт вас: {n}</span>
+    </span>
+  ) : (
+    <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 font-mono text-[11px] leading-none font-semibold text-primary-foreground">
+      <span className="sr-only">Ждёт вас: </span>
+      {n > 99 ? "99+" : n}
+    </span>
+  );
+}
 
 /** Иконки всех пунктов: закреплённый пункт показывается со своей иконкой из любого раздела. */
 const ICONS = new Map(
@@ -107,15 +118,17 @@ function Fold({
 /**
  * Левая панель (design-system/components/Sidebar): контекст по разделу, группы, закрепление.
  * Пункты фильтруются по доступу; сервер всё равно проверяет каждую страницу.
- * `collapsible` — панель AppShell на компьютере: сворачивается в полосу иконок, группы открываются меню
- * справа. В меню телефона панель всегда развёрнута.
+ * Страницы разделов («Карьера») — вкладками над страницей (SectionTabs).
+ * `collapsible` — панель AppShell на компьютере: сворачивается в полосу иконок. В меню телефона панель всегда развёрнута.
  */
 export function Sidebar({
   viewer,
+  counts,
   onNavigate,
   collapsible = false,
 }: {
   viewer: SiteViewer;
+  counts: NavCounts;
   onNavigate?: () => void;
   collapsible?: boolean;
 }) {
@@ -127,9 +140,13 @@ export function Sidebar({
   const { pins, toggle } = usePins();
 
   // Активный — самый длинный подходящий адрес: «Кабинет» FAMQ, а не «О семье».
-  const active = [...items, ...pins.map((href) => ({ href }))]
-    .filter((i) => isActive(i.href, navPath(pathname)))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const active = activeHref([...items, ...pins.map((href) => ({ href }))], navPath(pathname));
+  const current = (i: NavItem) => i.href === active || !!i.tabs?.some((t) => t.href === active);
+  const count = (i: NavItem, dot = false) => (
+    <Suspense fallback={null}>
+      <Count counts={counts} href={i.href} dot={dot} />
+    </Suspense>
+  );
 
   // Открытый пункт ниже края панели — прокрутить к нему саму панель, страницу не трогая.
   const nav = useRef<HTMLElement>(null);
@@ -149,33 +166,37 @@ export function Sidebar({
       : [];
   });
 
-  const row = (i: NavItem, sub = false) => {
+  const row = (i: NavItem) => {
     const isPinned = pins.includes(i.href);
     return (
       <li key={i.href} className="group/row relative list-none">
         <Link
           href={i.href}
           onClick={onNavigate}
-          aria-current={active === i.href ? "page" : undefined}
-          className={cn(itemClass, "pr-9", sub && "min-h-11 font-normal md:min-h-[34px]")}
+          aria-current={current(i) ? "page" : undefined}
+          className={cn(itemClass, !i.tabs && "pr-9")}
         >
-          {i.icon && !sub ? <i.icon strokeWidth={1.75} /> : null}
+          {i.icon ? <i.icon strokeWidth={1.75} /> : null}
           <span className="min-w-0 flex-1 truncate">{i.label}</span>
+          {count(i)}
         </Link>
-        <button
-          type="button"
-          onClick={() => toggle(i.href)}
-          aria-pressed={isPinned}
-          aria-label={isPinned ? `Открепить «${i.label}»` : `Закрепить «${i.label}»`}
-          title={isPinned ? "Открепить" : "Закрепить"}
-          className={cn(
-            "absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-opacity duration-160 hover:bg-ink-700 hover:text-foreground",
-            "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-60",
-            isPinned && "text-primary opacity-100 pointer-coarse:opacity-100",
-          )}
-        >
-          <PinIcon className="size-3.5" strokeWidth={1.75} />
-        </button>
+        {/* Страницы раздела закрепляют на их вкладках. */}
+        {i.tabs ? null : (
+          <button
+            type="button"
+            onClick={() => toggle(i.href)}
+            aria-pressed={isPinned}
+            aria-label={isPinned ? `Открепить «${i.label}»` : `Закрепить «${i.label}»`}
+            title={isPinned ? "Открепить" : "Закрепить"}
+            className={cn(
+              "absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-opacity duration-160 hover:bg-ink-700 hover:text-foreground",
+              "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-60",
+              isPinned && "text-primary opacity-100 pointer-coarse:opacity-100",
+            )}
+          >
+            <PinIcon className="size-3.5" strokeWidth={1.75} />
+          </button>
+        )}
       </li>
     );
   };
@@ -194,16 +215,17 @@ export function Sidebar({
           <Link
             href={i.href}
             aria-label={i.label}
-            aria-current={active === i.href ? "page" : undefined}
+            aria-current={current(i) ? "page" : undefined}
             className={cn(itemClass, stripClass)}
           >
             {i.icon ? <i.icon strokeWidth={1.75} /> : <Letter label={i.label} />}
+            {count(i, true)}
           </Link>,
         )}
       </li>
     );
     const blocks = [
-      ...(pinned.length ? [{ key: "pins", items: pinned as (NavItem | NavGroup)[] }] : []),
+      ...(pinned.length ? [{ key: "pins", items: pinned }] : []),
       ...tree.sections.map((sec, si) => ({ key: sec.label ?? String(si), items: sec.items })),
     ];
     return (
@@ -212,47 +234,7 @@ export function Sidebar({
           {blocks.map((b, bi) => (
             <div key={b.key} className="grid gap-0.5">
               {bi > 0 ? <hr aria-hidden className="mx-2 mt-0 mb-1.5 border-0 border-t" /> : null}
-              <ul className="m-0 grid gap-0.5 p-0">
-                {b.items.map((x) => {
-                  if (!isGroup(x)) return iconRow(x);
-                  const open = x.items.some((i) => i.href === active);
-                  return (
-                    <li key={x.label} className="grid list-none">
-                      <DropdownMenu>
-                        {tip(
-                          x.label,
-                          <DropdownMenuTrigger
-                            aria-label={x.label}
-                            className={cn(
-                              itemClass,
-                              stripClass,
-                              "cursor-pointer border-0 bg-transparent data-[state=open]:bg-accent data-[state=open]:text-foreground",
-                              open &&
-                                "bg-secondary text-foreground [&>svg]:text-primary before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-sm before:bg-primary",
-                            )}
-                          >
-                            <x.icon strokeWidth={1.75} />
-                          </DropdownMenuTrigger>,
-                        )}
-                        <DropdownMenuContent side="right" align="start" sideOffset={10}>
-                          <DropdownMenuLabel>{x.label}</DropdownMenuLabel>
-                          {x.items.map((i) => (
-                            <DropdownMenuItem
-                              key={i.href}
-                              asChild
-                              className={cn(active === i.href && "bg-secondary font-medium")}
-                            >
-                              <Link href={i.href} aria-current={active === i.href ? "page" : undefined}>
-                                {i.label}
-                              </Link>
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </li>
-                  );
-                })}
-              </ul>
+              <ul className="m-0 grid gap-0.5 p-0">{b.items.map(iconRow)}</ul>
             </div>
           ))}
         </nav>
@@ -260,12 +242,12 @@ export function Sidebar({
     );
   }
 
-  const activeRow = (list: NavItem[], sub = false) => {
-    const i = list.find((x) => x.href === active);
-    return i ? row(i, sub) : null;
+  const activeRow = (list: NavItem[]) => {
+    const i = list.find(current);
+    return i ? row(i) : null;
   };
 
-  // Раздел с надписью («Моё») открыт, пока человек его не свернул.
+  // Раздел с надписью («Проверка и управление») открыт, пока человек его не свернул.
   const fold = (label: string, list: NavItem[], rows: React.ReactNode) => {
     const open = groups[label] !== 0;
     return (
@@ -285,30 +267,6 @@ export function Sidebar({
     );
   };
 
-  // Вложенная группа («Служебное») без выбора человека открыта, только когда в ней открытая страница.
-  const subFold = (g: NavGroup) => {
-    const key = `${g.label}/`;
-    const saved = groups[key];
-    const open = saved === undefined ? g.items.some((i) => i.href === active) : saved === 1;
-    return (
-      <Fold
-        open={open}
-        onToggle={() => setGroup(key, !open)}
-        head={
-          <>
-            <g.icon strokeWidth={1.75} />
-            <span className="min-w-0 flex-1 truncate">{g.label}</span>
-          </>
-        }
-        headClass={itemClass}
-        listClass="m-0 mt-0.5 mb-1 ml-[19px] grid gap-0.5 border-l py-0 pr-0 pl-2"
-        current={activeRow(g.items, true)}
-      >
-        {g.items.map((i) => row(i, true))}
-      </Fold>
-    );
-  };
-
   return (
     <nav ref={nav} aria-label="Разделы" className="flex shrink-0 grow flex-col gap-4">
       <p className="eyebrow px-2 text-[11px] text-primary">{tree.context}</p>
@@ -324,22 +282,10 @@ export function Sidebar({
       ) : null}
 
       {tree.sections.map((s, si) => {
-        const rows = s.items.map((x) =>
-          isGroup(x) ? (
-            <li key={x.label} className="list-none">
-              {subFold(x)}
-            </li>
-          ) : (
-            row(x)
-          ),
-        );
+        const rows = s.items.map(row);
         return (
           <div key={s.label ?? si} className="grid gap-0.5">
-            {s.label ? (
-              fold(s.label, flatItems({ context: "", sections: [s] }), rows)
-            ) : (
-              <ul className="m-0 grid gap-0.5 p-0">{rows}</ul>
-            )}
+            {s.label ? fold(s.label, s.items, rows) : <ul className="m-0 grid gap-0.5 p-0">{rows}</ul>}
           </div>
         );
       })}

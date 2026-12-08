@@ -1,7 +1,14 @@
 "use client";
 
 import { cn } from "@shelby/ui/utils";
-import { ArrowUpRightIcon, BookOpenIcon, CalendarDaysIcon, HeartPulseIcon, UsersIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  BookOpenIcon,
+  CalendarDaysIcon,
+  HeartPulseIcon,
+  StethoscopeIcon,
+  UsersIcon,
+} from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 import { useBlock } from "@/components/content/edit-provider";
@@ -82,31 +89,41 @@ function JoinFamily() {
 }
 
 /**
- * Быстрые действия А1. Порядок закреплён ТЗ (приёмка 2): «Вступить в EMS | Вступить в семью»,
- * «Устав EMS | Общий календарь». Сетка 2×2, на телефоне — столбец в том же порядке.
+ * Быстрые действия А1 (решено 2026-12-08): крупно — три, с которыми приходит гость, ниже — семья и
+ * календарь. На телефоне — столбец в том же порядке.
  */
-export function QuickActions() {
+export function QuickActions({ joinHref }: { joinHref: string }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2" data-testid="quick-actions">
-      <InternalAction
-        href="/ems/forms"
-        icon={<HeartPulseIcon strokeWidth={1.75} />}
-        title="action.joinEms"
-        hint="action.joinEms.hint"
-      />
-      <JoinFamily />
-      <InternalAction
-        href="/ems/charter"
-        icon={<BookOpenIcon strokeWidth={1.75} />}
-        title="action.charter"
-        hint="action.charter.hint"
-      />
-      <InternalAction
-        href="/calendar"
-        icon={<CalendarDaysIcon strokeWidth={1.75} />}
-        title="action.calendar"
-        hint="action.calendar.hint"
-      />
+    <div className="grid gap-3" data-testid="quick-actions">
+      <div className="grid gap-3 md:grid-cols-3">
+        <InternalAction
+          href={joinHref}
+          icon={<HeartPulseIcon strokeWidth={1.75} />}
+          title="action.joinEms"
+          hint="action.joinEms.hint"
+        />
+        <InternalAction
+          href="/ems/info#services"
+          icon={<StethoscopeIcon strokeWidth={1.75} />}
+          title="action.service"
+          hint="action.service.hint"
+        />
+        <InternalAction
+          href="/ems/info#rules"
+          icon={<BookOpenIcon strokeWidth={1.75} />}
+          title="action.rules"
+          hint="action.rules.hint"
+        />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <JoinFamily />
+        <InternalAction
+          href="/calendar"
+          icon={<CalendarDaysIcon strokeWidth={1.75} />}
+          title="action.calendar"
+          hint="action.calendar.hint"
+        />
+      </div>
     </div>
   );
 }
