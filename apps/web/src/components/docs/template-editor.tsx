@@ -54,10 +54,12 @@ export function TemplateEditor({
   version: initialVersion,
   title: initialTitle,
   items: initialItems,
+  canFill,
 }: {
   id: number | null;
   version: number;
   title: string;
+  canFill: boolean;
   items: TemplateItem[];
 }) {
   const router = useRouter();
@@ -330,7 +332,7 @@ export function TemplateEditor({
             <Button type="button" disabled={busy !== null} onClick={() => void save()}>
               Сохранить
             </Button>
-            {id !== null ? (
+            {id !== null && canFill ? (
               <Button
                 type="button"
                 variant="secondary"

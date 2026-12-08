@@ -27,6 +27,13 @@ export async function canEditDocTemplates(viewer: Viewer): Promise<boolean> {
   ).allowed;
 }
 
+/** Шаблоны документов (№92) заполняет только руководство. */
+export async function canFillDocTemplates(viewer: Viewer): Promise<boolean> {
+  if (!viewer.actor || !viewer.access.signedIn) return false;
+  return emsCan(viewer.actor, { permission: "export", object: "docs", department: null }, await getGrants())
+    .allowed;
+}
+
 export function canEditDoc(viewer: Viewer, doc: EmsDocRow): boolean {
   return (
     !doc.deletedAt &&

@@ -152,17 +152,12 @@
       "indexes": {
         "idx_applications_user": {
           "name": "idx_applications_user",
-          "columns": [
-            "discord_id",
-            "status"
-          ],
+          "columns": ["discord_id", "status"],
           "isUnique": false
         },
         "idx_applications_thread": {
           "name": "idx_applications_thread",
-          "columns": [
-            "thread_id"
-          ],
+          "columns": ["thread_id"],
           "isUnique": false
         }
       },
@@ -170,9 +165,7 @@
       "compositePrimaryKeys": {
         "applications_id": {
           "name": "applications_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -276,9 +269,7 @@
       "indexes": {
         "idx_auth_account_user": {
           "name": "idx_auth_account_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -287,12 +278,8 @@
           "name": "fk_auth_account_user",
           "tableFrom": "auth_account",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -300,18 +287,13 @@
       "compositePrimaryKeys": {
         "auth_account_id": {
           "name": "auth_account_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_auth_account_provider": {
           "name": "uq_auth_account_provider",
-          "columns": [
-            "provider_id",
-            "account_id"
-          ]
+          "columns": ["provider_id", "account_id"]
         }
       },
       "checkConstraint": {}
@@ -379,9 +361,7 @@
       "indexes": {
         "idx_auth_session_user": {
           "name": "idx_auth_session_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -390,12 +370,8 @@
           "name": "fk_auth_session_user",
           "tableFrom": "auth_session",
           "tableTo": "auth_user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -403,17 +379,13 @@
       "compositePrimaryKeys": {
         "auth_session_id": {
           "name": "auth_session_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_auth_session_token": {
           "name": "uq_auth_session_token",
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "checkConstraint": {}
@@ -484,23 +456,17 @@
       "compositePrimaryKeys": {
         "auth_user_id": {
           "name": "auth_user_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_auth_user_discord": {
           "name": "uq_auth_user_discord",
-          "columns": [
-            "discord_id"
-          ]
+          "columns": ["discord_id"]
         },
         "uq_auth_user_email": {
           "name": "uq_auth_user_email",
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "checkConstraint": {}
@@ -554,9 +520,7 @@
       "indexes": {
         "idx_auth_verification_identifier": {
           "name": "idx_auth_verification_identifier",
-          "columns": [
-            "identifier"
-          ],
+          "columns": ["identifier"],
           "isUnique": false
         }
       },
@@ -564,9 +528,7 @@
       "compositePrimaryKeys": {
         "auth_verification_id": {
           "name": "auth_verification_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -671,18 +633,12 @@
       "indexes": {
         "idx_blacklist_discord": {
           "name": "idx_blacklist_discord",
-          "columns": [
-            "discord_id",
-            "active"
-          ],
+          "columns": ["discord_id", "active"],
           "isUnique": false
         },
         "idx_blacklist_static": {
           "name": "idx_blacklist_static",
-          "columns": [
-            "static",
-            "active"
-          ],
+          "columns": ["static", "active"],
           "isUnique": false
         }
       },
@@ -690,9 +646,7 @@
       "compositePrimaryKeys": {
         "blacklist_id": {
           "name": "blacklist_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -776,16 +730,12 @@
       "indexes": {
         "idx_bp_help_channel": {
           "name": "idx_bp_help_channel",
-          "columns": [
-            "channel_id"
-          ],
+          "columns": ["channel_id"],
           "isUnique": false
         },
         "idx_bp_help_created": {
           "name": "idx_bp_help_created",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         }
       },
@@ -793,9 +743,7 @@
       "compositePrimaryKeys": {
         "bp_help_tickets_id": {
           "name": "bp_help_tickets_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -864,9 +812,7 @@
       "indexes": {
         "idx_case_history_user": {
           "name": "idx_case_history_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -874,9 +820,7 @@
       "compositePrimaryKeys": {
         "case_history_id": {
           "name": "case_history_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -924,9 +868,7 @@
       "indexes": {
         "idx_case_notes_user": {
           "name": "idx_case_notes_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -934,9 +876,7 @@
       "compositePrimaryKeys": {
         "case_notes_id": {
           "name": "case_notes_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -1041,11 +981,7 @@
       "indexes": {
         "idx_change_requests_user": {
           "name": "idx_change_requests_user",
-          "columns": [
-            "user_id",
-            "kind",
-            "status"
-          ],
+          "columns": ["user_id", "kind", "status"],
           "isUnique": false
         }
       },
@@ -1053,9 +989,7 @@
       "compositePrimaryKeys": {
         "change_requests_id": {
           "name": "change_requests_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -1121,17 +1055,13 @@
       "compositePrimaryKeys": {
         "contract_categories_id": {
           "name": "contract_categories_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "name": {
           "name": "name",
-          "columns": [
-            "name"
-          ]
+          "columns": ["name"]
         }
       },
       "checkConstraint": {}
@@ -1173,9 +1103,7 @@
       "compositePrimaryKeys": {
         "contract_notify_prefs_member_id": {
           "name": "contract_notify_prefs_member_id",
-          "columns": [
-            "member_id"
-          ]
+          "columns": ["member_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1297,9 +1225,7 @@
       "indexes": {
         "ix_contract_options_category_id": {
           "name": "ix_contract_options_category_id",
-          "columns": [
-            "category_id"
-          ],
+          "columns": ["category_id"],
           "isUnique": false
         }
       },
@@ -1308,12 +1234,8 @@
           "name": "contract_options_ibfk_1",
           "tableFrom": "contract_options",
           "tableTo": "contract_categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1321,18 +1243,13 @@
       "compositePrimaryKeys": {
         "contract_options_id": {
           "name": "contract_options_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_contract_options_category_name": {
           "name": "uq_contract_options_category_name",
-          "columns": [
-            "category_id",
-            "name"
-          ]
+          "columns": ["category_id", "name"]
         }
       },
       "checkConstraint": {}
@@ -1367,9 +1284,7 @@
       "compositePrimaryKeys": {
         "contract_panels_message_id": {
           "name": "contract_panels_message_id",
-          "columns": [
-            "message_id"
-          ]
+          "columns": ["message_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1447,9 +1362,7 @@
       "compositePrimaryKeys": {
         "contract_payouts_id": {
           "name": "contract_payouts_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -1618,45 +1531,32 @@
       "indexes": {
         "idx_contract_reports_status": {
           "name": "idx_contract_reports_status",
-          "columns": [
-            "status",
-            "paid"
-          ],
+          "columns": ["status", "paid"],
           "isUnique": false
         },
         "idx_contract_reports_member": {
           "name": "idx_contract_reports_member",
-          "columns": [
-            "member_id"
-          ],
+          "columns": ["member_id"],
           "isUnique": false
         },
         "idx_contract_reports_created": {
           "name": "idx_contract_reports_created",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         },
         "category_id": {
           "name": "category_id",
-          "columns": [
-            "category_id"
-          ],
+          "columns": ["category_id"],
           "isUnique": false
         },
         "option_id": {
           "name": "option_id",
-          "columns": [
-            "option_id"
-          ],
+          "columns": ["option_id"],
           "isUnique": false
         },
         "payout_id": {
           "name": "payout_id",
-          "columns": [
-            "payout_id"
-          ],
+          "columns": ["payout_id"],
           "isUnique": false
         }
       },
@@ -1665,12 +1565,8 @@
           "name": "contract_reports_ibfk_1",
           "tableFrom": "contract_reports",
           "tableTo": "contract_categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1678,12 +1574,8 @@
           "name": "contract_reports_ibfk_2",
           "tableFrom": "contract_reports",
           "tableTo": "contract_options",
-          "columnsFrom": [
-            "option_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["option_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1691,12 +1583,8 @@
           "name": "contract_reports_ibfk_3",
           "tableFrom": "contract_reports",
           "tableTo": "contract_payouts",
-          "columnsFrom": [
-            "payout_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["payout_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1704,9 +1592,7 @@
       "compositePrimaryKeys": {
         "contract_reports_id": {
           "name": "contract_reports_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -1797,18 +1683,13 @@
       "compositePrimaryKeys": {
         "contract_role_bindings_id": {
           "name": "contract_role_bindings_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_contract_role_bindings_category_role": {
           "name": "uq_contract_role_bindings_category_role",
-          "columns": [
-            "category_id",
-            "role_id"
-          ]
+          "columns": ["category_id", "role_id"]
         }
       },
       "checkConstraint": {}
@@ -1857,25 +1738,17 @@
       "compositePrimaryKeys": {
         "ems_absence_approvals_id": {
           "name": "ems_absence_approvals_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_absence_approvals_slot": {
           "name": "uq_ems_absence_approvals_slot",
-          "columns": [
-            "absence_id",
-            "slot"
-          ]
+          "columns": ["absence_id", "slot"]
         },
         "uq_ems_absence_approvals_actor": {
           "name": "uq_ems_absence_approvals_actor",
-          "columns": [
-            "absence_id",
-            "actor_id"
-          ]
+          "columns": ["absence_id", "actor_id"]
         }
       },
       "checkConstraint": {}
@@ -1943,10 +1816,7 @@
       "indexes": {
         "ix_ems_absence_events_absence": {
           "name": "ix_ems_absence_events_absence",
-          "columns": [
-            "absence_id",
-            "id"
-          ],
+          "columns": ["absence_id", "id"],
           "isUnique": false
         }
       },
@@ -1954,9 +1824,7 @@
       "compositePrimaryKeys": {
         "ems_absence_events_id": {
           "name": "ems_absence_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2111,26 +1979,17 @@
       "indexes": {
         "ix_ems_absences_subject": {
           "name": "ix_ems_absences_subject",
-          "columns": [
-            "subject_id",
-            "status",
-            "starts_at"
-          ],
+          "columns": ["subject_id", "status", "starts_at"],
           "isUnique": false
         },
         "ix_ems_absences_status": {
           "name": "ix_ems_absences_status",
-          "columns": [
-            "status",
-            "ends_at"
-          ],
+          "columns": ["status", "ends_at"],
           "isUnique": false
         },
         "ix_ems_absences_starts": {
           "name": "ix_ems_absences_starts",
-          "columns": [
-            "starts_at"
-          ],
+          "columns": ["starts_at"],
           "isUnique": false
         }
       },
@@ -2138,9 +1997,7 @@
       "compositePrimaryKeys": {
         "ems_absences_id": {
           "name": "ems_absences_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2245,17 +2102,12 @@
       "indexes": {
         "ix_ems_actions_actor_at": {
           "name": "ix_ems_actions_actor_at",
-          "columns": [
-            "actor_id",
-            "at"
-          ],
+          "columns": ["actor_id", "at"],
           "isUnique": false
         },
         "ix_ems_actions_object": {
           "name": "ix_ems_actions_object",
-          "columns": [
-            "object_key"
-          ],
+          "columns": ["object_key"],
           "isUnique": false
         }
       },
@@ -2263,19 +2115,13 @@
       "compositePrimaryKeys": {
         "ems_actions_id": {
           "name": "ems_actions_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_actions_object": {
           "name": "uq_ems_actions_object",
-          "columns": [
-            "actor_id",
-            "kind",
-            "object_key"
-          ]
+          "columns": ["actor_id", "kind", "object_key"]
         }
       },
       "checkConstraint": {}
@@ -2351,24 +2197,17 @@
       "indexes": {
         "ix_ems_audit_at": {
           "name": "ix_ems_audit_at",
-          "columns": [
-            "at"
-          ],
+          "columns": ["at"],
           "isUnique": false
         },
         "ix_ems_audit_object": {
           "name": "ix_ems_audit_object",
-          "columns": [
-            "object_type",
-            "object_id"
-          ],
+          "columns": ["object_type", "object_id"],
           "isUnique": false
         },
         "ix_ems_audit_actor": {
           "name": "ix_ems_audit_actor",
-          "columns": [
-            "actor_id"
-          ],
+          "columns": ["actor_id"],
           "isUnique": false
         }
       },
@@ -2376,9 +2215,7 @@
       "compositePrimaryKeys": {
         "ems_audit_log_id": {
           "name": "ems_audit_log_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2483,10 +2320,7 @@
       "indexes": {
         "ix_ems_briefings_organizer": {
           "name": "ix_ems_briefings_organizer",
-          "columns": [
-            "organizer_id",
-            "created_at"
-          ],
+          "columns": ["organizer_id", "created_at"],
           "isUnique": false
         }
       },
@@ -2494,9 +2328,7 @@
       "compositePrimaryKeys": {
         "ems_briefings_id": {
           "name": "ems_briefings_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2562,9 +2394,7 @@
       "compositePrimaryKeys": {
         "ems_channels_channel_id": {
           "name": "ems_channels_channel_id",
-          "columns": [
-            "channel_id"
-          ]
+          "columns": ["channel_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2628,10 +2458,7 @@
       "compositePrimaryKeys": {
         "ems_charter_article_versions_pk": {
           "name": "ems_charter_article_versions_pk",
-          "columns": [
-            "article_id",
-            "version"
-          ]
+          "columns": ["article_id", "version"]
         }
       },
       "uniqueConstraints": {},
@@ -2709,9 +2536,7 @@
       "indexes": {
         "ix_ems_charter_articles_chapter": {
           "name": "ix_ems_charter_articles_chapter",
-          "columns": [
-            "chapter_id"
-          ],
+          "columns": ["chapter_id"],
           "isUnique": false
         }
       },
@@ -2719,9 +2544,7 @@
       "compositePrimaryKeys": {
         "ems_charter_articles_id": {
           "name": "ems_charter_articles_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2771,17 +2594,13 @@
       "compositePrimaryKeys": {
         "ems_charter_chapters_id": {
           "name": "ems_charter_chapters_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_charter_chapters_number": {
           "name": "uq_ems_charter_chapters_number",
-          "columns": [
-            "number"
-          ]
+          "columns": ["number"]
         }
       },
       "checkConstraint": {}
@@ -2836,9 +2655,7 @@
       "indexes": {
         "ix_ems_cheatsheet_items_article": {
           "name": "ix_ems_cheatsheet_items_article",
-          "columns": [
-            "article_id"
-          ],
+          "columns": ["article_id"],
           "isUnique": false
         }
       },
@@ -2846,10 +2663,7 @@
       "compositePrimaryKeys": {
         "ems_cheatsheet_items_pk": {
           "name": "ems_cheatsheet_items_pk",
-          "columns": [
-            "sheet_id",
-            "article_id"
-          ]
+          "columns": ["sheet_id", "article_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2905,10 +2719,7 @@
       "indexes": {
         "ix_ems_cheatsheets_owner": {
           "name": "ix_ems_cheatsheets_owner",
-          "columns": [
-            "owner_id",
-            "sort"
-          ],
+          "columns": ["owner_id", "sort"],
           "isUnique": false
         }
       },
@@ -2916,9 +2727,7 @@
       "compositePrimaryKeys": {
         "ems_cheatsheets_id": {
           "name": "ems_cheatsheets_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -2990,9 +2799,7 @@
       "compositePrimaryKeys": {
         "ems_doc_templates_id": {
           "name": "ems_doc_templates_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -3071,10 +2878,7 @@
       "compositePrimaryKeys": {
         "ems_doc_versions_pk": {
           "name": "ems_doc_versions_pk",
-          "columns": [
-            "doc_id",
-            "version"
-          ]
+          "columns": ["doc_id", "version"]
         }
       },
       "uniqueConstraints": {},
@@ -3166,18 +2970,12 @@
       "indexes": {
         "ix_ems_docs_status": {
           "name": "ix_ems_docs_status",
-          "columns": [
-            "status",
-            "published_at"
-          ],
+          "columns": ["status", "published_at"],
           "isUnique": false
         },
         "ix_ems_docs_author": {
           "name": "ix_ems_docs_author",
-          "columns": [
-            "author_id",
-            "updated_at"
-          ],
+          "columns": ["author_id", "updated_at"],
           "isUnique": false
         }
       },
@@ -3185,9 +2983,7 @@
       "compositePrimaryKeys": {
         "ems_docs_id": {
           "name": "ems_docs_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -3300,17 +3096,12 @@
       "indexes": {
         "ix_ems_duties_user": {
           "name": "ix_ems_duties_user",
-          "columns": [
-            "user_id",
-            "started_at"
-          ],
+          "columns": ["user_id", "started_at"],
           "isUnique": false
         },
         "ix_ems_duties_time": {
           "name": "ix_ems_duties_time",
-          "columns": [
-            "started_at"
-          ],
+          "columns": ["started_at"],
           "isUnique": false
         }
       },
@@ -3318,17 +3109,13 @@
       "compositePrimaryKeys": {
         "ems_duties_id": {
           "name": "ems_duties_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_duties_open": {
           "name": "uq_ems_duties_open",
-          "columns": [
-            "open_user_id"
-          ]
+          "columns": ["open_user_id"]
         }
       },
       "checkConstraint": {}
@@ -3517,35 +3304,22 @@
       "indexes": {
         "ix_ems_exams_status": {
           "name": "ix_ems_exams_status",
-          "columns": [
-            "department",
-            "status",
-            "created_at"
-          ],
+          "columns": ["department", "status", "created_at"],
           "isUnique": false
         },
         "ix_ems_exams_subject": {
           "name": "ix_ems_exams_subject",
-          "columns": [
-            "subject_id",
-            "created_at"
-          ],
+          "columns": ["subject_id", "created_at"],
           "isUnique": false
         },
         "ix_ems_exams_examiner": {
           "name": "ix_ems_exams_examiner",
-          "columns": [
-            "examiner_id",
-            "status"
-          ],
+          "columns": ["examiner_id", "status"],
           "isUnique": false
         },
         "ix_ems_exams_scheduled": {
           "name": "ix_ems_exams_scheduled",
-          "columns": [
-            "status",
-            "scheduled_at"
-          ],
+          "columns": ["status", "scheduled_at"],
           "isUnique": false
         }
       },
@@ -3553,9 +3327,7 @@
       "compositePrimaryKeys": {
         "ems_exams_id": {
           "name": "ems_exams_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -3605,10 +3377,7 @@
       "compositePrimaryKeys": {
         "ems_form_drafts_pk": {
           "name": "ems_form_drafts_pk",
-          "columns": [
-            "form_id",
-            "author_id"
-          ]
+          "columns": ["form_id", "author_id"]
         }
       },
       "uniqueConstraints": {},
@@ -3665,10 +3434,7 @@
       "compositePrimaryKeys": {
         "ems_form_versions_pk": {
           "name": "ems_form_versions_pk",
-          "columns": [
-            "form_id",
-            "version"
-          ]
+          "columns": ["form_id", "version"]
         }
       },
       "uniqueConstraints": {},
@@ -3821,17 +3587,13 @@
       "compositePrimaryKeys": {
         "ems_forms_id": {
           "name": "ems_forms_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_forms_slug": {
           "name": "uq_ems_forms_slug",
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "checkConstraint": {}
@@ -3924,22 +3686,13 @@
       "compositePrimaryKeys": {
         "ems_grants_id": {
           "name": "ems_grants_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_grants": {
           "name": "uq_ems_grants",
-          "columns": [
-            "subject",
-            "subject_id",
-            "permission",
-            "object",
-            "scope",
-            "department"
-          ]
+          "columns": ["subject", "subject_id", "permission", "object", "scope", "department"]
         }
       },
       "checkConstraint": {}
@@ -4028,10 +3781,7 @@
       "indexes": {
         "ix_ems_honor_department": {
           "name": "ix_ems_honor_department",
-          "columns": [
-            "department",
-            "week_key"
-          ],
+          "columns": ["department", "week_key"],
           "isUnique": false
         }
       },
@@ -4039,18 +3789,13 @@
       "compositePrimaryKeys": {
         "ems_honor_id": {
           "name": "ems_honor_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_honor_week": {
           "name": "uq_ems_honor_week",
-          "columns": [
-            "week_key",
-            "department"
-          ]
+          "columns": ["week_key", "department"]
         }
       },
       "checkConstraint": {}
@@ -4149,10 +3894,7 @@
       "indexes": {
         "ix_ems_kb_articles_updated": {
           "name": "ix_ems_kb_articles_updated",
-          "columns": [
-            "deleted_at",
-            "updated_at"
-          ],
+          "columns": ["deleted_at", "updated_at"],
           "isUnique": false
         }
       },
@@ -4160,9 +3902,7 @@
       "compositePrimaryKeys": {
         "ems_kb_articles_id": {
           "name": "ems_kb_articles_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -4198,10 +3938,7 @@
       "compositePrimaryKeys": {
         "ems_kb_related_pk": {
           "name": "ems_kb_related_pk",
-          "columns": [
-            "article_id",
-            "related_id"
-          ]
+          "columns": ["article_id", "related_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4228,9 +3965,7 @@
       "indexes": {
         "ix_ems_kb_sections_section": {
           "name": "ix_ems_kb_sections_section",
-          "columns": [
-            "section"
-          ],
+          "columns": ["section"],
           "isUnique": false
         }
       },
@@ -4238,10 +3973,7 @@
       "compositePrimaryKeys": {
         "ems_kb_sections_pk": {
           "name": "ems_kb_sections_pk",
-          "columns": [
-            "article_id",
-            "section"
-          ]
+          "columns": ["article_id", "section"]
         }
       },
       "uniqueConstraints": {},
@@ -4303,10 +4035,7 @@
       "indexes": {
         "ix_ems_license_events_license": {
           "name": "ix_ems_license_events_license",
-          "columns": [
-            "license_id",
-            "id"
-          ],
+          "columns": ["license_id", "id"],
           "isUnique": false
         }
       },
@@ -4314,9 +4043,7 @@
       "compositePrimaryKeys": {
         "ems_license_events_id": {
           "name": "ems_license_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -4407,16 +4134,12 @@
       "indexes": {
         "ix_ems_licenses_static": {
           "name": "ix_ems_licenses_static",
-          "columns": [
-            "static_id"
-          ],
+          "columns": ["static_id"],
           "isUnique": false
         },
         "ix_ems_licenses_holder": {
           "name": "ix_ems_licenses_holder",
-          "columns": [
-            "holder_id"
-          ],
+          "columns": ["holder_id"],
           "isUnique": false
         }
       },
@@ -4424,9 +4147,7 @@
       "compositePrimaryKeys": {
         "ems_licenses_id": {
           "name": "ems_licenses_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -4488,17 +4209,12 @@
       "indexes": {
         "ix_ems_media_owner": {
           "name": "ix_ems_media_owner",
-          "columns": [
-            "owner_id",
-            "created_at"
-          ],
+          "columns": ["owner_id", "created_at"],
           "isUnique": false
         },
         "ix_ems_media_submission": {
           "name": "ix_ems_media_submission",
-          "columns": [
-            "submission_id"
-          ],
+          "columns": ["submission_id"],
           "isUnique": false
         }
       },
@@ -4506,9 +4222,7 @@
       "compositePrimaryKeys": {
         "ems_media_key": {
           "name": "ems_media_key",
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "uniqueConstraints": {},
@@ -4535,9 +4249,7 @@
       "indexes": {
         "idx_ems_member_roles_role": {
           "name": "idx_ems_member_roles_role",
-          "columns": [
-            "role_id"
-          ],
+          "columns": ["role_id"],
           "isUnique": false
         }
       },
@@ -4546,12 +4258,8 @@
           "name": "fk_ems_member_roles_member",
           "tableFrom": "ems_member_roles",
           "tableTo": "ems_members",
-          "columnsFrom": [
-            "discord_id"
-          ],
-          "columnsTo": [
-            "discord_id"
-          ],
+          "columnsFrom": ["discord_id"],
+          "columnsTo": ["discord_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4559,10 +4267,7 @@
       "compositePrimaryKeys": {
         "pk_ems_member_roles": {
           "name": "pk_ems_member_roles",
-          "columns": [
-            "discord_id",
-            "role_id"
-          ]
+          "columns": ["discord_id", "role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4667,16 +4372,12 @@
       "indexes": {
         "idx_ems_members_left": {
           "name": "idx_ems_members_left",
-          "columns": [
-            "left_at"
-          ],
+          "columns": ["left_at"],
           "isUnique": false
         },
         "idx_ems_members_static": {
           "name": "idx_ems_members_static",
-          "columns": [
-            "static_id"
-          ],
+          "columns": ["static_id"],
           "isUnique": false
         }
       },
@@ -4684,9 +4385,7 @@
       "compositePrimaryKeys": {
         "ems_members_discord_id": {
           "name": "ems_members_discord_id",
-          "columns": [
-            "discord_id"
-          ]
+          "columns": ["discord_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4743,18 +4442,13 @@
       "compositePrimaryKeys": {
         "ems_norms_id": {
           "name": "ems_norms_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_norms_version": {
           "name": "uq_ems_norms_version",
-          "columns": [
-            "scope",
-            "version"
-          ]
+          "columns": ["scope", "version"]
         }
       },
       "checkConstraint": {}
@@ -4859,10 +4553,7 @@
       "indexes": {
         "ix_ems_outbox_due": {
           "name": "ix_ems_outbox_due",
-          "columns": [
-            "status",
-            "next_attempt_at"
-          ],
+          "columns": ["status", "next_attempt_at"],
           "isUnique": false
         }
       },
@@ -4870,17 +4561,13 @@
       "compositePrimaryKeys": {
         "ems_outbox_id": {
           "name": "ems_outbox_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_outbox_dedupe": {
           "name": "uq_ems_outbox_dedupe",
-          "columns": [
-            "dedupe_key"
-          ]
+          "columns": ["dedupe_key"]
         }
       },
       "checkConstraint": {}
@@ -4936,10 +4623,7 @@
       "compositePrimaryKeys": {
         "ems_premium_overrides_pk": {
           "name": "ems_premium_overrides_pk",
-          "columns": [
-            "week_key",
-            "user_id"
-          ]
+          "columns": ["week_key", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -5010,9 +4694,7 @@
       "compositePrimaryKeys": {
         "ems_premium_weeks_week_key": {
           "name": "ems_premium_weeks_week_key",
-          "columns": [
-            "week_key"
-          ]
+          "columns": ["week_key"]
         }
       },
       "uniqueConstraints": {},
@@ -5049,9 +4731,7 @@
       "compositePrimaryKeys": {
         "ems_price_categories_id": {
           "name": "ems_price_categories_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -5136,10 +4816,7 @@
       "indexes": {
         "ix_ems_prices_category": {
           "name": "ix_ems_prices_category",
-          "columns": [
-            "category_id",
-            "sort"
-          ],
+          "columns": ["category_id", "sort"],
           "isUnique": false
         }
       },
@@ -5147,9 +4824,7 @@
       "compositePrimaryKeys": {
         "ems_prices_id": {
           "name": "ems_prices_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -5254,9 +4929,7 @@
       "indexes": {
         "ix_ems_psid_checks_time": {
           "name": "ix_ems_psid_checks_time",
-          "columns": [
-            "occurs_at"
-          ],
+          "columns": ["occurs_at"],
           "isUnique": false
         }
       },
@@ -5264,18 +4937,13 @@
       "compositePrimaryKeys": {
         "ems_psid_checks_id": {
           "name": "ems_psid_checks_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_psid_checks_slot": {
           "name": "uq_ems_psid_checks_slot",
-          "columns": [
-            "slot_id",
-            "occurs_at"
-          ]
+          "columns": ["slot_id", "occurs_at"]
         }
       },
       "checkConstraint": {}
@@ -5365,11 +5033,7 @@
       "indexes": {
         "ix_ems_psid_slots_day": {
           "name": "ix_ems_psid_slots_day",
-          "columns": [
-            "deleted_at",
-            "weekday",
-            "minute"
-          ],
+          "columns": ["deleted_at", "weekday", "minute"],
           "isUnique": false
         }
       },
@@ -5377,9 +5041,7 @@
       "compositePrimaryKeys": {
         "ems_psid_slots_id": {
           "name": "ems_psid_slots_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -5455,10 +5117,7 @@
       "indexes": {
         "ix_ems_punishment_events_punishment": {
           "name": "ix_ems_punishment_events_punishment",
-          "columns": [
-            "punishment_id",
-            "id"
-          ],
+          "columns": ["punishment_id", "id"],
           "isUnique": false
         }
       },
@@ -5466,9 +5125,7 @@
       "compositePrimaryKeys": {
         "ems_punishment_events_id": {
           "name": "ems_punishment_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -5565,18 +5222,12 @@
       "indexes": {
         "ix_ems_punishment_requests_punishment": {
           "name": "ix_ems_punishment_requests_punishment",
-          "columns": [
-            "punishment_id",
-            "id"
-          ],
+          "columns": ["punishment_id", "id"],
           "isUnique": false
         },
         "ix_ems_punishment_requests_status": {
           "name": "ix_ems_punishment_requests_status",
-          "columns": [
-            "status",
-            "id"
-          ],
+          "columns": ["status", "id"],
           "isUnique": false
         }
       },
@@ -5584,17 +5235,13 @@
       "compositePrimaryKeys": {
         "ems_punishment_requests_id": {
           "name": "ems_punishment_requests_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_punishment_requests_pending": {
           "name": "uq_ems_punishment_requests_pending",
-          "columns": [
-            "pending_key"
-          ]
+          "columns": ["pending_key"]
         }
       },
       "checkConstraint": {}
@@ -5812,26 +5459,17 @@
       "indexes": {
         "ix_ems_punishments_subject": {
           "name": "ix_ems_punishments_subject",
-          "columns": [
-            "subject_id",
-            "status"
-          ],
+          "columns": ["subject_id", "status"],
           "isUnique": false
         },
         "ix_ems_punishments_status": {
           "name": "ix_ems_punishments_status",
-          "columns": [
-            "status",
-            "id"
-          ],
+          "columns": ["status", "id"],
           "isUnique": false
         },
         "ix_ems_punishments_due": {
           "name": "ix_ems_punishments_due",
-          "columns": [
-            "status",
-            "due_at"
-          ],
+          "columns": ["status", "due_at"],
           "isUnique": false
         }
       },
@@ -5839,18 +5477,13 @@
       "compositePrimaryKeys": {
         "ems_punishments_id": {
           "name": "ems_punishments_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_punishments_batch": {
           "name": "uq_ems_punishments_batch",
-          "columns": [
-            "batch_key",
-            "subject_id"
-          ]
+          "columns": ["batch_key", "subject_id"]
         }
       },
       "checkConstraint": {}
@@ -5948,10 +5581,7 @@
       "indexes": {
         "ix_ems_qualifications_user": {
           "name": "ix_ems_qualifications_user",
-          "columns": [
-            "user_id",
-            "granted_at"
-          ],
+          "columns": ["user_id", "granted_at"],
           "isUnique": false
         }
       },
@@ -5959,18 +5589,13 @@
       "compositePrimaryKeys": {
         "ems_qualifications_id": {
           "name": "ems_qualifications_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_qualifications_active": {
           "name": "uq_ems_qualifications_active",
-          "columns": [
-            "qualification",
-            "active_user_id"
-          ]
+          "columns": ["qualification", "active_user_id"]
         }
       },
       "checkConstraint": {}
@@ -6031,10 +5656,7 @@
       "indexes": {
         "ix_ems_rank_history_member": {
           "name": "ix_ems_rank_history_member",
-          "columns": [
-            "discord_id",
-            "id"
-          ],
+          "columns": ["discord_id", "id"],
           "isUnique": false
         }
       },
@@ -6042,9 +5664,7 @@
       "compositePrimaryKeys": {
         "ems_rank_history_id": {
           "name": "ems_rank_history_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -6087,9 +5707,7 @@
       "compositePrimaryKeys": {
         "ems_ranks_discord_id": {
           "name": "ems_ranks_discord_id",
-          "columns": [
-            "discord_id"
-          ]
+          "columns": ["discord_id"]
         }
       },
       "uniqueConstraints": {},
@@ -6147,19 +5765,13 @@
       "compositePrimaryKeys": {
         "ems_role_map_id": {
           "name": "ems_role_map_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_role_map": {
           "name": "uq_ems_role_map",
-          "columns": [
-            "discord_role_id",
-            "site_role",
-            "department"
-          ]
+          "columns": ["discord_role_id", "site_role", "department"]
         }
       },
       "checkConstraint": {}
@@ -6225,9 +5837,7 @@
       "compositePrimaryKeys": {
         "ems_roles_role_id": {
           "name": "ems_roles_role_id",
-          "columns": [
-            "role_id"
-          ]
+          "columns": ["role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -6270,9 +5880,7 @@
       "compositePrimaryKeys": {
         "ems_service_since_discord_id": {
           "name": "ems_service_since_discord_id",
-          "columns": [
-            "discord_id"
-          ]
+          "columns": ["discord_id"]
         }
       },
       "uniqueConstraints": {},
@@ -6315,9 +5923,7 @@
       "compositePrimaryKeys": {
         "ems_settings_key": {
           "name": "ems_settings_key",
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "uniqueConstraints": {},
@@ -6417,17 +6023,12 @@
       "indexes": {
         "ix_ems_staff_events_user": {
           "name": "ix_ems_staff_events_user",
-          "columns": [
-            "user_id",
-            "created_at"
-          ],
+          "columns": ["user_id", "created_at"],
           "isUnique": false
         },
         "ix_ems_staff_events_time": {
           "name": "ix_ems_staff_events_time",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         }
       },
@@ -6435,17 +6036,13 @@
       "compositePrimaryKeys": {
         "ems_staff_events_id": {
           "name": "ems_staff_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_staff_events_submission": {
           "name": "uq_ems_staff_events_submission",
-          "columns": [
-            "submission_id"
-          ]
+          "columns": ["submission_id"]
         }
       },
       "checkConstraint": {}
@@ -6520,10 +6117,7 @@
       "indexes": {
         "ix_ems_submission_events_submission": {
           "name": "ix_ems_submission_events_submission",
-          "columns": [
-            "submission_id",
-            "id"
-          ],
+          "columns": ["submission_id", "id"],
           "isUnique": false
         }
       },
@@ -6531,9 +6125,7 @@
       "compositePrimaryKeys": {
         "ems_submission_events_id": {
           "name": "ems_submission_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -6602,10 +6194,7 @@
       "indexes": {
         "ix_ems_submission_rating_events_submission": {
           "name": "ix_ems_submission_rating_events_submission",
-          "columns": [
-            "submission_id",
-            "id"
-          ],
+          "columns": ["submission_id", "id"],
           "isUnique": false
         }
       },
@@ -6613,9 +6202,7 @@
       "compositePrimaryKeys": {
         "ems_submission_rating_events_id": {
           "name": "ems_submission_rating_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -6665,10 +6252,7 @@
       "compositePrimaryKeys": {
         "ems_submission_ratings_pk": {
           "name": "ems_submission_ratings_pk",
-          "columns": [
-            "submission_id",
-            "item"
-          ]
+          "columns": ["submission_id", "item"]
         }
       },
       "uniqueConstraints": {},
@@ -6850,18 +6434,12 @@
       "indexes": {
         "ix_ems_submissions_author": {
           "name": "ix_ems_submissions_author",
-          "columns": [
-            "author_id",
-            "id"
-          ],
+          "columns": ["author_id", "id"],
           "isUnique": false
         },
         "ix_ems_submissions_form_status": {
           "name": "ix_ems_submissions_form_status",
-          "columns": [
-            "form_id",
-            "status"
-          ],
+          "columns": ["form_id", "status"],
           "isUnique": false
         }
       },
@@ -6869,23 +6447,17 @@
       "compositePrimaryKeys": {
         "ems_submissions_id": {
           "name": "ems_submissions_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_submissions_token": {
           "name": "uq_ems_submissions_token",
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         },
         "uq_ems_submissions_submit_key": {
           "name": "uq_ems_submissions_submit_key",
-          "columns": [
-            "submit_key"
-          ]
+          "columns": ["submit_key"]
         }
       },
       "checkConstraint": {}
@@ -6953,10 +6525,7 @@
       "indexes": {
         "ix_ems_vacancies_open": {
           "name": "ix_ems_vacancies_open",
-          "columns": [
-            "closed_at",
-            "department"
-          ],
+          "columns": ["closed_at", "department"],
           "isUnique": false
         }
       },
@@ -6964,9 +6533,7 @@
       "compositePrimaryKeys": {
         "ems_vacancies_id": {
           "name": "ems_vacancies_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -7142,27 +6709,17 @@
       "indexes": {
         "ix_ems_work_reports_status": {
           "name": "ix_ems_work_reports_status",
-          "columns": [
-            "kind",
-            "status",
-            "created_at"
-          ],
+          "columns": ["kind", "status", "created_at"],
           "isUnique": false
         },
         "ix_ems_work_reports_author": {
           "name": "ix_ems_work_reports_author",
-          "columns": [
-            "author_id",
-            "created_at"
-          ],
+          "columns": ["author_id", "created_at"],
           "isUnique": false
         },
         "ix_ems_work_reports_organizer": {
           "name": "ix_ems_work_reports_organizer",
-          "columns": [
-            "organizer_id",
-            "status"
-          ],
+          "columns": ["organizer_id", "status"],
           "isUnique": false
         }
       },
@@ -7170,17 +6727,13 @@
       "compositePrimaryKeys": {
         "ems_work_reports_id": {
           "name": "ems_work_reports_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_ems_work_reports_request": {
           "name": "uq_ems_work_reports_request",
-          "columns": [
-            "request_id"
-          ]
+          "columns": ["request_id"]
         }
       },
       "checkConstraint": {}
@@ -7320,33 +6873,22 @@
       "indexes": {
         "ix_ems_work_requests_subject": {
           "name": "ix_ems_work_requests_subject",
-          "columns": [
-            "subject_id",
-            "status"
-          ],
+          "columns": ["subject_id", "status"],
           "isUnique": false
         },
         "ix_ems_work_requests_briefing": {
           "name": "ix_ems_work_requests_briefing",
-          "columns": [
-            "briefing_id"
-          ],
+          "columns": ["briefing_id"],
           "isUnique": false
         },
         "ix_ems_work_requests_due": {
           "name": "ix_ems_work_requests_due",
-          "columns": [
-            "status",
-            "due_at"
-          ],
+          "columns": ["status", "due_at"],
           "isUnique": false
         },
         "ix_ems_work_requests_initiator": {
           "name": "ix_ems_work_requests_initiator",
-          "columns": [
-            "initiator_id",
-            "created_at"
-          ],
+          "columns": ["initiator_id", "created_at"],
           "isUnique": false
         }
       },
@@ -7354,9 +6896,7 @@
       "compositePrimaryKeys": {
         "ems_work_requests_id": {
           "name": "ems_work_requests_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -7468,17 +7008,12 @@
       "indexes": {
         "idx_game_events_status": {
           "name": "idx_game_events_status",
-          "columns": [
-            "status",
-            "starts_at"
-          ],
+          "columns": ["status", "starts_at"],
           "isUnique": false
         },
         "game_id": {
           "name": "game_id",
-          "columns": [
-            "game_id"
-          ],
+          "columns": ["game_id"],
           "isUnique": false
         }
       },
@@ -7487,12 +7022,8 @@
           "name": "game_events_ibfk_1",
           "tableFrom": "game_events",
           "tableTo": "games",
-          "columnsFrom": [
-            "game_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["game_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -7500,9 +7031,7 @@
       "compositePrimaryKeys": {
         "game_events_id": {
           "name": "game_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -7539,12 +7068,8 @@
           "name": "game_participants_ibfk_1",
           "tableFrom": "game_participants",
           "tableTo": "game_events",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["event_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7552,10 +7077,7 @@
       "compositePrimaryKeys": {
         "game_participants_event_id_user_id_pk": {
           "name": "game_participants_event_id_user_id_pk",
-          "columns": [
-            "event_id",
-            "user_id"
-          ]
+          "columns": ["event_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -7612,17 +7134,13 @@
       "compositePrimaryKeys": {
         "games_id": {
           "name": "games_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "name": {
           "name": "name",
-          "columns": [
-            "name"
-          ]
+          "columns": ["name"]
         }
       },
       "checkConstraint": {}
@@ -7706,9 +7224,7 @@
       "compositePrimaryKeys": {
         "logs_id": {
           "name": "logs_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -7765,17 +7281,13 @@
       "compositePrimaryKeys": {
         "nick_exceptions_id": {
           "name": "nick_exceptions_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "user_id": {
           "name": "user_id",
-          "columns": [
-            "user_id"
-          ]
+          "columns": ["user_id"]
         }
       },
       "checkConstraint": {}
@@ -7839,9 +7351,7 @@
       "compositePrimaryKeys": {
         "nickname_history_id": {
           "name": "nickname_history_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -7903,9 +7413,7 @@
       "indexes": {
         "idx_points_history_user": {
           "name": "idx_points_history_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -7913,9 +7421,7 @@
       "compositePrimaryKeys": {
         "points_history_id": {
           "name": "points_history_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -8020,10 +7526,7 @@
       "indexes": {
         "idx_promotion_requests_user": {
           "name": "idx_promotion_requests_user",
-          "columns": [
-            "user_id",
-            "status"
-          ],
+          "columns": ["user_id", "status"],
           "isUnique": false
         }
       },
@@ -8031,9 +7534,7 @@
       "compositePrimaryKeys": {
         "promotion_requests_id": {
           "name": "promotion_requests_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -8089,9 +7590,7 @@
       "indexes": {
         "ix_reaction_role_items_panel_id": {
           "name": "ix_reaction_role_items_panel_id",
-          "columns": [
-            "panel_id"
-          ],
+          "columns": ["panel_id"],
           "isUnique": false
         }
       },
@@ -8100,12 +7599,8 @@
           "name": "reaction_role_items_ibfk_1",
           "tableFrom": "reaction_role_items",
           "tableTo": "reaction_role_panels",
-          "columnsFrom": [
-            "panel_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["panel_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8113,18 +7608,13 @@
       "compositePrimaryKeys": {
         "reaction_role_items_id": {
           "name": "reaction_role_items_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_reaction_role_items_panel_role": {
           "name": "uq_reaction_role_items_panel_role",
-          "columns": [
-            "panel_id",
-            "role_id"
-          ]
+          "columns": ["panel_id", "role_id"]
         }
       },
       "checkConstraint": {}
@@ -8193,9 +7683,7 @@
       "indexes": {
         "idx_reaction_role_panels_message": {
           "name": "idx_reaction_role_panels_message",
-          "columns": [
-            "message_id"
-          ],
+          "columns": ["message_id"],
           "isUnique": false
         }
       },
@@ -8203,9 +7691,7 @@
       "compositePrimaryKeys": {
         "reaction_role_panels_id": {
           "name": "reaction_role_panels_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -8248,9 +7734,7 @@
       "compositePrimaryKeys": {
         "settings_key": {
           "name": "settings_key",
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "uniqueConstraints": {},
@@ -8399,18 +7883,12 @@
       "indexes": {
         "ix_site_calendar_events_time": {
           "name": "ix_site_calendar_events_time",
-          "columns": [
-            "status",
-            "starts_at"
-          ],
+          "columns": ["status", "starts_at"],
           "isUnique": false
         },
         "ix_site_calendar_events_author": {
           "name": "ix_site_calendar_events_author",
-          "columns": [
-            "author_id",
-            "status"
-          ],
+          "columns": ["author_id", "status"],
           "isUnique": false
         }
       },
@@ -8418,9 +7896,7 @@
       "compositePrimaryKeys": {
         "site_calendar_events_id": {
           "name": "site_calendar_events_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -8454,9 +7930,7 @@
       "indexes": {
         "ix_site_calendar_reminders_user": {
           "name": "ix_site_calendar_reminders_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -8464,11 +7938,7 @@
       "compositePrimaryKeys": {
         "site_calendar_reminders_pk": {
           "name": "site_calendar_reminders_pk",
-          "columns": [
-            "event_id",
-            "user_id",
-            "minutes"
-          ]
+          "columns": ["event_id", "user_id", "minutes"]
         }
       },
       "uniqueConstraints": {},
@@ -8509,9 +7979,7 @@
       "indexes": {
         "ix_site_calendar_rsvps_user": {
           "name": "ix_site_calendar_rsvps_user",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -8519,10 +7987,7 @@
       "compositePrimaryKeys": {
         "site_calendar_rsvps_pk": {
           "name": "site_calendar_rsvps_pk",
-          "columns": [
-            "event_id",
-            "user_id"
-          ]
+          "columns": ["event_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -8580,10 +8045,7 @@
       "compositePrimaryKeys": {
         "site_content_pk": {
           "name": "site_content_pk",
-          "columns": [
-            "page",
-            "key"
-          ]
+          "columns": ["page", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -8680,18 +8142,12 @@
       "indexes": {
         "ix_site_feedback_status": {
           "name": "ix_site_feedback_status",
-          "columns": [
-            "status",
-            "created_at"
-          ],
+          "columns": ["status", "created_at"],
           "isUnique": false
         },
         "ix_site_feedback_author": {
           "name": "ix_site_feedback_author",
-          "columns": [
-            "author_id",
-            "created_at"
-          ],
+          "columns": ["author_id", "created_at"],
           "isUnique": false
         }
       },
@@ -8699,9 +8155,7 @@
       "compositePrimaryKeys": {
         "site_feedback_id": {
           "name": "site_feedback_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -8753,10 +8207,7 @@
       "compositePrimaryKeys": {
         "site_notification_prefs_pk": {
           "name": "site_notification_prefs_pk",
-          "columns": [
-            "discord_id",
-            "reminder"
-          ]
+          "columns": ["discord_id", "reminder"]
         }
       },
       "uniqueConstraints": {},
@@ -8839,10 +8290,7 @@
       "indexes": {
         "ix_site_notifications_recipient": {
           "name": "ix_site_notifications_recipient",
-          "columns": [
-            "recipient_id",
-            "id"
-          ],
+          "columns": ["recipient_id", "id"],
           "isUnique": false
         }
       },
@@ -8850,18 +8298,13 @@
       "compositePrimaryKeys": {
         "site_notifications_id": {
           "name": "site_notifications_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {
         "uq_site_notifications_dedupe": {
           "name": "uq_site_notifications_dedupe",
-          "columns": [
-            "recipient_id",
-            "dedupe_key"
-          ]
+          "columns": ["recipient_id", "dedupe_key"]
         }
       },
       "checkConstraint": {}
@@ -8903,10 +8346,7 @@
       "compositePrimaryKeys": {
         "site_user_prefs_pk": {
           "name": "site_user_prefs_pk",
-          "columns": [
-            "discord_id",
-            "key"
-          ]
+          "columns": ["discord_id", "key"]
         }
       },
       "uniqueConstraints": {},
@@ -8950,12 +8390,8 @@
           "name": "suggestion_votes_ibfk_1",
           "tableFrom": "suggestion_votes",
           "tableTo": "suggestions",
-          "columnsFrom": [
-            "suggestion_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["suggestion_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8963,10 +8399,7 @@
       "compositePrimaryKeys": {
         "suggestion_votes_suggestion_id_user_id_pk": {
           "name": "suggestion_votes_suggestion_id_user_id_pk",
-          "columns": [
-            "suggestion_id",
-            "user_id"
-          ]
+          "columns": ["suggestion_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -9059,9 +8492,7 @@
       "compositePrimaryKeys": {
         "suggestions_id": {
           "name": "suggestions_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -9180,17 +8611,12 @@
       "indexes": {
         "idx_tasks_taken_by": {
           "name": "idx_tasks_taken_by",
-          "columns": [
-            "taken_by",
-            "taken_at"
-          ],
+          "columns": ["taken_by", "taken_at"],
           "isUnique": false
         },
         "idx_tasks_status": {
           "name": "idx_tasks_status",
-          "columns": [
-            "status"
-          ],
+          "columns": ["status"],
           "isUnique": false
         }
       },
@@ -9198,9 +8624,7 @@
       "compositePrimaryKeys": {
         "tasks_id": {
           "name": "tasks_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -9234,9 +8658,7 @@
       "indexes": {
         "idx_temp_voice_owner": {
           "name": "idx_temp_voice_owner",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -9244,9 +8666,7 @@
       "compositePrimaryKeys": {
         "temp_voice_channels_channel_id": {
           "name": "temp_voice_channels_channel_id",
-          "columns": [
-            "channel_id"
-          ]
+          "columns": ["channel_id"]
         }
       },
       "uniqueConstraints": {},
@@ -9389,9 +8809,7 @@
       "compositePrimaryKeys": {
         "users_discord_id": {
           "name": "users_discord_id",
-          "columns": [
-            "discord_id"
-          ]
+          "columns": ["discord_id"]
         }
       },
       "uniqueConstraints": {},
@@ -9468,26 +8886,17 @@
       "indexes": {
         "idx_vehicle_bookings_active": {
           "name": "idx_vehicle_bookings_active",
-          "columns": [
-            "released_at",
-            "ends_at"
-          ],
+          "columns": ["released_at", "ends_at"],
           "isUnique": false
         },
         "idx_vehicle_bookings_user": {
           "name": "idx_vehicle_bookings_user",
-          "columns": [
-            "user_id",
-            "released_at"
-          ],
+          "columns": ["user_id", "released_at"],
           "isUnique": false
         },
         "idx_vehicle_bookings_vehicle": {
           "name": "idx_vehicle_bookings_vehicle",
-          "columns": [
-            "vehicle_id",
-            "started_at"
-          ],
+          "columns": ["vehicle_id", "started_at"],
           "isUnique": false
         }
       },
@@ -9495,9 +8904,7 @@
       "compositePrimaryKeys": {
         "vehicle_bookings_id": {
           "name": "vehicle_bookings_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -9569,9 +8976,7 @@
       "compositePrimaryKeys": {
         "vehicles_id": {
           "name": "vehicles_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},
@@ -9662,10 +9067,7 @@
       "indexes": {
         "idx_warnings_user": {
           "name": "idx_warnings_user",
-          "columns": [
-            "user_id",
-            "active"
-          ],
+          "columns": ["user_id", "active"],
           "isUnique": false
         }
       },
@@ -9673,9 +9075,7 @@
       "compositePrimaryKeys": {
         "warnings_id": {
           "name": "warnings_id",
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "uniqueConstraints": {},

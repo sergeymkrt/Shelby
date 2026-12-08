@@ -372,6 +372,11 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(who("pm"), pub)).toBe(false);
     expect(can(who("pm", "hs"), { permission: "delete", object: "docs" })).toBe(false);
     expect(can(who("cd"), { permission: "delete", object: "docs" })).toBe(true);
+    // Шаблоны (№92): заполняет только руководство.
+    const fill = { permission: "export", object: "docs" } as const;
+    expect(can(who("cd"), fill)).toBe(true);
+    expect(can(who("acd"), fill)).toBe(true);
+    expect(can(who("pm", "hs"), fill)).toBe(false);
   });
 
   it("формы и нормативы отдела — куратор отдела и CD/DCD; ACD не редактирует формы", () => {

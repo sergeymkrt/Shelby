@@ -733,6 +733,12 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     allows: (a, r) => r.object === "docs" && r.permission === "configure" && (a.highStaff || a.acd),
   },
   {
+    id: "doc-templates-fill",
+    source: "№92",
+    text: "Шаблоны документов заполняет и сохраняет картинкой только руководство.",
+    allows: (a, r) => r.object === "docs" && r.permission === "export" && a.acd,
+  },
+  {
     id: "docs-view",
     source: "§7.4",
     text: "Документы EMS читает любой сотрудник.",

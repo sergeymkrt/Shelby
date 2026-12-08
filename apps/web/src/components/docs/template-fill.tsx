@@ -12,27 +12,25 @@ import { putFile } from "@/lib/put-file";
 import { docField } from "./doc-upload";
 import { drawSheet, loadImage, sheetImageUrl } from "./template-canvas";
 
-/** Документ по шаблону: поля слева, лист справа. Готовый лист — картинка, она становится черновиком. */
-export function TemplateFill({
-  templateTitle,
-  items,
-  categories,
-}: {
-  templateTitle: string;
-  items: TemplateItem[];
-  categories: string[];
-}) {
+/** Заполнить шаблон: поля слева, лист справа. Готовый лист сохраняют картинкой или черновиком документа. */
+export function TemplateFill({ templateTitle, items }: { templateTitle: string; items: TemplateItem[] }) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const fields = templateFields(items);
   const [title, setTitle] = useState(templateTitle);
-  const [category, setCategory] = useState("");
   const [text, setText] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Record<string, HTMLImageElement>>({});
   const [pictures, setPictures] = useState<Map<string, HTMLImageElement> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  // Что уже сохранено картинкой или черновиком: об этом при уходе не спрашиваем.
+  const [saved, setSaved] = useState<unknown>(null);
+  const [savedImages, setSavedImages] = useState<unknown>(null);
+  const done = saved === text && savedImages === images;
+  const markSaved = () => {
+    setSaved(text);
+    setSavedImages(images);
+  };
   useUnsavedGuard(
     !done && (Object.values(text).some(Boolean) || Object.keys(images).length > 0),
     "Уйти без сохранения? Заполненные поля пропадут.",
@@ -91,6 +89,7 @@ export function TemplateFill({
     a.download = `${title.trim() || templateTitle}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    markSaved();
   }
 
   async function save() {
@@ -103,11 +102,11 @@ export function TemplateFill({
       if (!ticket.ok) return setError(ticket.message);
       await putFile(ticket.url, file, ticket.contentType, () => {});
       const r = await createDoc(
-        { title, description: "", category },
+        { title, description: "", category: "" },
         { key: ticket.key, name: file.name, type: file.type, size: file.size },
       );
       if (!r.ok) return setError(r.message);
-      setDone(true);
+      markSaved();
       router.push(`/ems/documents/${r.id}`);
     } catch {
       setError("Не удалось сохранить документ: попробуйте ещё раз.");
@@ -122,11 +121,11 @@ export function TemplateFill({
         className="grid gap-4 rounded-xl border bg-card p-5"
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          void download();
         }}
       >
         <label className="grid gap-1.5 text-sm font-medium">
-          Название документа
+          Название
           <input
             value={title}
             required
@@ -134,22 +133,6 @@ export function TemplateFill({
             onChange={(e) => setTitle(e.target.value)}
             className={docField}
           />
-        </label>
-        <label className="grid gap-1.5 text-sm font-medium">
-          Категория
-          <input
-            value={category}
-            list="template-categories"
-            maxLength={DOC_LIMITS.category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="Необязательно"
-            className={docField}
-          />
-          <datalist id="template-categories">
-            {categories.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
         </label>
         {fields.map((f) => {
           const set = (v: string) => setText((x) => ({ ...x, [f.id]: v }));
@@ -188,12 +171,12 @@ export function TemplateFill({
           );
         })}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={busy || !pictures}>
-            {busy ? "Сохраняем…" : "Сохранить черновик"}
-          </Button>
-          <Button type="button" variant="secondary" disabled={!pictures} onClick={() => void download()}>
+          <Button type="submit" disabled={!pictures}>
             <DownloadIcon />
-            Скачать PNG
+            Сохранить картинку
+          </Button>
+          <Button type="button" variant="secondary" disabled={busy || !pictures} onClick={() => void save()}>
+            {busy ? "Сохраняем…" : "В черновики документов"}
           </Button>
         </div>
         {error ? (
