@@ -200,12 +200,21 @@ interface HardRule {
   check: (a: EmsActor, r: EmsRightsRequest) => string | null;
 }
 
+/** Куратор HAD — обжалование выданного им взыскания (№105); полученного им самим — нет. */
+const ownAppealByHadCurator = (a: EmsActor, r: EmsRightsRequest) =>
+  r.object === "punishments" &&
+  r.permission === "review" &&
+  r.subjectId !== a.discordId &&
+  holds(a, "curator", "HAD");
+
 export const EMS_HARD_RULES: readonly HardRule[] = [
   {
     id: "self-decision",
-    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке.",
+    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке. Исключение (№105): куратор HAD рассматривает обжалование взыскания, которое выдал сам.",
     check: (a, r) =>
-      DECISIONS.has(r.permission) && (r.authorId === a.discordId || r.subjectId === a.discordId)
+      DECISIONS.has(r.permission) &&
+      !ownAppealByHadCurator(a, r) &&
+      (r.authorId === a.discordId || r.subjectId === a.discordId)
         ? "Решение по своему объекту принимает другой человек."
         : null,
   },
@@ -392,7 +401,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "punishments-had",
     source: "§7.4",
-    text: "Старший состав HAD (инструктор и выше) выдаёт взыскание сразу, одобряет и отклоняет проекты — кроме взысканий старшему составу, их решают CD/DCD; рассматривает отработку и обжалование, отменяет действующее.",
+    text: "Старший состав HAD (инструктор и выше) выдаёт взыскание сразу, одобряет и отклоняет проекты — кроме взысканий старшему составу, их решают CD/DCD; рассматривает отработку и обжалование (выданного собой — только куратор HAD), отменяет действующее.",
     allows: (a, r) =>
       r.object === "punishments" &&
       seniorHad(a) &&
@@ -705,9 +714,12 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   },
   {
     id: "work-briefing",
-    source: "Д6",
-    text: "Брифинги создают и отменяют HighStaff HAD (и CD/DCD).",
-    allows: (a, r) => r.object === "work" && r.permission === "assign" && isHighStaffOf(a, "HAD"),
+    source: "Д6, №106",
+    text: "Брифинги создаёт весь HAD; меняют и отменяют: средний состав — свои, HighStaff HAD и CD/DCD — любые.",
+    allows: (a, r) =>
+      r.object === "work" &&
+      r.permission === "assign" &&
+      (isHighStaffOf(a, "HAD") || (inHad(a) && (r.organizerId == null || r.organizerId === a.discordId))),
   },
   {
     id: "work-review",

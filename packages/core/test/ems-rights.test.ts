@@ -317,6 +317,18 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     }
   });
 
+  it("№105: своё выданное обжалуют у автора, только если он куратор HAD", () => {
+    const mine = (a: EmsActor, permission: EmsRightsRequest["permission"] = "review", subjectId = "target") =>
+      can(a, pun(permission, "PM", { authorId: a.discordId, subjectId }));
+    const curator = who("had", "hs", "curator");
+    expect(mine(curator)).toBe(true);
+    expect(mine(curator, "approve")).toBe(false);
+    expect(mine(curator, "review", curator.discordId)).toBe(false);
+    expect(mine(who("had", "hs", "head"))).toBe(false);
+    expect(mine(who("pm", "hs", "curator"))).toBe(false);
+    expect(mine(who("cd"))).toBe(false);
+  });
+
   it("обжалование — HighStaff HAD, не автор взыскания; ACD — нет", () => {
     const hs = who("had", "hs");
     expect(can(hs, pun("review", "PM", { authorId: "other" }))).toBe(true);

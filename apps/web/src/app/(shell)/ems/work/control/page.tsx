@@ -31,6 +31,7 @@ import { disciplineRights } from "@/lib/punishments";
 import { getViewer, type Viewer } from "@/lib/viewer";
 import {
   briefingOrganizers,
+  canManageBriefing,
   canRequestFrom,
   currentWorkRules,
   workEmployees,
@@ -229,6 +230,8 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
       rights.briefing ? workEmployees() : Promise.resolve([]),
       rights.briefing ? briefingOrganizers() : Promise.resolve([]),
     ]);
+    const manage = new Set<number>();
+    for (const b of rows) if (await canManageBriefing(viewer, b.organizerId)) manage.add(b.id);
     // Что уже выбрано — в форму правки (№100).
     const editOf = (b: (typeof rows)[number]): BriefingEdit => {
       const participants = JSON.parse(b.participants) as { id: string; name: string }[];
@@ -294,7 +297,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
                 </p>
               ) : null}
               {b.note ? <RichText text={b.note} className="text-sm" /> : null}
-              {rights.briefing && !b.cancelledAt ? (
+              {manage.has(b.id) && !b.cancelledAt ? (
                 <>
                   <BriefingEditToggle employees={staff} edit={editOf(b)} />
                   <AbsenceOwnActions cancel={cancelBriefing.bind(null, b.id)} what="брифинг" />

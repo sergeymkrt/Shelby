@@ -41,6 +41,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { formatMsk } from "./format";
 import {
+  appealReviewerIds,
   currentPunishmentRules,
   disciplineRights,
   type EmployeeOption,
@@ -51,7 +52,7 @@ import {
   punishmentAccess,
 } from "./punishments";
 import { issueMediaUpload, type UploadTicket } from "./uploads";
-import { getViewer } from "./viewer";
+import { getViewer, type Viewer } from "./viewer";
 
 export type PunishmentResult = { ok: true; message: string; id?: number } | { ok: false; message: string };
 
@@ -195,21 +196,62 @@ export async function createPunishment(raw: unknown, issueNow: boolean): Promise
   };
 }
 
-/** Отдел взыскания при массовой выдаче — из профиля: первый, где можно выдать; нет отдела — без отдела. */
-const massDepartment = (who: EmployeeOption, issue: readonly string[]) =>
-  who.departments.find((d) => issue.includes(d)) ?? "";
+/**
+ * Массовое взыскание одному из списка: отдел — из профиля (нет отдела — без отдела); можно выдать — сразу,
+ * иначе проектом на одобрение (№104, №107). Строка — почему нельзя.
+ */
+async function massPlan(
+  viewer: Viewer,
+  who: EmployeeOption,
+): Promise<{ department: string; issueNow: boolean } | string> {
+  let denied = "Создать взыскание вы не можете.";
+  for (const permission of ["assign", "create"] as const)
+    for (const department of who.departments.length ? who.departments : [""]) {
+      const no = await punishDenied(viewer, permission, department, who);
+      if (no === null) return { department, issueNow: permission === "assign" };
+      denied = no;
+    }
+  return denied;
+}
+
+/** Проекты массового взыскания — одним уведомлением тем, кто одобряет, а не по каждому сотруднику. */
+async function noticeProjects(
+  projects: { row: EmsPunishmentRow; senior: boolean }[],
+  me: string,
+  batchKey: string,
+) {
+  for (const senior of [false, true]) {
+    const rows = projects.filter((p) => p.senior === senior).map((p) => p.row);
+    if (!rows.length) continue;
+    await notify(getDb(), {
+      recipients: (await projectReviewerIds(senior)).filter((x) => x !== me),
+      category: "discipline",
+      title:
+        rows.length === 1
+          ? `Взыскание №${rows[0]!.id} ждёт одобрения`
+          : `Взыскания ждут одобрения: ${rows.length}`,
+      body: `${kindTitle(rows[0]!.kind)} — ${rows.map((p) => p.subjectName).join(", ")}`.slice(0, 1000),
+      link: rows.length === 1 ? cardLink(rows[0]!.id) : "/ems/work/discipline?tab=attention",
+      dedupeKey: `punishment-mass:${batchKey}:${senior ? "senior" : "staff"}`,
+    });
+  }
+}
 
 export interface MassPreviewRow {
   discordId: string;
   name: string;
   result: string;
+  /** Не выдаётся сразу: уйдёт проектом на одобрение. */
+  project: boolean;
+  /** Этому человеку нельзя. */
+  denied: boolean;
 }
 
 /** Предпросмотр массового взыскания: какая ступень и мера выйдет у каждого (§10.2). */
 export async function previewMass(subjectIds: unknown, kind: unknown): Promise<MassPreviewRow[] | string> {
   const viewer = await getViewer();
-  const { issue } = await disciplineRights(viewer);
-  if (!viewer.discordId || !issue.length) return "Массовое взыскание вам недоступно.";
+  const { issue, create } = await disciplineRights(viewer);
+  if (!viewer.discordId || (!issue.length && !create.length)) return "Массовое взыскание вам недоступно.";
   if (!Array.isArray(subjectIds) || !subjectIds.length) return "Выберите сотрудников.";
   if (subjectIds.length > 50) return "Не больше 50 сотрудников за раз.";
   const k = (typeof kind === "string" ? kind : "") as PunishmentKind;
@@ -221,21 +263,33 @@ export async function previewMass(subjectIds: unknown, kind: unknown): Promise<M
   );
   const { rules } = await currentPunishmentRules();
   const now = new Date();
-  return people.map((p) => {
-    if (p.discordId === viewer.discordId)
-      return { discordId: p.discordId, name: p.name, result: "Себе нельзя — пропущен" };
+  const rows: MassPreviewRow[] = [];
+  for (const p of people) {
+    const base = { discordId: p.discordId, name: p.name, project: false, denied: false };
+    if (p.discordId === viewer.discordId) {
+      rows.push({ ...base, result: "Себе нельзя — пропущен" });
+      continue;
+    }
+    const plan = await massPlan(viewer, p);
+    if (typeof plan === "string") {
+      rows.push({ ...base, result: plan, denied: true });
+      continue;
+    }
     const steps = punishmentSteps(k, p.track, active.get(p.discordId) ?? 0, rules, now);
     const step = steps.at(-1);
-    return {
-      discordId: p.discordId,
-      name: [p.name, massDepartment(p, issue)].filter(Boolean).join(" · "),
-      result: !step
-        ? kindTitle(k)
-        : step.final
-          ? `${step.step}/${step.limit} · ${rules.finalMeasure[p.track]}`
-          : `${step.step}/${step.limit}, отработать${steps.length > 1 ? " оба" : ""} за ${rules.hours[p.track]} ч`,
-    };
-  });
+    const result = !step
+      ? kindTitle(k)
+      : step.final
+        ? `${step.step}/${step.limit} · ${rules.finalMeasure[p.track]}`
+        : `${step.step}/${step.limit}, отработать${steps.length > 1 ? " оба" : ""} за ${rules.hours[p.track]} ч`;
+    rows.push({
+      ...base,
+      name: [p.name, plan.department].filter(Boolean).join(" · "),
+      result: plan.issueNow ? result : `${result} · после одобрения ${p.senior ? "CD/DCD" : "HAD"}`,
+      project: !plan.issueNow,
+    });
+  }
+  return rows;
 }
 
 /**
@@ -259,20 +313,27 @@ export async function issueMass(
   );
   if (!people.length) return fail("Сотрудники не найдены.");
   const base = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  // До первой выдачи: всем сразу или никому.
-  const { issue } = await disciplineRights(viewer);
+  // До первой записи: всем или никому.
+  const plans = new Map<string, { department: string; issueNow: boolean }>();
   for (const who of people) {
-    const denied = await punishDenied(viewer, "assign", massDepartment(who, issue), who);
-    if (denied) return fail(`${who.name}: ${denied}`);
+    const plan = await massPlan(viewer, who);
+    if (typeof plan === "string") return fail(`${who.name}: ${plan}`);
+    plans.set(who.discordId, plan);
   }
   const { rules, version } = await currentPunishmentRules();
   const issued: number[] = [];
+  const projects: { row: EmsPunishmentRow; senior: boolean }[] = [];
   for (const who of people) {
-    const r = await resolveDraft(
-      { ...base, subjectId: who.discordId, department: massDepartment(who, issue) },
-      me,
-    );
-    if (typeof r === "string") return fail(issued.length ? `${r} Выдано: ${issued.length}.` : r);
+    const { department, issueNow } = plans.get(who.discordId)!;
+    const r = await resolveDraft({ ...base, subjectId: who.discordId, department }, me);
+    if (typeof r === "string") {
+      await noticeProjects(projects, me, batchKey);
+      return fail(
+        issued.length || projects.length
+          ? `${r} Выдано: ${issued.length}, на одобрении: ${projects.length}.`
+          : r,
+      );
+    }
     const p = await createEmsPunishment(getDb(), {
       subjectId: who.discordId,
       subjectName: r.subjectName,
@@ -285,18 +346,29 @@ export async function issueMass(
       reason: r.draft.reason,
       evidence: r.evidence,
       authorId: me,
-      issue: { rules, rulesVersion: version || null },
+      issue: issueNow ? { rules, rulesVersion: version || null } : null,
       batchKey,
       kindTitle: kindTitle(r.draft.kind),
     });
-    if (p) {
+    if (p && !issueNow) projects.push({ row: p, senior: who.senior });
+    else if (p) {
       issued.push(p.id);
       if (p.secondId) issued.push(p.secondId);
       await noticeSubject(p, p.secondId);
     }
   }
+  await noticeProjects(projects, me, batchKey);
   refresh();
-  return { ok: true, message: `Выдано взысканий: ${issued.length}.`, issued };
+  return {
+    ok: true,
+    message: [
+      issued.length || !projects.length ? `Выдано взысканий: ${issued.length}.` : "",
+      projects.length ? `Отправлено на одобрение: ${projects.length}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    issued,
+  };
 }
 
 /** Одобрить или отклонить проект (HighStaff HAD; старшему составу — только CD/DCD). Отказ — с причиной. */
@@ -466,7 +538,9 @@ export async function submitPunishmentRequest(
   if (!id)
     return fail(kind === "workoff" ? "Отработка уже на рассмотрении." : "Обжалование уже на рассмотрении.");
   await notify(db, {
-    recipients: (await hadHighStaffIds()).filter((x) => x !== me && (kind === "workoff" || x !== p.authorId)),
+    recipients: (await (kind === "workoff" ? hadHighStaffIds() : appealReviewerIds(p.authorId))).filter(
+      (x) => x !== me,
+    ),
     category: "discipline",
     title: `${kind === "workoff" ? "Отработка" : "Обжалование"} взыскания №${punishmentId}`,
     body: p.subjectName,
@@ -480,7 +554,7 @@ export async function submitPunishmentRequest(
   };
 }
 
-/** Решение по отработке или обжалованию (HighStaff HAD; обжалование — не автор взыскания). */
+/** Решение по отработке или обжалованию (HighStaff HAD; обжалование — не автор взыскания, кроме куратора HAD). */
 export async function decidePunishmentRequest(
   requestId: number,
   approve: boolean,

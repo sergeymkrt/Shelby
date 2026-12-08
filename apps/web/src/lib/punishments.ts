@@ -5,6 +5,7 @@ import {
   type EmsActor,
   type EmsDepartment,
   emsCan,
+  holds,
   isChief,
   isEmsDepartment,
   isSeniorOf,
@@ -102,7 +103,7 @@ export async function punishmentAccess(viewer: Viewer, p: EmsPunishmentRow) {
     can(a, { ...base, permission: "revoke" }),
     // Отработку рассматривает HighStaff HAD — может и автор взыскания; самому себе — нельзя.
     can(a, { ...base, authorId: null, permission: "review" }),
-    // Обжалование — не автор взыскания (жёсткий запрет «своё»).
+    // Обжалование — не автор взыскания (жёсткий запрет «своё»), кроме куратора HAD (№105).
     can(a, { ...base, permission: "review" }),
   ]);
   return { view: view || own || author, own, author, senior, decide, cancel, workoff, appeal };
@@ -207,6 +208,16 @@ export async function projectReviewerIds(senior: boolean): Promise<string[]> {
 /** Старший состав HAD (№97): проекты, отработки и обжалования. */
 export async function hadHighStaffIds(): Promise<string[]> {
   return (await staffActors()).filter(({ actor }) => isSeniorOf(actor, "HAD")).map(({ m }) => m.discordId);
+}
+
+/** Кому сообщить об обжаловании: старший состав HAD; автору взыскания — только куратору HAD (№105). */
+export async function appealReviewerIds(authorId: string): Promise<string[]> {
+  return (await staffActors())
+    .filter(
+      ({ m, actor }) =>
+        isSeniorOf(actor, "HAD") && (m.discordId !== authorId || holds(actor, "curator", "HAD")),
+    )
+    .map(({ m }) => m.discordId);
 }
 
 /** Сотрудники EMS для выбора в форме взыскания: имя, Static, отделы, ранговая категория. */

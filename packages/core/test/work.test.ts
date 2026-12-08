@@ -166,12 +166,16 @@ describe("контроль работы: права (Г5в, §7.4)", () => {
       subjectId: "9",
     });
     expect(emsCan(had, ask("DI")).allowed).toBe(true);
-    // Запрашивает только HAD, брифинги создаёт только HighStaff HAD (решено 2026-12-08).
+    // Запрашивает только HAD, брифинги создаёт весь HAD, чужие меняет HighStaff HAD (№106).
     expect(emsCan(ins, ask("PM")).allowed).toBe(false);
     expect(emsCan(acd, ask("PM")).allowed).toBe(false);
     const brief = { permission: "assign" as const, object: "work" as const };
     expect(emsCan(hsHad, brief).allowed).toBe(true);
-    for (const a of [had, ins, acd, plain]) expect(emsCan(a, brief).allowed).toBe(false);
+    expect(emsCan(had, brief).allowed).toBe(true);
+    expect(emsCan(had, { ...brief, organizerId: had.discordId }).allowed).toBe(true);
+    expect(emsCan(had, { ...brief, organizerId: "9" }).allowed).toBe(false);
+    expect(emsCan(hsHad, { ...brief, organizerId: "9" }).allowed).toBe(true);
+    for (const a of [ins, acd, plain]) expect(emsCan(a, brief).allowed).toBe(false);
     expect(emsCan(plain, ask("PM")).allowed).toBe(false);
     // Свой отчёт подаёт любой сотрудник.
     expect(emsCan(plain, { permission: "create", object: "work", subjectId: plain.discordId }).allowed).toBe(

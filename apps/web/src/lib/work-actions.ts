@@ -32,6 +32,7 @@ import { formatMsk } from "./format";
 import { getViewer } from "./viewer";
 import {
   briefingOrganizers,
+  canManageBriefing,
   canRequestFrom,
   workAuthor,
   workEmployees,
@@ -133,11 +134,11 @@ async function briefingFields(
   };
 }
 
-/** Создать брифинг (HighStaff HAD); с отчётом — запросы тем, с кого он нужен. */
+/** Создать брифинг (HAD); с отчётом — запросы тем, с кого он нужен. */
 export async function createBriefing(raw: unknown): Promise<WorkResult> {
   const e = await employee();
   if (!e) return fail("Только для сотрудников EMS.");
-  if (!(await workRights(e.viewer)).briefing) return fail("Брифинги создаёт старший состав HAD.");
+  if (!(await workRights(e.viewer)).briefing) return fail("Брифинги создаёт HAD.");
   const draft = checkBriefingDraft(raw, e.me);
   if (typeof draft === "string") return fail(draft);
   const organizer = await workAuthor(e.viewer);
@@ -153,15 +154,16 @@ export async function createBriefing(raw: unknown): Promise<WorkResult> {
 export async function updateBriefing(id: number, raw: unknown): Promise<WorkResult> {
   const e = await employee();
   if (!e) return fail("Только для сотрудников EMS.");
-  if (!(await workRights(e.viewer)).briefing) return fail("Брифинги меняет старший состав HAD.");
   const db = getDb();
   const b = await getEmsBriefing(db, id);
   if (!b || b.cancelledAt) return fail("Брифинг не найден или отменён.");
+  if (!(await canManageBriefing(e.viewer, b.organizerId)))
+    return fail("Чужой брифинг меняет старший состав HAD.");
   const wanted = (raw as { organizerId?: unknown } | null)?.organizerId;
   let organizer = { id: b.organizerId, name: b.organizerName };
   if (wanted !== b.organizerId) {
     const found = (await briefingOrganizers()).find((x) => x.discordId === wanted);
-    if (!found) return fail("Ответственный — старший состав HAD или CD/DCD.");
+    if (!found) return fail("Ответственный — сотрудник HAD или CD/DCD.");
     organizer = { id: found.discordId, name: found.name };
   }
   const draft = checkBriefingDraft(raw, organizer.id, new Date(), b);
@@ -186,7 +188,11 @@ export async function updateBriefing(id: number, raw: unknown): Promise<WorkResu
 export async function cancelBriefing(id: number): Promise<WorkResult> {
   const viewer = await getViewer();
   const me = viewer.discordId;
-  if (!me || !(await workRights(viewer)).briefing) return fail("Брифинги отменяет старший состав HAD.");
+  if (!me) return fail("Войдите через Discord.");
+  const b = await getEmsBriefing(getDb(), id);
+  if (!b) return fail("Брифинг не найден.");
+  if (!(await canManageBriefing(viewer, b.organizerId)))
+    return fail("Чужой брифинг отменяет старший состав HAD.");
   if ((await cancelEmsBriefing(getDb(), { id, actorId: me })) === "status")
     return fail("Брифинг уже отменён.");
   refresh();

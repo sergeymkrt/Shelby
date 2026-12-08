@@ -84,6 +84,12 @@ export async function workReportAccess(viewer: Viewer, r: EmsWorkReportRow) {
   return { view: own || all || view, own, decide, force: decide && (isChief(a) || a.admin) };
 }
 
+/** Менять и отменять брифинг: средний состав HAD — свой, старший и CD/DCD — любой (№106). */
+export async function canManageBriefing(viewer: Viewer, organizerId: string): Promise<boolean> {
+  const a = viewer.actor;
+  return !!a && viewer.access.signedIn && can(a, { permission: "assign", object: "work", organizerId });
+}
+
 /** Запрос: видит сотрудник, инициатор и те, кому видны все; отменяет открытый — инициатор и CD/DCD. */
 export async function workRequestAccess(viewer: Viewer, r: EmsWorkRequestRow) {
   const a = viewer.actor;
@@ -113,7 +119,7 @@ export async function workAuthor(viewer: Viewer) {
 /** Сотрудники EMS для выбора организатора и того, у кого запрашивают работу. */
 export const workEmployees = cache(async (): Promise<EmployeeOption[]> => employeeOptions());
 
-/** Кого можно сделать ответственным за брифинг: кто сам их создаёт (старший состав HAD, CD/DCD). */
+/** Кого можно сделать ответственным за брифинг: кто сам их создаёт (HAD, CD/DCD). */
 export async function briefingOrganizers(): Promise<EmployeeOption[]> {
   const ids = new Set<string>();
   for (const { m, actor } of await staffActors())

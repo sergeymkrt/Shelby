@@ -138,9 +138,9 @@ export function PunishmentForm({
 
   const mass = mode.kind === "mass";
   const allowed = useMemo(() => {
-    const set = new Set(mass ? issue : [...create, ...issue]);
+    const set = new Set([...create, ...issue]);
     return ["", ...EMS_DEPARTMENTS].filter((d) => set.has(d));
-  }, [create, issue, mass]);
+  }, [create, issue]);
   const subject = employees.find((e) => e.discordId === subjectId) ?? null;
   const article = articles.find((a) => a.id === articleId) ?? null;
   const q = search.trim().toLowerCase();
@@ -177,11 +177,20 @@ export function PunishmentForm({
     evidence,
   });
 
+  // В массовом: кому-то выдаётся сразу, кому-то — только через одобрение.
+  const projects = preview?.filter((p) => p.project).length ?? 0;
+  const denied = !!preview?.some((p) => p.denied);
+  const massAction = !projects
+    ? "Выдать"
+    : projects === preview?.length
+      ? "Отправить на одобрение"
+      : "Выдать и отправить на одобрение";
+
   const submit = async (issueNow: boolean) => {
     if (
       mass &&
-      !(await confirmAction(`Выдать взыскание сразу нескольким сотрудникам (${picked.length})?`, {
-        action: "Выдать",
+      !(await confirmAction(`${massAction}: сотрудников — ${picked.length}?`, {
+        action: massAction,
       }))
     )
       return;
@@ -440,9 +449,9 @@ export function PunishmentForm({
                 type="button"
                 variant="ems"
                 onClick={() => submit(true)}
-                disabled={pending || uploading > 0}
+                disabled={pending || uploading > 0 || denied}
               >
-                Выдать всем ({picked.length})
+                {massAction} ({picked.length})
               </Button>
             ) : (
               <Button type="button" onClick={runPreview} disabled={pending || !picked.length}>
@@ -453,8 +462,10 @@ export function PunishmentForm({
               {!picked.length
                 ? "Сначала добавьте сотрудников."
                 : preview
-                  ? "Проверьте, что выйдет у каждого, и выдайте."
-                  : "Сайт покажет, что выйдет у каждого. Выдача — следующим шагом."}
+                  ? denied
+                    ? "Уберите из списка тех, кому нельзя."
+                    : "Проверьте, что выйдет у каждого."
+                  : "Сайт покажет, что выйдет у каждого. Отправка — следующим шагом."}
             </span>
           </>
         ) : mode.kind === "resubmit" ? (

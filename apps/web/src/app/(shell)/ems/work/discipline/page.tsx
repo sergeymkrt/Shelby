@@ -130,7 +130,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
   const canIssue = rights.issue.length > 0;
   const canWrite = rights.create.length > 0 || canIssue;
   const tabs = (Object.keys(TABS) as Tab[]).filter((t) =>
-    t === "attention" || t === "registry" ? rights.view.length > 0 : t === "mass" ? canIssue : canWrite,
+    t === "attention" || t === "registry" ? rights.view.length > 0 : canWrite,
   );
   const tab: Tab = tabs.includes(sp.tab as Tab) ? (sp.tab as Tab) : tabs[0]!;
   const departments = rights.all ? undefined : rights.view;
@@ -302,7 +302,7 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
     }));
     body = (
       <PunishmentForm
-        employees={tab === "mass" && !issuesToSenior(viewer) ? employees.filter((e) => !e.senior) : employees}
+        employees={employees}
         articles={articles}
         create={rights.create}
         issue={rights.issue}
