@@ -32,7 +32,7 @@ import { getViewer, type Viewer } from "@/lib/viewer";
 import {
   briefingOrganizers,
   canManageBriefing,
-  canRequestFrom,
+  requestableEmployees,
   currentWorkRules,
   workEmployees,
   workPeriod,
@@ -311,20 +311,17 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
     );
   } else if (tab === "requests") {
     const phase = sp.phase && sp.phase in PHASES ? sp.phase : "waiting";
-    const [rows, staff, { rules }, discipline] = await Promise.all([
+    const [rows, employees, { rules }, discipline] = await Promise.all([
       listEmsWorkRequests(db, {
         initiatorId: scope,
         phase: phase === "all" ? undefined : phase,
         q: sp.q,
         limit: 200,
       }),
-      rights.request.length ? workEmployees() : Promise.resolve([]),
+      rights.request.length ? requestableEmployees(viewer) : Promise.resolve([]),
       currentWorkRules(),
       disciplineRights(viewer),
     ]);
-    const employees = staff.filter(
-      (e) => e.discordId !== me && canRequestFrom(rights.request, e.departments),
-    );
     body = (
       <>
         {rights.request.length ? (

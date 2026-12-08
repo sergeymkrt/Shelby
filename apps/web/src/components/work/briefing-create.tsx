@@ -92,13 +92,14 @@ export function BriefingCreate({
   const [withReport, setWithReport] = useState(edit?.withReport ?? false);
   /** С кого отчёт не нужен: по умолчанию — со всех участников. */
   const [skip, setSkip] = useState<string[]>(edit?.skip ?? []);
+  const isLeader = (id: string) => !!staff.find((e) => e.discordId === id)?.leader;
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
   const set = (key: keyof typeof EMPTY) => (v: string) => setForm((f) => ({ ...f, [key]: v }));
 
   const submit = () =>
     start(async () => {
-      const reporters = participants.filter((id) => !skip.includes(id));
+      const reporters = participants.filter((id) => !skip.includes(id) && !isLeader(id));
       const raw = { ...form, participants, withReport, reporters };
       const r = edit ? await updateBriefing(edit.id, { ...raw, organizerId }) : await createBriefing(raw);
       setResult(r);
@@ -174,7 +175,7 @@ export function BriefingCreate({
                 id;
               return (
                 <li key={id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                  {withReport ? (
+                  {withReport && !isLeader(id) ? (
                     <input
                       type="checkbox"
                       aria-label={`Отчёт: ${name}`}
@@ -185,6 +186,9 @@ export function BriefingCreate({
                     />
                   ) : null}
                   {name}
+                  {withReport && isLeader(id) ? (
+                    <span className="text-xs text-muted-foreground">руководство, без отчёта</span>
+                  ) : null}
                   <button
                     type="button"
                     aria-label={`Убрать: ${name}`}

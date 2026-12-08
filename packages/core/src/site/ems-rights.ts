@@ -141,7 +141,7 @@ export interface EmsRightsRequest {
   author?: EmsActor | null;
   /** Взыскание старшему составу (объект punishments). */
   seniorSubject?: boolean;
-  /** Кому взыскание (объект punishments): его отдел и ступень иерархии (№97). Не указан — право вообще. */
+  /** Кому взыскание или запрос работы: его отдел и ступень иерархии (№97, №111). Не указан — право вообще. */
   subject?: EmsActor | null;
   /** База знаний: раздел инструкторов или HighStaff (без отдела, но не общий). */
   kbStaff?: "inst" | "hs" | null;
@@ -228,6 +228,17 @@ export const EMS_HARD_RULES: readonly HardRule[] = [
       (r.permission === "assign" || r.permission === "revoke") && r.subjectId === a.discordId
         ? "Нельзя назначить, снять или наказать самого себя."
         : null,
+  },
+  {
+    id: "leadership-subject",
+    text: "Руководству (CD, DCD, ACD) нельзя выдать взыскание и у него нельзя запросить работу (№111).",
+    check: (_a, r) => {
+      if (!r.subject || !isLeadership(r.subject)) return null;
+      if (r.object === "punishments" && (r.permission === "create" || r.permission === "assign"))
+        return "Руководству взыскания не выдают.";
+      if (r.object === "work" && r.permission === "create") return "У руководства работу не запрашивают.";
+      return null;
+    },
   },
   {
     id: "acd-30-minutes",
@@ -869,13 +880,15 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   },
   {
     id: "staff-member",
-    source: "№91, №95",
-    text: "Карточки сотрудников: старший состав видит свой отдел (DI — ещё IN), ACD — всех. Отдел, должность и ранг прямо в карточке меняет руководство, ACD — только тем, кто ниже.",
+    source: "№91, №95, №111",
+    text: "Карточки сотрудников: старший состав видит свой отдел (DI — ещё IN), ACD — всех; весь HAD — всех сотрудников, но из истории только взыскания. Отдел, должность и ранг прямо в карточке меняет руководство, ACD — только тем, кто ниже.",
     allows: (a, r) => {
       const s = r.subject;
       if (r.object !== "staff" || !r.staffMember || !s) return false;
       if (r.permission === "assign") return a.acd && staffLevel(s) < staffLevel(a);
-      if (r.permission !== "view") return false;
+      // view_all — вся карточка, view — хотя бы с историей взысканий.
+      if (r.permission !== "view" && r.permission !== "view_all") return false;
+      if (r.permission === "view" && s.employee && (inHad(a) || seniorHad(a))) return true;
       return a.acd || [...s.departments].some((d) => isSeniorOf(a, d) || (d === "IN" && isSeniorOf(a, "DI")));
     },
   },

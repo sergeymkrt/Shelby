@@ -8,6 +8,7 @@ import {
   holds,
   isChief,
   isEmsDepartment,
+  isLeadership,
   isSeniorOf,
   isSeniorSubject,
   PUNISHMENT_RULES_SCOPE,
@@ -118,6 +119,8 @@ export interface EmployeeOption {
   track: PunishmentTrack;
   /** Старший состав: взыскание решают CD/DCD. */
   senior: boolean;
+  /** Руководство (CD, DCD, ACD): взысканий и запросов работы нет (№111). */
+  leader: boolean;
 }
 
 /** Сотрудники EMS (роль «Сотрудник EMS») с их правами — один раз на запрос. */
@@ -162,15 +165,17 @@ export async function punishDenied(
   if (!a || !viewer.access.signedIn) return "Войдите через Discord.";
   if (!punishesAnyone(a) && !subject.departments.some((d) => d === department))
     return "Взыскание — только сотруднику своего отдела.";
-  const ok = await can(a, {
+  const request = {
     permission,
-    object: "punishments",
+    object: "punishments" as const,
     department: dep(department),
     subjectId: subject.discordId,
     seniorSubject: subject.senior,
     subject: (await staffActors()).find(({ m }) => m.discordId === subject.discordId)?.actor ?? null,
-  });
-  if (ok) return null;
+  };
+  const decision = emsCan(a, request, await getGrants());
+  if (decision.allowed) return null;
+  if (decision.by === "hard") return decision.reason;
   if (subject.senior)
     return permission === "assign"
       ? "Старшему составу — только после одобрения CD/DCD: отправьте на одобрение."
@@ -236,6 +241,7 @@ export async function employeeOptions(): Promise<EmployeeOption[]> {
         rank,
         track: punishmentTrack(actor, rank),
         senior: isSeniorSubject(actor, rank),
+        leader: isLeadership(actor),
       };
     })
     .sort((x, y) => x.name.localeCompare(y.name, "ru"));

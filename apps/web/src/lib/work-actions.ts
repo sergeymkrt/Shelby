@@ -33,7 +33,7 @@ import { getViewer } from "./viewer";
 import {
   briefingOrganizers,
   canManageBriefing,
-  canRequestFrom,
+  requestableEmployees,
   workAuthor,
   workEmployees,
   workPeriod,
@@ -74,11 +74,8 @@ export async function requestWork(raw: unknown): Promise<WorkResult> {
   if (!rights.request.length) return fail("Запрашивать работу вы не можете.");
   const draft = checkWorkRequestDraft(raw, e.me);
   if (typeof draft === "string") return fail(draft);
-  const staff = await workEmployees();
-  const subject = staff.find((x) => x.discordId === draft.subjectId);
-  if (!subject) return fail("Сотрудник не найден среди сотрудников EMS.");
-  if (!canRequestFrom(rights.request, subject.departments))
-    return fail("У сотрудника этого отдела запросить работу вы не можете.");
+  const subject = (await requestableEmployees(e.viewer)).find((x) => x.discordId === draft.subjectId);
+  if (!subject) return fail("У этого сотрудника запросить работу нельзя.");
   const initiator = await workAuthor(e.viewer);
   if (!initiator) return fail("Обновите страницу.");
   const { dueAt } = draft;
@@ -112,7 +109,12 @@ async function briefingFields(
   if (draft.participants.some((id) => !former.includes(id) && !staff.some((x) => x.discordId === id)))
     return "Часть участников не найдена среди сотрудников EMS. Обновите страницу.";
   if (!participants.length) return "Выберите участников.";
-  const { report } = draft;
+  // С руководства отчёт не запрашивают (№111).
+  const leaders = new Set(staff.filter((x) => x.leader).map((x) => x.discordId));
+  const reporters = draft.report?.reporters.filter((id) => !leaders.has(id)) ?? [];
+  if (draft.report && !reporters.length)
+    return "С руководства отчёт не запрашивают: отметьте других участников.";
+  const report = draft.report && { ...draft.report, reporters };
   return {
     title: draft.title,
     heldAt: draft.heldAt,

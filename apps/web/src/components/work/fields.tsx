@@ -14,6 +14,8 @@ export interface WorkEmployee {
   name: string;
   staticId: string | null;
   departments: string[];
+  /** Руководство: отчёт по брифингу не запрашивают (№111). */
+  leader?: boolean;
 }
 
 /** Сотрудник из списка: поиск по имени или Static, выбранный — с крестиком. Сверка по Discord ID. */

@@ -152,17 +152,21 @@ export default async function MemberPage({
             empty="Действующих нет"
             items={c.current.punishments.map((p) => ({ ...p, link: `/ems/work/discipline/${p.id}` }))}
           />
-          <Now
-            title="Отпуск или перерыв"
-            empty="На месте"
-            items={c.current.absences.map((a) => ({ ...a, link: `/ems/work/absences/${a.id}` }))}
-          />
-          <Now title="Последние отчёты" empty="Отчётов нет" items={c.current.reports} />
+          {c.full ? (
+            <>
+              <Now
+                title="Отпуск или перерыв"
+                empty="На месте"
+                items={c.current.absences.map((a) => ({ ...a, link: `/ems/work/absences/${a.id}` }))}
+              />
+              <Now title="Последние отчёты" empty="Отчётов нет" items={c.current.reports} />
+            </>
+          ) : null}
         </div>
       </section>
 
       <section className={card}>
-        <h2 className={h2}>История</h2>
+        <h2 className={h2}>{c.full ? "История" : "История взысканий"}</h2>
         {groups.length > 1 ? (
           <nav aria-label="Что показать" className="flex flex-wrap gap-2">
             <Link href="?" scroll={false} className={chip(!show)}>

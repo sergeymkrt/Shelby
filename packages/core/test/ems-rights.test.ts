@@ -304,6 +304,24 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(can(who("had"), pun("review", "PM"))).toBe(false);
   });
 
+  it("№111: руководству — ни взысканий, ни запросов работы", () => {
+    for (const a of [who("had", "hs", "curator"), who("had"), who("acd"), who("cd")])
+      for (const subject of [who("cd"), who("dcd"), who("acd")]) {
+        for (const permission of ["create", "assign"] as const)
+          expect(can(a, pun(permission, "PM", { subject, seniorSubject: true }))).toBe(false);
+        const work = { permission: "create" as const, object: "work" as const, subjectId: subject.discordId };
+        expect(emsCan(a, { ...work, subject })).toMatchObject({ allowed: false, by: "hard" });
+      }
+    const pm = who("pm");
+    const ask = {
+      permission: "create" as const,
+      object: "work" as const,
+      subjectId: pm.discordId,
+      subject: pm,
+    };
+    expect(can(who("had"), ask)).toBe(true);
+  });
+
   it("старшему составу: решают CD/DCD", () => {
     const senior = { seniorSubject: true, authorId: "author" };
     expect(can(who("pm", "hs"), pun("create", "PM", senior))).toBe(false);

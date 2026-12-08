@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Сотрудники" };
 
 const dateFmt = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeZone: "Europe/Moscow" });
 
-/** Д11 «Сотрудники» (№95): таблица участников сервера EMS. Руководству — все, старшему составу — свой отдел. */
+/** Д11 «Сотрудники» (№95): таблица участников сервера EMS. Руководству — все, HAD — все сотрудники (№111), старшему составу — свой отдел. */
 export default async function MembersPage() {
   const viewer = await getViewer();
   const page = pageByPath("/ems/work/members");

@@ -63,10 +63,14 @@ const requestFor = (subject: EmsActor) => ({
   department: primaryDepartment(subject),
 });
 
-/** Открыть карточку: руководству — все, старшему составу — свой отдел (№95). */
-async function canSeeMember(viewer: Viewer, subject: EmsActor): Promise<boolean> {
+/**
+ * Открыть карточку: руководству — все, старшему составу — свой отдел (№95), HAD — все сотрудники (№111).
+ * full — вся история, иначе только взыскания.
+ */
+async function canSeeMember(viewer: Viewer, subject: EmsActor, full = false): Promise<boolean> {
   if (!viewer.actor || !viewer.access.signedIn) return false;
-  return emsCan(viewer.actor, { ...requestFor(subject), permission: "view" }, await getGrants()).allowed;
+  const permission = full ? "view_all" : "view";
+  return emsCan(viewer.actor, { ...requestFor(subject), permission }, await getGrants()).allowed;
 }
 
 /** Почему отдел, должность и ранг в карточке не сменить; null — можно (№91). */
@@ -315,16 +319,25 @@ export async function memberCard(viewer: Viewer, id: string) {
   const db = getDb();
   const [member, subject] = await Promise.all([getEmsMember(db, id), actorOf(id)]);
   if (!member || !subject || !(await canSeeMember(viewer, subject))) return null;
-  const [rank, history, denied, change, punishable] = await Promise.all([
+  const [full, rank, all, denied, change, punishable] = await Promise.all([
+    canSeeMember(viewer, subject, true),
     getEmsRank(db, id),
     memberHistory(viewer, id),
     memberEditDenied(viewer, subject),
     lastRoleChange(db, id),
     punishableEmployees(viewer),
   ]);
+  const history = full
+    ? all
+    : {
+        events: all.events.filter((e) => e.group === "discipline"),
+        current: { punishments: all.current.punishments, absences: [], reports: [] },
+      };
   const department = primaryDepartment(subject);
   return {
     member,
+    /** Видна вся карточка, а не только взыскания (№111). */
+    full,
     name: nameOf(member),
     employee: subject.employee,
     departments: EMS_DEPARTMENTS.filter((d) => subject.departments.has(d)),

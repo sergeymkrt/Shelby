@@ -128,7 +128,7 @@ describe("место в отделе и роли Discord (№91)", () => {
 });
 
 describe("карточки сотрудников (№95)", () => {
-  const can = (a: EmsActor, permission: "view" | "assign", subject: EmsActor) =>
+  const can = (a: EmsActor, permission: "view" | "view_all" | "assign", subject: EmsActor) =>
     emsCan(a, {
       permission,
       object: "staff",
@@ -147,6 +147,17 @@ describe("карточки сотрудников (№95)", () => {
     expect(can(who("di", "instr"), "view", who("in"))).toBe(true);
     expect(can(who("pm"), "view", who("pm"))).toBe(false);
     for (const a of [who("acd"), who("cd")]) expect(can(a, "view", who())).toBe(true);
+  });
+
+  it("№111: весь HAD видит всех сотрудников, но не всю карточку и не правит", () => {
+    const had = who("had");
+    for (const s of [who("pm"), who("di", "hs"), who("cd")]) {
+      expect(can(had, "view", s)).toBe(true);
+      expect(can(had, "view_all", s)).toBe(false);
+      expect(can(had, "assign", s)).toBe(false);
+    }
+    expect(can(who("pm", "hs"), "view_all", who("pm"))).toBe(true);
+    expect(can(who("acd"), "view_all", who("pm"))).toBe(true);
   });
 
   it("меняет руководство: ACD — только нижестоящих, себя — никто", () => {

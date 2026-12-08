@@ -408,7 +408,7 @@ export const PAGES: SitePage[] = [
     code: "Д11",
     title: "Сотрудники",
     lead: "Все на сервере EMS: отдел, должность, ранг и история.",
-    audience: "ems-staff",
+    audience: "ems-had",
     section: "ems",
     stage: 12,
   },

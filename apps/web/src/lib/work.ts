@@ -59,9 +59,27 @@ export async function workRights(viewer: Viewer) {
   return { view: view || all, all, request, configure, briefing };
 }
 
-/** Можно ли запросить работу у сотрудника: хоть один его отдел (или «без отдела») разрешён. */
-export const canRequestFrom = (request: readonly string[], departments: readonly string[]) =>
-  departments.length ? departments.some((d) => request.includes(d)) : request.includes("");
+/** У кого можно запросить работу: не у себя, не у руководства (№111), хоть один отдел (или «без отдела») разрешён. */
+export async function requestableEmployees(viewer: Viewer): Promise<EmployeeOption[]> {
+  const a = viewer.actor;
+  const me = viewer.discordId;
+  if (!a || !me || !viewer.access.signedIn) return [];
+  const [staff, actors, grants] = await Promise.all([workEmployees(), staffActors(), getGrants()]);
+  const actorById = new Map(actors.map(({ m, actor }) => [m.discordId, actor]));
+  return staff.filter((e) => {
+    const base = {
+      permission: "create" as const,
+      object: "work" as const,
+      subjectId: e.discordId,
+      subject: actorById.get(e.discordId) ?? null,
+    };
+    const departments = e.departments.length ? e.departments : [null];
+    return (
+      e.discordId !== me &&
+      departments.some((department) => emsCan(a, { ...base, department }, grants).allowed)
+    );
+  });
+}
 
 /** Что можно с отчётом: смотреть, принять или отклонить, снять чужую бронь (CD/DCD, техадмин). */
 export async function workReportAccess(viewer: Viewer, r: EmsWorkReportRow) {
