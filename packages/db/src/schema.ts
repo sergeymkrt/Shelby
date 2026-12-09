@@ -358,7 +358,7 @@ export const contractPanels = mysqlTable("contract_panels", {
 /** Личные настройки уведомлений участника. Нет строки — действуют настройки сервера. */
 export const contractNotifyPrefs = mysqlTable("contract_notify_prefs", {
   memberId: discordId("member_id").primaryKey(),
-  /** DM | CHANNEL | OFF */
+  /** DM | OFF (старое CHANNEL читается как DM) */
   delivery: varchar("delivery", { length: 16 }).notNull(),
   /** Через запятую: submitted,approved,rejected */
   events: varchar("events", { length: 64 }).notNull(),

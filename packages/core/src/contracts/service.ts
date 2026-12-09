@@ -268,8 +268,8 @@ export interface ContractsNotifier {
   ): Promise<[string, string, string | null, string | null]>;
   markReviewed(report: Report, s: ContractSettings): Promise<void>;
   closeReports(reports: Report[], remove: boolean): Promise<void>;
-  /** Уведомление автору: DM — в ЛС, CHANNEL — тегом ответом на сообщение отчёта. */
-  dm(memberId: string, kind: string, report: Report, s: ContractSettings, delivery: string): Promise<void>;
+  /** Уведомление автору в ЛС. В канале отчётов решение видно только по цвету и статусу эмбеда. */
+  dm(memberId: string, kind: string, report: Report, s: ContractSettings): Promise<void>;
   postPanel(channelId: string, s: ContractSettings, categories: Category[]): Promise<string>;
   editPanel(
     channelId: string,
@@ -942,9 +942,10 @@ export const NOTIFY_EVENTS: Record<string, string> = {
 };
 export const NOTIFY_DELIVERY: Record<string, string> = {
   DM: "В личные сообщения",
-  CHANNEL: "Тегом в канале отчётов",
   OFF: "Не присылать",
 };
+/** Прежний способ «тегом в канале отчётов» убран: такие настройки теперь значат ЛС. */
+const LEGACY_DELIVERY: Record<string, string> = { CHANNEL: "DM" };
 
 export interface NotifyPrefs {
   delivery: string;
@@ -969,9 +970,11 @@ export async function getNotifyPrefs(
 ): Promise<NotifyPrefs> {
   const s = settings ?? (await getSettings(ctx));
   const row = await ctx.store.getNotifyPref(memberId);
-  if (row === null || !Object.hasOwn(NOTIFY_DELIVERY, row.delivery)) return defaultNotifyPrefs(s);
+  const delivery = row === null ? null : (LEGACY_DELIVERY[row.delivery] ?? row.delivery);
+  if (row === null || delivery === null || !Object.hasOwn(NOTIFY_DELIVERY, delivery))
+    return defaultNotifyPrefs(s);
   const events = new Set((row.events || "").split(",").filter((e) => Object.hasOwn(NOTIFY_EVENTS, e)));
-  return { delivery: row.delivery, events, isDefault: false };
+  return { delivery, events, isDefault: false };
 }
 
 /** Свои настройки участника. Что не передано — берётся из текущих (или из настроек сервера). */
@@ -1004,7 +1007,7 @@ export async function notifyAuthor(
 ): Promise<void> {
   const prefs = await getNotifyPrefs(ctx, memberId, s);
   if (prefs.delivery === "OFF" || !prefs.events.has(kind)) return;
-  await ctx.notifier.dm(memberId, kind, report, s, prefs.delivery);
+  await ctx.notifier.dm(memberId, kind, report, s);
 }
 
 // ======================= Рассмотрение =======================

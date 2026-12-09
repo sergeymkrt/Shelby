@@ -416,13 +416,7 @@ export class DiscordNotifier implements ContractsNotifier {
     }
   }
 
-  async dm(
-    memberId: string,
-    kind: string,
-    report: Report,
-    s: ContractSettings,
-    delivery = "DM",
-  ): Promise<void> {
+  async dm(memberId: string, kind: string, report: Report, s: ContractSettings): Promise<void> {
     const amount = formatMoney(report.totalAmount, s);
     const what = `**${report.categoryName} → ${report.optionName}** (${amount})`;
     let embed: EmbedBuilder;
@@ -438,21 +432,6 @@ export class DiscordNotifier implements ContractsNotifier {
       let text = `Отчёт #${report.id} ${what} отклонён.`;
       if (report.rejectReason) text += `\n\n📝 Причина: ${report.rejectReason}`;
       embed = baseEmbed("❌ Отчёт отклонён", text, s.color_rejected);
-    }
-    if (delivery === "CHANNEL") {
-      const message = await this.message(report.channelId, report.messageId);
-      if (message !== null) {
-        try {
-          await message.reply({
-            content: `<@${memberId}>`,
-            embeds: [embed],
-            allowedMentions: { users: [memberId], repliedUser: false },
-          });
-          return;
-        } catch (error) {
-          if (!(error instanceof DiscordAPIError)) throw error; // не вышло ответить в канале: пробуем ЛС
-        }
-      }
     }
     try {
       const user = this.ctx.client.users.cache.get(memberId) ?? (await this.ctx.client.users.fetch(memberId));
