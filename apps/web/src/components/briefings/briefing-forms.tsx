@@ -67,7 +67,12 @@ export function BriefingCreateForm({
                 chosen.includes(d) ? "border-primary/60 bg-primary/10" : "bg-card",
               )}
             >
-              <input type="checkbox" checked={chosen.includes(d)} onChange={() => toggle(d)} />
+              <input
+                type="checkbox"
+                checked={chosen.includes(d)}
+                onChange={() => toggle(d)}
+                className="size-4 shrink-0 accent-[var(--color-primary)]"
+              />
               {d}
             </label>
           ))}
@@ -103,8 +108,13 @@ export function BriefingCreateForm({
         />
         <span className={hint}>Пусто — «{defaultLocation}».</span>
       </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" checked={withReport} onChange={(e) => setWithReport(e.target.checked)} />
+      <label className="flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={withReport}
+          onChange={(e) => setWithReport(e.target.checked)}
+          className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
+        />
         <span>
           С отчётом: после брифинга тем, кто был, придёт запрос отчёта о работе (ПМП или больница) за период
           до часа. Сдать — за 30 минут, позже не принимается.

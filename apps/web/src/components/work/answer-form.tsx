@@ -52,7 +52,13 @@ export function AnswerForm({ answer, briefing = false }: { answer: Answer; brief
           <div className="flex flex-wrap gap-4 text-sm">
             {WORK_TYPES.map((t) => (
               <label key={t} className="flex items-center gap-2">
-                <input type="radio" name="work-type" checked={type === t} onChange={() => setType(t)} />
+                <input
+                  type="radio"
+                  name="work-type"
+                  checked={type === t}
+                  onChange={() => setType(t)}
+                  className="size-4 shrink-0 accent-[var(--color-primary)]"
+                />
                 {WORK_TYPE_TITLE[t]}
               </label>
             ))}
@@ -64,6 +70,7 @@ export function AnswerForm({ answer, briefing = false }: { answer: Answer; brief
                   <input
                     type="checkbox"
                     checked={items.includes(h)}
+                    className="size-4 shrink-0 accent-[var(--color-primary)]"
                     onChange={() => setItems((v) => (v.includes(h) ? v.filter((x) => x !== h) : [...v, h]))}
                   />
                   {HOSPITAL_WORK_TITLE[h]}
