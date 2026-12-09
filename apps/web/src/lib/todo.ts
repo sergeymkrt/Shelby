@@ -15,7 +15,9 @@ import {
   PUNISHMENT_REQUEST_TITLE,
   type PunishmentKind,
   type PunishmentRequestKind,
-  weeklyWindow,
+  isSeniorWeekly,
+  weeklyState,
+  weeklyTerms,
   workRequestPhase,
 } from "@shelby/core/site";
 import {
@@ -117,25 +119,31 @@ export async function ownTodo(
         note: "вернули на доработку",
         link: submissionLink(s.token),
       });
-  const win = weeklyWindow(now);
-  if (now >= win.start && now < win.end)
-    for (const w of weekly) {
-      if (!w.form) continue;
-      const done = submissions.some(
-        ({ submission: s, form }) =>
-          form.slug === w.form!.slug &&
-          s.createdAt >= win.start &&
-          s.status !== "withdrawn" &&
-          s.status !== "rejected",
-      );
-      if (!done)
-        items.push({
-          key: `weekly-${w.department}`,
-          title: `Сдать: ${w.title}`,
-          note: `до ${formatMsk(new Date(win.end.getTime() - 60_000))}`,
-          link: `/ems/forms/${w.form.slug}`,
-        });
-    }
+  // В окне недельника; у старшего состава — и в «Поздно» до конца воскресенья (№127).
+  for (const w of weekly) {
+    if (!w.form) continue;
+    const state = weeklyState(w.department, now);
+    if (state !== "open" && !(state === "late" && isSeniorWeekly(w.department))) continue;
+    const t = weeklyTerms(w.department, now);
+    const done = submissions.some(
+      ({ submission: s, form }) =>
+        form.slug === w.form!.slug &&
+        s.createdAt >= t.start &&
+        s.status !== "withdrawn" &&
+        s.status !== "rejected",
+    );
+    if (!done)
+      items.push({
+        key: `weekly-${w.department}`,
+        title: `Сдать: ${w.title}`,
+        note:
+          state === "late"
+            ? `срок прошёл ${formatMsk(t.due)}, «Поздно» до ${formatMsk(new Date(t.close.getTime() - 60_000))}`
+            : `до ${formatMsk(new Date(t.due.getTime() - 60_000))}`,
+        link: `/ems/forms/${w.form.slug}`,
+        late: state === "late",
+      });
+  }
   return filled([{ id: "own", title: "Ваши дела", href: "/ems/me/applications", items }]);
 }
 

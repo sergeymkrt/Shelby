@@ -26,6 +26,9 @@ import {
   type SubmissionStatus,
   trackDepartment,
   trackTitle,
+  isSeniorWeekly,
+  weeklyState,
+  weeklyTerms,
 } from "@shelby/core/site";
 import {
   type EmsFormRow,
@@ -36,6 +39,7 @@ import {
   listEmsVacancies,
 } from "@shelby/db/site";
 import { getDb } from "./db";
+import { formatMsk } from "./format";
 import { readEnv } from "./env";
 import { staffActors } from "./punishments";
 import { promotionActions } from "./ranks";
@@ -221,8 +225,24 @@ export async function canSubmit(viewer: Viewer, form: EmsFormRow): Promise<Submi
       return { ok: false, reason: "Блат запрашивает сотрудник отдела: роли отдела у вас нет." };
     return { ok: true, reason: "", staff: { rank: await getEmsRank(getDb(), viewer.discordId), department } };
   }
+  if (form.rightsObject === "reports" && form.reportKind === "weekly") {
+    const closed = weeklyClosedReason(form.department);
+    if (closed) return { ok: false, reason: closed };
+  }
   return isPromotionForm(form) ? promotionCheck(viewer, form) : { ok: true, reason: "" };
 }
+
+/** Недельник вне срока не принимается (№127). */
+export function weeklyClosedReason(department: string, now = new Date()): string | null {
+  if (weeklyState(department, now) !== "closed") return null;
+  const t = weeklyTerms(department, now);
+  const next = now < t.start ? t.start : weeklyTerms(department, new Date(t.start.getTime() + 7 * DAY)).start;
+  const span = isSeniorWeekly(department)
+    ? "Недельник старшего состава принимается с четверга 00:00 до воскресенья 23:59 МСК (после 08:00 воскресенья — с отметкой «Поздно»)."
+    : "Недельник принимается с четверга 00:00 до субботы 23:59 МСК.";
+  return `${span} Откроется ${formatMsk(next)} МСК.`;
+}
+const DAY = 24 * 60 * 60 * 1000;
 
 /** Что тот, кто открыл заявку, может с ней сделать и что видеть. Всё решает сервер (§8.3). */
 export interface SubmissionAccess {

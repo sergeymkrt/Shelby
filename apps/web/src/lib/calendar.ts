@@ -16,6 +16,8 @@ import {
   isLeadership,
   occurrencesOf,
   weeklyDepartments,
+  isSeniorWeekly,
+  weeklyTerms,
   weeklyWindowsIn,
 } from "@shelby/core/site";
 import {
@@ -253,10 +255,11 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
         source: "dept",
         title: `Недельник ${d || "High Staff"}`,
         start: w.start,
-        end: w.end,
+        // Старший состав — до воскресенья 08:00 (№127).
+        end: isSeniorWeekly(d) ? weeklyTerms(d, w.start).due : w.end,
         deadline: false,
         mine: true,
-        tag: "ЧТ–СБ, МСК",
+        tag: isSeniorWeekly(d) ? "ЧТ–ВС 08:00, МСК" : "ЧТ–СБ, МСК",
         link: "/ems/me/rank",
         status: null,
         going: false,

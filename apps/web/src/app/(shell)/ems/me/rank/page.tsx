@@ -1,4 +1,4 @@
-import { canOpen, daysSince, isWeeklyLate, weeklyWindow } from "@shelby/core/site";
+import { canOpen, daysSince, type WeeklyState, weeklyState, weeklyTerms } from "@shelby/core/site";
 import { getEmsMemberNames, listEmsRankHistory } from "@shelby/db/site";
 import { Button } from "@shelby/ui/button";
 import { ArrowRightIcon, ExternalLinkIcon } from "lucide-react";
@@ -44,7 +44,28 @@ function NormLine({ c }: { c: PromotionChoice }) {
 }
 
 /** past — окно этой недели ещё впереди: подать можно только недельник за прошлую. */
-function Weekly({ w, late, past }: { w: WeeklyChoice; late: boolean; past: boolean }) {
+/** Сроки недельника и что сейчас: свои у основного и у старшего состава (№127). */
+function weeklyNote(department: string, now: Date): { state: WeeklyState; text: string } {
+  const t = weeklyTerms(department, now);
+  const state = weeklyState(department, now);
+  const minus = (d: Date) => formatMsk(new Date(d.getTime() - 60_000));
+  const span = `${formatMsk(t.start)} — ${minus(t.due)} МСК`;
+  const graced = t.close > t.due;
+  const tail =
+    state === "closed"
+      ? now < t.start
+        ? ` Откроется ${formatMsk(t.start)} МСК.`
+        : " Срок прошёл, следующий откроется в четверг."
+      : state === "late"
+        ? ` Сейчас — с отметкой «Поздно», до ${minus(t.close)} МСК.`
+        : graced
+          ? ` С ${formatMsk(t.due)} до ${minus(t.close)} МСК — с отметкой «Поздно», потом не принимается.`
+          : " Потом форма закрыта.";
+  return { state, text: `Подаётся ${span}.${tail}` };
+}
+
+function Weekly({ w, now }: { w: WeeklyChoice; now: Date }) {
+  const { state, text } = weeklyNote(w.department, now);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted px-4 py-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
@@ -53,11 +74,12 @@ function Weekly({ w, late, past }: { w: WeeklyChoice; late: boolean; past: boole
         {w.minPoints !== null ? (
           <span className="text-sm text-muted-foreground">Минимум {w.minPoints} баллов</span>
         ) : null}
+        <span className="text-sm text-muted-foreground">{text}</span>
       </div>
-      {w.form ? (
-        <Button asChild variant={late ? "secondary" : "default"}>
+      {state === "closed" ? null : w.form ? (
+        <Button asChild variant={state === "open" ? "default" : "secondary"}>
           <Link href={`/ems/forms/${w.form.slug}`}>
-            {past ? "Подать за прошлую неделю" : late ? "Подать с отметкой «Поздно»" : "Подать недельник"}
+            {state === "late" ? "Подать с отметкой «Поздно»" : "Подать недельник"}
           </Link>
         </Button>
       ) : (
@@ -100,7 +122,7 @@ function Choice({ c }: { c: PromotionChoice }) {
 
 /**
  * В4 «Ранг и недельник»: текущий ранг, свой отчёт на повышение (по рангу, отделу и должности) и
- * история ранга; нормативы (Ж4) на следующий ранг и недельники с окном Чт–Сб МСК.
+ * история ранга; нормативы (Ж4) на следующий ранг и недельники: основной состав Чт–Сб МСК, старший — Чт–Вс 08:00, вне срока закрыты (№127).
  */
 export default async function MyRankPage() {
   const viewer = await getViewer();
@@ -116,9 +138,6 @@ export default async function MyRankPage() {
   const since = history.find((h) => h.rankTo === rank)?.at ?? null;
   const days = since ? daysSince(since) : null;
   const now = new Date();
-  const win = weeklyWindow(now);
-  const late = isWeeklyLate(now);
-  const past = now < win.start;
   const names = await getEmsMemberNames(
     db,
     history.map((h) => h.by).filter((id): id is string => id !== null),
@@ -178,17 +197,9 @@ export default async function MyRankPage() {
       {weekly.length ? (
         <section className={card}>
           <h2 className={cardTitle}>Мой недельник</h2>
-          <p className="m-0 text-sm text-muted-foreground">
-            Подаётся с {formatMsk(win.start)} по {formatMsk(new Date(win.end.getTime() - 60_000))} МСК
-            {past
-              ? ". Сейчас можно сдать только недельник за прошлую неделю — с отметкой «Поздно»."
-              : late
-                ? " — окно закрылось, отчёт будет с отметкой «Поздно»."
-                : "."}
-          </p>
           <ul className="m-0 grid list-none gap-2 p-0">
             {weekly.map((w) => (
-              <Weekly key={w.department} w={w} late={late} past={past} />
+              <Weekly key={w.department} w={w} now={now} />
             ))}
           </ul>
         </section>

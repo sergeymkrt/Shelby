@@ -161,6 +161,39 @@ export const isWeeklyLate = (now = new Date()): boolean => {
   return now.getTime() < start.getTime() || now.getTime() >= end.getTime();
 };
 
+/** Недельник старшего состава (High Staff, от Dep Head) — форма без отдела. */
+export const isSeniorWeekly = (department: string): boolean => department === "";
+
+/**
+ * Сроки недельника этой недели (№127, решено 2026-12-09). Основной состав: ЧТ 00:00 — СБ 23:59, в остальное
+ * время форма закрыта. Старший состав: ЧТ 00:00 — ВС 08:00, с 08:00 до 23:59 воскресенья — «Поздно», потом
+ * закрыта.
+ */
+export interface WeeklyTerms {
+  start: Date;
+  /** До этого момента — в срок. */
+  due: Date;
+  /** С этого момента не принимается (до `start` — тоже). Между `due` и `close` — «Поздно». */
+  close: Date;
+}
+
+export function weeklyTerms(department: string, now = new Date()): WeeklyTerms {
+  const { start, end } = weeklyWindow(now);
+  if (!isSeniorWeekly(department)) return { start, due: end, close: end };
+  const sunday = start.getTime() + 3 * DAY_MS;
+  return { start, due: new Date(sunday + 8 * 60 * 60 * 1000), close: new Date(sunday + DAY_MS) };
+}
+
+/** closed — вне срока, форма не принимает недельник. */
+export type WeeklyState = "open" | "late" | "closed";
+
+export function weeklyState(department: string, now = new Date()): WeeklyState {
+  const t = weeklyTerms(department, now);
+  const at = now.getTime();
+  if (at < t.start.getTime() || at >= t.close.getTime()) return "closed";
+  return at < t.due.getTime() ? "open" : "late";
+}
+
 export interface WeeklyFormPreset {
   slug: string;
   title: string;
@@ -171,7 +204,10 @@ export interface WeeklyFormPreset {
 }
 
 const WEEKLY_DESCRIPTION =
-  "Недельник подаётся с четверга 00:00 по субботу 23:59 МСК; позже — с отметкой «Поздно». Прикрепите доказательства к каждому пункту — фото или ссылки.";
+  "Недельник подаётся с четверга 00:00 по субботу 23:59 МСК, в другое время форма закрыта. Прикрепите доказательства к каждому пункту — фото или ссылки.";
+
+const SENIOR_WEEKLY_DESCRIPTION =
+  "Недельник старшего состава подаётся с четверга 00:00 по воскресенье 08:00 МСК; с 08:00 до 23:59 воскресенья — с отметкой «Поздно», потом не принимается. Прикрепите доказательства к каждому пункту — фото или ссылки.";
 
 const multiline = (id: string, title: string): FormQuestion => ({
   id,
@@ -279,7 +315,7 @@ export const WEEKLY_FORM_PRESETS: readonly WeeklyFormPreset[] = [
   {
     slug: "high-staff-weekly",
     title: "Еженедельный отчёт | High Staff",
-    description: WEEKLY_DESCRIPTION,
+    description: SENIOR_WEEKLY_DESCRIPTION,
     department: "",
     schema: {
       questions: [

@@ -13,7 +13,7 @@ import {
   evidenceItems,
   isEvidenceVerdict,
   isNormScope,
-  isWeeklyLate,
+  weeklyState,
   promotionNormScope,
   EVIDENCE_REASON_MAX,
   FORM_ARCHIVE,
@@ -208,7 +208,10 @@ export async function submitForm(
     rankFrom: allowed.rank?.from ?? allowed.staff?.rank ?? null,
     rankTo: allowed.rank?.to ?? null,
     ...staff,
-    late: form.rightsObject === "reports" && form.reportKind === "weekly" && isWeeklyLate(),
+    late:
+      form.rightsObject === "reports" &&
+      form.reportKind === "weekly" &&
+      weeklyState(form.department) !== "open",
     normsVersion:
       form.rightsObject === "reports"
         ? ((

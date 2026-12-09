@@ -17,6 +17,8 @@ import {
   SUBMISSION_TAKE_TIMEOUT_MS,
   tallyEvidence,
   WEEKLY_FORM_PRESETS,
+  weeklyState,
+  weeklyTerms,
   weeklyWindow,
 } from "../src/site";
 
@@ -192,6 +194,27 @@ describe("недельники", () => {
     expect(isWeeklyLate(new Date("2026-12-02T21:00:00Z"))).toBe(false);
     expect(isWeeklyLate(new Date("2026-12-05T20:59:59Z"))).toBe(false);
     expect(isWeeklyLate(new Date("2026-12-05T21:00:00Z"))).toBe(true);
+  });
+
+  it("недельник старшего состава: ЧТ 00:00 — ВС 08:00, до 23:59 ВС — «Поздно», дальше закрыт (№127)", () => {
+    const t = weeklyTerms("", new Date("2026-12-04T12:00:00Z"));
+    expect(t.start.toISOString()).toBe("2026-12-02T21:00:00.000Z");
+    expect(t.due.toISOString()).toBe("2026-12-06T05:00:00.000Z");
+    expect(t.close?.toISOString()).toBe("2026-12-06T21:00:00.000Z");
+    const at = (iso: string) => weeklyState("", new Date(iso));
+    expect(at("2026-12-02T20:59:59Z")).toBe("closed"); // среда 23:59 МСК
+    expect(at("2026-12-02T21:00:00Z")).toBe("open"); // четверг 00:00
+    expect(at("2026-12-05T21:30:00Z")).toBe("open"); // воскресенье 00:30
+    expect(at("2026-12-06T04:59:59Z")).toBe("open");
+    expect(at("2026-12-06T05:00:00Z")).toBe("late"); // воскресенье 08:00
+    expect(at("2026-12-06T20:59:59Z")).toBe("late");
+    expect(at("2026-12-06T21:00:00Z")).toBe("closed"); // понедельник 00:00
+    // Основной состав — только ЧТ 00:00 — СБ 23:59, без «Поздно».
+    const pm = (iso: string) => weeklyState("PM", new Date(iso));
+    expect(pm("2026-12-02T20:59:59Z")).toBe("closed");
+    expect(pm("2026-12-02T21:00:00Z")).toBe("open");
+    expect(pm("2026-12-05T20:59:59Z")).toBe("open"); // суббота 23:59
+    expect(pm("2026-12-05T21:00:00Z")).toBe("closed"); // воскресенье 00:00
   });
 
   it("стандартные недельники — корректные формы, у IN нет", () => {
