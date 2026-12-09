@@ -6,7 +6,7 @@ import {
 } from "@shelby/core/site";
 import { listEmsFillDrafts, listMyEmsSubmissions } from "@shelby/db/site";
 import { EmptyState } from "@shelby/ui/empty-state";
-import { FilesIcon } from "lucide-react";
+import { FilesIcon, Trash2Icon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Denied } from "@/components/denied";
@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/forms/status-badge";
 import { LateBadge } from "@/components/reports/late-badge";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
+import { deleteFillDraft } from "@/lib/form-actions";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
@@ -81,10 +82,10 @@ export default async function MyApplicationsPage({
           <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Черновики</h2>
           <ul className="m-0 grid list-none gap-2 p-0">
             {drafts.map(({ draft, form }) => (
-              <li key={form.id}>
+              <li key={form.id} className="flex items-stretch gap-2">
                 <Link
                   href={`/ems/forms/${form.slug}`}
-                  className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-5 py-4 text-foreground no-underline hover:bg-accent"
+                  className="flex min-w-0 flex-1 flex-wrap items-center gap-3 rounded-xl border bg-card px-5 py-4 text-foreground no-underline hover:bg-accent"
                 >
                   <StatusBadge status="draft" />
                   <span className="font-medium">{form.title}</span>
@@ -92,6 +93,16 @@ export default async function MyApplicationsPage({
                     сохранён {formatMsk(draft.updatedAt)}
                   </span>
                 </Link>
+                <form action={deleteFillDraft.bind(null, form.id)} className="contents">
+                  <button
+                    type="submit"
+                    aria-label={`Удалить черновик «${form.title}»`}
+                    title="Удалить черновик"
+                    className="grid w-12 shrink-0 place-items-center rounded-xl border bg-card text-muted-foreground hover:bg-accent hover:text-destructive"
+                  >
+                    <Trash2Icon className="size-4" />
+                  </button>
+                </form>
               </li>
             ))}
           </ul>

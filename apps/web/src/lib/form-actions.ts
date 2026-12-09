@@ -40,6 +40,7 @@ import {
   getEmsSubmissionByToken,
   getEmsSubmissionRatings,
   rateEmsSubmissionItem,
+  deleteEmsFillDraft,
   saveEmsFillDraft,
   writeEmsAudit,
 } from "@shelby/db/site";
@@ -81,7 +82,22 @@ async function parentFor(
 
 // ---------------- Заполнение ----------------
 
-export type DraftResult = { ok: true; savedAt: string } | { ok: false; message: string };
+export type DraftResult = { ok: true; savedAt: string; cleared?: boolean } | { ok: false; message: string };
+
+/** Удалить свой черновик формы («Мои заявления»). */
+export async function deleteFillDraft(formId: number): Promise<void> {
+  const viewer = await getViewer();
+  if (!viewer.discordId || !Number.isInteger(formId)) return;
+  await deleteEmsFillDraft(getDb(), formId, viewer.discordId);
+  revalidatePath("/ems/me/applications");
+}
+
+/** Ответ без единого заполненного значения: пустые строки, массивы и объекты из них. */
+const isBlank = (v: unknown): boolean =>
+  v == null ||
+  v === "" ||
+  v === false ||
+  (Array.isArray(v) ? v.every(isBlank) : typeof v === "object" && Object.values(v).every(isBlank));
 
 /** Автосохранение черновика (§8.1 п. 4): сохраняет то, что можно, без проверки обязательности. */
 export async function saveFillDraft(
@@ -95,6 +111,11 @@ export async function saveFillDraft(
   const allowed = await canSubmit(viewer, found.form);
   if (!allowed.ok) return { ok: false, message: allowed.reason };
   const { answers } = checkAnswers(found.schema, raw, false);
+  // Всё стёрли — черновик не нужен: иначе в «Моих заявлениях» висит пустая строка.
+  if (isBlank(answers)) {
+    await deleteEmsFillDraft(getDb(), formId, viewer.discordId);
+    return { ok: true, savedAt: new Date().toISOString(), cleared: true };
+  }
   const parent = await parentFor(parentId, found.form, viewer.discordId);
   await saveEmsFillDraft(getDb(), formId, viewer.discordId, answers, parent);
   return { ok: true, savedAt: new Date().toISOString() };

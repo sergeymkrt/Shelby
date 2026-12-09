@@ -23,7 +23,7 @@ import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { currentDutyRules, dutyRights } from "@/lib/duty";
 import { endDuty, fixDuty, startDuty } from "@/lib/duty-actions";
-import { formatMsk, formatMskDay } from "@/lib/format";
+import { formatMsk, formatMskDay, formatMskTime } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 import { RichText } from "@/components/content/rich-text";
@@ -244,7 +244,12 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
                     {d.department ? <span className="text-muted-foreground">{d.department}</span> : null}
                     <span>{dutyTitle(d)}</span>
                     <span className="font-mono">
-                      {formatMsk(d.startedAt)} – {d.endedAt ? formatMsk(d.endedAt) : "идёт"}
+                      {formatMsk(d.startedAt)} –{" "}
+                      {!d.endedAt
+                        ? "идёт"
+                        : formatMskDay(d.endedAt) === formatMskDay(d.startedAt)
+                          ? formatMskTime(d.endedAt)
+                          : formatMsk(d.endedAt)}
                     </span>
                     <span className="font-mono text-muted-foreground">{length(d, now)}</span>
                     <Flags d={d} />

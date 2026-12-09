@@ -46,10 +46,6 @@ export default async function RatingsPage({
   const now = new Date();
   const current = actionWeek(now);
   const week = parseActionWeek(sp.week) ?? current;
-  const own = rights.view.find((d) => viewer.actor!.departments.has(d));
-  const dept: EmsDepartment | undefined =
-    isEmsDepartment(sp.dept) && rights.view.includes(sp.dept) ? sp.dept : (own ?? rights.view[0]);
-  const href = (w: { key: string }, d = dept) => `/ems/work/ratings?week=${w.key}${d ? `&dept=${d}` : ""}`;
   const prev = shiftActionWeek(week, -1);
   const next = shiftActionWeek(week, 1);
   const last = new Date(week.end.getTime() - 1);
@@ -60,6 +56,13 @@ export default async function RatingsPage({
     rights.premiums ? premiumsOf(week) : null,
     listHonor(getDb(), { weekKey: week.key }),
   ]);
+  // Без выбора — свой отдел, иначе первый, где есть сотрудники (а не пустой PM у руководства).
+  const own = rights.view.find((d) => viewer.actor!.departments.has(d));
+  const dept: EmsDepartment | undefined =
+    isEmsDepartment(sp.dept) && rights.view.includes(sp.dept)
+      ? sp.dept
+      : (own ?? rights.view.find((d) => ratings.get(d)?.length) ?? rights.view[0]);
+  const href = (w: { key: string }, d = dept) => `/ems/work/ratings?week=${w.key}${d ? `&dept=${d}` : ""}`;
   const rows = dept ? (ratings.get(dept) ?? []) : [];
   const chosen = dept ? honor.find((h) => h.department === dept) : undefined;
   const avatar = chosen ? (await listMemberDetails([chosen.userId])).get(chosen.userId)?.avatarUrl : null;

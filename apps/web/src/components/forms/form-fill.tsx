@@ -46,7 +46,12 @@ export type FillMode =
 
 const control =
   "w-full rounded-md border border-input bg-card px-3 text-[15px] text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-ems-foreground";
-const timeFmt = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
+// Время — МСК, как везде на сайте.
+const timeFmt = new Intl.DateTimeFormat("ru-RU", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Moscow",
+});
 
 /**
  * Заполнение формы (§8.1): вопросы по схеме, ветки по условиям, файлы прямо в бакет, автосохранение
@@ -104,7 +109,13 @@ export function FormFill({
     if (mode.kind !== "new" || !changed.current) return;
     const t = setTimeout(async () => {
       const r = await saveFillDraft(formId, answers, mode.parentId);
-      setSaved(r.ok ? `Черновик сохранён в ${timeFmt.format(new Date(r.savedAt))}` : r.message);
+      setSaved(
+        !r.ok
+          ? r.message
+          : r.cleared
+            ? "Пусто — черновик не сохраняется"
+            : `Черновик сохранён в ${timeFmt.format(new Date(r.savedAt))} МСК`,
+      );
     }, 1500);
     return () => clearTimeout(t);
   }, [answers, formId, mode]);

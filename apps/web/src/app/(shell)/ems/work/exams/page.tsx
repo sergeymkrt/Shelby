@@ -69,13 +69,25 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
       />
     );
   const sp = await searchParams;
+  const db = getDb();
+  // Сколько ждёт по каждому отделу (экзамены и лекции): число на вкладке отдела, и без выбора открывается
+  // отдел, где есть работа, — а не первый по порядку с нулями.
+  const perDept = new Map(
+    await Promise.all(
+      rights.conduct.map(async (d) => {
+        const x = await examDashboard(db, [d], me);
+        return [d, x.free + x.mine] as const;
+      }),
+    ),
+  );
   const dept: ExamDepartment =
-    isExamDepartment(sp.dept) && rights.conduct.includes(sp.dept) ? sp.dept : rights.conduct[0]!;
+    isExamDepartment(sp.dept) && rights.conduct.includes(sp.dept)
+      ? sp.dept
+      : (rights.conduct.find((d) => (perDept.get(d) ?? 0) > 0) ?? rights.conduct[0]!);
   const tab: Tab = sp.tab && sp.tab in TABS ? (sp.tab as Tab) : "free";
   // Лекции — только у IN и отдельно от экзаменов (№79).
   const lectures = examKindAllowed("lecture", dept);
   const kind: ExamKind = lectures && sp.kind === "lecture" ? "lecture" : "exam";
-  const db = getDb();
   const filters = {
     departments: [dept],
     kind,
@@ -131,6 +143,17 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
               )}
             >
               {d === "IN" ? "IN (ведёт DI)" : d}
+              {perDept.get(d) ? (
+                <span
+                  className={cn(
+                    "ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 font-mono text-[11px] font-semibold",
+                    d === dept ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
+                  )}
+                >
+                  <span className="sr-only">ждут: </span>
+                  {perDept.get(d)}
+                </span>
+              ) : null}
             </Link>
           ))}
         </div>
