@@ -87,7 +87,17 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
   const tab: Tab = sp.tab && sp.tab in TABS ? (sp.tab as Tab) : "free";
   // Лекции — только у IN и отдельно от экзаменов (№79).
   const lectures = examKindAllowed("lecture", dept);
-  const kind: ExamKind = lectures && sp.kind === "lecture" ? "lecture" : "exam";
+  const [exams, lecturesDash] = await Promise.all([
+    examDashboard(db, [dept], me, "exam"),
+    lectures ? examDashboard(db, [dept], me, "lecture") : null,
+  ]);
+  // Без выбора — лекции, если ждут только они (иначе вкладка «Экзамены» с нулями).
+  const pick =
+    sp.kind ??
+    (lecturesDash && lecturesDash.free + lecturesDash.mine > 0 && !(exams.free + exams.mine)
+      ? "lecture"
+      : "exam");
+  const kind: ExamKind = lectures && pick === "lecture" ? "lecture" : "exam";
   const filters = {
     departments: [dept],
     kind,
@@ -95,11 +105,7 @@ export default async function ExamsServicePage({ searchParams }: { searchParams:
     limit: 200,
     ...(tab === "mine" ? { tab: "open", examinerId: me } : { tab }),
   };
-  const [rows, exams, lecturesDash] = await Promise.all([
-    listEmsExams(db, filters),
-    examDashboard(db, [dept], me, "exam"),
-    lectures ? examDashboard(db, [dept], me, "lecture") : null,
-  ]);
+  const rows = await listEmsExams(db, filters);
   const waiting = { exam: exams.free, lecture: lecturesDash?.free ?? 0 };
   const dash = (kind === "lecture" && lecturesDash) || exams;
   const configure = rights.configure.includes(dept) ? dept : rights.configure[0];
