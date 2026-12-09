@@ -15,6 +15,7 @@ import { confirmAction } from "@/components/confirm";
 import { FileField } from "@/components/forms/form-fill";
 import { control, Result } from "@/components/work/fields";
 import { requestEvidenceUpload } from "@/lib/punishment-actions";
+import { DateTimeField } from "@/components/forms/date-time-field";
 
 type Action = (raw: unknown) => Promise<{ ok: boolean; message: string; id?: number }>;
 type Done = { ok: boolean; message: string } | null;
@@ -105,11 +106,11 @@ export function BriefingCreateForm({
       </fieldset>
       <label className={label}>
         <span className={caption}>Начало, МСК</span>
-        <input
-          type="datetime-local"
+        <DateTimeField
           value={startsAt}
-          onChange={(e) => setStartsAt(e.target.value)}
+          onChange={(next) => setStartsAt(next)}
           className={cn(control, "max-w-64")}
+          minuteStep={5}
         />
         <span className={hint}>
           Не раньше чем за {BRIEFING_LIMITS.announceMaxMinutes} и не позднее чем за{" "}
@@ -136,8 +137,9 @@ export function BriefingCreateForm({
           className="mt-0.5 size-4 shrink-0 accent-[var(--color-primary)]"
         />
         <span>
-          С отчётом: после брифинга тем, кто был, придёт запрос отчёта о работе (ПМП или больница) за период
-          до часа. Сдать — за 30 минут, позже не принимается.
+          С отчётом: тем, кто был, придёт запрос отчёта о работе (ПМП или больница) за время после брифинга —
+          до 60 минут, его укажете при завершении. Сдать — за 30 минут после этого времени, позже не
+          принимается.
         </span>
       </label>
       <label className={label}>
@@ -271,13 +273,12 @@ const asAnswer = (files: string[]): FormMediaAnswer => ({ files, links: [] });
 
 /**
  * Ход брифинга: скриншоты планшета и строя (сохраняются сразу), затем завершение — кто был, кто в онлайне,
- * период отчёта. Отменить можно до завершения.
+ * сколько минут работать после брифинга для отчёта. Отменить можно до завершения.
  */
 export function BriefingRun({
   media,
   running,
   withReport,
-  defaultPeriod,
   saveMedia,
   finish,
   cancel,
@@ -285,7 +286,6 @@ export function BriefingRun({
   media: { tablet: string[]; formation: string[] };
   running: boolean;
   withReport: boolean;
-  defaultPeriod: { from: string; to: string };
   saveMedia: Action;
   finish: Action;
   cancel: () => Promise<{ ok: boolean; message: string }>;
@@ -296,8 +296,7 @@ export function BriefingRun({
   const [uploading, setUploading] = useState(0);
   const [present, setPresent] = useState("");
   const [online, setOnline] = useState("");
-  const [from, setFrom] = useState(defaultPeriod.from);
-  const [to, setTo] = useState(defaultPeriod.to);
+  const [minutes, setMinutes] = useState(String(BRIEFING_LIMITS.periodMaxMinutes));
   const [result, setResult] = useState<Done>(null);
   const [pending, start] = useTransition();
   const shots = { tablet: tablet.files, formation: formation.files };
@@ -316,7 +315,7 @@ export function BriefingRun({
         : "Завершить брифинг?",
       { action: "Завершить" },
     );
-    if (ok) run(() => finish({ present, online, periodFrom: from, periodTo: to, media: shots }));
+    if (ok) run(() => finish({ present, online, minutes, media: shots }));
   };
 
   return (
@@ -388,29 +387,22 @@ export function BriefingRun({
             </span>
           </label>
           {withReport ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className={label}>
-                <span className={caption}>Отчёт за период: с, МСК</span>
-                <input
-                  type="datetime-local"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                  className={control}
-                />
-              </label>
-              <label className={label}>
-                <span className={caption}>по, МСК</span>
-                <input
-                  type="datetime-local"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                  className={control}
-                />
-              </label>
-              <p className={cn(hint, "sm:col-span-2")}>
-                Не больше часа. Отчёт сдают за 30 минут после завершения — позже он не принимается.
-              </p>
-            </div>
+            <label className={cn(label, "max-w-xs")}>
+              <span className={caption}>Работа после брифинга для отчёта, минут</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={BRIEFING_LIMITS.periodMaxMinutes}
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                className={cn(control, "font-mono")}
+              />
+              <span className={hint}>
+                До {BRIEFING_LIMITS.periodMaxMinutes} минут, отсчёт — с момента завершения брифинга. Отчёт
+                сдают за {BRIEFING_LIMITS.reportMinutes} минут после этого времени — позже он не принимается.
+              </span>
+            </label>
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={onFinish} disabled={pending || uploading > 0}>

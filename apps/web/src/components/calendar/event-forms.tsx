@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { control, Result } from "@/components/work/fields";
 import type { CalendarActionResult } from "@/lib/calendar-actions";
+import { DateTimeField } from "@/components/forms/date-time-field";
 
 function useRun() {
   const router = useRouter();
@@ -112,19 +113,19 @@ export function EventForm({
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Начало, МСК">
-          <input
-            type="datetime-local"
+          <DateTimeField
             value={v.startsAt}
-            onChange={(e) => onStart(e.target.value)}
+            onChange={(next) => onStart(next)}
             className={control}
+            minuteStep={5}
           />
         </Field>
         <Field label="Конец, МСК">
-          <input
-            type="datetime-local"
+          <DateTimeField
             value={v.endsAt}
-            onChange={(e) => set("endsAt", e.target.value)}
+            onChange={(next) => set("endsAt", next)}
             className={control}
+            minuteStep={5}
           />
         </Field>
       </div>

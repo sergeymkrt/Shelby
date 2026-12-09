@@ -23,6 +23,7 @@ import { FileField } from "@/components/forms/form-fill";
 import { createAbsence } from "@/lib/absence-actions";
 import { requestEvidenceUpload } from "@/lib/punishment-actions";
 import { RichLine } from "@/components/content/rich-text";
+import { DateTimeField } from "@/components/forms/date-time-field";
 
 const control =
   "h-9 w-full rounded-md border border-input bg-card px-3 text-[15px] text-foreground placeholder:text-muted-foreground";
@@ -142,22 +143,12 @@ export function AbsenceForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5">
           <span className="text-sm font-medium">Начало, МСК</span>
-          <input
-            type="datetime-local"
-            value={startsAt}
-            onChange={(e) => setStartsAt(e.target.value)}
-            className={control}
-          />
+          <DateTimeField value={startsAt} onChange={(next) => setStartsAt(next)} className={control} />
         </label>
         {!isBreak ? (
           <label className="grid gap-1.5">
             <span className="text-sm font-medium">Окончание, МСК</span>
-            <input
-              type="datetime-local"
-              value={endsAt}
-              onChange={(e) => setEndsAt(e.target.value)}
-              className={control}
-            />
+            <DateTimeField value={endsAt} onChange={(next) => setEndsAt(next)} className={control} />
           </label>
         ) : null}
       </div>

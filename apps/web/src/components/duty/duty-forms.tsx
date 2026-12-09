@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { control, Result } from "@/components/work/fields";
 import type { DutyActionResult } from "@/lib/duty-actions";
+import { DateTimeField } from "@/components/forms/date-time-field";
 
 function useRun() {
   const router = useRouter();
@@ -162,21 +163,15 @@ export function DutyFixForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5">
           <span className="text-sm font-medium">Начало, МСК</span>
-          <input
-            type="datetime-local"
+          <DateTimeField
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(next) => setFrom(next)}
             className={cn(control, "font-mono")}
           />
         </label>
         <label className="grid gap-1.5">
           <span className="text-sm font-medium">Конец, МСК</span>
-          <input
-            type="datetime-local"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className={cn(control, "font-mono")}
-          />
+          <DateTimeField value={to} onChange={(next) => setTo(next)} className={cn(control, "font-mono")} />
         </label>
       </div>
       <label className="grid gap-1.5">

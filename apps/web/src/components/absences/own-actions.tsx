@@ -4,6 +4,7 @@ import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { confirmAction } from "@/components/confirm";
+import { DateTimeField } from "@/components/forms/date-time-field";
 
 type Result = { ok: boolean; message: string };
 
@@ -76,12 +77,11 @@ export function AbsenceOwnActions({
         ) : null}
         {extend ? (
           <span className="flex flex-wrap items-center gap-2">
-            <input
-              type="datetime-local"
-              aria-label="Новое окончание, МСК"
+            <DateTimeField
               value={until}
-              onChange={(e) => setUntil(e.target.value)}
+              onChange={(next) => setUntil(next)}
               className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+              label="Новое окончание, МСК"
             />
             <Button
               type="button"

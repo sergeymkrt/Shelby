@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 import { requestWork } from "@/lib/work-actions";
 import { control, EmployeePicker, Result, type WorkEmployee } from "./fields";
 import { RichLine } from "@/components/content/rich-text";
+import { DateTimeField } from "@/components/forms/date-time-field";
 
 const minutesLabel = (m: number) =>
   m % 60 === 0 ? `${m / 60} ч` : m > 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
@@ -99,32 +100,17 @@ export function RequestForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1.5">
             <span className="text-sm font-medium">С, МСК</span>
-            <input
-              type="datetime-local"
-              value={periodFrom}
-              onChange={(e) => setFrom(e.target.value)}
-              className={control}
-            />
+            <DateTimeField value={periodFrom} onChange={(next) => setFrom(next)} className={control} />
           </label>
           <label className="grid gap-1.5">
             <span className="text-sm font-medium">По, МСК</span>
-            <input
-              type="datetime-local"
-              value={periodTo}
-              onChange={(e) => setTo(e.target.value)}
-              className={control}
-            />
+            <DateTimeField value={periodTo} onChange={(next) => setTo(next)} className={control} />
           </label>
         </div>
       ) : null}
       <label className="grid gap-1.5 sm:max-w-xs">
         <span className="text-sm font-medium">Ответить до, МСК</span>
-        <input
-          type="datetime-local"
-          value={dueAt}
-          onChange={(e) => setDueAt(e.target.value)}
-          className={control}
-        />
+        <DateTimeField value={dueAt} onChange={(next) => setDueAt(next)} className={control} />
       </label>
       <label className="grid gap-1.5">
         <span className="text-sm font-medium">Комментарий (необязательно)</span>

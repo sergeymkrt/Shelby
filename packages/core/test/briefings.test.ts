@@ -106,21 +106,17 @@ describe("брифинги: ход и завершение", () => {
     );
   });
 
-  it("не пришли — кто в онлайне, но не на брифинге; период не длиннее часа", () => {
-    const end = new Date("2026-12-09T15:00:00.000Z");
-    const raw = {
-      present: "111, 222",
-      online: "111 222 333\n444",
-      periodFrom: "2026-12-09T17:00",
-      periodTo: "2026-12-09T18:00",
-    };
+  it("не пришли — кто в онлайне, но не на брифинге; период — с завершения, до 60 минут (№128)", () => {
+    const end = new Date("2026-12-09T15:00:20.000Z");
+    const raw = { present: "111, 222", online: "111 222 333\n444", minutes: "45" };
     expect(checkBriefingFinish(raw, b, end)).toEqual({
       present: ["111", "222"],
       online: ["111", "222", "333", "444"],
       absent: ["333", "444"],
-      period: { from: new Date("2026-12-09T14:00:00.000Z"), to: new Date("2026-12-09T15:00:00.000Z") },
+      period: { from: new Date("2026-12-09T15:00:00.000Z"), to: new Date("2026-12-09T15:45:00.000Z") },
     });
-    expect(checkBriefingFinish({ ...raw, periodFrom: "2026-12-09T16:30" }, b, end)).toMatch(/1 час/);
+    expect(checkBriefingFinish({ ...raw, minutes: 61 }, b, end)).toMatch(/до 60 минут/);
+    expect(checkBriefingFinish({ ...raw, minutes: "" }, b, end)).toMatch(/до 60 минут/);
     expect(checkBriefingFinish({ ...raw, present: "" }, b, end)).toMatch(/на брифинге/);
     expect(checkBriefingFinish({ present: "1", online: "" }, { ...b, withReport: false }, end)).toMatchObject(
       {

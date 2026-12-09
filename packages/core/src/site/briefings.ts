@@ -35,9 +35,9 @@ export const BRIEFING_LIMITS = {
   announceMaxMinutes: 40,
   /** Дольше — уведомление руководству. */
   maxMinutes: 40,
-  /** Отчёт после брифинга сдают за 30 минут после окончания. */
+  /** Отчёт после брифинга сдают за 30 минут после конца периода. */
   reportMinutes: 30,
-  /** Период отчёта — не длиннее часа. */
+  /** Период отчёта — с завершения брифинга, не длиннее часа (№128). */
   periodMaxMinutes: 60,
   location: 200,
   note: 500,
@@ -210,11 +210,14 @@ export interface BriefingFinish {
   online: string[];
   /** Были в онлайне, но не на брифинге. */
   absent: string[];
-  /** С отчётом: период работы, не длиннее часа. */
+  /** С отчётом: период работы — с завершения брифинга, не длиннее часа. */
   period: { from: Date; to: Date } | null;
 }
 
-/** Завершение: Static ID на брифинге и в онлайне; с отчётом — период не длиннее часа. */
+/**
+ * Завершение: Static ID на брифинге и в онлайне; с отчётом — сколько минут работать после брифинга (до 60).
+ * Период начинается с завершения брифинга (№128).
+ */
 export function checkBriefingFinish(
   raw: unknown,
   b: { withReport: boolean; startsAt: Date },
@@ -228,19 +231,16 @@ export function checkBriefingFinish(
     return `Не больше ${BRIEFING_LIMITS.statics} Static ID в поле.`;
   const absent = online.filter((s) => !present.includes(s));
   if (!b.withReport) return { present, online, absent, period: null };
-  const from = parseMskLocal(raw.periodFrom);
-  const to = parseMskLocal(raw.periodTo);
-  if (!from || !to) return "Укажите период отчёта: начало и конец.";
-  if (to.getTime() <= from.getTime()) return "Конец периода должен быть позже начала.";
-  if (to.getTime() - from.getTime() > BRIEFING_LIMITS.periodMaxMinutes * 60_000)
-    return "Отчёт можно запросить максимум за 1 час.";
-  if (to.getTime() > now.getTime() + SLACK_MS) return "Период ещё не закончился.";
-  return { present, online, absent, period: { from, to } };
+  const minutes = Number(typeof raw.minutes === "string" ? raw.minutes.trim() : raw.minutes);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > BRIEFING_LIMITS.periodMaxMinutes)
+    return `Укажите время работы после брифинга: от 1 до ${BRIEFING_LIMITS.periodMaxMinutes} минут.`;
+  const from = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
+  return { present, online, absent, period: { from, to: new Date(from.getTime() + minutes * 60_000) } };
 }
 
-/** Срок отчёта после брифинга: 30 минут с окончания. */
-export const briefingReportDue = (endedAt: Date): Date =>
-  new Date(endedAt.getTime() + BRIEFING_LIMITS.reportMinutes * 60_000);
+/** Срок отчёта после брифинга: 30 минут с конца периода. */
+export const briefingReportDue = (periodTo: Date): Date =>
+  new Date(periodTo.getTime() + BRIEFING_LIMITS.reportMinutes * 60_000);
 
 // ---------------- Объявление ----------------
 

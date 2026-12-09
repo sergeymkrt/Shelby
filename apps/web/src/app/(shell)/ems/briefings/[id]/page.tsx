@@ -4,7 +4,6 @@ import {
   isBriefingOverrun,
   PUNISHMENT_STATUS_TITLE,
   type PunishmentStatus,
-  toMskLocal,
   WORK_REQUEST_PHASE_TITLE,
   workRequestPhase,
 } from "@shelby/core/site";
@@ -62,11 +61,15 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
       : [[], []];
   const media = parseBriefingMedia(b.media);
   const shots = (files: string[]) => JSON.stringify({ files, links: [] });
-  // Период отчёта по умолчанию — час до начала брифинга.
-  const defaultPeriod = {
-    from: toMskLocal(new Date(b.startsAt.getTime() - 60 * 60_000)),
-    to: toMskLocal(b.startsAt),
-  };
+  // В онлайне, не на брифинге и без взыскания — не из отделов брифинга, руководство или проводивший (№129).
+  const spare = (() => {
+    const present = new Set((b.present ?? "").split(" ").filter(Boolean));
+    const absent = new Set((b.absent ?? "").split(" ").filter(Boolean));
+    return (b.online ?? "")
+      .split(" ")
+      .filter((s) => s && !present.has(s) && !absent.has(s))
+      .join(" ");
+  })();
 
   return (
     <>
@@ -121,7 +124,6 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
           media={media}
           running={phase === "running"}
           withReport={b.withReport}
-          defaultPeriod={defaultPeriod}
           saveMedia={saveBriefingMedia.bind(null, id)}
           finish={finishBriefing.bind(null, id)}
           cancel={cancelBriefing.bind(null, id)}
@@ -139,7 +141,17 @@ export default async function BriefingPage({ params }: { params: Promise<{ id: s
               </Row>
               <Row label="Не пришли">
                 <span className="font-mono">{b.absent || "—"}</span>
+                {b.absent ? <span className="text-muted-foreground"> · проекты выговора</span> : null}
               </Row>
+              {spare ? (
+                <Row label="Без взыскания">
+                  <span className="font-mono">{spare}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · в онлайне, но не из отделов брифинга, руководство или проводивший
+                  </span>
+                </Row>
+              ) : null}
               {b.periodFrom && b.periodTo && b.dueAt ? (
                 <Row label="Отчёт">
                   за{" "}

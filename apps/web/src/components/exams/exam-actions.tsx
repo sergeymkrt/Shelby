@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { control, EMPTY_EVIDENCE, EvidenceField, mergeEvidence, Result } from "@/components/work/fields";
 import type { ExamActionResult } from "@/lib/exam-actions";
+import { DateTimeField } from "@/components/forms/date-time-field";
 
 type Act = () => Promise<ExamActionResult>;
 type Raw = (raw: unknown) => Promise<ExamActionResult>;
@@ -78,12 +79,7 @@ export function ExamScheduleForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5">
           <span className="text-sm font-medium">Дата и время, МСК</span>
-          <input
-            type="datetime-local"
-            value={at}
-            onChange={(e) => setAt(e.target.value)}
-            className={control}
-          />
+          <DateTimeField value={at} onChange={(next) => setAt(next)} className={control} minuteStep={5} />
         </label>
         <label className="grid gap-1.5">
           <span className="text-sm font-medium">Голосовой канал</span>

@@ -241,7 +241,7 @@ export async function finishBriefing(id: number, raw: unknown): Promise<Briefing
     })),
     periodFrom: finish.period.from,
     periodTo: finish.period.to,
-    dueAt: briefingReportDue(now),
+    dueAt: briefingReportDue(finish.period.to),
     text: `${workPeriod({ periodFrom: finish.period.from, periodTo: finish.period.to })} МСК`,
   };
   const when = formatMsk(b.startsAt);
