@@ -175,29 +175,27 @@ export function Sidebar({
           href={i.href}
           onClick={onNavigate}
           aria-current={current(i) ? "page" : undefined}
-          className={cn(itemClass, !i.tabs && "pr-9")}
+          className={cn(itemClass, "pr-9")}
         >
           {i.icon ? <i.icon strokeWidth={1.75} /> : null}
           <span className="min-w-0 flex-1 truncate">{i.label}</span>
           {count(i)}
         </Link>
-        {/* Страницы раздела закрепляют на их вкладках. */}
-        {i.tabs ? null : (
-          <button
-            type="button"
-            onClick={() => toggle(i.href)}
-            aria-pressed={isPinned}
-            aria-label={isPinned ? `Открепить «${i.label}»` : `Закрепить «${i.label}»`}
-            title={isPinned ? "Открепить" : "Закрепить"}
-            className={cn(
-              "absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-opacity duration-160 hover:bg-ink-700 hover:text-foreground",
-              "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-60",
-              isPinned && "text-primary opacity-100 pointer-coarse:opacity-100",
-            )}
-          >
-            <PinIcon className="size-3.5" strokeWidth={1.75} />
-          </button>
-        )}
+        {/* Раздел с вкладками закрепляет первую вкладку (№131); остальные — на самих вкладках. */}
+        <button
+          type="button"
+          onClick={() => toggle(i.href)}
+          aria-pressed={isPinned}
+          aria-label={isPinned ? `Открепить «${i.label}»` : `Закрепить «${i.label}»`}
+          title={isPinned ? "Открепить" : "Закрепить"}
+          className={cn(
+            "absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground transition-opacity duration-160 hover:bg-ink-700 hover:text-foreground",
+            "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-60",
+            isPinned && "text-primary opacity-100 pointer-coarse:opacity-100",
+          )}
+        >
+          <PinIcon className="size-3.5" strokeWidth={1.75} />
+        </button>
       </li>
     );
   };
