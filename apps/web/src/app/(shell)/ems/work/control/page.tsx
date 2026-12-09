@@ -9,7 +9,6 @@ import {
 import {
   type EmsWorkReportRow,
   type EmsWorkRequestRow,
-  listEmsBriefings,
   listEmsWorkReports,
   listEmsWorkRequests,
   workDashboard,
@@ -21,7 +20,6 @@ import type * as React from "react";
 import { AbsenceOwnActions } from "@/components/absences/own-actions";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
-import { BriefingCreate, type BriefingEdit, BriefingEditToggle } from "@/components/work/briefing-create";
 import { RequestForm } from "@/components/work/request-form";
 import { WorkCard, WorkStatus } from "@/components/work/work-card";
 import { getDb } from "@/lib/db";
@@ -30,18 +28,15 @@ import { pageByPath } from "@/lib/pages";
 import { disciplineRights } from "@/lib/punishments";
 import { getViewer, type Viewer } from "@/lib/viewer";
 import {
-  briefingOrganizers,
-  canManageBriefing,
   requestableEmployees,
   currentWorkRules,
-  workEmployees,
   workPeriod,
   workReportAccess,
   workRequestAccess,
   workRights,
 } from "@/lib/work";
-import { cancelBriefing, cancelWorkRequest } from "@/lib/work-actions";
-import { RichLine, RichText } from "@/components/content/rich-text";
+import { cancelWorkRequest } from "@/lib/work-actions";
+import { RichLine } from "@/components/content/rich-text";
 import { TabsRow } from "@/components/tabs-row";
 
 export const metadata: Metadata = { title: "Контроль работы" };
@@ -49,7 +44,6 @@ export const metadata: Metadata = { title: "Контроль работы" };
 type Search = { kind?: string; tab?: string; q?: string; phase?: string };
 
 const TABS = {
-  briefings: "Брифинги",
   requests: "Запросы",
   waiting: "Ожидают",
   taken: "Взято",
@@ -198,8 +192,8 @@ async function RequestTable({
 
 /**
  * Д6 «Контроль работы»: один реестр с переключателем «После брифинга» / «Проделанная работа»; вкладки
- * Ожидают, Взято, Проверено мной, История; ещё «Брифинги» и «Запросы» с формами создания
- * (запросы после брифингов — тоже в «Запросах»).
+ * Ожидают, Взято, Проверено мной, История; у «Проделанной работы» ещё «Запросы» с формой. Брифинги —
+ * раздел /ems/briefings (№119).
  * HighStaff HAD и руководство видят и проверяют всё; остальные — где они организатор или инициатор.
  */
 export default async function WorkControlPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -211,9 +205,8 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
   if (!rights.view) return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const sp = await searchParams;
   const kind = sp.kind === "briefing" ? "briefing" : "request";
-  const tabs = (Object.keys(TABS) as Tab[]).filter(
-    (t) => t !== (kind === "request" ? "briefings" : "requests"),
-  );
+  // Брифинги — свой раздел (/ems/briefings, №119); запросы — только у «Проделанной работы».
+  const tabs = (Object.keys(TABS) as Tab[]).filter((t) => kind === "request" || t !== "requests");
   const tab: Tab = tabs.includes(sp.tab as Tab) ? (sp.tab as Tab) : tabs[0]!;
   const scope = rights.all ? undefined : me;
   const db = getDb();
@@ -225,91 +218,7 @@ export default async function WorkControlPage({ searchParams }: { searchParams: 
   };
 
   let body: React.ReactNode;
-  if (tab === "briefings") {
-    const [rows, staff, organizers] = await Promise.all([
-      listEmsBriefings(db, { organizerId: scope }),
-      rights.briefing ? workEmployees() : Promise.resolve([]),
-      rights.briefing ? briefingOrganizers() : Promise.resolve([]),
-    ]);
-    const manage = new Set<number>();
-    for (const b of rows) if (await canManageBriefing(viewer, b.organizerId)) manage.add(b.id);
-    // Что уже выбрано — в форму правки (№100).
-    const editOf = (b: (typeof rows)[number]): BriefingEdit => {
-      const participants = JSON.parse(b.participants) as { id: string; name: string }[];
-      const asked = new Set(b.requests.filter((r) => r.status !== "cancelled").map((r) => r.subjectId));
-      const time = (d: Date | null) => (d ? toMskLocal(d) : "");
-      return {
-        id: b.id,
-        form: {
-          title: b.title,
-          heldAt: time(b.heldAt),
-          periodFrom: time(b.periodFrom),
-          periodTo: time(b.periodTo),
-          dueAt: time(b.dueAt),
-          note: b.note,
-        },
-        organizer: { id: b.organizerId, name: b.organizerName },
-        organizers: organizers.map((o) => ({ id: o.discordId, name: o.name })),
-        participants,
-        withReport: b.dueAt !== null,
-        skip: b.dueAt ? participants.map((p) => p.id).filter((id) => !asked.has(id)) : [],
-      };
-    };
-    body = (
-      <>
-        {rights.briefing ? (
-          <section className="grid gap-3">
-            <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Создать брифинг</h2>
-            <BriefingCreate employees={staff.filter((e) => e.discordId !== me)} />
-          </section>
-        ) : null}
-        <section className="grid gap-3">
-          <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Брифинги</h2>
-          {rows.length ? null : <p className="m-0 text-sm text-muted-foreground">Брифингов нет.</p>}
-          {rows.map((b) => (
-            <article key={b.id} className="grid gap-2 rounded-xl border bg-card p-5 text-sm">
-              <h3 className="m-0 font-display text-base font-semibold">
-                №{b.id} · {b.title}
-                {b.cancelledAt ? <span className="text-muted-foreground"> — отменён</span> : null}
-              </h3>
-              <p className="m-0">
-                <span className="font-mono">{formatMsk(b.heldAt)} МСК</span>, организатор — {b.organizerName}
-              </p>
-              <p className="m-0 text-muted-foreground">
-                Участники:{" "}
-                {(JSON.parse(b.participants) as { id: string; name: string }[])
-                  .map((p) => {
-                    const r = b.requests.findLast((x) => x.subjectId === p.id);
-                    return r
-                      ? `${p.name} (${WORK_REQUEST_PHASE_TITLE[workRequestPhase(r, now)].toLowerCase()})`
-                      : p.name;
-                  })
-                  .join(", ")}
-              </p>
-              {b.periodFrom && b.periodTo && b.dueAt ? (
-                <p className="m-0">
-                  Отчёт за{" "}
-                  <span className="font-mono">
-                    {workPeriod({ periodFrom: b.periodFrom, periodTo: b.periodTo })}
-                  </span>
-                  , сдать до <span className="font-mono">{formatMsk(b.dueAt)}</span> МСК. Сдали:{" "}
-                  {b.requests.filter((r) => r.status === "answered").length} из{" "}
-                  {b.requests.filter((r) => b.cancelledAt || r.status !== "cancelled").length}.
-                </p>
-              ) : null}
-              {b.note ? <RichText text={b.note} className="text-sm" /> : null}
-              {manage.has(b.id) && !b.cancelledAt ? (
-                <>
-                  <BriefingEditToggle employees={staff} edit={editOf(b)} />
-                  <AbsenceOwnActions cancel={cancelBriefing.bind(null, b.id)} what="брифинг" />
-                </>
-              ) : null}
-            </article>
-          ))}
-        </section>
-      </>
-    );
-  } else if (tab === "requests") {
+  if (tab === "requests") {
     const phase = sp.phase && sp.phase in PHASES ? sp.phase : "waiting";
     const [rows, employees, { rules }, discipline] = await Promise.all([
       listEmsWorkRequests(db, {

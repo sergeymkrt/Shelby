@@ -2,6 +2,7 @@ import "server-only";
 
 import { EMS_DEPARTMENTS, hasWeekly, isLeadership, personalTools, seesDepartment } from "@shelby/core/site";
 import { absenceRights } from "./absences";
+import { briefingRights } from "./briefings";
 import { examRights } from "./exams";
 import { canSeeManagement } from "./management";
 import { psidRights } from "./psid-checks";
@@ -30,6 +31,10 @@ export async function closedPages(viewer: Viewer): Promise<string[]> {
   if (!exams.conduct.length) closed.push("/ems/work/exams");
   if (!(await canSeeReports(viewer))) closed.push("/ems/work/reports");
   if (!psid.view) closed.push("/ems/psid/checks");
+  // Брифинги (№119): проводят HAD, старший состав отделов, сотрудники DI (для IN) и руководство.
+  const briefings = briefingRights(viewer);
+  if (!briefings.view) closed.push("/ems/briefings", "/ems/briefings/new");
+  else if (!briefings.scope.departments.length) closed.push("/ems/briefings/new");
   if (!viewer.access.emsStaff) return closed;
   const positions = [...a.positions.values()];
   const senior = a.highStaff || isLeadership(a);

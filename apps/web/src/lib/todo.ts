@@ -3,9 +3,11 @@ import "server-only";
 import {
   ABSENCE_KIND_TITLE,
   type AbsenceKind,
+  briefingPhase,
   canRequest,
   type EmsActor,
   emsCan,
+  isBriefingOverrun,
   isChief,
   isPunishmentOverdue,
   isTakeStale,
@@ -18,6 +20,7 @@ import {
 } from "@shelby/core/site";
 import {
   listEmsAbsences,
+  listEmsBriefings,
   listEmsExams,
   listEmsPunishmentRequests,
   listEmsPunishments,
@@ -38,6 +41,7 @@ import { actorOf, formRequest, staffKindOf, staffRequestOf, submissionLink } fro
 import { personnelView } from "./personnel";
 import { punishmentAccess } from "./punishments";
 import type { WeeklyChoice } from "./ranks";
+import { briefingRights } from "./briefings";
 import { getGrants } from "./rights";
 import { getViewer, type Viewer } from "./viewer";
 import { workReportAccess } from "./work";
@@ -297,6 +301,36 @@ async function eventTodo(viewer: Viewer): Promise<TodoGroup> {
   return { id: "events", title: "События на согласовании", href: "/calendar", items };
 }
 
+/**
+ * Брифинги (№119): ждут согласования (старший состав HAD, руководство); свои идущие — завершить.
+ */
+async function briefingTodo(viewer: Viewer, now: Date): Promise<TodoGroup> {
+  const me = viewer.discordId!;
+  const rights = briefingRights(viewer);
+  const rows = rights.view ? await listEmsBriefings(getDb(), { statuses: ["approval", "scheduled"] }) : [];
+  const items: TodoItem[] = [];
+  for (const b of rows) {
+    const phase = briefingPhase(b, now);
+    const when = `${b.departments.replace(/,/g, ", ")}, ${formatMsk(b.startsAt)} МСК`;
+    if (phase === "approval" && rights.supervisor && b.organizerId !== me)
+      items.push({
+        key: `br-${b.id}`,
+        title: `Брифинг №${b.id}: согласовать`,
+        note: when,
+        link: `/ems/briefings/${b.id}`,
+      });
+    else if (phase === "running" && b.organizerId === me)
+      items.push({
+        key: `br-${b.id}`,
+        title: `Брифинг №${b.id}: завершить`,
+        note: when,
+        link: `/ems/briefings/${b.id}`,
+        late: isBriefingOverrun(b, now),
+      });
+  }
+  return { id: "briefings", title: "Брифинги", href: "/ems/briefings", items };
+}
+
 /** Что ждёт решения этого человека — по тем же правам, что и на страницах разделов. */
 export async function reviewTodo(
   viewer: Viewer,
@@ -311,6 +345,7 @@ export async function reviewTodo(
     workTodo(viewer),
     examTodo(viewer, now),
     eventTodo(viewer),
+    briefingTodo(viewer, now),
   ]);
   const executions: TodoGroup = {
     id: "executions",

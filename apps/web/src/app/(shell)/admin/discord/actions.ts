@@ -1,8 +1,9 @@
 "use server";
 
-import { canOpen, emsPanelMessage, PSID_RULES_SCOPE } from "@shelby/core/site";
+import { BRIEFING_RULES_SCOPE, canOpen, emsPanelMessage, PSID_RULES_SCOPE } from "@shelby/core/site";
 import {
   enqueueOutbox,
+  getBriefingRules,
   getPsidRules,
   listEmsChannels,
   retryOutbox,
@@ -72,11 +73,12 @@ export async function publishPanel(form: FormData): Promise<void> {
 export type ChannelState = { ok: boolean; message: string } | null;
 
 /**
- * Канал из блока «Каналы»: список изменений — техадминистратор и CD/DCD, график PSID — ещё и куратор PSID.
+ * Канал из блока «Каналы»: список изменений и брифинги — техадминистратор и CD/DCD, график PSID — ещё и
+ * куратор PSID.
  * Пусто — не публиковать.
  */
 export async function saveChannel(
-  what: "changelog" | "psid",
+  what: "changelog" | "psid" | "briefings",
   _prev: ChannelState,
   form: FormData,
 ): Promise<ChannelState> {
@@ -99,6 +101,26 @@ export async function saveChannel(
       objectId: channelId ?? "",
       summary: `Список изменений — ${where}`,
     });
+  } else if (what === "briefings") {
+    const { version, rules } = await getBriefingRules(db);
+    const next = { ...rules, channelId };
+    const saved = await saveEmsNorms(db, {
+      scope: BRIEFING_RULES_SCOPE,
+      base: version,
+      data: JSON.stringify(next),
+      authorId: me,
+    });
+    if (saved === null) return { ok: false, message: "Канал уже изменил кто-то другой. Обновите страницу." };
+    await writeEmsAudit(db, {
+      actorId: me,
+      action: "norms.save",
+      objectType: "norms",
+      objectId: "briefings",
+      oldValue: rules,
+      newValue: next,
+      summary: `Брифинги — ${where}`,
+    });
+    revalidatePath("/ems/briefings", "layout");
   } else {
     const { version, rules } = await getPsidRules(db);
     const next = { ...rules, channelId };

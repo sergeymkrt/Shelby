@@ -79,8 +79,13 @@ import {
   cancelEmsWorkRequest,
   cancelEmsBriefing,
   createEmsBriefing,
-  updateEmsBriefing,
+  decideEmsBriefing,
+  finishEmsBriefing,
+  flagOverrunBriefings,
+  listBriefingPunishments,
+  listBriefingRequests,
   listEmsBriefings,
+  saveEmsBriefingMedia,
   createEmsWorkRequest,
   decideEmsWorkReport,
   flagOverdueWorkRequests,
@@ -2115,70 +2120,130 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       const ORG = "333333333333333333";
       const author = { authorName: "Иван", staticId: "123", department: "PM", rank: 3 };
       const ev = '{"files":[],"links":["https://x.test/a"]}';
+      // №119: брифинг на согласовании — объявление уходит после решения; отмена — сообщение в канал.
+      const START = new Date(T0.getTime() + 20 * 60_000);
+      const post = { channelId: "555555555555555555", message: { content: "брифинг" } };
       const briefing = {
-        title: "Инструктаж",
-        heldAt: T0,
-        heldText: "h",
         organizerId: ORG,
         organizerName: "Организатор",
-        participants: [BIG, BIG2].map((id) => ({ id, name: "Иван", staticId: "123", department: "PM" })),
+        departments: ["PM", "DI"] as const,
+        startsAt: START,
+        location: "у больницы",
         note: "",
-        report: {
-          reporters: [BIG],
-          periodFrom: new Date(T0.getTime() - H),
-          periodTo: T0,
-          dueAt: new Date(T0.getTime() + H),
-          periodText: "p",
-          dueText: "d",
-        },
+        withReport: true,
+        needsApproval: true,
+        approvers: [BIG2],
+        announce: null,
+        startsText: "s",
       };
-      // Брифинг: запрос — только тому, с кого отчёт; отмена снимает запросы без ответа.
       const b1 = await createEmsBriefing(db(), briefing, T0);
-      // №100: правка — убранному запрос отменяется, добавленному создаётся.
-      const b3 = await createEmsBriefing(db(), briefing, T0);
-      const due2 = new Date(briefing.report.dueAt.getTime() + H);
-      const other = { id: "777777777777777777", name: "Пётр", staticId: "7", department: "PM" };
-      const changed = {
-        ...briefing,
-        id: b3.id,
-        actorId: ORG,
-        title: "Новая тема",
-        participants: [other],
-        report: { ...briefing.report, reporters: [other.id], dueAt: due2 },
-      };
-      expect(await updateEmsBriefing(db(), changed, T0)).toMatchObject({ title: "Новая тема", dueAt: due2 });
-      const edited = (await listEmsBriefings(db()))[0]!.requests;
-      expect(edited.map((r) => [r.subjectId, r.status])).toEqual([
-        [BIG, "cancelled"],
-        [other.id, "open"],
-      ]);
-      expect(edited[1]!.dueAt).toEqual(due2);
-      await updateEmsBriefing(db(), { ...changed, report: null }, T0);
-      expect((await listEmsBriefings(db()))[0]!.requests.every((r) => r.status === "cancelled")).toBe(true);
-      await cancelEmsBriefing(db(), { id: b3.id, actorId: ORG }, T0);
-      expect(await updateEmsBriefing(db(), changed, T0)).toBe("status");
-      await database.pool.query("DELETE FROM ems_work_requests WHERE briefing_id = ?", [b3.id]);
-      await database.pool.query("DELETE FROM ems_briefings WHERE id = ?", [b3.id]);
-      await database.pool.query("DELETE FROM ems_actions WHERE object_key = ?", [`briefing:${b3.id}`]);
-
-      const b2 = await createEmsBriefing(db(), briefing, T0);
-      expect(await cancelEmsBriefing(db(), { id: b2.id, actorId: ORG }, T0)).toMatchObject({
-        cancelledBy: ORG,
+      expect(b1).toMatchObject({ status: "approval", departments: "PM,DI" });
+      expect(await listNotifications(db(), BIG2)).toHaveLength(1);
+      const outbox = async () =>
+        (
+          await database.pool.query("SELECT COUNT(*) AS n FROM ems_outbox WHERE dedupe_key LIKE 'briefing:%'")
+        )[0] as [{ n: number }];
+      expect(
+        await decideEmsBriefing(
+          db(),
+          { id: b1.id, actorId: BIG2, approve: true, comment: null, announce: post },
+          T0,
+        ),
+      ).toMatchObject({ status: "scheduled", decidedBy: BIG2 });
+      expect(
+        await decideEmsBriefing(
+          db(),
+          { id: b1.id, actorId: BIG2, approve: true, comment: null, announce: post },
+          T0,
+        ),
+      ).toBe("status");
+      expect(Number((await outbox())[0].n)).toBe(1);
+      const b2 = await createEmsBriefing(db(), { ...briefing, needsApproval: false, announce: post }, T0);
+      expect(b2.status).toBe("scheduled");
+      expect(await cancelEmsBriefing(db(), { id: b2.id, actorId: ORG, notice: post }, T0)).toMatchObject({
+        status: "cancelled",
       });
-      expect(await cancelEmsBriefing(db(), { id: b2.id, actorId: ORG }, T0)).toBe("status");
-      const [second, first] = await listEmsBriefings(db());
-      expect(second!.requests.map((r) => r.status)).toEqual(["cancelled"]);
-      expect(first!.requests.map((r) => [r.subjectId, r.status, r.briefingId])).toEqual([
-        [BIG, "open", b1.id],
+      expect(Number((await outbox())[0].n)).toBe(3);
+      expect(await cancelEmsBriefing(db(), { id: b2.id, actorId: ORG, notice: post }, T0)).toBe("status");
+
+      // Скриншоты, завершение не раньше начала; дольше 40 минут — пометка один раз.
+      const media = { tablet: ["forms/a.png"], formation: ["forms/b.png"] };
+      expect(await saveEmsBriefingMedia(db(), { id: b1.id, media }, T0)).toMatchObject({
+        media: JSON.stringify(media),
+      });
+      const running = new Date(START.getTime() + 41 * 60_000);
+      expect(await flagOverrunBriefings(db(), T0)).toBe(0);
+      expect(await flagOverrunBriefings(db(), running)).toBe(1);
+      expect(await flagOverrunBriefings(db(), running)).toBe(0);
+      const finish = {
+        id: b1.id,
+        actorId: ORG,
+        present: ["123"],
+        online: ["123", "456"],
+        absent: ["456"],
+        media,
+        report: {
+          reporters: [{ id: BIG, name: "Иван", staticId: "123", department: "PM" }],
+          periodFrom: new Date(START.getTime() - H),
+          periodTo: START,
+          dueAt: new Date(running.getTime() + 30 * 60_000),
+          text: "p",
+        },
+        punishments: [
+          {
+            subjectId: BIG2,
+            subjectName: "Пётр",
+            staticId: "456",
+            department: "PM",
+            track: "ordinary" as const,
+            kind: "strict" as const,
+            articleId: null,
+            articleNumber: "13.8",
+            reason: "Неявка",
+            evidence: '{"files":[],"links":[]}',
+            authorId: ORG,
+            issue: null,
+            batchKey: `brief-${b1.id}`,
+            kindTitle: "Строгий выговор",
+          },
+        ],
+        approvers: [BIG2],
+      };
+      expect(await finishEmsBriefing(db(), finish, T0)).toBe("status");
+      const done = await finishEmsBriefing(db(), finish, running);
+      if (done === "status") throw new Error("status");
+      expect(done.briefing).toMatchObject({ status: "ended", absent: "456", endedBy: ORG });
+      expect(await finishEmsBriefing(db(), finish, running)).toBe("status");
+      expect(await listBriefingPunishments(db(), b1.id)).toEqual([
+        { id: done.punishments[0], subjectName: "Пётр", staticId: "456", status: "pending" },
       ]);
+      const [request] = await listBriefingRequests(db(), b1.id);
+      expect(request).toMatchObject({ subjectId: BIG, status: "open", briefingId: b1.id });
+      expect((await listEmsBriefings(db(), { statuses: ["ended"] })).map((b) => b.id)).toEqual([b1.id]);
+
+      // Отчёт после брифинга: после срока не принимается; в срок — с видом работы.
+      expect(
+        await answerEmsWorkRequest(
+          db(),
+          { ...author, authorId: BIG, requestId: request!.id, work: "ПМП", evidence: ev, workType: "fa" },
+          new Date(running.getTime() + 31 * 60_000),
+        ),
+      ).toBe("late");
+      const before0 = (await listNotifications(db(), ORG)).length;
       const brief = await answerEmsWorkRequest(
         db(),
-        { ...author, authorId: BIG, requestId: first!.requests[0]!.id, work: "ПМП", evidence: ev },
-        T0,
+        { ...author, authorId: BIG, requestId: request!.id, work: "ПМП", evidence: ev, workType: "fa" },
+        running,
       );
-      if (brief === "status") throw new Error("status");
-      expect(brief).toMatchObject({ kind: "briefing", status: "pending", organizerId: ORG, late: false });
-      expect(await listNotifications(db(), ORG)).toHaveLength(1);
+      if (brief === "status" || brief === "late") throw new Error("status");
+      expect(brief).toMatchObject({
+        kind: "briefing",
+        status: "pending",
+        organizerId: ORG,
+        late: false,
+        workType: "fa",
+      });
+      expect(await listNotifications(db(), ORG)).toHaveLength(before0 + 1);
 
       // Бронь: взял один — второй ни взять, ни решить не может; через 30 минут — может.
       expect(await takeEmsWorkReport(db(), { id: brief.id, actorId: ORG, release: false }, T0)).toMatchObject(
@@ -2229,7 +2294,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         { ...author, authorId: BIG, requestId: r1.id, work: "Вызовы", evidence: ev },
         new Date(T0.getTime() + H),
       );
-      if (ans === "status") throw new Error("status");
+      if (ans === "status" || ans === "late") throw new Error("status");
       expect(ans).toMatchObject({
         kind: "request",
         requestId: r1.id,

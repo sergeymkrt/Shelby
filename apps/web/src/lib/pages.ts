@@ -5,7 +5,11 @@ import { canOpen, type SiteAudience, type SiteViewer } from "@shelby/core/site";
  * Буквы ТЗ — не адреса; адреса согласованы 2026-12-04. Из каталога строятся заглушки, левая панель,
  * хлебные крошки и проверка доступа. Готовая страница получает свой page.tsx, запись в каталоге остаётся.
  */
-export type SiteSection = "general" | "ems" | "famq" | "admin";
+/** account — личные страницы (профиль, уведомления): своё меню, не кабинет EMS (№120). */
+export type SiteSection = "general" | "ems" | "famq" | "admin" | "account";
+
+/** Личные страницы: профиль и уведомления — у всех в своём меню (№120). */
+const ACCOUNT_PATHS: readonly string[] = ["/profile", "/notifications"];
 
 export interface SitePage {
   /** Адрес. `[id]` — один сегмент с любым значением. */
@@ -28,6 +32,7 @@ export const SECTION_TITLE: Record<SiteSection, string> = {
   ems: "EMS",
   famq: "FAMQ",
   admin: "Администрирование",
+  account: "Профиль",
 };
 
 export const PAGES: SitePage[] = [
@@ -461,8 +466,35 @@ export const PAGES: SitePage[] = [
     path: "/ems/work/control",
     code: "Д6",
     title: "Контроль работы",
-    lead: "Брифинги и запросы проделанной работы.",
+    lead: "Отчёты после брифингов и запросы проделанной работы.",
     audience: "ems-had",
+    section: "ems",
+    stage: 9,
+  },
+  {
+    path: "/ems/briefings",
+    code: "№119",
+    title: "История брифингов",
+    lead: "Брифинги отделов: объявленные, идущие и прошедшие, согласование и взыскания за неявку.",
+    audience: "ems",
+    section: "ems",
+    stage: 9,
+  },
+  {
+    path: "/ems/briefings/new",
+    code: "№119",
+    title: "Создать брифинг",
+    lead: "Объявить брифинг за 15–40 минут до начала: отделы, время, с отчётом или без.",
+    audience: "ems",
+    section: "ems",
+    stage: 9,
+  },
+  {
+    path: "/ems/briefings/[id]",
+    code: "№119",
+    title: "Брифинг",
+    lead: "Скриншоты планшета и строя, кто был и кто в онлайне, завершение.",
+    audience: "ems",
     section: "ems",
     stage: 9,
   },
@@ -692,6 +724,7 @@ export function pageByPath(path: string): SitePage {
  * (календарь, уведомления, заявление по ссылке…) и открытые ему разделы админки остаются в кабинете EMS.
  */
 export function sectionOf(pathname: string, viewer: SiteViewer): SiteSection {
+  if (ACCOUNT_PATHS.includes(pathname)) return "account";
   const section = addressSection(pathname);
   if (!canOpen(viewer, "ems")) return section;
   if (section === "general" && pathname !== "/") return "ems";

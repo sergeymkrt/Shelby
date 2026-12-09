@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkBriefingDraft,
   checkWorkAnswer,
   checkWorkRequestDraft,
   checkWorkRules,
@@ -18,45 +17,7 @@ const ORG = "100000000000000002";
 const NOW = new Date("2026-12-04T10:00:00.000Z"); // 13:00 МСК
 const DUE = "2026-12-04T15:00";
 
-describe("контроль работы: брифинг", () => {
-  const ok = {
-    title: " Инструктаж ",
-    heldAt: "2026-12-04T13:30",
-    participants: [ORG, "100000000000000003"],
-    withReport: true,
-    reporters: [ORG],
-    periodFrom: "2026-12-04T14:00",
-    periodTo: "2026-12-04T16:00",
-    dueAt: "2026-12-04T18:00",
-    note: "",
-  };
-  it("с отчётом — с кого, период и срок; без отчёта — только участники", () => {
-    expect(checkBriefingDraft(ok, ME, NOW)).toMatchObject({
-      title: "Инструктаж",
-      report: {
-        reporters: [ORG],
-        periodFrom: new Date("2026-12-04T11:00:00.000Z"),
-        dueAt: new Date("2026-12-04T15:00:00.000Z"),
-      },
-    });
-    expect(checkBriefingDraft({ ...ok, withReport: false, reporters: [] }, ME, NOW)).toMatchObject({
-      report: null,
-    });
-    expect(checkBriefingDraft({ ...ok, title: "" }, ME, NOW)).toMatch(/тему/);
-    expect(checkBriefingDraft({ ...ok, participants: [] }, ME, NOW)).toMatch(/участников/);
-    expect(checkBriefingDraft({ ...ok, participants: [ME] }, ME, NOW)).toMatch(/Организатора/);
-    expect(checkBriefingDraft({ ...ok, reporters: [] }, ME, NOW)).toMatch(/с кого/);
-    expect(checkBriefingDraft({ ...ok, reporters: ["100000000000000009"] }, ME, NOW)).toMatch(/участников/);
-  });
-
-  it("период и срок", () => {
-    expect(checkBriefingDraft({ ...ok, periodTo: "2026-12-04T13:00" }, ME, NOW)).toMatch(/позже начала/);
-    expect(checkBriefingDraft({ ...ok, dueAt: "2026-12-04T15:00" }, ME, NOW)).toMatch(/конца периода/);
-    expect(checkBriefingDraft({ ...ok, dueAt: "2026-12-04T12:00" }, ME, NOW)).toMatch(/прошёл/);
-    expect(checkBriefingDraft({ ...ok, dueAt: "2026-12-20T12:00" }, ME, NOW)).toMatch(/недели/);
-    expect(checkBriefingDraft({ ...ok, dueAt: "" }, ME, NOW)).toMatch(/срок/);
-  });
-
+describe("контроль работы: отчёт", () => {
   it("лимиты доказательств: 200 фото и 10 видео", () => {
     const many = (n: number, ext: string) =>
       Array.from({ length: n }, (_, i) => `forms/${i.toString(16).padStart(24, "0")}.${ext}`);
@@ -145,7 +106,9 @@ describe("контроль работы: права (Г5в, §7.4)", () => {
     expect(emsCan(had, { ...report("9"), permission: "approve" }).allowed).toBe(false);
     expect(emsCan(had, { ...report(had.discordId), permission: "approve" }).allowed).toBe(true);
     expect(emsCan(ins, { ...report(ORG), permission: "approve" }).allowed).toBe(true);
-    expect(emsCan(plain, { ...report(plain.discordId), permission: "approve" }).allowed).toBe(false);
+    // №119: брифинг проводят и сотрудники DI — отчёты своего брифинга принимает проводящий.
+    expect(emsCan(plain, { ...report(plain.discordId), permission: "approve" }).allowed).toBe(true);
+    expect(emsCan(plain, { ...report("9"), permission: "approve" }).allowed).toBe(false);
     // ACD — не раньше 30 минут после подачи.
     expect(emsCan(acd, { ...report("9"), permission: "approve" }).allowed).toBe(true);
     expect(
@@ -166,16 +129,9 @@ describe("контроль работы: права (Г5в, §7.4)", () => {
       subjectId: "9",
     });
     expect(emsCan(had, ask("DI")).allowed).toBe(true);
-    // Запрашивает только HAD, брифинги создаёт весь HAD, чужие меняет HighStaff HAD (№106).
+    // Запрашивает только HAD.
     expect(emsCan(ins, ask("PM")).allowed).toBe(false);
     expect(emsCan(acd, ask("PM")).allowed).toBe(false);
-    const brief = { permission: "assign" as const, object: "work" as const };
-    expect(emsCan(hsHad, brief).allowed).toBe(true);
-    expect(emsCan(had, brief).allowed).toBe(true);
-    expect(emsCan(had, { ...brief, organizerId: had.discordId }).allowed).toBe(true);
-    expect(emsCan(had, { ...brief, organizerId: "9" }).allowed).toBe(false);
-    expect(emsCan(hsHad, { ...brief, organizerId: "9" }).allowed).toBe(true);
-    for (const a of [ins, acd, plain]) expect(emsCan(a, brief).allowed).toBe(false);
     expect(emsCan(plain, ask("PM")).allowed).toBe(false);
     // Свой отчёт подаёт любой сотрудник.
     expect(emsCan(plain, { permission: "create", object: "work", subjectId: plain.discordId }).allowed).toBe(

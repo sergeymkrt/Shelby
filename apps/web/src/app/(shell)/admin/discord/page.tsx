@@ -1,7 +1,9 @@
 import {
   canOpen,
   CHANGELOG,
+  briefingAnnouncement,
   changelogMessage,
+  DEFAULT_BRIEFING_RULES,
   emsPanelMessage,
   notificationMessage,
   type OutboxMessage,
@@ -14,6 +16,7 @@ import {
   listEmsForms,
   listOutbox,
   outboxStats,
+  getBriefingRules,
   psidChannelPost,
   psidSlotLine,
 } from "@shelby/db/site";
@@ -99,6 +102,22 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
     ]).message,
   },
   {
+    title: "Брифинг",
+    where: "Канал брифингов с упоминанием ролей отделов: объявление (сразу или после согласования) и отмена.",
+    setup: (
+      <>
+        Канал — вверху страницы; место по умолчанию и статью устава за неявку — на странице создания брифинга.
+      </>
+    ),
+    example: briefingAnnouncement({
+      startsAt: new Date("2026-12-09T14:55:00.000Z"),
+      departments: ["PM", "IN"],
+      roles: { PM: "1", IN: "2" },
+      location: DEFAULT_BRIEFING_RULES.location,
+      organizerId: "3",
+    }),
+  },
+  {
     title: "Список изменений",
     where: "Канал списка изменений: что нового, один раз после обновления сайта.",
     setup: <>Канал — вверху страницы. Текст пишется вместе с обновлением; здесь — последняя запись.</>,
@@ -134,13 +153,14 @@ export default async function DiscordPage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   }
   const db = getDb();
-  const [stats, rows, channels, forms, psid, changelog] = await Promise.all([
+  const [stats, rows, channels, forms, psid, changelog, briefing] = await Promise.all([
     outboxStats(db),
     listOutbox(db, ["failed", "pending", "sending"], 100),
     listEmsChannels(db),
     listEmsForms(db),
     currentPsidRules(),
     getChangelogSettings(db),
+    getBriefingRules(db),
   ]);
   const options = await textChannels();
   const channelName = new Map(channels.map((c) => [c.channelId, c.name]));
@@ -187,6 +207,15 @@ export default async function DiscordPage() {
               current={changelog.channelId}
               channels={options}
               save={saveChannel.bind(null, "changelog")}
+            />
+          ) : null}
+          {common ? (
+            <ChannelForm
+              title="Брифинги"
+              hint="Объявление брифинга с упоминанием ролей отделов и его отмена."
+              current={briefing.rules.channelId}
+              channels={options}
+              save={saveChannel.bind(null, "briefings")}
             />
           ) : null}
           {psidAllowed ? (

@@ -1,8 +1,8 @@
 /**
  * Контроль работы (Д6, Г5в; решено 2026-12-04, этап 9).
  *
- * - Брифинг (решено 2026-12-08) создаёт HighStaff HAD: участники и, если он с отчётом, — с кого отчёт,
- *   за какой период и до какого времени. Каждому из них открывается запрос, привязанный к брифингу.
+ * - Брифинги — `briefings.ts` (№119): с отчётом каждому, кто был на брифинге, открывается запрос, привязанный
+ *   к брифингу, со сроком 30 минут после окончания.
  * - Запрос «проделанной работы»: HAD запрашивает у сотрудника период активности (например, последние
  *   30 минут) и задаёт срок. Без брифинга или запроса отчёт не подать. Не ответил или ответ отклонён —
  *   уведомление инициатору и кнопка «Создать взыскание»; взыскание само не выдаётся.
@@ -152,69 +152,8 @@ function due(raw: unknown, periodTo: Date, now: Date): Date | string {
   return at;
 }
 
-export interface BriefingDraft {
-  title: string;
-  heldAt: Date;
-  participants: string[];
-  note: string;
-  /** null — брифинг без отчёта. reporters — часть участников. */
-  report: { reporters: string[]; periodFrom: Date; periodTo: Date; dueAt: Date } | null;
-}
-
-const idList = (v: unknown): string[] =>
-  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string"))] : [];
-
 /** Static ID из вставленного списка: через запятую, пробел или с новой строки (№100). */
 export const splitStaticIds = (raw: string): string[] => [...new Set(raw.match(/\d+/g) ?? [])];
-
-/**
- * Брифинг: тема, время, участники; с отчётом — с кого, за какой период и до какого времени. me — организатор;
- * prev — правка (№100): время и срок, которые не меняли, могут быть уже в прошлом.
- */
-export function checkBriefingDraft(
-  raw: unknown,
-  me: string,
-  now = new Date(),
-  prev?: { heldAt: Date; dueAt: Date | null },
-): BriefingDraft | string {
-  if (!isObj(raw)) return "Форма не прочитана.";
-  const title = text(raw.title);
-  if (!title) return "Укажите тему брифинга.";
-  if (title.length > WORK_LIMITS.title) return `Тема — не длиннее ${WORK_LIMITS.title} знаков.`;
-  const heldAt = parseMskLocal(raw.heldAt);
-  if (!heldAt) return "Укажите время брифинга.";
-  if (
-    heldAt.getTime() !== prev?.heldAt.getTime() &&
-    Math.abs(heldAt.getTime() - now.getTime()) > WORK_LIMITS.aheadMs
-  )
-    return "Время брифинга — не дальше недели от сегодня.";
-  const participants = idList(raw.participants);
-  if (!participants.length) return "Выберите участников.";
-  if (participants.length > WORK_LIMITS.participants)
-    return `Не больше ${WORK_LIMITS.participants} участников.`;
-  if (participants.some((id) => !DISCORD_ID.test(id))) return "Выберите участников из списка.";
-  if (participants.includes(me)) return "Организатора участником добавлять не нужно.";
-  const note = text(raw.note);
-  if (note.length > WORK_LIMITS.briefingNote)
-    return `Комментарий не длиннее ${WORK_LIMITS.briefingNote} знаков.`;
-  if (raw.withReport !== true) return { title, heldAt, participants, note, report: null };
-  const reporters = idList(raw.reporters);
-  if (!reporters.length) return "Отметьте, с кого нужен отчёт.";
-  if (reporters.some((id) => !participants.includes(id))) return "Отчёт — только с участников брифинга.";
-  const p = period(raw, now, true);
-  if (typeof p === "string") return p;
-  const kept =
-    prev?.dueAt && parseMskLocal(raw.dueAt)?.getTime() === prev.dueAt.getTime() ? prev.dueAt : null;
-  const dueAt = kept && kept.getTime() > p.to.getTime() ? kept : due(raw.dueAt, p.to, now);
-  if (typeof dueAt === "string") return dueAt;
-  return {
-    title,
-    heldAt,
-    participants,
-    note,
-    report: { reporters, periodFrom: p.from, periodTo: p.to, dueAt },
-  };
-}
 
 /** Ответ на запрос: работа и доказательства (период задан запросом). */
 export function checkWorkAnswer(

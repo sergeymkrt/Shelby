@@ -31,6 +31,7 @@ import {
   LayoutDashboardIcon,
   LifeBuoyIcon,
   type LucideIcon,
+  MegaphoneIcon,
   MessagesSquareIcon,
   NotebookPenIcon,
   ReceiptIcon,
@@ -179,6 +180,32 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
         },
       ]);
 
+    case "account":
+      // №120: профиль — не страница EMS. Руководству и техадминистратору — ещё админка и панель руководства.
+      return build(viewer, "Профиль", [
+        {
+          items: [
+            ["/profile", UserIcon],
+            ["/notifications", BellIcon],
+          ],
+        },
+        {
+          label: "Разделы",
+          items: [
+            ["/", HouseIcon],
+            [emsEntryPath(viewer), SirenIcon],
+            ["/famq", ShieldIcon],
+          ],
+        },
+        {
+          label: "Управление",
+          items: [
+            ["/admin", LayoutDashboardIcon],
+            ["/ems/work/management", LandmarkIcon],
+          ],
+        },
+      ]);
+
     case "ems":
       if (!canOpen(viewer, "ems")) return build(viewer, "EMS", [{ items: EMS_PUBLIC }]);
       return build(viewer, "Кабинет EMS", [
@@ -221,6 +248,11 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/ems/work/discipline", GavelIcon],
             ["/ems/work/absences", CalendarClockIcon],
             ["/ems/work/control", ListChecksIcon],
+            {
+              hub: "Брифинги",
+              icon: MegaphoneIcon,
+              items: [["/ems/briefings"], ["/ems/briefings/new"]],
+            },
             ["/ems/work/actions", HistoryIcon],
             ["/ems/work/management", LandmarkIcon],
             ...(canOpen(viewer, "ems-staff") ? [RATINGS] : []),

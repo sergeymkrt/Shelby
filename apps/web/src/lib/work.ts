@@ -37,12 +37,11 @@ export async function workRights(viewer: Viewer) {
   const a = viewer.actor;
   const me = viewer.discordId;
   if (!a || !me || !viewer.access.signedIn)
-    return { view: false, all: false, request: [] as string[], configure: false, briefing: false };
-  const [view, all, configure, briefing] = await Promise.all([
+    return { view: false, all: false, request: [] as string[], configure: false };
+  const [view, all, configure] = await Promise.all([
     can(a, { permission: "view", object: "work" }),
     can(a, { permission: "view_all", object: "work" }),
     can(a, { permission: "configure", object: "work", department: null }),
-    can(a, { permission: "assign", object: "work" }),
   ]);
   const request: string[] = [];
   // Не свой ID: «у себя» запрашивать нельзя, а правило create-own разрешило бы.
@@ -56,7 +55,7 @@ export async function workRights(viewer: Viewer) {
       })
     )
       request.push(d);
-  return { view: view || all, all, request, configure, briefing };
+  return { view: view || all, all, request, configure };
 }
 
 /** У кого можно запросить работу: не у себя, не у руководства (№111), хоть один отдел (или «без отдела») разрешён. */
@@ -102,12 +101,6 @@ export async function workReportAccess(viewer: Viewer, r: EmsWorkReportRow) {
   return { view: own || all || view, own, decide, force: decide && (isChief(a) || a.admin) };
 }
 
-/** Менять и отменять брифинг: средний состав HAD — свой, старший и CD/DCD — любой (№106). */
-export async function canManageBriefing(viewer: Viewer, organizerId: string): Promise<boolean> {
-  const a = viewer.actor;
-  return !!a && viewer.access.signedIn && can(a, { permission: "assign", object: "work", organizerId });
-}
-
 /** Запрос: видит сотрудник, инициатор и те, кому видны все; отменяет открытый — инициатор и CD/DCD. */
 export async function workRequestAccess(viewer: Viewer, r: EmsWorkRequestRow) {
   const a = viewer.actor;
@@ -136,14 +129,6 @@ export async function workAuthor(viewer: Viewer) {
 
 /** Сотрудники EMS для выбора организатора и того, у кого запрашивают работу. */
 export const workEmployees = cache(async (): Promise<EmployeeOption[]> => employeeOptions());
-
-/** Кого можно сделать ответственным за брифинг: кто сам их создаёт (HAD, CD/DCD). */
-export async function briefingOrganizers(): Promise<EmployeeOption[]> {
-  const ids = new Set<string>();
-  for (const { m, actor } of await staffActors())
-    if (await can({ ...actor, admin: false }, { permission: "assign", object: "work" })) ids.add(m.discordId);
-  return (await workEmployees()).filter((x) => ids.has(x.discordId));
-}
 
 /** «04.12 13:00 — 13:30 МСК»: период в одну строку. */
 export function workPeriod(r: { periodFrom: Date; periodTo: Date }): string {

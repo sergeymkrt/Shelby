@@ -141,6 +141,8 @@ export interface EmsRightsRequest {
   author?: EmsActor | null;
   /** Взыскание старшему составу (объект punishments). */
   seniorSubject?: boolean;
+  /** Проект взыскания за неявку на брифинг (№119): одобряет любой старший состав HAD и руководство, даже свой. */
+  fromBriefing?: boolean;
   /** Кому взыскание или запрос работы: его отдел и ступень иерархии (№97, №111). Не указан — право вообще. */
   subject?: EmsActor | null;
   /** База знаний: раздел инструкторов или HighStaff (без отдела, но не общий). */
@@ -210,13 +212,22 @@ const ownPunishmentByHadCurator = (a: EmsActor, r: EmsRightsRequest) =>
   r.subjectId !== a.discordId &&
   holds(a, "curator", "HAD");
 
+/** Проект за неявку на брифинг решает и тот, кто проводил брифинг (№119), — но не по взысканию себе. */
+const ownBriefingPunishment = (a: EmsActor, r: EmsRightsRequest) =>
+  r.object === "punishments" &&
+  r.fromBriefing === true &&
+  (r.permission === "approve" || r.permission === "reject") &&
+  r.subjectId !== a.discordId &&
+  (isLeadership(a) || seniorHad(a));
+
 export const EMS_HARD_RULES: readonly HardRule[] = [
   {
     id: "self-decision",
-    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке. Исключения: CD и DCD решают и по своему, кроме своего экзамена (№115); куратор HAD рассматривает обжалование взыскания, которое выдал сам, и одобряет свой проект не старшему составу (№105, №110).",
+    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке. Исключения: CD и DCD решают и по своему, кроме своего экзамена (№115); проект за неявку на брифинг решает и проводивший его (№119); куратор HAD рассматривает обжалование взыскания, которое выдал сам, и одобряет свой проект не старшему составу (№105, №110).",
     check: (a, r) =>
       DECISIONS.has(r.permission) &&
       !(isChief(a) && r.object !== "exams") &&
+      !ownBriefingPunishment(a, r) &&
       !ownPunishmentByHadCurator(a, r) &&
       (r.authorId === a.discordId || r.subjectId === a.discordId)
         ? "Решение по своему объекту принимает другой человек."
@@ -424,6 +435,16 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
         (!r.seniorSubject &&
           ["assign", "approve", "reject"].includes(r.permission) &&
           (r.permission !== "assign" || hadMayPunish(a, r)))),
+  },
+  {
+    id: "punishments-briefing",
+    source: "№119",
+    text: "Проект за неявку на брифинг одобряют и отклоняют старший состав HAD и руководство — любому сотруднику, даже если брифинг проводили они сами.",
+    allows: (a, r) =>
+      r.object === "punishments" &&
+      r.fromBriefing === true &&
+      (r.permission === "approve" || r.permission === "reject") &&
+      (isLeadership(a) || seniorHad(a)),
   },
   {
     id: "absences-view",
@@ -728,7 +749,9 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       if (r.permission === "view_all") return inHad(a) || a.acd;
       if (r.permission !== "view") return false;
       if (inHad(a) || a.acd) return true;
-      return (a.highStaff || isInstructor(a)) && (r.organizerId == null || r.organizerId === a.discordId);
+      // Проводящий брифинг (№119) — из любого отдела — видит отчёты своего брифинга.
+      if (r.organizerId != null && r.organizerId === a.discordId && a.employee) return true;
+      return (a.highStaff || isInstructor(a)) && r.organizerId == null;
     },
   },
   {
@@ -738,22 +761,14 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     allows: (a, r) => r.object === "work" && r.permission === "create" && r.subjectId != null && inHad(a),
   },
   {
-    id: "work-briefing",
-    source: "Д6, №106",
-    text: "Брифинги создаёт весь HAD; меняют и отменяют: средний состав — свои, HighStaff HAD и CD/DCD — любые.",
-    allows: (a, r) =>
-      r.object === "work" &&
-      r.permission === "assign" &&
-      (isHighStaffOf(a, "HAD") || (inHad(a) && (r.organizerId == null || r.organizerId === a.discordId))),
-  },
-  {
     id: "work-review",
     source: "Г5в, Д6, §7.4",
     text: "Отчёты после брифинга и о проделанной работе принимают HighStaff HAD и руководство — все (ACD — не раньше 30 минут); HAD, HighStaff и инструкторы — только те, где они организатор или инициатор.",
     allows: (a, r) => {
       if (r.object !== "work" || !["review", "approve", "reject"].includes(r.permission)) return false;
       if (isHighStaffOf(a, "HAD") || a.acd) return true;
-      return !!r.organizerId && r.organizerId === a.discordId && (inHad(a) || a.highStaff || isInstructor(a));
+      // Отчёты своего брифинга или запроса принимает тот, кто его проводил (№119: и DI, и старший состав отдела).
+      return !!r.organizerId && r.organizerId === a.discordId && a.employee;
     },
   },
   {

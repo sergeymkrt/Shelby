@@ -1,29 +1,22 @@
 /**
- * Контроль работы (Д6, Г5в): брифинги, запросы «проделанной работы» и ответы на них.
+ * Контроль работы (Д6, Г5в): запросы «проделанной работы», отчёты после брифингов (сами брифинги —
+ * `briefings.ts`) и ответы на них.
  * Переходы — под блокировкой строки (SELECT … FOR UPDATE). Решения и запросы — в журнал служебных
  * действий (ems_actions). Просрочку ответа помечает бот EMS (flagOverdueWorkRequests); взыскание
  * само не выдаётся — инициатор получает уведомление и решает сам.
  */
-import {
-  briefingActionKey,
-  decisionTone,
-  isTakeStale,
-  workActionKey,
-  workRequestActionKey,
-} from "@shelby/core/site";
+import { decisionTone, isTakeStale, workActionKey, workRequestActionKey } from "@shelby/core/site";
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { emsBriefings, emsWorkReports, emsWorkRequests } from "../schema";
+import { emsWorkReports, emsWorkRequests } from "../schema";
 import { recordEmsAction } from "./actions";
 import { notify, settleNotifications } from "./site";
 
 export type EmsWorkReportRow = typeof emsWorkReports.$inferSelect;
-export type EmsBriefingRow = typeof emsBriefings.$inferSelect;
 export type EmsWorkRequestRow = typeof emsWorkRequests.$inferSelect;
 
 const reportLink = (id: number) => `/ems/work/control/${id}`;
 const REQUESTS_LINK = "/ems/work/control?kind=request&tab=requests";
-const BRIEFINGS_LINK = "/ems/work/control?kind=briefing";
 const MY_LINK = "/ems/me/work";
 const KIND_TITLE: Record<string, string> = {
   briefing: "Отчёт после брифинга",
@@ -44,285 +37,6 @@ interface Author {
   staticId: string | null;
   department: string;
   rank: number | null;
-}
-
-export const getEmsBriefing = async (db: Db, id: number): Promise<EmsBriefingRow | null> =>
-  (await db.select().from(emsBriefings).where(eq(emsBriefings.id, id)))[0] ?? null;
-
-/** Последние брифинги, у каждого — запросы отчётов. organizerId — только свои. */
-export async function listEmsBriefings(db: Db, f: { organizerId?: string; limit?: number } = {}) {
-  const rows = await db
-    .select()
-    .from(emsBriefings)
-    .where(f.organizerId ? eq(emsBriefings.organizerId, f.organizerId) : undefined)
-    .orderBy(desc(emsBriefings.id))
-    .limit(f.limit ?? 50);
-  const ids = rows.map((r) => r.id);
-  const requests = ids.length
-    ? await db.select().from(emsWorkRequests).where(inArray(emsWorkRequests.briefingId, ids))
-    : [];
-  return rows.map((r) => ({ ...r, requests: requests.filter((x) => x.briefingId === r.id) }));
-}
-
-export interface BriefingInput {
-  title: string;
-  heldAt: Date;
-  organizerId: string;
-  organizerName: string;
-  participants: { id: string; name: string; staticId: string | null; department: string }[];
-  note: string;
-  report: {
-    reporters: readonly string[];
-    periodFrom: Date;
-    periodTo: Date;
-    dueAt: Date;
-    periodText: string;
-    dueText: string;
-  } | null;
-  heldText: string;
-}
-
-const briefingNote = (b: BriefingInput) => `Брифинг «${b.title}». ${b.note}`.trim().slice(0, 1000);
-
-/** Запрос отчёта участнику брифинга. */
-const requestOf = (
-  briefingId: number,
-  b: BriefingInput,
-  report: NonNullable<BriefingInput["report"]>,
-  p: BriefingInput["participants"][number],
-  now: Date,
-) => ({
-  briefingId,
-  subjectId: p.id,
-  subjectName: p.name.slice(0, 100),
-  staticId: p.staticId,
-  department: p.department,
-  initiatorId: b.organizerId,
-  initiatorName: b.organizerName.slice(0, 100),
-  periodFrom: report.periodFrom,
-  periodTo: report.periodTo,
-  note: briefingNote(b),
-  dueAt: report.dueAt,
-  status: "open",
-  createdAt: now,
-  updatedAt: now,
-});
-
-/** Создать брифинг: участникам — уведомление; с кого отчёт — запрос с периодом и сроком брифинга. */
-export async function createEmsBriefing(
-  db: Db,
-  input: BriefingInput,
-  now = new Date(),
-): Promise<EmsBriefingRow> {
-  return db.transaction(async (tx) => {
-    const { report } = input;
-    const organizerName = input.organizerName.slice(0, 100);
-    const [res] = await tx.insert(emsBriefings).values({
-      title: input.title,
-      heldAt: input.heldAt,
-      organizerId: input.organizerId,
-      organizerName,
-      participants: JSON.stringify(input.participants.map((p) => ({ id: p.id, name: p.name }))),
-      note: input.note,
-      periodFrom: report?.periodFrom ?? null,
-      periodTo: report?.periodTo ?? null,
-      dueAt: report?.dueAt ?? null,
-      createdAt: now,
-    });
-    const id = Number(res.insertId);
-    const reporters = input.participants.filter((p) => report?.reporters.includes(p.id));
-    if (report && reporters.length)
-      await tx.insert(emsWorkRequests).values(reporters.map((p) => requestOf(id, input, report, p, now)));
-    await recordEmsAction(
-      tx,
-      {
-        actorId: input.organizerId,
-        kind: "briefing",
-        objectKey: briefingActionKey(id),
-        result: "created",
-        subjectId: null,
-        department: "HAD",
-        summary: `Брифинг №${id} — ${input.title}`.slice(0, 200),
-        link: BRIEFINGS_LINK,
-      },
-      now,
-    );
-    for (const p of input.participants) {
-      const ask =
-        report && report.reporters.includes(p.id)
-          ? ` Отчёт за период ${report.periodText} сдайте до ${report.dueText}.`
-          : "";
-      await notify(
-        tx,
-        {
-          recipients: [p.id],
-          category: "discipline",
-          group: "mine_work",
-          title: `Брифинг: ${input.title}`.slice(0, 200),
-          body: `Время: ${input.heldText}, организатор — ${organizerName}.${ask}${input.note ? ` ${input.note}` : ""}`,
-          link: MY_LINK,
-          dedupeKey: `briefing:${id}:new`,
-        },
-        now,
-      );
-    }
-    return (await getEmsBriefing(tx, id))!;
-  });
-}
-
-/**
- * Изменить брифинг (№100): тему, время, организатора, участников и отчёт. Запросы без ответа обновляются; у тех,
- * с кого отчёт больше не нужен, — отменяются; сданные отчёты остаются. Участникам — уведомление.
- */
-export async function updateEmsBriefing(
-  db: Db,
-  input: BriefingInput & { id: number; actorId: string },
-  now = new Date(),
-): Promise<EmsBriefingRow | "status"> {
-  return db.transaction(async (tx) => {
-    const { report } = input;
-    const [b] = await tx.select().from(emsBriefings).where(eq(emsBriefings.id, input.id)).for("update");
-    if (!b || b.cancelledAt) return "status";
-    const requests = await tx
-      .select()
-      .from(emsWorkRequests)
-      .where(and(eq(emsWorkRequests.briefingId, b.id), inArray(emsWorkRequests.status, ["open", "answered"])))
-      .for("update");
-    const organizerName = input.organizerName.slice(0, 100);
-    await tx
-      .update(emsBriefings)
-      .set({
-        title: input.title,
-        heldAt: input.heldAt,
-        organizerId: input.organizerId,
-        organizerName,
-        participants: JSON.stringify(input.participants.map((p) => ({ id: p.id, name: p.name }))),
-        note: input.note,
-        periodFrom: report?.periodFrom ?? null,
-        periodTo: report?.periodTo ?? null,
-        dueAt: report?.dueAt ?? null,
-      })
-      .where(eq(emsBriefings.id, b.id));
-
-    const wanted = new Set(report?.reporters ?? []);
-    const open = requests.filter((r) => r.status === "open");
-    const drop = open.filter((r) => !wanted.has(r.subjectId)).map((r) => r.id);
-    const keep = open.filter((r) => wanted.has(r.subjectId)).map((r) => r.id);
-    if (drop.length)
-      await tx
-        .update(emsWorkRequests)
-        .set({ status: "cancelled", cancelledBy: input.actorId, updatedAt: now })
-        .where(inArray(emsWorkRequests.id, drop));
-    if (report && keep.length) {
-      // Новый срок — просрочку считаем заново; прежний — второй раз о ней не сообщаем.
-      const moved = b.dueAt?.getTime() !== report.dueAt.getTime();
-      await tx
-        .update(emsWorkRequests)
-        .set({
-          initiatorId: input.organizerId,
-          initiatorName: organizerName,
-          periodFrom: report.periodFrom,
-          periodTo: report.periodTo,
-          dueAt: report.dueAt,
-          note: briefingNote(input),
-          ...(moved ? { overdueAt: null } : {}),
-          updatedAt: now,
-        })
-        .where(inArray(emsWorkRequests.id, keep));
-    }
-    const have = new Set(requests.map((r) => r.subjectId));
-    const fresh = input.participants.filter((p) => wanted.has(p.id) && !have.has(p.id));
-    if (report && fresh.length)
-      await tx.insert(emsWorkRequests).values(fresh.map((p) => requestOf(b.id, input, report, p, now)));
-
-    await settleNotifications(
-      tx,
-      { keys: [`briefing:${b.id}:new`, ...drop.map((id) => `work-request:${id}:overdue`)] },
-      now,
-    );
-    const before = (JSON.parse(b.participants) as { id: string }[]).map((p) => p.id);
-    const after = input.participants.map((p) => p.id);
-    const key = `briefing:${b.id}:edit:${now.getTime()}`;
-    for (const id of after) {
-      const ask =
-        report && wanted.has(id) ? ` Отчёт за период ${report.periodText} сдайте до ${report.dueText}.` : "";
-      await notify(
-        tx,
-        {
-          recipients: [id],
-          category: "discipline",
-          group: "mine_work",
-          title: `${before.includes(id) ? "Брифинг изменён" : "Брифинг"}: ${input.title}`.slice(0, 200),
-          body: `Время: ${input.heldText}, организатор — ${organizerName}.${ask}${input.note ? ` ${input.note}` : ""}`,
-          link: MY_LINK,
-          dedupeKey: key,
-        },
-        now,
-      );
-    }
-    const removed = before.filter((id) => !after.includes(id));
-    if (removed.length)
-      await notify(
-        tx,
-        {
-          recipients: removed,
-          category: "discipline",
-          group: "mine_work",
-          title: `Вы больше не участник брифинга: ${input.title}`.slice(0, 200),
-          body: "Если отчёт ещё не сдан, сдавать его не нужно.",
-          link: MY_LINK,
-          dedupeKey: key,
-        },
-        now,
-      );
-    return (await getEmsBriefing(tx, b.id))!;
-  });
-}
-
-/** Отменить брифинг и его запросы без ответа; сданные отчёты остаются. */
-export async function cancelEmsBriefing(
-  db: Db,
-  input: { id: number; actorId: string },
-  now = new Date(),
-): Promise<EmsBriefingRow | "status"> {
-  return db.transaction(async (tx) => {
-    const [b] = await tx.select().from(emsBriefings).where(eq(emsBriefings.id, input.id)).for("update");
-    if (!b || b.cancelledAt) return "status";
-    const open = await tx
-      .select()
-      .from(emsWorkRequests)
-      .where(and(eq(emsWorkRequests.briefingId, b.id), eq(emsWorkRequests.status, "open")))
-      .for("update");
-    await tx
-      .update(emsBriefings)
-      .set({ cancelledAt: now, cancelledBy: input.actorId })
-      .where(eq(emsBriefings.id, b.id));
-    const ids = open.map((r) => r.id);
-    if (ids.length)
-      await tx
-        .update(emsWorkRequests)
-        .set({ status: "cancelled", cancelledBy: input.actorId, updatedAt: now })
-        .where(inArray(emsWorkRequests.id, ids));
-    await settleNotifications(
-      tx,
-      { keys: [`briefing:${b.id}:new`, ...ids.map((id) => `work-request:${id}:overdue`)] },
-      now,
-    );
-    await notify(
-      tx,
-      {
-        recipients: (JSON.parse(b.participants) as { id: string }[]).map((p) => p.id),
-        category: "discipline",
-        group: "mine_work",
-        title: `Брифинг отменён: ${b.title}`.slice(0, 200),
-        body: "Если отчёт ещё не сдан, сдавать его не нужно.",
-        link: MY_LINK,
-        dedupeKey: `briefing:${b.id}:cancel`,
-      },
-      now,
-    );
-    return (await getEmsBriefing(tx, b.id))!;
-  });
 }
 
 /** Запросить проделанную работу: сотруднику — уведомление со сроком, инициатору — действие в журнал. */
@@ -430,13 +144,21 @@ export async function cancelEmsWorkRequest(
 
 /**
  * Ответ на запрос: отчёт с периодом запроса, организатор — инициатор. Ответ после срока принимается
- * с пометкой «Поздно». "status" — запрос не открыт или не этому сотруднику.
+ * с пометкой «Поздно», кроме отчёта после брифинга ("late", №119). "status" — запрос не открыт или не этому
+ * сотруднику.
  */
 export async function answerEmsWorkRequest(
   db: Db,
-  input: Omit<Author, "authorId"> & { requestId: number; authorId: string; work: string; evidence: string },
+  input: Omit<Author, "authorId"> & {
+    requestId: number;
+    authorId: string;
+    work: string;
+    evidence: string;
+    /** Отчёт после брифинга: ПМП или больничная работа (№119). */
+    workType?: string | null;
+  },
   now = new Date(),
-): Promise<EmsWorkReportRow | "status"> {
+): Promise<EmsWorkReportRow | "status" | "late"> {
   return db.transaction(async (tx) => {
     const [r] = await tx
       .select()
@@ -445,6 +167,8 @@ export async function answerEmsWorkRequest(
       .for("update");
     if (!r || r.status !== "open" || r.subjectId !== input.authorId) return "status";
     const late = now.getTime() >= r.dueAt.getTime();
+    // Отчёт после брифинга после срока не принимается (№119).
+    if (late && r.briefingId !== null) return "late";
     const [res] = await tx.insert(emsWorkReports).values({
       kind: r.briefingId === null ? "request" : "briefing",
       requestId: r.id,
@@ -459,6 +183,7 @@ export async function answerEmsWorkRequest(
       periodTo: r.periodTo,
       work: input.work,
       evidence: input.evidence,
+      workType: r.briefingId !== null ? (input.workType ?? null) : null,
       status: "pending",
       late,
       createdAt: now,
@@ -759,6 +484,7 @@ export async function flagOverdueWorkRequests(db: Db, now = new Date()): Promise
           ),
         );
       if (!res.affectedRows) return false;
+      const briefing = r.briefingId !== null;
       await notify(
         tx,
         {
@@ -766,9 +492,13 @@ export async function flagOverdueWorkRequests(db: Db, now = new Date()): Promise
           category: "discipline",
           group: "rv_work",
           tone: "bad",
-          title: `Нет ответа на запрос работы — ${r.subjectName}`,
-          body: "Срок ответа истёк. Решите, создавать ли взыскание.",
-          link: REQUESTS_LINK,
+          title: briefing
+            ? `Нет отчёта после брифинга №${r.briefingId} — ${r.subjectName}`
+            : `Нет ответа на запрос работы — ${r.subjectName}`,
+          body: briefing
+            ? `${r.subjectName}${r.staticId ? ` (${r.staticId})` : ""} не сдал(а) отчёт за 30 минут — нужно выдать выговор.`
+            : "Срок ответа истёк. Решите, создавать ли взыскание.",
+          link: briefing ? `/ems/briefings/${r.briefingId}` : REQUESTS_LINK,
           dedupeKey: `work-request:${r.id}:overdue`,
         },
         now,
@@ -780,8 +510,10 @@ export async function flagOverdueWorkRequests(db: Db, now = new Date()): Promise
           category: "discipline",
           group: "mine_work",
           tone: "bad",
-          title: "Истёк срок ответа на запрос работы",
-          body: "Ответить ещё можно — отчёт будет помечен «Поздно».",
+          title: briefing ? "Истёк срок отчёта после брифинга" : "Истёк срок ответа на запрос работы",
+          body: briefing
+            ? "Отчёт после брифинга сдают за 30 минут после окончания — теперь он не принимается."
+            : "Ответить ещё можно — отчёт будет помечен «Поздно».",
           link: MY_LINK,
           dedupeKey: `work-request:${r.id}:overdue`,
         },

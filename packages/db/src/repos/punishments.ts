@@ -146,6 +146,8 @@ export interface NewEmsPunishment {
   issue: { rules: PunishmentRules; rulesVersion: number | null } | null;
   /** Массовое взыскание: повтор операции этому же сотруднику не создаёт второе. */
   batchKey?: string | null;
+  /** Проект за неявку на брифинг (№119). */
+  briefingId?: number | null;
   kindTitle: string;
 }
 
@@ -175,6 +177,7 @@ export async function createEmsPunishment(
         decidedBy: input.issue ? input.authorId : null,
         decidedAt: input.issue ? now : null,
         batchKey: input.batchKey ?? null,
+        briefingId: input.briefingId ?? null,
         createdAt: now,
         updatedAt: now,
       });

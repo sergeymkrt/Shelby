@@ -93,7 +93,14 @@ export async function punishmentAccess(viewer: Viewer, p: EmsPunishmentRow) {
   };
   if (!a || !me) return none;
   const department = dep(p.department);
-  const base = { object: "punishments" as const, department, authorId: p.authorId, subjectId: p.subjectId };
+  const base = {
+    object: "punishments" as const,
+    department,
+    authorId: p.authorId,
+    subjectId: p.subjectId,
+    // Выговор за неявку на брифинг (№119): одобряет любой старший состав HAD и руководство.
+    fromBriefing: p.briefingId !== null,
+  };
   const own = p.subjectId === me;
   const senior = await isSeniorRow(p);
   // Ушедший с сервера свои проекты больше не ведёт.

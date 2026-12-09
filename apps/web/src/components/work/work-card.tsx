@@ -4,6 +4,7 @@ import {
   WORK_REPORT_TITLE,
   type WorkKind,
   richToPlain,
+  workTypeText,
 } from "@shelby/core/site";
 import type { EmsWorkReportRow } from "@shelby/db/site";
 import { cn } from "@shelby/ui/utils";
@@ -98,6 +99,12 @@ export function WorkCard({
           <dt className="inline font-medium">Период: </dt>
           <dd className="inline font-mono text-xs">{workPeriod(r)}</dd>
         </div>
+        {r.workType ? (
+          <div>
+            <dt className="inline font-medium">Вид: </dt>
+            <dd className="inline">{workTypeText(r.workType)}</dd>
+          </div>
+        ) : null}
         <div>
           <dt className="inline font-medium">Работа: </dt>
           <dd className="inline line-clamp-3 break-words whitespace-pre-line">{richToPlain(r.work)}</dd>

@@ -13,7 +13,7 @@ import { activeHref, flatItems, navPath, navTree, type NavItem } from "./nav";
 import { usePins } from "./pins";
 import { useSidebar } from "./sidebar-state";
 
-const ALL_SECTIONS: SiteSection[] = ["general", "ems", "famq", "admin"];
+const ALL_SECTIONS: SiteSection[] = ["general", "ems", "famq", "admin", "account"];
 const ADMIN: SiteViewer = {
   signedIn: true,
   ems: true,

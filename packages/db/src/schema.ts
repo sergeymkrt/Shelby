@@ -1558,6 +1558,8 @@ export const emsPunishments = mysqlTable(
     rulesVersion: int("rules_version"),
     /** Массовое взыскание: один ключ на операцию, сотрудник в ней — один раз. */
     batchKey: varchar("batch_key", { length: 32 }),
+    /** Проект за неявку на брифинг (№119): одобряет любой старший состав HAD и руководство. */
+    briefingId: bigint("briefing_id", { mode: "number" }),
     createdAt: utc("created_at").notNull(),
     updatedAt: utc("updated_at").notNull(),
   },
@@ -1683,27 +1685,44 @@ export const emsAbsenceEvents = mysqlTable(
 );
 
 /**
- * Брифинг (Д6): создаёт HighStaff HAD. participants — JSON [{id, name}]; с отчётом — период и срок
- * (иначе null), а с кого отчёт — запросы ems_work_requests с этим briefing_id.
+ * Брифинг (№119): проводящий, отделы (через запятую), начало, место, с отчётом ли. status — approval (ждёт
+ * согласования), scheduled (объявлен; «идёт» — после начала), ended, rejected, cancelled. При завершении —
+ * Static ID на брифинге, в онлайне и не пришедших, скриншоты планшета и строя (JSON `{tablet, formation}`),
+ * период отчёта и срок. С отчётом — запросы ems_work_requests с этим briefing_id; за неявку — проекты
+ * ems_punishments с этим briefing_id. overrun_at — бот EMS сообщил руководству, что брифинг идёт дольше 40 минут.
  */
 export const emsBriefings = mysqlTable(
   "ems_briefings",
   {
     id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
-    title: varchar("title", { length: 200 }).notNull(),
-    heldAt: utc("held_at").notNull(),
     organizerId: discordId("organizer_id").notNull(),
     organizerName: varchar("organizer_name", { length: 100 }).notNull(),
-    participants: text("participants").notNull(),
-    note: varchar("note", { length: 1000 }).notNull().default(""),
+    departments: varchar("departments", { length: 32 }).notNull(),
+    startsAt: utc("starts_at").notNull(),
+    location: varchar("location", { length: 200 }).notNull(),
+    note: varchar("note", { length: 500 }).notNull().default(""),
+    withReport: boolean("with_report").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    decidedBy: discordId("decided_by"),
+    decidedAt: utc("decided_at"),
+    decisionComment: varchar("decision_comment", { length: 1000 }),
+    endedAt: utc("ended_at"),
+    endedBy: discordId("ended_by"),
+    present: text("present"),
+    online: text("online"),
+    absent: text("absent"),
+    media: mediumtext("media").notNull(),
     periodFrom: utc("period_from"),
     periodTo: utc("period_to"),
     dueAt: utc("due_at"),
-    cancelledAt: utc("cancelled_at"),
-    cancelledBy: discordId("cancelled_by"),
+    overrunAt: utc("overrun_at"),
     createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
   },
-  (t) => [index("ix_ems_briefings_organizer").on(t.organizerId, t.createdAt)],
+  (t) => [
+    index("ix_ems_briefings_status").on(t.status, t.startsAt),
+    index("ix_ems_briefings_organizer").on(t.organizerId, t.startsAt),
+  ],
 );
 
 /**
@@ -1766,6 +1785,8 @@ export const emsWorkReports = mysqlTable(
     status: varchar("status", { length: 16 }).notNull(),
     /** Ответ на запрос пришёл после срока. */
     late: boolean("late").notNull().default(false),
+    /** Отчёт после брифинга (№119): «fa» — ПМП или «hospital:certs,pills,vaccines». */
+    workType: varchar("work_type", { length: 32 }),
     takenBy: discordId("taken_by"),
     takenAt: utc("taken_at"),
     decidedBy: discordId("decided_by"),

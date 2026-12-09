@@ -56,15 +56,17 @@ export default async function MyWorkPage() {
                   </p>
                   <p className={`m-0 text-sm ${overdue ? "text-ems-foreground" : "text-muted-foreground"}`}>
                     {overdue
-                      ? `Срок ответа истёк ${formatMsk(r.dueAt)} МСК — ответ будет помечен «Поздно».`
+                      ? r.briefingId !== null
+                        ? `Срок сдачи истёк ${formatMsk(r.dueAt)} МСК — отчёт после брифинга больше не принимается.`
+                        : `Срок ответа истёк ${formatMsk(r.dueAt)} МСК — ответ будет помечен «Поздно».`
                       : `Ответить до ${formatMsk(r.dueAt)} МСК.`}
                   </p>
                   {r.note ? <RichText text={r.note} /> : null}
                 </div>
                 {now < r.periodTo ? (
                   <p className="m-0 text-sm text-muted-foreground">Сдать можно после конца периода.</p>
-                ) : (
-                  <AnswerForm answer={answerWorkRequest.bind(null, r.id)} />
+                ) : overdue && r.briefingId !== null ? null : (
+                  <AnswerForm answer={answerWorkRequest.bind(null, r.id)} briefing={r.briefingId !== null} />
                 )}
               </article>
             );

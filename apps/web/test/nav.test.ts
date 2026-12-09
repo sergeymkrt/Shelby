@@ -8,7 +8,13 @@ const pm: SiteViewer = {
   signedIn: true,
   ems: true,
   departments: ["PM"],
-  closed: ["/ems/work/exams", "/ems/work/reports", "/ems/psid/checks"],
+  closed: [
+    "/ems/work/exams",
+    "/ems/work/reports",
+    "/ems/psid/checks",
+    "/ems/briefings",
+    "/ems/briefings/new",
+  ],
 };
 const labels = (v: SiteViewer) => navTree("ems", v).sections.map((s) => s.items.map((i) => i.label));
 
@@ -26,6 +32,16 @@ describe("меню сотрудника EMS", () => {
         "О EMS",
       ],
     ]);
+  });
+
+  it("брифинги (№119): сотрудник DI проводит для IN — раздел «Брифинги» с историей и созданием", () => {
+    const di = navTree("ems", {
+      ...pm,
+      departments: ["DI"],
+      closed: pm.closed!.filter((p) => !p.startsWith("/ems/briefings")),
+    });
+    const hub = di.sections.flatMap((s) => s.items).find((i) => i.label === "Брифинги")!;
+    expect(hub.tabs!.map((t) => t.href)).toEqual(["/ems/briefings", "/ems/briefings/new"]);
   });
 
   it("свой отдел — первая вкладка", () => {
@@ -65,6 +81,12 @@ describe("меню сотрудника EMS", () => {
     expect(sectionOf("/", pm)).toBe("general");
     expect(sectionOf("/calendar", pm)).toBe("ems");
     expect(sectionOf("/", GUEST)).toBe("general");
+    // №120: профиль и уведомления — своё меню, не кабинет EMS.
+    expect(sectionOf("/profile", pm)).toBe("account");
+    expect(sectionOf("/notifications", pm)).toBe("account");
+    const account = navTree("account", pm).sections.flatMap((s) => s.items.map((i) => i.href));
+    expect(account).toEqual(expect.arrayContaining(["/profile", "/notifications", "/ems/home"]));
+    expect(account.some((h) => h.startsWith("/ems/work") || h.startsWith("/admin"))).toBe(false);
     expect(
       navTree("ems", GUEST)
         .sections.flatMap((s) => s.items)

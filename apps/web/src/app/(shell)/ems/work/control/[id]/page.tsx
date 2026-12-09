@@ -1,4 +1,4 @@
-import { workRequestPhase, WORK_REQUEST_PHASE_TITLE } from "@shelby/core/site";
+import { workRequestPhase, WORK_REQUEST_PHASE_TITLE, workTypeText } from "@shelby/core/site";
 import { getEmsMemberNames, getEmsWorkReport, getEmsWorkRequest } from "@shelby/db/site";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -87,6 +87,7 @@ export default async function WorkReportPage({ params }: { params: Promise<{ id:
             <Row label="Период, МСК">
               <span className="font-mono text-sm">{workPeriod(r)}</span>
             </Row>
+            {r.workType ? <Row label="Вид работы">{workTypeText(r.workType)}</Row> : null}
             <Row label="Подан, МСК">
               <span className="font-mono text-sm">{formatMsk(r.createdAt)}</span>
             </Row>

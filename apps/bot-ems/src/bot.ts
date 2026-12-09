@@ -15,6 +15,7 @@ import {
   createDatabase,
   flagOverduePunishments,
   flagOverdueWorkRequests,
+  flagOverrunBriefings,
   remindEmsExams,
   remindCalendarEvents,
   remindEmsPsidChecks,
@@ -222,6 +223,9 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
       const remind = guarded("Напоминания об экзаменах, проверках PSID и событиях", async () => {
         const n = await remindEmsExams(db);
         if (n) log.info(`Напоминаний об экзаменах: ${n}`);
+        // Брифинг идёт дольше 40 минут (№119): уведомление руководству.
+        const b = await flagOverrunBriefings(db);
+        if (b) log.info(`Брифингов дольше 40 минут: ${b}`);
         const p = await remindEmsPsidChecks(db);
         if (p) log.info(`Напоминаний о проверках PSID: ${p}`);
         // Список изменений сайта: новые записи этой сборки — в канал из Ж5.
