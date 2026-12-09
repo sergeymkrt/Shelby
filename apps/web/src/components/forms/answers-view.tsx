@@ -1,11 +1,12 @@
 import {
   answerText,
+  FORM_ARCHIVE_KEY,
   type FormAnswers,
   type FormSchema,
   isEmptyAnswer,
   isQuestionVisible,
 } from "@shelby/core/site";
-import { LinkIcon } from "lucide-react";
+import { FileArchiveIcon, LinkIcon } from "lucide-react";
 import { RichLine, RichText } from "@/components/content/rich-text";
 
 /** Ответы заявки по её версии формы: пустые и скрытые условием вопросы не показываются. */
@@ -30,7 +31,15 @@ export function AnswersView({ schema, answers }: { schema: FormSchema; answers: 
                     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 p-0">
                       {a.files.map((key) => (
                         <li key={key} className="aspect-square overflow-hidden rounded-md border bg-muted">
-                          {q.type === "video" ? (
+                          {FORM_ARCHIVE_KEY.test(key) ? (
+                            <a
+                              href={`/media/${key}?download=arhiv.${key.split(".").pop()}`}
+                              className="grid size-full content-center justify-items-center gap-1 text-sm text-amber-300 no-underline"
+                            >
+                              <FileArchiveIcon aria-hidden className="size-7" strokeWidth={1.5} />
+                              Скачать архив
+                            </a>
+                          ) : q.type === "video" ? (
                             <video
                               src={`/media/${key}`}
                               controls
@@ -44,6 +53,7 @@ export function AnswersView({ schema, answers }: { schema: FormSchema; answers: 
                                 src={`/media/${key}`}
                                 alt=""
                                 loading="lazy"
+                                decoding="async"
                                 className="size-full object-cover"
                               />
                             </a>

@@ -7,6 +7,7 @@ import {
   emsCan,
   evidenceItems,
   evidencePoints,
+  tallyEvidence,
   hasWeekly,
   honorEditable,
   isLeadership,
@@ -24,6 +25,7 @@ import {
   weeklyReportWeek,
 } from "@shelby/core/site";
 import {
+  getEmsSubmissionRatingCounts,
   getEmsSubmissionRatings,
   getPremiumWeek,
   listApprovedWeeklies,
@@ -78,9 +80,13 @@ const weekScores = cache(async (weekKey: string, start: number) => {
     if (weeklyReportWeek(s.createdAt).key !== weekKey) continue;
     const { schema } = await submissionSchema(s);
     const items = evidenceItems(schema, answersOf(s.answers));
-    const ratings = await getEmsSubmissionRatings(db, s.id);
-    const points = evidencePoints(schema, items, ratings);
-    const actions = items.filter((it) => ratings.get(it.id) === "up").length;
+    const [ratings, counts] = await Promise.all([
+      getEmsSubmissionRatings(db, s.id),
+      getEmsSubmissionRatingCounts(db, s.id),
+    ]);
+    const points = evidencePoints(schema, items, ratings, counts);
+    // Ссылка на папку или архив — столько действий, сколько засчитал проверяющий.
+    const actions = tallyEvidence(items, ratings, counts).actions;
     const d = department as EmsDepartment;
     if (!out.has(d)) out.set(d, new Map());
     out.get(d)!.set(s.authorId, { points: points.confirmed, actions, reportId: s.id });

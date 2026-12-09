@@ -34,7 +34,9 @@ export function WorkBoard({ rows, registry }: { rows: ReportRow[]; registry: str
   const mine = rows.filter((r) => r.status === "taken" && r.mine);
   const stale = rows.filter((r) => r.status === "taken" && r.canTake);
   const join = (tab: string, extra = "") => `/ems/work/reports?tab=${tab}${registry}${extra}`;
-  const queue = [...mine, ...waiting, ...stale].slice(0, 10);
+  // Реестр — от новых к старым, а проверять честнее по порядку подачи: в очереди сначала старые.
+  const oldest = (xs: ReportRow[]) => [...xs].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const queue = [...oldest(mine), ...oldest(waiting), ...oldest(stale)].slice(0, 10);
   return (
     <div className="grid gap-6">
       <div className="grid grid-cols-3 gap-2 sm:gap-3">

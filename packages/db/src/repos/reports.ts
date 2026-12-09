@@ -60,6 +60,18 @@ export async function getEmsSubmissionRatings(
   return new Map(rows.map((r) => [r.item, r.verdict as EvidenceVerdict]));
 }
 
+/** Число действий у засчитанных ссылок и архивов: пункт → число. */
+export async function getEmsSubmissionRatingCounts(
+  db: Db,
+  submissionId: number,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ item: emsSubmissionRatings.item, count: emsSubmissionRatings.count })
+    .from(emsSubmissionRatings)
+    .where(eq(emsSubmissionRatings.submissionId, submissionId));
+  return new Map(rows.flatMap((r) => (r.count === null ? [] : [[r.item, r.count] as const])));
+}
+
 export async function listEmsRatingEvents(db: Db, submissionId: number) {
   return db
     .select()
@@ -73,11 +85,19 @@ export type RateResult =
 
 /**
  * Оценить доказательство. Только своему проверяющему и только пока заявка на рассмотрении. Та же оценка
- * второй раз ничего не пишет; смена оценки — новая строка истории.
+ * второй раз ничего не пишет; смена оценки или числа действий у ссылки и архива — новая строка истории.
  */
 export async function rateEmsSubmissionItem(
   db: Db,
-  r: { submissionId: number; item: string; verdict: EvidenceVerdict; reason: string | null; actorId: string },
+  r: {
+    submissionId: number;
+    item: string;
+    verdict: EvidenceVerdict;
+    /** Ссылка или архив: сколько действий засчитано; у отдельного файла и у «не засчитано» — null. */
+    count?: number | null;
+    reason: string | null;
+    actorId: string;
+  },
   now = new Date(),
 ): Promise<RateResult> {
   return db.transaction(async (tx) => {
@@ -88,29 +108,33 @@ export async function rateEmsSubmissionItem(
       .for("update");
     if (!s || s.status !== "taken" || s.reviewerId !== r.actorId)
       return { ok: false, reason: "not_reviewer" } as const;
+    const count = r.verdict === "up" ? (r.count ?? null) : null;
     const [old] = await tx
-      .select({ verdict: emsSubmissionRatings.verdict })
+      .select({ verdict: emsSubmissionRatings.verdict, count: emsSubmissionRatings.count })
       .from(emsSubmissionRatings)
       .where(
         and(eq(emsSubmissionRatings.submissionId, r.submissionId), eq(emsSubmissionRatings.item, r.item)),
       );
     const previous = (old?.verdict as EvidenceVerdict | undefined) ?? null;
-    if (previous === r.verdict) return { ok: false, reason: "same" } as const;
+    if (previous === r.verdict && (old?.count ?? null) === count)
+      return { ok: false, reason: "same" } as const;
     await tx
       .insert(emsSubmissionRatings)
       .values({
         submissionId: r.submissionId,
         item: r.item,
         verdict: r.verdict,
+        count,
         reviewerId: r.actorId,
         at: now,
       })
-      .onDuplicateKeyUpdate({ set: { verdict: r.verdict, reviewerId: r.actorId, at: now } });
+      .onDuplicateKeyUpdate({ set: { verdict: r.verdict, count, reviewerId: r.actorId, at: now } });
     await tx.insert(emsSubmissionRatingEvents).values({
       submissionId: r.submissionId,
       item: r.item,
       verdict: r.verdict,
       previous,
+      count,
       reason: r.reason,
       actorId: r.actorId,
       at: now,

@@ -1449,6 +1449,8 @@ export const emsSubmissionRatings = mysqlTable(
     submissionId: bigint("submission_id", { mode: "number" }).notNull(),
     item: varchar("item", { length: 200 }).notNull(),
     verdict: varchar("verdict", { length: 4 }).notNull(),
+    /** Ссылка или архив: сколько действий засчитано (решено 2026-12-09); у отдельного файла — null. */
+    count: int("count"),
     reviewerId: discordId("reviewer_id").notNull(),
     at: utc("at").notNull(),
   },
@@ -1464,6 +1466,8 @@ export const emsSubmissionRatingEvents = mysqlTable(
     item: varchar("item", { length: 200 }).notNull(),
     verdict: varchar("verdict", { length: 4 }).notNull(),
     previous: varchar("previous", { length: 4 }),
+    /** Число действий ссылки или архива после этой оценки. */
+    count: int("count"),
     reason: varchar("reason", { length: 300 }),
     actorId: discordId("actor_id").notNull(),
     at: utc("at").notNull(),

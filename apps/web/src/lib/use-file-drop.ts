@@ -53,8 +53,47 @@ function listen() {
   window.addEventListener("drop", guard);
 }
 
+type Entry = {
+  isFile: boolean;
+  isDirectory: boolean;
+  name: string;
+  fullPath: string;
+  file?: (ok: (f: File) => void, fail: (e: unknown) => void) => void;
+  createReader?: () => { readEntries: (ok: (e: Entry[]) => void, fail: (e: unknown) => void) => void };
+};
+
+/** Все файлы перетащенной папки, с вложенными; путь — для сортировки по имени. */
+async function walk(entry: Entry, out: File[], limit: number): Promise<void> {
+  if (out.length >= limit) return;
+  if (entry.isFile && entry.file) {
+    const f = await new Promise<File>((ok, fail) => entry.file!(ok, fail));
+    Object.defineProperty(f, "webkitRelativePath", { value: entry.fullPath.replace(/^\//, "") });
+    out.push(f);
+  } else if (entry.isDirectory && entry.createReader) {
+    const reader = entry.createReader();
+    // readEntries отдаёт папку частями по ~100: читаем, пока не придёт пусто.
+    for (;;) {
+      const part = await new Promise<Entry[]>((ok, fail) => reader.readEntries(ok, fail));
+      if (!part.length) break;
+      for (const e of part) await walk(e, out, limit);
+    }
+  }
+}
+
+/** Файлы из перетаскивания: обычные — как есть, папки — со всем содержимым (не больше 2000 файлов). */
+async function droppedFiles(t: DataTransfer): Promise<File[]> {
+  // Записи берутся сразу: после первого await список перетаскивания уже пуст.
+  const entries = [...t.items]
+    .map((i) => (i.kind === "file" ? (i.webkitGetAsEntry?.() as Entry | null) : null))
+    .filter((e): e is Entry => !!e);
+  if (!entries.some((e) => e.isDirectory)) return [...t.files];
+  const out: File[] = [];
+  for (const e of entries) await walk(e, out, 2000);
+  return out;
+}
+
 /**
- * Место загрузки файлов: перетаскивание и Ctrl+V. `zone` — в свойства элемента, `over` — над ним держат
+ * Место загрузки файлов: перетаскивание (и папок) и Ctrl+V. `zone` — в свойства элемента, `over` — над ним держат
  * файл. Ctrl+V идёт в место с фокусом или под указателем, а если оно на странице одно — в него.
  */
 export function useFileDrop(onFiles: (files: File[]) => void, disabled = false) {
@@ -88,7 +127,9 @@ export function useFileDrop(onFiles: (files: File[]) => void, disabled = false) 
         setOver(false);
         if (disabled || !hasFiles(e.dataTransfer)) return;
         e.preventDefault();
-        onFiles([...e.dataTransfer.files]);
+        droppedFiles(e.dataTransfer)
+          .then((files) => files.length && onFiles(files))
+          .catch(() => onFiles([...e.dataTransfer.files]));
       },
     },
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@shelby/ui/button";
+import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -17,12 +18,21 @@ export function SubmissionActions({
   access,
   retryHref,
   decided,
+  approveBlocked = null,
+  next = null,
+  id,
 }: {
   token: string;
   access: SubmissionAccess;
   retryHref: string | null;
   /** Текущее решение — для «Изменить решение». */
   decided: "approved" | "rejected" | null;
+  /** Почему одобрить пока нельзя (не все доказательства оценены): кнопка неактивна, причина — рядом. */
+  approveBlocked?: string | null;
+  /** Следующая заявка в очереди проверяющего: ссылка после решения, чтобы не возвращаться к списку. */
+  next?: { href: string; label: string } | null;
+  /** Якорь блока: альбом доказательств прокручивает к решению, когда оценено всё. */
+  id?: string;
 }) {
   const router = useRouter();
   const [comment, setComment] = useState("");
@@ -30,6 +40,14 @@ export function SubmissionActions({
   const [pending, start] = useTransition();
 
   const run = async (cmd: SubmissionCommand, ask?: () => Promise<boolean>) => {
+    // Отказ, возврат и смена решения — с комментарием: подсказать сразу, не дожидаясь ответа сервера.
+    if (
+      (cmd.action === "reject" || cmd.action === "return" || cmd.action === "override") &&
+      !comment.trim()
+    ) {
+      setResult({ ok: false, message: "Напишите комментарий: без него отказать или вернуть нельзя." });
+      return;
+    }
     if (ask && !(await ask())) return;
     start(async () => {
       const r = await submissionCommand(token, cmd);
@@ -53,10 +71,14 @@ export function SubmissionActions({
     access.withdraw ||
     access.resubmit ||
     retryHref;
-  if (!any) return null;
+  if (!any && !next) return null;
 
   return (
-    <section className="grid gap-3 rounded-xl border bg-card p-5" aria-label="Действия с заявкой">
+    <section
+      id={id}
+      className="grid scroll-mt-20 gap-3 rounded-xl border bg-card p-5"
+      aria-label="Действия с заявкой"
+    >
       {access.ownReview ? (
         <p className="m-0 text-sm text-muted-foreground">Это подали вы, решение принимает другой человек.</p>
       ) : null}
@@ -109,7 +131,11 @@ export function SubmissionActions({
       {decide ? (
         <div className="flex flex-wrap gap-2">
           {access.approve ? (
-            <Button onClick={() => run({ action: "approve", comment })} disabled={pending}>
+            <Button
+              onClick={() => run({ action: "approve", comment })}
+              disabled={pending || !!approveBlocked}
+              title={approveBlocked ?? undefined}
+            >
               Одобрить
             </Button>
           ) : null}
@@ -124,6 +150,10 @@ export function SubmissionActions({
             </Button>
           ) : null}
         </div>
+      ) : null}
+
+      {decide && approveBlocked ? (
+        <p className="m-0 text-sm text-muted-foreground">{approveBlocked}</p>
       ) : null}
 
       {access.release ? (
@@ -195,6 +225,17 @@ export function SubmissionActions({
         >
           {result.message}
         </p>
+      ) : null}
+
+      {next && !decide && !access.take && !access.takeover ? (
+        <div>
+          <Button asChild variant={result?.ok ? "default" : "secondary"}>
+            <Link href={next.href}>
+              {next.label}
+              <ArrowRightIcon />
+            </Link>
+          </Button>
+        </div>
       ) : null}
     </section>
   );

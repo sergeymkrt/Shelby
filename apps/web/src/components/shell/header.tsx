@@ -12,7 +12,6 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@shelby/ui/sheet";
 import { cn } from "@shelby/ui/utils";
 import {
-  BellIcon,
   ChevronDownIcon,
   LifeBuoyIcon,
   LogOutIcon,
@@ -31,6 +30,7 @@ import { LoginButton } from "@/components/login-button";
 import { sectionOf } from "@/lib/pages";
 import { setViewAsUser } from "@/lib/view-as-actions";
 import type { ViewerProfile } from "@/lib/viewer";
+import { NotificationBell } from "./notification-bell";
 import { Search } from "./search";
 import { type NavCounts, Sidebar } from "./sidebar";
 import { useSidebar } from "./sidebar-state";
@@ -152,22 +152,7 @@ export function Header({
         {viewer.signedIn && profile ? (
           <>
             <FeedbackButton className={cn(iconBtn, "cursor-pointer border-0 bg-transparent")} />
-            <Link
-              href="/notifications"
-              className={iconBtn}
-              aria-label={unread ? `Уведомления: непрочитанных ${unread}` : "Уведомления"}
-              title="Уведомления"
-            >
-              <BellIcon strokeWidth={1.75} />
-              {unread ? (
-                <span
-                  aria-hidden
-                  className="absolute top-1 right-1 inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 font-mono text-[11px] leading-none font-semibold text-primary-foreground"
-                >
-                  {unread > 99 ? "99+" : unread}
-                </span>
-              ) : null}
-            </Link>
+            <NotificationBell unread={unread} className={iconBtn} />
             <DropdownMenu>
               <DropdownMenuTrigger className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent py-0 pr-2 pl-1 text-sm font-medium text-foreground hover:bg-accent max-md:pr-1">
                 <Avatar src={profile.avatarUrl} initials={profile.initials} />

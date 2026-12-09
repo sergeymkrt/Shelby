@@ -113,6 +113,36 @@ export const FORM_MEDIA_KEY = /^forms\/[a-f0-9]{24}\.(jpg|png|webp|mp4|webm|mov)
 export const formMediaKindOf = (key: string): FormMediaKind | null =>
   !FORM_MEDIA_KEY.test(key) ? null : /\.(mp4|webm|mov)$/.test(key) ? "video" : "photo";
 
+/**
+ * Архив вместо отдельных файлов (решено 2026-12-09): в вопросах формы с фото и видео можно приложить ZIP, RAR
+ * или 7z — проверяющий скачивает и оценивает его целиком, указывая, сколько действий засчитано. Тип файла в
+ * браузере у архивов часто пустой, поэтому он определяется по расширению имени.
+ */
+export const FORM_ARCHIVE = {
+  types: {
+    "application/zip": "zip",
+    "application/vnd.rar": "rar",
+    "application/x-7z-compressed": "7z",
+  } as Record<string, string>,
+  maxBytes: 200 * 1024 * 1024,
+  label: "архив ZIP, RAR или 7z до 200 МБ",
+};
+
+/** Ключ архива формы в бакете: `forms/<24 hex>.zip|rar|7z`. */
+export const FORM_ARCHIVE_KEY = /^forms\/[a-f0-9]{24}\.(zip|rar|7z)$/;
+
+/** Тип архива по имени файла («Скрины.ZIP» → application/zip) или null. */
+export function archiveTypeOf(name: string): string | null {
+  const ext = name.toLowerCase().match(/\.(zip|rar|7z)$/)?.[1];
+  return ext ? (Object.entries(FORM_ARCHIVE.types).find(([, e]) => e === ext)?.[0] ?? null) : null;
+}
+
+export type FormFileKind = FormMediaKind | "archive";
+
+/** Вид файла ответа: фото, видео или архив. */
+export const formFileKindOf = (key: string): FormFileKind | null =>
+  FORM_ARCHIVE_KEY.test(key) ? "archive" : formMediaKindOf(key);
+
 // ---------------- Настройки формы ----------------
 
 /**
@@ -430,7 +460,10 @@ export function checkAnswers(schema: FormSchema, raw: unknown, final: boolean): 
         const files = Array.isArray(v.files)
           ? [
               ...new Set(
-                v.files.filter((f): f is string => typeof f === "string" && formMediaKindOf(f) === q.type),
+                v.files.filter(
+                  (f): f is string =>
+                    typeof f === "string" && [q.type, "archive"].includes(formFileKindOf(f) ?? ""),
+                ),
               ),
             ]
           : [];
@@ -493,7 +526,10 @@ export function answerText(q: FormQuestion, a: FormAnswer): string {
   if (typeof a === "number") return String(a).replace(".", ",");
   if (Array.isArray(a)) return a.join(", ");
   const parts: string[] = [];
-  if (a.files.length) parts.push(`${q.type === "video" ? "видео" : "фото"}: ${a.files.length}`);
+  const archives = a.files.filter((f) => FORM_ARCHIVE_KEY.test(f)).length;
+  const media = a.files.length - archives;
+  if (media) parts.push(`${q.type === "video" ? "видео" : "фото"}: ${media}`);
+  if (archives) parts.push(`архивов: ${archives}`);
   if (a.links.length) parts.push(a.links.join("\n"));
   return parts.join("\n");
 }

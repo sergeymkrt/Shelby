@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  answerText,
+  archiveTypeOf,
+  checkAnswers,
   evidenceItems,
+  evidencePoints,
+  formFileKindOf,
+  isEvidenceBundle,
+  parseEvidenceCount,
   type FormSchema,
   isTakeStale,
   isWeeklyLate,
@@ -50,6 +57,8 @@ const schema = {
 
 const KEY = "forms/0123456789abcdef01234567.jpg";
 const VKEY = "forms/0123456789abcdef01234568.mp4";
+const ZKEY = "forms/0123456789abcdef01234569.zip";
+const ZKEY2 = "forms/0123456789abcdef0123456a.7z";
 
 describe("доказательства", () => {
   it("файлы и ссылки по порядку вопросов", () => {
@@ -78,7 +87,73 @@ describe("доказательства", () => {
         ["forms/gone.jpg", "up"],
       ]),
     );
-    expect(t).toEqual({ total: 3, up: 1, down: 1, unrated: 1, byQuestion: { p: 1 } });
+    expect(t).toEqual({ total: 3, up: 1, down: 1, unrated: 1, actions: 1, byQuestion: { p: 1 } });
+  });
+
+  it("архив и ссылка — одним пунктом, засчитывается указанное число действий", () => {
+    const items = evidenceItems(schema, {
+      p: { files: [KEY, ZKEY], links: ["https://disk.example/folder"] },
+    });
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      [KEY, "photo"],
+      [ZKEY, "archive"],
+      ["link:p:0", "link"],
+    ]);
+    expect(items.map((i) => isEvidenceBundle(i.kind))).toEqual([false, true, true]);
+    const ratings = new Map<string, "up" | "down">([
+      [KEY, "up"],
+      [ZKEY, "up"],
+      ["link:p:0", "up"],
+    ]);
+    const counts = new Map([
+      [ZKEY, 40],
+      // У отдельного файла число не учитывается: он всегда одно действие.
+      [KEY, 9],
+    ]);
+    const t = tallyEvidence(items, ratings, counts);
+    expect(t.up).toBe(3);
+    expect(t.actions).toBe(1 + 40 + 1);
+    expect(t.byQuestion).toEqual({ p: 42 });
+    const weighted = {
+      questions: schema.questions.map((q) => (q.id === "p" ? { ...q, weight: 0.5 } : q)),
+    } as FormSchema;
+    expect(evidencePoints(weighted, items, ratings, counts)).toEqual({
+      weighted: true,
+      preliminary: 21,
+      confirmed: 21,
+    });
+    expect(evidencePoints(weighted, items, new Map(), counts).confirmed).toBe(0);
+  });
+
+  it("число действий пачки: целое от 1 до 500", () => {
+    expect(parseEvidenceCount(1)).toBe(1);
+    expect(parseEvidenceCount("40")).toBe(40);
+    expect(parseEvidenceCount(500)).toBe(500);
+    expect(parseEvidenceCount(0)).toBeNull();
+    expect(parseEvidenceCount(501)).toBeNull();
+    expect(parseEvidenceCount(2.5)).toBeNull();
+    expect(parseEvidenceCount("abc")).toBeNull();
+  });
+});
+
+describe("архивы в ответах формы", () => {
+  it("принимаются в вопросах с фото и видео, тип — по имени файла", () => {
+    expect(archiveTypeOf("Скрины недели.ZIP")).toBe("application/zip");
+    expect(archiveTypeOf("a.rar")).toBe("application/vnd.rar");
+    expect(archiveTypeOf("a.7z")).toBe("application/x-7z-compressed");
+    expect(archiveTypeOf("a.tar.gz")).toBeNull();
+    expect(formFileKindOf(ZKEY)).toBe("archive");
+    expect(formFileKindOf(KEY)).toBe("photo");
+    const { answers, errors } = checkAnswers(
+      schema,
+      { p: { files: [KEY, ZKEY], links: [] }, v: { files: [ZKEY2, VKEY, KEY], links: [] } },
+      true,
+    );
+    expect(errors).toEqual({});
+    expect(answers.p).toEqual({ files: [KEY, ZKEY], links: [] });
+    // Фото в вопросе с видео по-прежнему не принимается.
+    expect(answers.v).toEqual({ files: [ZKEY2, VKEY], links: [] });
+    expect(answerText(schema.questions[1]!, { files: [KEY, ZKEY], links: [] })).toBe("фото: 1\nархивов: 1");
   });
 });
 

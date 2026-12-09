@@ -1,4 +1,4 @@
-import type { FormAnswers, FormQuestion, FormSchema } from "./forms";
+import { type FormAnswers, type FormQuestion, type FormSchema, formFileKindOf } from "./forms";
 import { presetEvidence as evidence, presetLine as line } from "./ranks";
 
 /**
@@ -6,7 +6,22 @@ import { presetEvidence as evidence, presetLine as line } from "./ranks";
  * 👍/👎: файлы фото и видео и ссылки рядом с ними. Отклонённое остаётся в отчёте и видно автору.
  */
 
-export type EvidenceKind = "photo" | "video" | "link";
+export type EvidenceKind = "photo" | "video" | "archive" | "link";
+
+/**
+ * Пачка доказательств одним пунктом: ссылка (на папку, альбом, видео) или архив. Её оценивают целиком и
+ * указывают, сколько действий в ней засчитано; отдельные фото и видео — по одному действию.
+ */
+export const isEvidenceBundle = (kind: EvidenceKind): boolean => kind === "link" || kind === "archive";
+
+/** Сколько действий можно засчитать в одной ссылке или архиве. */
+export const EVIDENCE_COUNT_MAX = 500;
+
+/** Число действий пачки: целое 1–500, иначе null. */
+export function parseEvidenceCount(v: unknown): number | null {
+  const n = typeof v === "string" ? Number(v.trim()) : v;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= EVIDENCE_COUNT_MAX ? n : null;
+}
 
 export interface EvidenceItem {
   /** Ключ оценки: ключ файла в бакете или `link:<вопрос>:<номер>`. */
@@ -26,7 +41,13 @@ export function evidenceItems(schema: FormSchema, answers: FormAnswers): Evidenc
     const a = answers[q.id];
     if (!a || typeof a !== "object" || Array.isArray(a)) continue;
     for (const key of a.files)
-      out.push({ id: key, questionId: q.id, questionTitle: q.title, kind: q.type, src: key });
+      out.push({
+        id: key,
+        questionId: q.id,
+        questionTitle: q.title,
+        kind: formFileKindOf(key) === "archive" ? "archive" : q.type,
+        src: key,
+      });
     a.links.forEach((url, i) =>
       out.push({ id: `link:${q.id}:${i}`, questionId: q.id, questionTitle: q.title, kind: "link", src: url }),
     );
@@ -43,21 +64,30 @@ export interface EvidenceTally {
   up: number;
   down: number;
   unrated: number;
-  /** Засчитано по вопросам: id вопроса → число 👍. */
+  /** Засчитанные действия: отдельный файл — одно, ссылка или архив — сколько указал проверяющий. */
+  actions: number;
+  /** Засчитано действий по вопросам: id вопроса → число. */
   byQuestion: Record<string, number>;
 }
+
+/** Сколько действий у засчитанного пункта: у пачки — указанное проверяющим (по умолчанию одно). */
+const actionsOf = (it: EvidenceItem, counts?: ReadonlyMap<string, number>) =>
+  isEvidenceBundle(it.kind) ? (counts?.get(it.id) ?? 1) : 1;
 
 /** Счётчики альбома; оценки чужих доказательств (после правки автором) не считаются. */
 export function tallyEvidence(
   items: EvidenceItem[],
   ratings: ReadonlyMap<string, EvidenceVerdict>,
+  counts?: ReadonlyMap<string, number>,
 ): EvidenceTally {
-  const t: EvidenceTally = { total: items.length, up: 0, down: 0, unrated: 0, byQuestion: {} };
+  const t: EvidenceTally = { total: items.length, up: 0, down: 0, unrated: 0, actions: 0, byQuestion: {} };
   for (const it of items) {
     const v = ratings.get(it.id);
     if (v === "up") {
+      const n = actionsOf(it, counts);
       t.up++;
-      t.byQuestion[it.questionId] = (t.byQuestion[it.questionId] ?? 0) + 1;
+      t.actions += n;
+      t.byQuestion[it.questionId] = (t.byQuestion[it.questionId] ?? 0) + n;
     } else if (v === "down") t.down++;
     else t.unrated++;
   }
@@ -74,13 +104,15 @@ export interface EvidencePoints {
 }
 
 /**
- * Баллы отчёта (§9.1): действия × вес вопроса. Предварительно — по всем файлам и ссылкам, итог — только
- * по засчитанным; отклонённые из баллов исключаются, но остаются в отчёте.
+ * Баллы отчёта (§9.1): действия × вес вопроса. Предварительно — по всем файлам и ссылкам (ссылка или архив —
+ * одно действие, пока проверяющий не указал число), итог — только по засчитанным; отклонённые из баллов
+ * исключаются, но остаются в отчёте.
  */
 export function evidencePoints(
   schema: FormSchema,
   items: EvidenceItem[],
   ratings: ReadonlyMap<string, EvidenceVerdict>,
+  counts?: ReadonlyMap<string, number>,
 ): EvidencePoints {
   const weights = new Map<string, number>();
   for (const q of schema.questions)
@@ -90,8 +122,9 @@ export function evidencePoints(
   let confirmed = 0;
   for (const it of items) {
     const w = weights.get(it.questionId) ?? 0;
-    preliminary += w;
-    if (ratings.get(it.id) === "up") confirmed += w;
+    const n = actionsOf(it, counts);
+    preliminary += w * n;
+    if (ratings.get(it.id) === "up") confirmed += w * n;
   }
   const round = (n: number) => Math.round(n * 100) / 100;
   return { weighted: weights.size > 0, preliminary: round(preliminary), confirmed: round(confirmed) };

@@ -138,6 +138,7 @@ import {
   listEmsRatingEvents,
   getEmsSubmissionRatings,
   rateEmsSubmissionItem,
+  getEmsSubmissionRatingCounts,
   addCheatsheetItem,
   cloneEmsForm,
   createPublishedEmsForm,
@@ -1465,6 +1466,24 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         ["up", "down", "размыто"],
       ]);
       expect((await listEmsReports(db(), { reviewerId: BIG2 })).map((r) => r.submission.id)).toEqual([a.id]);
+
+      // Ссылка или архив: засчитывается число действий; смена числа — новая строка истории.
+      const rateLink = (verdict: "up" | "down", count: number | null) =>
+        rateEmsSubmissionItem(
+          db(),
+          { submissionId: a.id, item: "link:p:0", verdict, count, reason: null, actorId: BIG2 },
+          T1,
+        );
+      expect(await rateLink("up", 40)).toEqual({ ok: true, previous: null });
+      expect(await rateLink("up", 40)).toEqual({ ok: false, reason: "same" });
+      expect(await rateLink("up", 35)).toEqual({ ok: true, previous: "up" });
+      expect(await getEmsSubmissionRatingCounts(db(), a.id)).toEqual(new Map([["link:p:0", 35]]));
+      // «Не засчитано» число сбрасывает.
+      expect(await rateLink("down", 35)).toEqual({ ok: true, previous: "up" });
+      expect(await getEmsSubmissionRatingCounts(db(), a.id)).toEqual(new Map());
+      expect(
+        (await listEmsRatingEvents(db(), a.id)).filter((e) => e.item === "link:p:0").map((e) => e.count),
+      ).toEqual([40, 35, null]);
 
       // Перехват: только если бронь старше границы.
       const takeover = (takenBefore: Date) =>

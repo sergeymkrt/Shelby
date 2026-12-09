@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { FORM_MEDIA, type FormMediaKind } from "@shelby/core/site";
+import { FORM_ARCHIVE, FORM_MEDIA, type FormFileKind } from "@shelby/core/site";
 import { countRecentEmsMedia, registerEmsMedia } from "@shelby/db/site";
 import { getDb } from "./db";
 import { getStorage } from "./media";
@@ -13,15 +13,15 @@ export type UploadTicket =
 const DAILY_UPLOADS = 2000;
 
 /**
- * Подписанная ссылка на загрузку фото или видео в бакет: проверяются тип и размер, суточный лимит.
+ * Подписанная ссылка на загрузку фото, видео или архива в бакет: проверяются тип и размер, суточный лимит.
  * Файл записан за владельцем (ems_media): прикрепить его потом может только он.
  */
 export async function issueMediaUpload(
   ownerId: string,
-  kind: FormMediaKind,
+  kind: FormFileKind,
   file: { type: string; size: number },
 ): Promise<UploadTicket> {
-  const rules = FORM_MEDIA[kind];
+  const rules = kind === "archive" ? FORM_ARCHIVE : FORM_MEDIA[kind];
   const ext = rules.types[file.type];
   if (!ext) return { ok: false, message: `Формат не подходит: ${rules.label}.` };
   if (!Number.isInteger(file.size) || file.size <= 0 || file.size > rules.maxBytes)

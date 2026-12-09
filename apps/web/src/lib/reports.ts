@@ -106,3 +106,19 @@ export async function reportRegistry(viewer: Viewer, filters: ReportFilters): Pr
     canTake,
   }));
 }
+
+/**
+ * Следующий отчёт для проверяющего — чтобы после решения не возвращаться в очередь: сначала свои брони,
+ * потом ждущие с самого старого, потом зависшие чужие брони. Текущий отчёт пропускаем.
+ */
+export async function nextReportId(viewer: Viewer, currentId: number): Promise<number | null> {
+  const rows = (await reportRegistry(viewer, { statuses: ["pending", "taken"] })).filter(
+    (r) => r.id !== currentId,
+  );
+  const oldest = (xs: ReportRow[]) => xs.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const next =
+    oldest(rows.filter((r) => r.status === "taken" && r.mine))[0] ??
+    oldest(rows.filter((r) => r.status === "pending" && r.canTake))[0] ??
+    oldest(rows.filter((r) => r.status === "taken" && r.canTake))[0];
+  return next?.id ?? null;
+}

@@ -11,6 +11,8 @@ import { getViewer } from "@/lib/viewer";
 import { AutoRefresh } from "./auto-refresh";
 import { Header } from "./header";
 import { NavProgress } from "./nav-progress";
+import { loadPins } from "@/lib/pins";
+import { PinsSync } from "./pins";
 import { ReadOnVisit } from "./read-on-visit";
 import { SectionTabs } from "./section-tabs";
 import { Sidebar } from "./sidebar";
@@ -33,9 +35,13 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   };
   // Не ждём: числа у пунктов меню появятся, когда посчитаются.
   const counts = reviewCounts();
-  const [unread, unreadLinks] = discordId
-    ? await Promise.all([countUnreadNotifications(getDb(), discordId), listUnreadLinks(getDb(), discordId)])
-    : [0, []];
+  const [unread, unreadLinks, pins] = discordId
+    ? await Promise.all([
+        countUnreadNotifications(getDb(), discordId),
+        listUnreadLinks(getDb(), discordId),
+        loadPins(discordId),
+      ])
+    : [0, [], null];
   return (
     <ShellFrame
       initialCollapsed={jar.get(SIDEBAR_COOKIE)?.value === "collapsed"}
@@ -52,6 +58,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         {discordId ? <AutoRefresh /> : null}
       </Suspense>
       <ReadOnVisit links={unreadLinks} />
+      {discordId ? <PinsSync server={pins} /> : null}
       <Header
         viewer={access}
         counts={counts}

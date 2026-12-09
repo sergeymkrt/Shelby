@@ -17,6 +17,7 @@ import {
   getEmsForm,
   getEmsMemberNames,
   getEmsSubmission,
+  getEmsSubmissionRatingCounts,
   getEmsSubmissionRatings,
   listEmsRatingEvents,
   listEmsSubmissionEvents,
@@ -40,6 +41,8 @@ import { normsAt } from "@/lib/norms";
 import { actorOf, answersOf, submissionAccess, submissionSchema } from "@/lib/forms";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
+import { nextReportId } from "@/lib/reports";
+import type { SubmissionAccess } from "@/lib/forms";
 import { LateBadge } from "@/components/reports/late-badge";
 import { ActionCounts, ActionList } from "@/components/actions/action-list";
 import { actionsOfWeek } from "@/lib/ems-actions";
@@ -55,6 +58,26 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     </div>
   );
 }
+
+const NO_ACCESS: SubmissionAccess = {
+  isAuthor: false,
+  answers: false,
+  author: false,
+  internal: false,
+  take: false,
+  approve: false,
+  reject: false,
+  return: false,
+  override: false,
+  edit: false,
+  withdraw: false,
+  resubmit: false,
+  takeover: false,
+  release: false,
+  rate: false,
+  ownReview: false,
+  retry: false,
+};
 
 const VERDICT = { up: "засчитано", down: "не засчитано" } as const;
 
@@ -85,14 +108,16 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
   const { title, schema } = await submissionSchema(s);
   const answers = answersOf(s.answers);
   const status = s.status as SubmissionStatus;
-  const [events, ratings, ratingEvents] = await Promise.all([
+  const [events, ratings, counts, ratingEvents, next] = await Promise.all([
     listEmsSubmissionEvents(db, s.id),
     getEmsSubmissionRatings(db, s.id),
+    getEmsSubmissionRatingCounts(db, s.id),
     listEmsRatingEvents(db, s.id),
+    nextReportId(viewer, s.id),
   ]);
   const items = evidenceItems(schema, answers);
-  const tally = tallyEvidence(items, ratings);
-  const points = evidencePoints(schema, items, ratings);
+  const tally = tallyEvidence(items, ratings, counts);
+  const points = evidencePoints(schema, items, ratings, counts);
   // Норматив отчёта High Staff — по рангу и должности автора (№78).
   const scope = isNormScope(form.department)
     ? form.reportKind === "promotion"
@@ -158,9 +183,20 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
           </span>
         }
         actions={
-          <Link href={`/r/${s.token}`} className="text-sm text-amber-300 no-underline hover:underline">
-            Ссылка для автора
-          </Link>
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link href={`/r/${s.token}`} className="text-sm text-amber-300 no-underline hover:underline">
+              Ссылка для автора
+            </Link>
+            {next ? (
+              <Link
+                href={`/ems/work/reports/${next}`}
+                className="text-sm text-amber-300 no-underline hover:underline"
+                title="Следующий отчёт в вашей очереди"
+              >
+                Следующий №{next} →
+              </Link>
+            ) : null}
+          </span>
         }
       />
 
@@ -201,6 +237,9 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
           {items.length ? (
             <Row label="Доказательства">
               {tally.up} из {tally.total} засчитано
+              {tally.actions !== tally.up ? (
+                <span className="text-muted-foreground"> · действий {tally.actions}</span>
+              ) : null}
               {tally.unrated ? (
                 <span className="text-muted-foreground"> · {tally.unrated} без оценки</span>
               ) : null}
@@ -211,16 +250,14 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
 
       {command ? <CopyCommand command={command} /> : null}
 
-      <SubmissionActions
-        token={s.token}
-        access={{ ...access, edit: false, withdraw: false, resubmit: false, retry: false }}
-        retryHref={null}
-        decided={status === "approved" || status === "rejected" ? status : null}
-      />
-      {access.approve && tally.unrated ? (
-        <p className="m-0 text-sm text-muted-foreground">
-          Одобрить можно, когда оценены все доказательства: осталось {tally.unrated}.
-        </p>
+      {/* Взять — сверху: без брони оценивать нельзя. Решение — под доказательствами, после оценки. */}
+      {access.take || access.takeover ? (
+        <SubmissionActions
+          token={s.token}
+          access={{ ...NO_ACCESS, take: access.take, takeover: access.takeover }}
+          retryHref={null}
+          decided={null}
+        />
       ) : null}
 
       {s.decisionComment && status !== "pending" && status !== "taken" ? (
@@ -237,10 +274,34 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
         <EvidenceAlbum
           token={s.token}
           items={items}
+          submissionId={s.id}
           initial={Object.fromEntries(ratings)}
+          initialCounts={Object.fromEntries(counts)}
           canRate={access.rate}
         />
       </section>
+
+      <SubmissionActions
+        token={s.token}
+        access={{
+          ...access,
+          take: false,
+          takeover: false,
+          edit: false,
+          withdraw: false,
+          resubmit: false,
+          retry: false,
+        }}
+        retryHref={null}
+        decided={status === "approved" || status === "rejected" ? status : null}
+        approveBlocked={
+          access.approve && tally.unrated
+            ? `Одобрить можно, когда оценены все доказательства: осталось ${tally.unrated}.`
+            : null
+        }
+        id="decision"
+        next={next ? { href: `/ems/work/reports/${next}`, label: `Следующий отчёт — №${next}` } : null}
+      />
 
       {week && weekActions ? (
         <section className="grid gap-4 rounded-xl border bg-card p-5">
@@ -305,6 +366,7 @@ export default async function ReportReviewPage({ params }: { params: Promise<{ i
                     {e.previous ? `${VERDICT[e.previous as "up" | "down"]} → ` : ""}
                     <span className={e.verdict === "up" ? "text-success" : "text-ems-foreground"}>
                       {VERDICT[e.verdict as "up" | "down"]}
+                      {e.count !== null ? ` (действий: ${e.count})` : ""}
                     </span>
                     <span className="text-muted-foreground"> · {nameOf(e.actorId)}</span>
                   </span>

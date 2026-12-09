@@ -16,6 +16,9 @@ import {
   isWeeklyLate,
   promotionNormScope,
   EVIDENCE_REASON_MAX,
+  FORM_ARCHIVE,
+  isEvidenceBundle,
+  parseEvidenceCount,
   SUBMISSION_TAKE_TIMEOUT_MS,
   checkHelper,
   isEmsDepartment,
@@ -114,7 +117,9 @@ export async function requestUpload(
   const q = found.schema.questions.find((x) => x.id === questionId);
   if (!q || (q.type !== "photo" && q.type !== "video"))
     return { ok: false, message: "В этом вопросе нет файлов." };
-  return issueMediaUpload(viewer.discordId, q.type, file);
+  // Вместо отдельных файлов можно приложить архив: его проверяют целиком.
+  const kind = FORM_ARCHIVE.types[file?.type] ? "archive" : q.type;
+  return issueMediaUpload(viewer.discordId, kind, file);
 }
 
 export type SubmitResult =
@@ -460,6 +465,8 @@ export async function rateEvidence(
   item: string,
   verdict: unknown,
   reason: unknown,
+  /** Ссылка или архив: сколько действий засчитано (1–500). */
+  count?: unknown,
 ): Promise<CommandResult> {
   const viewer = await getViewer();
   if (!viewer.discordId || !isEvidenceVerdict(verdict)) return { ok: false, message: "Оценка не принята." };
@@ -470,17 +477,24 @@ export async function rateEvidence(
   if (!(await submissionAccess(viewer, form, s)).rate)
     return { ok: false, message: "Оценивает тот, кто взял заявку на рассмотрение." };
   const { schema } = await submissionSchema(s);
-  if (!evidenceItems(schema, parseAnswers(s.answers)).some((i) => i.id === item))
-    return { ok: false, message: "Такого доказательства в заявке нет." };
+  const found = evidenceItems(schema, parseAnswers(s.answers)).find((i) => i.id === item);
+  if (!found) return { ok: false, message: "Такого доказательства в заявке нет." };
+  let n: number | null = null;
+  if (verdict === "up" && isEvidenceBundle(found.kind)) {
+    n = parseEvidenceCount(count ?? 1);
+    if (n === null) return { ok: false, message: "Сколько действий засчитано — целое число от 1 до 500." };
+  }
   const text = typeof reason === "string" ? reason.trim().slice(0, EVIDENCE_REASON_MAX) : "";
   const r = await rateEmsSubmissionItem(db, {
     submissionId: s.id,
     item,
     verdict,
+    count: n,
     reason: text || null,
     actorId: viewer.discordId,
   });
   if (!r.ok && r.reason === "not_reviewer")
     return { ok: false, message: "Заявка уже не у вас на рассмотрении." };
+  if (!r.ok && r.reason === "same") return { ok: true, message: "Без изменений." };
   return { ok: true, message: verdict === "up" ? "Засчитано." : "Не засчитано." };
 }

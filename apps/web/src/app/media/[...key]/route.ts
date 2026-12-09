@@ -1,4 +1,4 @@
-import { DOC_FILE_KEY, FORM_MEDIA_KEY, SITE_MEDIA_KEY } from "@shelby/core/site";
+import { DOC_FILE_KEY, FORM_ARCHIVE_KEY, FORM_MEDIA_KEY, SITE_MEDIA_KEY } from "@shelby/core/site";
 import { getStorage } from "@/lib/media";
 
 const RAW_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
@@ -10,7 +10,12 @@ const RAW_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg",
  */
 export async function GET(request: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const key = (await params).key.map(decodeURIComponent).join("/");
-  if (!SITE_MEDIA_KEY.test(key) && !FORM_MEDIA_KEY.test(key) && !DOC_FILE_KEY.test(key))
+  if (
+    !SITE_MEDIA_KEY.test(key) &&
+    !FORM_MEDIA_KEY.test(key) &&
+    !FORM_ARCHIVE_KEY.test(key) &&
+    !DOC_FILE_KEY.test(key)
+  )
     return new Response("Нет такого файла", { status: 404 });
   const query = new URL(request.url).searchParams;
   const storage = getStorage();

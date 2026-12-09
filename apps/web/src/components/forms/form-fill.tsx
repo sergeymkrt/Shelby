@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  archiveTypeOf,
   checkAnswers,
   evidenceItems,
   evidencePoints,
+  FORM_ARCHIVE,
+  FORM_ARCHIVE_KEY,
   FORM_MEDIA,
   type FormAnswers,
   type FormMediaAnswer,
@@ -13,9 +16,17 @@ import {
 } from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
-import { FilmIcon, LinkIcon, RotateCwIcon, UploadIcon, XIcon } from "lucide-react";
+import {
+  FileArchiveIcon,
+  FilmIcon,
+  FolderOpenIcon,
+  LinkIcon,
+  RotateCwIcon,
+  UploadIcon,
+  XIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useUnsavedGuard } from "@/components/confirm";
+import { confirmAction, useUnsavedGuard } from "@/components/confirm";
 import type * as React from "react";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { requestUpload, saveFillDraft, submissionCommand, submitForm } from "@/lib/form-actions";
@@ -397,6 +408,7 @@ function Question({
           invalid={!!error}
           describedBy={described}
           onUploading={onUploading}
+          archives
         />
       );
       break;
@@ -458,16 +470,50 @@ const media = (v: unknown): FormMediaAnswer =>
 
 interface Upload {
   id: string;
+  /** Порядок выбора: файлы встают в ответ в том порядке, в каком их выбрали, а не как догрузились. */
+  seq: number;
   name: string;
   file: File;
+  /** Тип для загрузки: у архивов и части файлов браузер его не знает — берём по расширению. */
+  type: string;
+  archive: boolean;
   progress: number;
   error: string | null;
   preview: string | null;
 }
 
+const MEDIA_EXT: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+};
+
+/** Имя для сортировки: у файлов из папки — путь внутри неё. */
+const pathOf = (f: File) => (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+/** «Скрин 2» раньше «Скрин 10»: по номерам, как в проводнике. */
+const byName = (a: File, b: File) =>
+  pathOf(a).localeCompare(pathOf(b), "ru", { numeric: true, sensitivity: "base" });
+
+const plural = (n: number, one: string, few: string, many: string) => {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+};
+const filesWord = (n: number) => `${n} ${plural(n, "файл", "файла", "файлов")}`;
+/** Первые три имени и «и ещё N». */
+const few = (names: string[]) =>
+  names.slice(0, 3).join(", ") + (names.length > 3 ? ` и ещё ${names.length - 3}` : "");
+
+let uploadSeq = 0;
+
 /**
  * FileField (дизайн-система): фото или видео в бакет, ссылки, превью, прогресс, повтор. request — где
- * взять ссылку на загрузку (вопрос формы, доказательства взыскания).
+ * взять ссылку на загрузку (вопрос формы, доказательства взыскания). Можно выбрать сразу много файлов или
+ * целую папку; в вопросах формы (`archives`) — ещё и архив, который проверяют целиком.
  */
 export function FileField({
   q,
@@ -477,6 +523,7 @@ export function FileField({
   invalid,
   describedBy,
   onUploading,
+  archives = false,
 }: {
   q: Extract<FormQuestion, { type: "photo" | "video" }>;
   value: FormMediaAnswer;
@@ -485,14 +532,26 @@ export function FileField({
   invalid: boolean;
   describedBy?: string;
   onUploading: (delta: number) => void;
+  /** Принимать ZIP, RAR, 7z (вопросы формы): сервер выдаёт на них ссылку только там. */
+  archives?: boolean;
 }) {
   const rules = FORM_MEDIA[q.type];
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
   const [link, setLink] = useState("");
   const inputId = useId();
+  const folderRef = useRef<HTMLInputElement>(null);
+  const seqOf = useRef(new Map<string, number>());
   const files = value.files;
   const left = q.maxFiles - files.length - uploads.filter((u) => !u.error).length;
+  const failed = uploads.filter((u) => u.error);
+
+  // Выбор папки: атрибута нет в типах React.
+  useEffect(() => {
+    folderRef.current?.setAttribute("webkitdirectory", "");
+  }, []);
 
   const patch = (id: string, p: Partial<Upload>) =>
     setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...p } : u)));
@@ -501,11 +560,29 @@ export function FileField({
     onUploading(1);
     patch(u.id, { error: null, progress: 0 });
     try {
-      const ticket = await request({ type: u.file.type, size: u.file.size });
+      const ticket = await request({ type: u.type, size: u.file.size });
       if (!ticket.ok) throw new Error(ticket.message);
-      await putFile(ticket.url, u.file, ticket.contentType, (p) => patch(u.id, { progress: p }));
+      // Связь оборвалась — ещё две попытки с паузой: на сотне файлов сбой одного не повод начинать заново.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await putFile(ticket.url, u.file, ticket.contentType, (p) => patch(u.id, { progress: p }));
+          break;
+        } catch (e) {
+          if (attempt >= 3) throw e;
+          patch(u.id, { progress: 0 });
+          await new Promise((r) => setTimeout(r, 1500 * attempt));
+        }
+      }
+      seqOf.current.set(ticket.key, u.seq);
       if (u.preview) setPreviews((m) => ({ ...m, [ticket.key]: u.preview! }));
-      update((v) => ({ ...v, files: [...v.files, ticket.key] }));
+      if (u.archive) setNames((m) => ({ ...m, [ticket.key]: u.name }));
+      update((v) => {
+        const list = [...v.files];
+        const at = list.findIndex((k) => (seqOf.current.get(k) ?? -1) > u.seq);
+        if (at < 0) list.push(ticket.key);
+        else list.splice(at, 0, ticket.key);
+        return { ...v, files: list };
+      });
       setUploads((list) => list.filter((x) => x.id !== u.id));
     } catch (e) {
       const msg = e instanceof Error && e.message.length > 12 ? e.message : "Не загрузилось";
@@ -515,23 +592,72 @@ export function FileField({
     }
   };
 
-  const add = (list: File[]) => {
-    const picked = list.slice(0, Math.max(left, 0));
-    const fresh = picked.map((file) => ({
-      id: `${Date.now()}-${Math.random()}`,
-      name: file.name,
-      file,
-      progress: 0,
-      error: rules.types[file.type] ? (file.size > rules.maxBytes ? "Больше лимита" : null) : "Не тот формат",
-      preview: q.type === "photo" && rules.types[file.type] ? URL.createObjectURL(file) : null,
-    }));
-    setUploads((u) => [...u, ...fresh]);
-    // Не больше трёх загрузок сразу.
-    const queue = fresh.filter((u) => !u.error);
+  /** Очередь загрузки: не больше трёх файлов сразу. */
+  const start = (list: Upload[]) => {
+    const queue = [...list];
     const worker = async () => {
       for (let u = queue.shift(); u; u = queue.shift()) await run(u);
     };
     void Promise.all([worker(), worker(), worker()]);
+  };
+
+  const add = (raw: File[]) => {
+    const sorted = raw.length > 1 ? [...raw].sort(byName) : raw;
+    const good: Upload[] = [];
+    const skipped: string[] = [];
+    const tooBig: string[] = [];
+    for (const file of sorted) {
+      const ext = file.name.toLowerCase().split(".").pop() ?? "";
+      const media = rules.types[file.type] ? file.type : MEDIA_EXT[ext];
+      const archive = archives ? archiveTypeOf(file.name) : null;
+      const type = media && rules.types[media] ? media : archive;
+      if (!type) {
+        skipped.push(file.name);
+        continue;
+      }
+      if (file.size > (archive && type === archive ? FORM_ARCHIVE.maxBytes : rules.maxBytes)) {
+        tooBig.push(file.name);
+        continue;
+      }
+      const seq = ++uploadSeq;
+      good.push({
+        id: `upload-${seq}`,
+        seq,
+        name: pathOf(file),
+        file,
+        type,
+        archive: type === archive,
+        progress: 0,
+        error: null,
+        preview: q.type === "photo" && type !== archive ? URL.createObjectURL(file) : null,
+      });
+    }
+    const room = Math.max(left, 0);
+    const picked = good.slice(0, room);
+    const notes = [
+      good.length > room
+        ? `Добавлено ${picked.length} из ${good.length}: в этом вопросе не больше ${q.maxFiles}. Остальное — архивом${q.links ? " или ссылкой" : ""}.`
+        : null,
+      skipped.length ? `Пропущено ${filesWord(skipped.length)} не того формата: ${few(skipped)}.` : null,
+      tooBig.length ? `Слишком большие, не добавлены: ${few(tooBig)}.` : null,
+    ].filter(Boolean);
+    setNotice(notes.length ? notes.join(" ") : null);
+    if (!picked.length) return;
+    setUploads((u) => [...u, ...picked]);
+    start(picked);
+  };
+
+  const retryAll = () => start(failed);
+
+  const removeAll = async () => {
+    if (
+      !(await confirmAction(`Убрать все файлы этого вопроса (${files.length})?`, {
+        action: "Убрать все",
+        danger: true,
+      }))
+    )
+      return;
+    update((v) => ({ ...v, files: [] }));
   };
 
   const addLink = (raw = link) => {
@@ -543,6 +669,9 @@ export function FileField({
 
   const { zone, over } = useFileDrop(add, left <= 0);
   const Icon = q.type === "video" ? FilmIcon : UploadIcon;
+  const archiveCount = files.filter((f) => FORM_ARCHIVE_KEY.test(f)).length;
+  const pickClass =
+    "inline-flex h-9 cursor-pointer items-center gap-2 rounded-sm bg-secondary px-3 text-sm text-secondary-foreground hover:bg-ink-700";
   return (
     <div {...zone} className="grid gap-3" aria-describedby={describedBy}>
       <div
@@ -552,14 +681,11 @@ export function FileField({
           invalid && "border-ems-foreground",
         )}
       >
-        <div className="relative flex">
+        <div className="relative flex flex-wrap gap-2">
           <label
             htmlFor={inputId}
             aria-disabled={left <= 0}
-            className={cn(
-              "inline-flex h-9 cursor-pointer items-center gap-2 rounded-sm bg-secondary px-3 text-sm text-secondary-foreground hover:bg-ink-700",
-              left <= 0 && "pointer-events-none opacity-50",
-            )}
+            className={cn(pickClass, left <= 0 && "pointer-events-none opacity-50")}
           >
             <Icon aria-hidden className="size-4" strokeWidth={1.75} />
             {left <= 0 ? `Уже ${q.maxFiles} — больше нельзя` : "Выбрать файлы"}
@@ -568,7 +694,10 @@ export function FileField({
             id={inputId}
             type="file"
             multiple
-            accept={Object.keys(rules.types).join(",")}
+            accept={[
+              ...Object.keys(rules.types),
+              ...(archives ? [".zip", ".rar", ".7z", ...Object.keys(FORM_ARCHIVE.types)] : []),
+            ].join(",")}
             className="sr-only"
             disabled={left <= 0}
             onChange={(e) => {
@@ -576,33 +705,111 @@ export function FileField({
               e.target.value = "";
             }}
           />
+          {/* Папку выбирают на компьютере; на телефоне такого окна нет. */}
+          <label
+            className={cn(pickClass, "pointer-coarse:hidden", left <= 0 && "pointer-events-none opacity-50")}
+          >
+            <FolderOpenIcon aria-hidden className="size-4" strokeWidth={1.75} />
+            Папку целиком
+            <input
+              ref={folderRef}
+              type="file"
+              multiple
+              className="sr-only"
+              disabled={left <= 0}
+              onChange={(e) => {
+                add([...(e.target.files ?? [])]);
+                e.target.value = "";
+              }}
+            />
+          </label>
         </div>
         <span className="grid min-w-0 flex-1 basis-40 text-xs text-muted-foreground">
           {/* Телефону перетаскивание и Ctrl+V не нужны. */}
           <span className="pointer-coarse:hidden">
-            {over ? "Отпустите, чтобы добавить" : "Можно перетащить сюда или вставить через Ctrl+V"}
+            {over
+              ? "Отпустите, чтобы добавить"
+              : "Можно перетащить сюда файлы или папку, вставить через Ctrl+V"}
           </span>
-          <span>{rules.label}</span>
+          <span>
+            {rules.label}
+            {archives ? `; или ${FORM_ARCHIVE.label}` : ""}
+          </span>
         </span>
       </div>
 
-      <p className="m-0 font-mono text-xs text-muted-foreground">
-        {q.type === "video" ? "Видео" : "Фото"} {files.length} / {q.maxFiles}
-        {q.links ? ` · Ссылок ${value.links.length} · достаточно чего-то одного` : ""}
+      <p className="m-0 flex flex-wrap items-center gap-x-3 font-mono text-xs text-muted-foreground">
+        <span>
+          {q.type === "video" ? "Видео" : "Фото"} {files.length - archiveCount} / {q.maxFiles}
+          {archiveCount ? ` · Архивов ${archiveCount}` : ""}
+          {uploads.length - failed.length ? ` · загружается ${uploads.length - failed.length}` : ""}
+          {q.links ? ` · Ссылок ${value.links.length} · достаточно чего-то одного` : ""}
+        </span>
+        {files.length > 6 ? (
+          <button
+            type="button"
+            onClick={() => void removeAll()}
+            className="cursor-pointer border-0 bg-transparent p-0 font-sans text-xs text-muted-foreground hover:text-foreground hover:underline"
+          >
+            Убрать все
+          </button>
+        ) : null}
       </p>
+
+      {notice ? (
+        <p role="status" className="m-0 text-sm text-amber-300">
+          {notice}
+        </p>
+      ) : null}
+      {failed.length ? (
+        <p
+          role="alert"
+          className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ems-foreground"
+        >
+          Не загрузилось: {filesWord(failed.length)} — в заявку они не попадут.
+          <button
+            type="button"
+            onClick={retryAll}
+            className="cursor-pointer border-0 bg-transparent p-0 text-amber-300 hover:underline"
+          >
+            Повторить все
+          </button>
+          <button
+            type="button"
+            onClick={() => setUploads((l) => l.filter((x) => !x.error))}
+            className="cursor-pointer border-0 bg-transparent p-0 text-muted-foreground hover:underline"
+          >
+            Убрать
+          </button>
+        </p>
+      ) : null}
 
       {files.length || uploads.length ? (
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2 p-0">
-          {files.map((key) => (
+          {files.map((key, n) => (
             <li key={key} className="relative aspect-square overflow-hidden rounded-md border bg-muted">
-              {q.type === "photo" ? (
+              {FORM_ARCHIVE_KEY.test(key) ? (
+                <span className="grid size-full content-center justify-items-center gap-1 p-2 text-center text-muted-foreground">
+                  <FileArchiveIcon className="size-6" strokeWidth={1.5} />
+                  <span className="line-clamp-2 text-[11px] break-all">{names[key] ?? "Архив"}</span>
+                </span>
+              ) : q.type === "photo" ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={previews[key] ?? `/media/${key}`} alt="" className="size-full object-cover" />
+                <img
+                  src={previews[key] ?? `/media/${key}`}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover"
+                />
               ) : (
                 <span className="grid size-full place-items-center text-muted-foreground">
                   <FilmIcon className="size-6" strokeWidth={1.5} />
                 </span>
               )}
+              <span className="absolute bottom-1 left-1 rounded-sm bg-ink-900/80 px-1 font-mono text-[10px] text-muted-foreground">
+                {n + 1}
+              </span>
               <button
                 type="button"
                 aria-label="Убрать файл"
@@ -624,20 +831,20 @@ export function FileField({
               {u.preview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={u.preview} alt="" className="absolute inset-0 size-full object-cover opacity-40" />
+              ) : u.archive ? (
+                <FileArchiveIcon className="absolute top-2 size-5 text-muted-foreground" strokeWidth={1.5} />
               ) : null}
               <span className="relative line-clamp-2 px-2 text-[11px] break-all">{u.error ?? u.name}</span>
               {u.error ? (
                 <span className="absolute right-1 bottom-1 flex gap-1">
-                  {rules.types[u.file.type] && u.file.size <= rules.maxBytes ? (
-                    <button
-                      type="button"
-                      aria-label="Повторить"
-                      onClick={() => void run(u)}
-                      className="grid size-7 place-items-center rounded-full bg-ink-900/80"
-                    >
-                      <RotateCwIcon className="size-4" />
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    aria-label="Повторить"
+                    onClick={() => void run(u)}
+                    className="grid size-7 place-items-center rounded-full bg-ink-900/80"
+                  >
+                    <RotateCwIcon className="size-4" />
+                  </button>
                   <button
                     type="button"
                     aria-label="Убрать"
@@ -679,7 +886,7 @@ export function FileField({
           <div className="flex gap-2">
             <input
               aria-label="Ссылка на доказательство"
-              placeholder="https://…"
+              placeholder="https://… — папка, альбом или видео"
               value={link}
               onChange={(e) => setLink(e.target.value)}
               // Ссылка добавляется сама: вставили адрес или ушли из поля, не нажав «Добавить ссылку».
