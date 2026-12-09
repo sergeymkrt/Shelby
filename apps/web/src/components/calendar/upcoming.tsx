@@ -1,3 +1,4 @@
+import { cn } from "@shelby/ui/utils";
 import Link from "next/link";
 import type { CalendarItem } from "@/lib/calendar";
 import { formatMsk, formatMskDay, formatMskTime } from "@/lib/format";
@@ -10,12 +11,18 @@ export function UpcomingList({ items, empty }: { items: readonly CalendarItem[];
   return (
     <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
       {items.map((i) => (
-        <li key={i.key} className="flex flex-wrap items-baseline gap-x-2">
+        <li
+          key={i.key}
+          className={cn(
+            "flex flex-wrap items-baseline gap-x-2",
+            i.link && "row-link -mx-2 rounded-md px-2 py-0.5 hover:bg-accent/40",
+          )}
+        >
           <span className="font-mono text-muted-foreground">
             {formatMskDay(i.start).slice(0, 5)} {formatMskTime(i.start)}
           </span>
           {i.link ? (
-            <Link href={i.link} className={link}>
+            <Link href={i.link} className={cn("row-link-main", link)}>
               {i.title}
             </Link>
           ) : (

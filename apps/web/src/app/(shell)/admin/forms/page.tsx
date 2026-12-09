@@ -73,9 +73,9 @@ export default async function FormsAdminPage() {
             </thead>
             <tbody>
               {forms.map((f) => (
-                <tr key={f.id} className="border-b last:border-0">
+                <tr key={f.id} className="row-link border-b last:border-0 hover:bg-accent/40">
                   <td className="px-4 py-3">
-                    <Link href={`/admin/forms/${f.id}`} className="font-medium text-foreground">
+                    <Link href={`/admin/forms/${f.id}`} className="row-link-main font-medium text-foreground">
                       {f.title}
                     </Link>
                     <span className="block font-mono text-xs text-muted-foreground">/ems/forms/{f.slug}</span>

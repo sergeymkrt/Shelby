@@ -38,6 +38,24 @@
 }
 
 /*
+ * Вся строка или карточка — ссылка (№126): на строке `row-link`, на главной ссылке `row-link-main` — её
+ * невидимый слой закрывает строку. Остальные ссылки, кнопки и поля строки — поверх слоя, работают как раньше.
+ */
+.row-link {
+  position: relative;
+  cursor: pointer;
+}
+.row-link .row-link-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.row-link :is(a, button, input, select, textarea, label, summary, [role="button"]):not(.row-link-main) {
+  position: relative;
+  z-index: 1;
+}
+
+/*
  * Таблица карточками на телефоне: строка — карточка, ячейки подряд с подписью из data-label.
  * data-phone: wide — на всю ширину, title — остаток строки, hide — не показывать.
  */

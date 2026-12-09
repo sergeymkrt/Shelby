@@ -168,9 +168,9 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
             {view.queue.map((q) => (
               <li
                 key={q.id}
-                className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm first:pt-0 last:pb-0"
+                className="row-link flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm first:pt-0 last:pb-0 hover:bg-accent/40"
               >
-                <Link href={q.link} className={link}>
+                <Link href={q.link} className={cn("row-link-main", link)}>
                   {STAFF_FORM_KIND_TITLE[q.kind]} №{q.id}
                 </Link>
                 <span className="font-semibold">{q.authorName}</span>

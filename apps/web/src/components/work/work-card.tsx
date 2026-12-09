@@ -73,10 +73,13 @@ export function WorkCard({
 }) {
   const review = reviewProps(r, me, access);
   return (
-    <article className="grid content-start gap-3 rounded-xl border bg-card p-4">
+    <article className="row-link grid content-start gap-3 rounded-xl border bg-card p-4 hover:border-primary/50">
       <div className="flex items-baseline gap-2">
         <h3 className="m-0 min-w-0 truncate text-[15px] font-semibold">
-          <Link href={`/ems/work/control/${r.id}`} className="text-foreground no-underline hover:underline">
+          <Link
+            href={`/ems/work/control/${r.id}`}
+            className="row-link-main text-foreground no-underline hover:underline"
+          >
             №{r.id} · {r.authorName}
           </Link>
         </h3>

@@ -204,11 +204,11 @@ export function LicenseRegistry({ rows, staff }: { rows: LicenseRowView[]; staff
             </thead>
             <tbody>
               {found.map((r) => (
-                <tr key={r.id} className="border-b last:border-b-0 hover:bg-accent">
+                <tr key={r.id} className="row-link border-b last:border-b-0 hover:bg-accent">
                   <td className="px-4 py-3 font-mono">
                     <Link
                       href={`/ems/licenses/${r.id}`}
-                      className="text-amber-300 no-underline hover:underline"
+                      className="row-link-main text-amber-300 no-underline hover:underline"
                     >
                       {r.number}
                     </Link>

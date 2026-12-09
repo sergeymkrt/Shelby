@@ -136,12 +136,12 @@ export function MemberTable({ people }: { people: MemberView[] }) {
             </thead>
             <tbody>
               {list.slice(0, limit).map((p) => (
-                <tr key={p.discordId} className="border-t bg-card">
+                <tr key={p.discordId} className="row-link border-t bg-card hover:bg-accent/40">
                   <td data-phone="wide" className="px-3 py-2">
                     <Link
                       href={`/ems/work/members/${p.discordId}`}
                       prefetch={false}
-                      className="flex items-center gap-3 text-foreground no-underline hover:underline"
+                      className="row-link-main flex items-center gap-3 text-foreground no-underline hover:underline"
                     >
                       <Avatar src={p.avatarUrl} initials={p.initials} />
                       <span className="grid min-w-0">

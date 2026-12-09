@@ -86,11 +86,11 @@ export default async function BriefingsPage({ searchParams }: { searchParams: Pr
               {rows.map((b) => {
                 const phase = briefingPhase(b, now);
                 return (
-                  <tr key={b.id} className="border-t">
+                  <tr key={b.id} className="row-link border-t hover:bg-accent/40">
                     <td className="px-3 py-2 font-mono">
                       <Link
                         href={`/ems/briefings/${b.id}`}
-                        className="text-amber-300 no-underline hover:underline"
+                        className="row-link-main text-amber-300 no-underline hover:underline"
                       >
                         {b.id}
                       </Link>

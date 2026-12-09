@@ -240,11 +240,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t bg-card hover:bg-accent/40">
+                <tr key={r.id} className="row-link border-t bg-card hover:bg-accent/40">
                   <td className="px-3 py-2 font-mono">
                     <Link
                       href={`/ems/work/reports/${r.id}`}
-                      className="text-amber-300 no-underline hover:underline"
+                      className="row-link-main text-amber-300 no-underline hover:underline"
                     >
                       {r.id}
                     </Link>

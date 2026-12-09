@@ -65,11 +65,11 @@ export function AbsenceTable({ rows, empty }: { rows: EmsAbsenceRow[]; empty: st
         </thead>
         <tbody>
           {rows.map((a) => (
-            <tr key={a.id} className="border-t bg-card hover:bg-accent/40">
+            <tr key={a.id} className="row-link border-t bg-card hover:bg-accent/40">
               <td className="px-3 py-2 font-mono">
                 <Link
                   href={`/ems/work/absences/${a.id}`}
-                  className="text-amber-300 no-underline hover:underline"
+                  className="row-link-main text-amber-300 no-underline hover:underline"
                 >
                   {a.id}
                 </Link>

@@ -73,11 +73,11 @@ export function PunishmentTable({
         </thead>
         <tbody>
           {rows.map((p) => (
-            <tr key={p.id} className="border-t bg-card hover:bg-accent/40">
+            <tr key={p.id} className="row-link border-t bg-card hover:bg-accent/40">
               <td className="px-3 py-2 font-mono">
                 <Link
                   href={`/ems/work/discipline/${p.id}`}
-                  className="text-amber-300 no-underline hover:underline"
+                  className="row-link-main text-amber-300 no-underline hover:underline"
                 >
                   {p.id}
                 </Link>
