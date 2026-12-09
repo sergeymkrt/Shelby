@@ -21,7 +21,7 @@ import { DutyFixForm, DutyPanel } from "@/components/duty/duty-forms";
 import { OnDutyBoard } from "@/components/duty/on-duty";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
-import { currentDutyRules, dutyRights } from "@/lib/duty";
+import { canStopDuty, currentDutyRules, dutyRights } from "@/lib/duty";
 import { endDuty, fixDuty, startDuty } from "@/lib/duty-actions";
 import { formatMsk, formatMskDay, formatMskTime } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
@@ -96,6 +96,13 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
         })
       : [],
   ]);
+  const stoppable = new Set(
+    (
+      await Promise.all(
+        onDuty.map(async (d) => (d.userId !== me && (await canStopDuty(viewer, d)) ? d.id : 0)),
+      )
+    ).filter(Boolean),
+  );
   const myMinutes = dutyMinutes(mine, { start: thisWeek, end: new Date(thisWeek.getTime() + WEEK_MS) }, now);
   const href = (patch: Partial<Search>) => {
     const q = new URLSearchParams();
@@ -158,7 +165,7 @@ export default async function DutyPage({ searchParams }: { searchParams: Promise
 
       <section className="grid gap-3">
         <h2 className={h2}>Сейчас на дежурстве</h2>
-        <OnDutyBoard duties={onDuty} me={me} />
+        <OnDutyBoard duties={onDuty} me={me} stoppable={stoppable} />
       </section>
 
       {mine.length ? (

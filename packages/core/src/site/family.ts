@@ -34,6 +34,18 @@ export const FAMILY_RANK_TITLE: Readonly<Record<string, string>> = Object.fromEn
   FAMILY_RANKS.map(([key, title]) => [key, title]),
 );
 
+/** Ранг одного человека (№112): «Dep. Leader», а не «Dep Leaders» — заголовок группы. */
+export const FAMILY_RANK_PERSON: Readonly<Record<string, string>> = {
+  leader: "Leader",
+  first_lady: "First Lady",
+  dep_leaders: "Dep. Leader",
+  assistant_leaders: "Assistant Leader",
+  recruits: "Recruit",
+  trusted: "Trusted Member",
+  mains: "Main",
+  fresh: "Fresh Face",
+};
+
 /** Кто человек для семьи. */
 export interface FamilyActor {
   /** Участник семьи: семейная роль на сервере семьи (или руководство). */

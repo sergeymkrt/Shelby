@@ -102,6 +102,14 @@ export function checkDutyFix(raw: unknown, now = new Date()): DutyFix | string {
   return { startedAt, endedAt, reason };
 }
 
+/** Причина снятия с дежурства (№117): обязательна. */
+export function checkDutyStop(raw: unknown): { reason: string } | string {
+  const reason = text(isObj(raw) ? raw.reason : raw);
+  if (!reason) return "Укажите причину.";
+  if (reason.length > DUTY_LIMITS.reason) return `Причина не длиннее ${DUTY_LIMITS.reason} знаков.`;
+  return { reason };
+}
+
 // ---------------- Подсчёт ----------------
 
 /** Минуты дежурств внутри окна [start, end); идущее считается до now. */

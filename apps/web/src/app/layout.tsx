@@ -20,7 +20,7 @@ const mono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: { default: "Shelby", template: "%s · Shelby" },
-  description: "Семья Шелби и EMS на Majestic RP.",
+  description: "Семья Shelby и EMS на Majestic RP.",
 };
 
 export const viewport: Viewport = { themeColor: "#0c0b0a", colorScheme: "dark" };

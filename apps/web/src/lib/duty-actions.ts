@@ -4,6 +4,7 @@ import {
   checkDutyFix,
   checkDutyRules,
   checkDutyStart,
+  checkDutyStop,
   DUTY_RULES_SCOPE,
   dutyTitle,
   emsCan,
@@ -15,12 +16,13 @@ import {
   getEmsDuty,
   saveEmsNorms,
   startEmsDuty,
+  stopEmsDuty,
   writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { absenceProfile } from "./absences";
 import { getDb } from "./db";
-import { canFixDuty } from "./duty";
+import { canFixDuty, canStopDuty } from "./duty";
 import { formatMsk } from "./format";
 import { getGrants } from "./rights";
 import { getViewer } from "./viewer";
@@ -68,6 +70,41 @@ export async function endDuty(): Promise<DutyActionResult> {
   if (res === "none") return fail("Идущего дежурства нет.");
   refresh();
   return { ok: true, message: "Дежурство завершено." };
+}
+
+/** Снять сотрудника с идущего дежурства (№117): с причиной, в журнал, сотруднику — уведомление. */
+export async function stopDuty(id: number, raw: unknown): Promise<DutyActionResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  if (!me || !Number.isInteger(id)) return fail("Обновите страницу.");
+  const db = getDb();
+  const d = await getEmsDuty(db, id);
+  if (!d || !d.openUserId) return fail("Это дежурство уже завершено.");
+  if (d.userId === me) return fail("Своё дежурство завершите кнопкой «Завершить».");
+  if (!(await canStopDuty(viewer, d)))
+    return fail("Снимают с дежурства руководство, HighStaff HAD и HighStaff отдела.");
+  const stop = checkDutyStop(raw);
+  if (typeof stop === "string") return fail(stop);
+  const profile = await absenceProfile(viewer);
+  const res = await stopEmsDuty(db, {
+    userId: d.userId,
+    reason: stop.reason,
+    actorId: me,
+    actorName: profile?.subjectName ?? me,
+  });
+  if (res === "none") return fail("Это дежурство уже завершено.");
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: "duty.stop",
+    objectType: "duty",
+    objectId: String(res.id),
+    oldValue: { startedAt: d.startedAt, endedAt: null },
+    newValue: { startedAt: res.startedAt, endedAt: res.endedAt },
+    summary: `Снят(а) с дежурства ${d.userName} (${dutyTitle(d)}), с ${formatMsk(d.startedAt)}. ${stop.reason}`,
+  });
+  refresh();
+  revalidatePath("/ems/work/members");
+  return { ok: true, message: "Сотрудник снят с дежурства и получит уведомление." };
 }
 
 /** Исправить время (HAD, HighStaff отдела сотрудника): с причиной, в журнал. */

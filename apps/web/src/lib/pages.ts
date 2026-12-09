@@ -516,7 +516,7 @@ export const PAGES: SitePage[] = [
   {
     path: "/famq",
     code: "Е1",
-    title: "Семья Шелби",
+    title: "Семья Shelby",
     nav: "О семье",
     lead: "Публичная страница семьи.",
     audience: "public",

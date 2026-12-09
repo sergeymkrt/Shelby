@@ -76,6 +76,49 @@ export async function endEmsDuty(db: Db, userId: string, now = new Date()): Prom
   });
 }
 
+/**
+ * Снять сотрудника с идущего дежурства (№117): закрыть сейчас, с отметкой кто и почему; сотруднику —
+ * уведомление. Нет идущего — "none".
+ */
+export async function stopEmsDuty(
+  db: Db,
+  input: { userId: string; reason: string; actorId: string; actorName: string },
+  now = new Date(),
+): Promise<EmsDutyRow | "none"> {
+  return db.transaction(async (tx) => {
+    const [open] = await tx
+      .select()
+      .from(emsDuties)
+      .where(eq(emsDuties.openUserId, input.userId))
+      .for("update");
+    if (!open) return "none";
+    const endedAt =
+      now.getTime() > open.startedAt.getTime() ? now : new Date(open.startedAt.getTime() + 1000);
+    await tx
+      .update(emsDuties)
+      .set({
+        endedAt,
+        openUserId: null,
+        editedBy: input.actorId,
+        editedAt: now,
+        editReason: input.reason.slice(0, 500),
+      })
+      .where(eq(emsDuties.id, open.id));
+    await notify(
+      tx,
+      {
+        recipients: [open.userId],
+        category: "system",
+        title: `Вас сняли с дежурства: ${dutyTitle(open)}`,
+        body: `Снял(а) ${input.actorName}. Причина: ${input.reason}`,
+        link: DUTY_LINK,
+      },
+      now,
+    );
+    return (await getEmsDuty(tx, open.id))!;
+  });
+}
+
 /** Кто сейчас дежурит: по больнице, раньше начавшие — выше. */
 export async function listOpenEmsDuties(db: Db): Promise<EmsDutyRow[]> {
   return db.select().from(emsDuties).where(isNotNull(emsDuties.openUserId)).orderBy(asc(emsDuties.startedAt));

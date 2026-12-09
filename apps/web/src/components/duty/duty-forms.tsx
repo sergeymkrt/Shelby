@@ -210,3 +210,62 @@ export function DutyFixForm({
     </div>
   );
 }
+
+/** Снять сотрудника с идущего дежурства (№117): причина обязательна. */
+export function DutyStopButton({
+  name,
+  submit,
+}: {
+  name: string;
+  submit: (raw: unknown) => Promise<DutyActionResult>;
+}) {
+  const { result, pending, run } = useRun();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!open)
+    return (
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="h-6 px-2 text-xs"
+        onClick={() => setOpen(true)}
+      >
+        Снять
+      </Button>
+    );
+  return (
+    <div className="grid basis-full gap-2 rounded-lg border bg-background p-2">
+      <label className="grid gap-1">
+        <span className="text-xs font-medium">Причина снятия {name}</span>
+        <input
+          value={reason}
+          autoFocus
+          maxLength={DUTY_LIMITS.reason}
+          onChange={(e) => setReason(e.target.value)}
+          className={control}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          disabled={pending || !reason.trim()}
+          onClick={() =>
+            run(
+              () => submit({ reason }),
+              () => setOpen(false),
+            )
+          }
+        >
+          Снять с дежурства
+        </Button>
+        <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
+          Отмена
+        </Button>
+      </div>
+      <Result result={result} />
+    </div>
+  );
+}

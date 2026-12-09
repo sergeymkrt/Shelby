@@ -7,6 +7,7 @@ import type * as React from "react";
 import { Denied } from "@/components/denied";
 import { DeadlineList, UpcomingList } from "@/components/calendar/upcoming";
 import { OnDutyBoard } from "@/components/duty/on-duty";
+import { canStopDuty } from "@/lib/duty";
 import { HomeBoard, type HomeBoardBlock } from "@/components/ems-home/home-board";
 import { HomeActions, homeActions } from "@/components/ems-home/home-actions";
 import { HomeLinks } from "@/components/ems-home/home-links";
@@ -151,6 +152,14 @@ export default async function EmsHomePage() {
     </div>
   );
 
+  const stoppable = new Set(
+    (
+      await Promise.all(
+        onDuty.map(async (d) => (d.userId !== viewer.discordId && (await canStopDuty(viewer, d)) ? d.id : 0)),
+      )
+    ).filter(Boolean),
+  );
+
   const blocks: HomeBoardBlock[] = [
     // У CD и DCD своих рангов и отчётов нет — блок только если есть свои заявления.
     ...(!tools?.chief || open + revision > 0
@@ -161,7 +170,7 @@ export default async function EmsHomePage() {
       title: "На дежурстве",
       content: (
         <div className="grid gap-3">
-          <OnDutyBoard duties={onDuty} me={viewer.discordId} />
+          <OnDutyBoard duties={onDuty} me={viewer.discordId} stoppable={stoppable} />
           <Link
             href="/ems/work/duty"
             className="justify-self-start text-sm text-amber-300 no-underline hover:underline"

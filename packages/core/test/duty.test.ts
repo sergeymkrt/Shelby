@@ -3,6 +3,7 @@ import {
   checkDutyFix,
   checkDutyRules,
   checkDutyStart,
+  checkDutyStop,
   checkQualificationGrant,
   checkQualificationRevoke,
   DEFAULT_DUTY_RULES,
@@ -126,6 +127,24 @@ describe("дежурства: права", () => {
     expect(can(who("acd"), d("override_decision"))).toBe(false);
     const had = who("had");
     expect(can(had, d("override_decision", { subjectId: had.discordId }))).toBe(false);
+  });
+
+  it("снять с дежурства (№117): руководство, HighStaff HAD и отдела; средний HAD и себя — нет", () => {
+    expect(can(who("cd"), d("revoke"))).toBe(true);
+    expect(can(who("acd"), d("revoke"))).toBe(true);
+    expect(can(who("had", "hs"), d("revoke"))).toBe(true);
+    expect(can(who("pm", "hs"), d("revoke"))).toBe(true);
+    expect(can(who("had"), d("revoke"))).toBe(false);
+    expect(can(who("psid", "hs"), d("revoke"))).toBe(false);
+    expect(can(who("pm", "instr"), d("revoke"))).toBe(false);
+    const hs = who("pm", "hs");
+    expect(can(hs, d("revoke", { subjectId: hs.discordId }))).toBe(false);
+  });
+
+  it("причина снятия обязательна", () => {
+    expect(checkDutyStop({ reason: "  АФК  " })).toEqual({ reason: "АФК" });
+    expect(checkDutyStop({ reason: " " })).toMatch(/причин/);
+    expect(checkDutyStop({ reason: "x".repeat(1000) })).toMatch(/не длиннее/);
   });
 });
 

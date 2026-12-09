@@ -242,10 +242,13 @@ export const VACANCY_TITLES = [
 
 const LEADING_VACANCIES: readonly string[] = ["Assistant Chief Doctor", "Curator of Department"];
 
+/** Отделы, где есть должности и вакансии: у IN своих должностей нет, его ведёт DI (№118). */
+export const VACANCY_DEPARTMENTS: readonly EmsDepartment[] = EMS_DEPARTMENTS.filter((d) => d !== "IN");
+
 /** Вопрос выбора вакансии в заявлении на должность: его ответ решает, кто рассматривает. */
 export const POSITION_QUESTION = "vacancy";
 export const positionOption = (v: { department: string; title: string }) => `${v.department} · ${v.title}`;
-const POSITIONS = EMS_DEPARTMENTS.flatMap((department) =>
+const POSITIONS = VACANCY_DEPARTMENTS.flatMap((department) =>
   VACANCY_TITLES.map((title) => ({ department, title })),
 );
 
@@ -356,6 +359,7 @@ export function checkVacancy(
 ): { department: EmsDepartment; title: string; description: string } | string {
   if (!isObj(raw)) return "Форма не прочитана.";
   if (!isEmsDepartment(raw.department)) return "Выберите отдел.";
+  if (!VACANCY_DEPARTMENTS.includes(raw.department)) return "В этом отделе нет должностей.";
   const title = text(raw.title);
   if (!(VACANCY_TITLES as readonly string[]).includes(title)) return "Выберите должность из списка.";
   const description = text(raw.description);

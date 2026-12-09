@@ -1,3 +1,4 @@
+import { FAMILY_RANK_PERSON } from "@shelby/core/site";
 import { Avatar } from "@shelby/ui/avatar";
 import { listVehicles } from "@shelby/db/site";
 import { CarFrontIcon, Settings2Icon } from "lucide-react";
@@ -12,7 +13,7 @@ import { missingEnv } from "@/lib/env";
 import { getFamilyRoster, type RosterGroup } from "@/lib/family";
 import { getViewer, initialsOf } from "@/lib/viewer";
 
-export const metadata: Metadata = { title: "Семья Шелби" };
+export const metadata: Metadata = { title: "Семья Shelby" };
 
 /** Ранги руководства: их участники видны всем по именам, остальной состав — только численностью. */
 const LEAD_RANKS = new Set(["leader", "first_lady", "dep_leaders", "assistant_leaders"]);
@@ -22,7 +23,9 @@ function SectionTitle({ k }: { k: string }) {
 }
 
 function Leaders({ groups }: { groups: RosterGroup[] }) {
-  const people = groups.flatMap((g) => g.people.map((p) => ({ ...p, rank: g.title })));
+  const people = groups.flatMap((g) =>
+    g.people.map((p) => ({ ...p, rank: FAMILY_RANK_PERSON[g.key] ?? g.title })),
+  );
   if (!people.length)
     return (
       <p className="m-0 text-sm text-muted-foreground">
@@ -67,7 +70,7 @@ function RosterCounts({ groups, total }: { groups: RosterGroup[]; total: number 
 }
 
 /**
- * Е1 «Семья Шелби» — публичная, по схеме ТЗ: баннер, кто мы, руководство, состав, имущество и автопарк,
+ * Е1 «Семья Shelby» — публичная, по схеме ТЗ: баннер, кто мы, руководство, состав, имущество и автопарк,
  * мероприятия и фото, «Вступить в семью» (заявка — в Discord семьи). Тексты и фото — блоки ✎ (правит и
  * руководство семьи), руководство, численность и автопарк — из кэша и таблиц бота семьи.
  */

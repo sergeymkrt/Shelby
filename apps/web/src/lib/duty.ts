@@ -60,3 +60,21 @@ export async function canFixDuty(viewer: Viewer, d: { userId: string; department
     await getGrants(),
   ).allowed;
 }
+
+/** Снять с идущего дежурства (№117): руководство, HighStaff HAD, HighStaff отдела сотрудника; себя — нет. */
+export async function canStopDuty(viewer: Viewer, d: { userId: string; department: string }) {
+  const a = viewer.actor;
+  if (!a || !viewer.discordId) return false;
+  return emsCan(
+    a,
+    {
+      permission: "revoke",
+      object: "duty",
+      department: (EMS_DEPARTMENTS as readonly string[]).includes(d.department)
+        ? (d.department as EmsDepartment)
+        : null,
+      subjectId: d.userId,
+    },
+    await getGrants(),
+  ).allowed;
+}

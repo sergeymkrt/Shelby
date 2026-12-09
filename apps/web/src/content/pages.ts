@@ -142,14 +142,14 @@ export const EMS_THERAPIST: PageContentDef = {
 };
 
 /**
- * Е1 «Семья Шелби» (публичная): тексты и фото правят техадминистратор и руководство семьи. Руководство,
+ * Е1 «Семья Shelby» (публичная): тексты и фото правят техадминистратор и руководство семьи. Руководство,
  * численность по рангам и автопарк — живые данные бота семьи, не блоки.
  */
 export const FAMQ_INFO: PageContentDef = {
   page: "/famq",
   blocks: {
     "hero.overline": text("Shelby FAMQ"),
-    "hero.title": text("Семья Шелби"),
+    "hero.title": text("Семья Shelby"),
     "hero.lead": rich("Приветствие семьи. Текст добавит руководство."),
     "hero.image": image("Баннер семьи"),
     "about.title": text("Кто мы"),

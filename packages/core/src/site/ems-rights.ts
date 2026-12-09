@@ -486,6 +486,16 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
     },
   },
   {
+    id: "duty-stop",
+    source: "№117",
+    text: "Снять сотрудника с идущего дежурства (с причиной) могут руководство, HighStaff HAD и HighStaff отдела сотрудника.",
+    allows: (a, r) => {
+      if (r.object !== "duty" || r.permission !== "revoke") return false;
+      const d = dept(r);
+      return isChief(a) || a.acd || isHighStaffOf(a, "HAD") || (!!d && isHighStaffOf(a, d));
+    },
+  },
+  {
     id: "qualifications-view",
     source: "Д10",
     text: "Кто терапевт — видит любой сотрудник EMS.",

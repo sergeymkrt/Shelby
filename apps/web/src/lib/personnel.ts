@@ -3,6 +3,7 @@ import "server-only";
 import {
   EMS_DEPARTMENTS,
   EMS_POSITIONS,
+  VACANCY_DEPARTMENTS,
   VACANCY_TITLES,
   positionOf,
   positionOption,
@@ -365,7 +366,7 @@ export async function vacancyOptions(
   const a = viewer.actor;
   if (!a || !viewer.access.signedIn) return [];
   const grants = await getGrants();
-  return EMS_DEPARTMENTS.map((department) => ({
+  return VACANCY_DEPARTMENTS.map((department) => ({
     department,
     titles: VACANCY_TITLES.filter(
       (vacancy) => emsCan(a, { permission: "publish", object: "staff", department, vacancy }, grants).allowed,

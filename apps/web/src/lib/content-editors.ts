@@ -6,7 +6,7 @@ import type { Viewer } from "./viewer";
 
 /**
  * Кто кроме техадминистратора правит блоки ✎ страницы: «Терапевт» (Д10) — куратор PSID и CD/DCD
- * (configure по квалификациям), «Семья Шелби» (Е1) — руководство семьи.
+ * (configure по квалификациям), «Семья Shelby» (Е1) — руководство семьи.
  */
 export async function contentEditor(viewer: Viewer, page: string): Promise<boolean> {
   if (page === "/famq") return viewer.family.lead;
