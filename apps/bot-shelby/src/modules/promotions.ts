@@ -384,14 +384,17 @@ async function changeRoles(ctx: BotContext, member: GuildMember, roles: Role[], 
     roles.map((role) => role.id),
   );
   const problems: string[] = [];
+  // add и remove со списком перезаписывают все роли по кэшу участника, а кэш `member` после add не
+  // обновляется: снимать нужно от участника, которого вернул add, иначе выданные роли пропадут.
+  let current = member;
   try {
-    if (toAdd.length > 0) await member.roles.add(toAdd, reason);
+    if (toAdd.length > 0) current = await member.roles.add(toAdd, reason);
   } catch (error) {
     if (!(error instanceof DiscordAPIError)) throw error;
     problems.push(`роли не выданы: ${discordErrorText(error)}`);
   }
   try {
-    if (removeIds.length > 0) await member.roles.remove(removeIds, reason);
+    if (removeIds.length > 0) await current.roles.remove(removeIds, reason);
   } catch (error) {
     if (!(error instanceof DiscordAPIError)) throw error;
     problems.push(`старые роли не сняты: ${discordErrorText(error)}`);

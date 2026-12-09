@@ -323,7 +323,9 @@ export async function claimApplication(
 async function updateMemberRoles(ctx: BotContext, target: GuildMember, keep: Role[]): Promise<void> {
   const keepIds = new Set(keep.map((role) => role.id));
   const toAdd = keep.filter((role) => !target.roles.cache.has(role.id));
-  if (toAdd.length > 0) await target.roles.add(toAdd, `Принятие в семью ${BOT_NAME}`);
+  // add и remove со списком перезаписывают все роли по кэшу участника, а кэш `target` после add не
+  // обновляется: снимаем от участника, которого вернул add, иначе выданные роли пропадут.
+  const current = toAdd.length > 0 ? await target.roles.add(toAdd, `Принятие в семью ${BOT_NAME}`) : target;
 
   const toRemove: Role[] = [];
   for (const roleId of await getIdsSetting(ctx.settings, Setting.AUTOROLES)) {
@@ -332,7 +334,7 @@ async function updateMemberRoles(ctx: BotContext, target: GuildMember, keep: Rol
   }
   if (toRemove.length === 0) return;
   try {
-    await target.roles.remove(toRemove, `Принятие в семью ${BOT_NAME}: автороли`);
+    await current.roles.remove(toRemove, `Принятие в семью ${BOT_NAME}: автороли`);
   } catch (error) {
     if (!(error instanceof DiscordAPIError)) throw error;
     await ctx.logger.log("errors", "autoroles_error", {
@@ -489,9 +491,12 @@ export async function resetToAutoroles(ctx: BotContext, member: GuildMember): Pr
     .filter((role): role is Role => role !== undefined && !member.roles.cache.has(role.id) && below(role));
   const stuck = roles.filter((r) => r.managed || !below(r));
   try {
-    if (toRemove.length > 0)
-      await member.roles.remove(toRemove, "Заявка отклонена: остаются только автороли");
-    if (toAdd.length > 0) await member.roles.add(toAdd, "Заявка отклонена: автороли");
+    // Выдаём от участника, которого вернул remove: кэш `member` после remove не обновляется.
+    const current =
+      toRemove.length > 0
+        ? await member.roles.remove(toRemove, "Заявка отклонена: остаются только автороли")
+        : member;
+    if (toAdd.length > 0) await current.roles.add(toAdd, "Заявка отклонена: автороли");
   } catch (error) {
     if (!(error instanceof DiscordAPIError)) throw error;
     await ctx.logger.log("errors", "autoroles_error", {

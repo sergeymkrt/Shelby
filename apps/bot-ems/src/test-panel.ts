@@ -282,13 +282,15 @@ export function createTestPanel(db: Db, opts: { serverId: string; siteUrl: strin
     const notes: string[] = [];
     if (missing.length) notes.push(`Нет ролей на сервере: ${missing.join(", ")} (setup-test:dev --apply).`);
     try {
-      if (remove.length)
-        await member.roles.remove(
-          remove.map((n) => byName.get(n)!.id),
-          "Тестовая панель",
-        );
+      // Выдаём от участника, которого вернул remove: кэш `member` после remove не обновляется.
+      const current = remove.length
+        ? await member.roles.remove(
+            remove.map((n) => byName.get(n)!.id),
+            "Тестовая панель",
+          )
+        : member;
       if (add.length)
-        await member.roles.add(
+        await current.roles.add(
           add.map((n) => byName.get(n)!.id),
           "Тестовая панель",
         );
