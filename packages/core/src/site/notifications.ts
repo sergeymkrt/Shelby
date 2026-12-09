@@ -1,9 +1,10 @@
+import { type EmsActor, isChief, isLeadership } from "./ems-roles";
+
 /**
  * Уведомления А5 и очередь в Discord.
  *
- * Решено 2026-12-04: обязательные уведомления выключить нельзя (решения по своим заявлениям, отчётам,
- * отпускам и взысканиям, кадровые изменения, служебные предупреждения). Отключаемые — напоминания
- * календаря и о сроках, отдельно на сайте и в Discord.
+ * Решено 2026-12-09 (№114): все уведомления разложены по группам (`NOTIFICATION_GROUPS`), и любую группу
+ * можно выключить — отдельно на сайте и в Discord. Обязательных больше нет.
  */
 
 /** Фильтры страницы уведомлений (А5) — по ним раскладываются уведомления. */
@@ -45,33 +46,196 @@ export const decisionTone = (ok: boolean): NotificationTone => (ok ? "good" : "b
 export const isNotificationCategory = (v: unknown): v is NotificationCategory =>
   typeof v === "string" && (NOTIFICATION_CATEGORIES as readonly string[]).includes(v);
 
-/** Отключаемые напоминания. Уведомление без вида напоминания — обязательное. */
-export const REMINDERS = ["calendar", "deadlines"] as const;
-export type Reminder = (typeof REMINDERS)[number];
+/**
+ * Группы уведомлений (№114): каждое уведомление относится к одной группе, и любую группу человек
+ * выключает в профиле — отдельно на сайте и в Discord. Ключ хранится в `site_notifications.reminder` и
+ * `site_notification_prefs.reminder` (не длиннее 16 знаков): «calendar» — прежний ключ напоминаний календаря.
+ */
+export const NOTIFICATION_GROUPS = [
+  "mine_forms",
+  "mine_absences",
+  "mine_discipline",
+  "mine_staff",
+  "mine_work",
+  "mine_duty",
+  "mine_events",
+  "calendar",
+  "feedback",
+  "rv_forms",
+  "rv_absences",
+  "rv_discipline",
+  "rv_events",
+  "rv_work",
+  "rv_exams",
+  "psid",
+  "rv_feedback",
+  "system",
+] as const;
+export type NotificationGroup = (typeof NOTIFICATION_GROUPS)[number];
 
-export const REMINDER_TITLE: Record<Reminder, { title: string; hint: string }> = {
-  calendar: {
-    title: "Напоминания календаря",
-    hint: "О событиях, на которые вы записаны или которые создали.",
+/** Кому группа показывается в профиле: всем, сотрудникам или по должности и отделу. */
+type GroupAudience = "all" | "employee" | "staff" | "had" | "psid" | "chief";
+
+export const NOTIFICATION_GROUP_SECTIONS = [
+  { key: "mine", title: "О вас" },
+  { key: "review", title: "По вашей должности" },
+] as const;
+
+export const NOTIFICATION_GROUP_INFO: Record<
+  NotificationGroup,
+  { title: string; hint: string; section: "mine" | "review"; audience: GroupAudience }
+> = {
+  mine_forms: {
+    title: "Мои заявления, отчёты и экзамены",
+    hint: "Решения и доработка по вашим заявлениям и отчётам, время и итог экзамена или лекции.",
+    section: "mine",
+    audience: "all",
   },
-  deadlines: {
-    title: "Напоминания о сроках",
-    hint: "Недельный отчёт, крайний срок повышения, конец отработки.",
+  mine_absences: {
+    title: "Мои отпуска и перерывы",
+    hint: "Одобрение, отказ, продление, изменение окончания.",
+    section: "mine",
+    audience: "employee",
+  },
+  mine_discipline: {
+    title: "Мои взыскания",
+    hint: "Выданные и отменённые взыскания, решения по отработке и обжалованию, сроки отработки.",
+    section: "mine",
+    audience: "employee",
+  },
+  mine_staff: {
+    title: "Ранг, должность, квалификации, лицензия",
+    hint: "Повышения, назначения и снятия, переводы, квалификации и лицензия парамедика.",
+    section: "mine",
+    audience: "employee",
+  },
+  mine_work: {
+    title: "Запросы работы и брифинги",
+    hint: "Запросы проделанной работы к вам, брифинги, где вы участник, решения по вашим отчётам о работе.",
+    section: "mine",
+    audience: "employee",
+  },
+  mine_duty: {
+    title: "Дежурства",
+    hint: "Дежурство закрыто автоматически, время исправлено, вас сняли с дежурства.",
+    section: "mine",
+    audience: "employee",
+  },
+  mine_events: {
+    title: "Мои события календаря",
+    hint: "Предложенное вами событие опубликовано или не согласовано.",
+    section: "mine",
+    audience: "employee",
+  },
+  calendar: {
+    title: "Напоминания",
+    hint: "О событиях, на которые вы записаны, экзаменах и проверках PSID; отмена события.",
+    section: "mine",
+    audience: "employee",
+  },
+  feedback: {
+    title: "Ответы на мои замечания",
+    hint: "Статус и ответ по замечаниям, которые вы отправили.",
+    section: "mine",
+    audience: "all",
+  },
+  rv_forms: {
+    title: "Заявления и отчёты на рассмотрении",
+    hint: "Автор доработал заявление или отчёт, который вы рассматриваете.",
+    section: "review",
+    audience: "staff",
+  },
+  rv_absences: {
+    title: "Отпуска и перерывы на согласование",
+    hint: "Новые заявки и продления, которые ждут вашего решения.",
+    section: "review",
+    audience: "staff",
+  },
+  rv_discipline: {
+    title: "Взыскания на одобрение",
+    hint: "Проекты взысканий, отработки и обжалования; просроченная отработка выданного вами.",
+    section: "review",
+    audience: "staff",
+  },
+  rv_events: {
+    title: "События на согласование",
+    hint: "Предложенные события календаря, которые ждут вашего решения.",
+    section: "review",
+    audience: "staff",
+  },
+  rv_work: {
+    title: "Ответы на запросы работы",
+    hint: "Ответы и отчёты после брифингов, которые вы запросили; нет ответа в срок.",
+    section: "review",
+    audience: "had",
+  },
+  rv_exams: {
+    title: "Экзамены, которые вы принимаете",
+    hint: "Сотрудник отменил запись на экзамен или лекцию.",
+    section: "review",
+    audience: "staff",
+  },
+  psid: {
+    title: "Проверки PSID",
+    hint: "Вы ответственный за проверку, её перенесли или убрали из графика, отмечен итог.",
+    section: "review",
+    audience: "psid",
+  },
+  rv_feedback: {
+    title: "Новые замечания тестеров",
+    hint: "Ошибки, поправки и идеи со страницы «Помощь».",
+    section: "review",
+    audience: "chief",
+  },
+  system: {
+    title: "Служебные предупреждения",
+    hint: "Например, у человека роли двух отделов сразу.",
+    section: "review",
+    audience: "chief",
   },
 };
 
-export const isReminder = (v: unknown): v is Reminder =>
-  typeof v === "string" && (REMINDERS as readonly string[]).includes(v);
+export const isNotificationGroup = (v: unknown): v is NotificationGroup =>
+  typeof v === "string" && (NOTIFICATION_GROUPS as readonly string[]).includes(v);
+
+/**
+ * Группы, которые человек видит в профиле: свои — по тому, сотрудник ли он, по должности — по ролям.
+ * `received` — группы, уведомления которых ему уже приходили (их показываем всегда).
+ */
+export function notificationGroupsFor(
+  a: EmsActor | null,
+  opts: { admin: boolean; received?: Iterable<string> },
+): NotificationGroup[] {
+  const got = new Set(opts.received ?? []);
+  const leader = !!a && isLeadership(a);
+  const fits = (audience: GroupAudience): boolean => {
+    if (opts.admin) return true;
+    switch (audience) {
+      case "all":
+        return true;
+      case "employee":
+        return !!a?.employee;
+      case "staff":
+        return !!a && (leader || a.highStaff || a.positions.size > 0 || a.departments.has("HAD"));
+      case "had":
+        return !!a && (leader || a.departments.has("HAD"));
+      case "psid":
+        return !!a && (leader || a.departments.has("PSID"));
+      case "chief":
+        return !!a && isChief(a);
+    }
+  };
+  return NOTIFICATION_GROUPS.filter((g) => got.has(g) || fits(NOTIFICATION_GROUP_INFO[g].audience));
+}
 
 export interface ReminderPref {
   site: boolean;
   discord: boolean;
 }
 
-/** Куда доставить уведомление: обязательное — везде; напоминание — по настройке (нет настройки — везде). */
-export function deliveryFor(reminder: Reminder | null, pref: ReminderPref | undefined): ReminderPref {
-  if (!reminder || !pref) return { site: true, discord: true };
-  return pref;
+/** Куда доставить уведомление: по настройке группы (нет настройки — везде). */
+export function deliveryFor(pref: ReminderPref | undefined): ReminderPref {
+  return pref ?? { site: true, discord: true };
 }
 
 // ---------------- Очередь в Discord ----------------

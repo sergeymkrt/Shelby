@@ -928,8 +928,8 @@ export const siteContent = mysqlTable(
 );
 
 /**
- * А5: уведомления на сайте. category — фильтр страницы уведомлений; reminder — вид отключаемого
- * напоминания (calendar | deadlines), NULL — обязательное. dedupe_key — повтор не создаёт дубль.
+ * А5: уведомления на сайте. category — фильтр страницы уведомлений; reminder — группа уведомления
+ * (`NOTIFICATION_GROUPS`, №114), NULL — у записей до №114. dedupe_key — повтор не создаёт дубль.
  */
 export const siteNotifications = mysqlTable(
   "site_notifications",
@@ -951,7 +951,7 @@ export const siteNotifications = mysqlTable(
   ],
 );
 
-/** А5: настройки отключаемых напоминаний — отдельно на сайте и в Discord. Нет строки — всё включено. */
+/** А5: настройки групп уведомлений (reminder — группа) — отдельно на сайте и в Discord. Нет строки — всё включено. */
 export const siteNotificationPrefs = mysqlTable(
   "site_notification_prefs",
   {

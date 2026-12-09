@@ -137,6 +137,7 @@ export async function createEmsAbsence(
         {
           recipients: reviewers,
           category: "absences",
+          group: "rv_absences",
           title: `Заявка: ${summaryOf({ id, subjectName: input.subjectName }, input.kindTitle)}`,
           body: input.noCurator
             ? "Ждёт рассмотрения. Куратора отдела нет — решают CD/DCD."
@@ -253,6 +254,7 @@ export async function decideEmsAbsence(
         {
           recipients: [a.subjectId],
           category: "absences",
+          group: "mine_absences",
           tone: decisionTone(to === "approved"),
           title: `${input.kindTitle} №${a.id}: ${to === "approved" ? "одобрено" : "отклонено"}`,
           body: input.comment ?? (to === "approved" ? "Заявка одобрена." : "Заявка отклонена."),
@@ -270,6 +272,7 @@ export async function decideEmsAbsence(
         {
           recipients: next,
           category: "absences",
+          group: "rv_absences",
           title: `Заявка: ${summaryOf(a, input.kindTitle)}`,
           body: input.slot
             ? `Согласовано (${ABSENCE_SLOT_TITLE[input.slot]}): ждёт вашего решения.`
@@ -382,6 +385,7 @@ export async function revokeEmsAbsence(
       {
         recipients: [a.subjectId],
         category: "absences",
+        group: "mine_absences",
         tone: "bad",
         title: `${input.kindTitle} №${a.id}: отменено`,
         body: input.comment,
@@ -449,6 +453,7 @@ export async function extendEmsAbsence(
           {
             recipients: reviewers,
             category: "absences",
+            group: "rv_absences",
             title: `Продление: ${summaryOf(a, input.kindTitle)}`,
             body:
               a.kind === "break" ? "Сотрудник просит продлить перерыв." : "Сотрудник просит продлить отпуск.",
@@ -507,6 +512,7 @@ export async function adminChangeEmsAbsence(
         {
           recipients: [a.subjectId],
           category: "absences",
+          group: "mine_absences",
           tone: endsAt ? null : "bad",
           title: `${input.kindTitle} №${a.id}: ${endsAt ? "изменено окончание" : "отменено"}`,
           body: endsAt ? `Новое окончание — ${comment}.` : "Отменил администратор сайта.",
@@ -573,6 +579,7 @@ export async function decideEmsExtension(
       {
         recipients: [a.subjectId],
         category: "absences",
+        group: "mine_absences",
         tone: decisionTone(input.approve),
         title: `${input.kindTitle} №${a.id}: продление ${input.approve ? "одобрено" : "отклонено"}`,
         body: input.comment ?? (input.approve ? "Продлено." : "Продление отклонено."),

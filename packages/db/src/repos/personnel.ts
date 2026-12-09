@@ -173,6 +173,7 @@ export async function recordStaffEvent(
       {
         recipients: [e.userId],
         category: "promotions",
+        group: "mine_staff",
         title: `${STAFF_EVENT_TITLE[e.kind]}: ${text}`,
         body: e.note,
         link: e.auditLink || null,

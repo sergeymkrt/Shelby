@@ -298,6 +298,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
   const decisionNotice = (to: SubmissionStatus, comment: string | null) => ({
     recipients: [s.authorId],
     category: categoryOf(form),
+    group: "mine_forms" as const,
     tone: to === "approved" ? ("good" as const) : to === "rejected" ? ("bad" as const) : null,
     title: `${title} №${s.id}: ${SUBMISSION_STATUS_TITLE[to].toLowerCase()}`,
     body: comment ? `Комментарий: ${comment}` : "",
@@ -453,6 +454,7 @@ export async function submissionCommand(token: string, cmd: SubmissionCommand): 
             ? {
                 recipients: [s.reviewerId],
                 category: categoryOf(form),
+                group: "rv_forms" as const,
                 title: `${title} №${s.id}: доработано`,
                 body: "Автор доработал заявку и вернул её вам.",
                 link,

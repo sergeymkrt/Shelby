@@ -7,14 +7,14 @@ import {
   type EmsDepartment,
   hasDepartmentConflict,
   isChief,
-  isReminder,
+  isNotificationGroup,
   type NotificationCategory,
   notificationMessage,
   type NotificationTone,
   OUTBOX_MAX_ATTEMPTS,
   type OutboxMessage,
   outboxRetryDelayMs,
-  type Reminder,
+  type NotificationGroup,
   type ReminderPref,
   resolveEmsActor,
   type SiteBlock,
@@ -327,8 +327,8 @@ export async function listOutbox(db: Db, statuses: readonly string[], limit = 50
 export interface NotifyInput {
   recipients: readonly string[];
   category: NotificationCategory;
-  /** Вид напоминания — отключаемое; null — обязательное. */
-  reminder?: Reminder | null;
+  /** Группа (№114): по ней человек выключает уведомление в профиле — на сайте и в Discord. */
+  group: NotificationGroup;
   /** Цвет в личных сообщениях: одобрено — good, отказ или взыскание — bad. */
   tone?: NotificationTone | null;
   title: string;
@@ -342,16 +342,14 @@ export interface NotifyInput {
 }
 
 /**
- * Уведомить: на сайте и в личные сообщения Discord (через очередь), с учётом настроек напоминаний.
+ * Уведомить: на сайте и в личные сообщения Discord (через очередь), с учётом настроек группы.
  * Возвращает, скольким людям что-то ушло.
  */
 export async function notify(db: Db, input: NotifyInput, now = new Date()): Promise<number> {
   const recipients = [...new Set(input.recipients)];
   if (!recipients.length) return 0;
-  const reminder = input.reminder ?? null;
-  const prefs = reminder
-    ? await getReminderPrefsFor(db, recipients, reminder)
-    : new Map<string, ReminderPref>();
+  const group = input.group;
+  const prefs = await getGroupPrefsFor(db, recipients, group);
   // null — в ЛС можно всем.
   const members = input.dmMembersOnly
     ? new Set(
@@ -366,7 +364,7 @@ export async function notify(db: Db, input: NotifyInput, now = new Date()): Prom
   const link = input.link ?? null;
   let reached = 0;
   for (const recipientId of recipients) {
-    const pref = deliveryFor(reminder, prefs.get(recipientId));
+    const pref = deliveryFor(prefs.get(recipientId));
     const to = { site: pref.site, discord: pref.discord && (!members || members.has(recipientId)) };
     let notificationId: number | null = null;
     if (to.site) {
@@ -376,7 +374,7 @@ export async function notify(db: Db, input: NotifyInput, now = new Date()): Prom
         .values({
           recipientId,
           category: input.category,
-          reminder,
+          reminder: group,
           title: input.title.slice(0, 200),
           body: input.body,
           link,
@@ -542,45 +540,57 @@ export async function readAllNotifications(db: Db, recipientId: string, now = ne
   return res.affectedRows;
 }
 
-// ---------------- Настройки напоминаний ----------------
+// ---------------- Настройки групп уведомлений ----------------
 
-async function getReminderPrefsFor(
+async function getGroupPrefsFor(
   db: Db,
   ids: readonly string[],
-  reminder: Reminder,
+  group: NotificationGroup,
 ): Promise<Map<string, ReminderPref>> {
   const rows = await db
     .select()
     .from(siteNotificationPrefs)
     .where(
-      and(inArray(siteNotificationPrefs.discordId, [...ids]), eq(siteNotificationPrefs.reminder, reminder)),
+      and(inArray(siteNotificationPrefs.discordId, [...ids]), eq(siteNotificationPrefs.reminder, group)),
     );
   return new Map(rows.map((r) => [r.discordId, { site: r.site, discord: r.discord }]));
 }
 
-/** Настройки человека по видам напоминаний; нет строки — всё включено. */
-export async function getReminderPrefs(db: Db, discordId: string): Promise<Map<Reminder, ReminderPref>> {
+/** Настройки человека по группам уведомлений; нет строки — всё включено. */
+export async function getNotificationPrefs(
+  db: Db,
+  discordId: string,
+): Promise<Map<NotificationGroup, ReminderPref>> {
   const rows = await db
     .select()
     .from(siteNotificationPrefs)
     .where(eq(siteNotificationPrefs.discordId, discordId));
   return new Map(
     rows.flatMap((r) =>
-      isReminder(r.reminder) ? [[r.reminder, { site: r.site, discord: r.discord }] as const] : [],
+      isNotificationGroup(r.reminder) ? [[r.reminder, { site: r.site, discord: r.discord }] as const] : [],
     ),
   );
 }
 
-export async function setReminderPref(
+/** Группы, уведомления которых человеку уже приходили на сайт. */
+export async function receivedNotificationGroups(db: Db, discordId: string): Promise<NotificationGroup[]> {
+  const rows = await db
+    .selectDistinct({ group: siteNotifications.reminder })
+    .from(siteNotifications)
+    .where(eq(siteNotifications.recipientId, discordId));
+  return rows.map((r) => r.group).filter(isNotificationGroup);
+}
+
+export async function setNotificationPref(
   db: Db,
   discordId: string,
-  reminder: Reminder,
+  group: NotificationGroup,
   pref: ReminderPref,
   now = new Date(),
 ): Promise<void> {
   await db
     .insert(siteNotificationPrefs)
-    .values({ discordId, reminder, site: pref.site, discord: pref.discord, updatedAt: now })
+    .values({ discordId, reminder: group, site: pref.site, discord: pref.discord, updatedAt: now })
     .onDuplicateKeyUpdate({
       set: {
         site: sql`values(${siteNotificationPrefs.site})`,
@@ -637,6 +647,7 @@ export async function warnDepartmentConflicts(
       {
         recipients: chiefs.filter((id) => id !== m.discordId),
         category: "system",
+        group: "system",
         title: "Роли двух отделов у одного человека",
         body: `${m.name}: ${departments.join(" и ")}. Доступ открыт к обоим отделам. Оставьте в Discord одну роль отдела.`,
         // Один раз в сутки на одну и ту же пару отделов: повторная выдача той же роли не спамит.

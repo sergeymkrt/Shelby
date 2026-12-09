@@ -131,6 +131,7 @@ async function noticeOne(p: EmsPunishmentRow) {
   await notify(getDb(), {
     recipients: [p.subjectId],
     category: "discipline",
+    group: "mine_discipline",
     tone: "bad",
     title: `Взыскание №${p.id}: ${kindTitle(p.kind)}${step ? ` (${step})` : ""}`,
     body: [
@@ -179,6 +180,7 @@ export async function createPunishment(raw: unknown, issueNow: boolean): Promise
     await notify(getDb(), {
       recipients: (await projectReviewerIds(r.who.senior)).filter((x) => x !== me),
       category: "discipline",
+      group: "rv_discipline",
       title: `Взыскание №${p.id} ждёт одобрения`,
       body: `${kindTitle(p.kind)} — ${p.subjectName}`,
       link: cardLink(p.id),
@@ -226,6 +228,7 @@ async function noticeProjects(
     await notify(getDb(), {
       recipients: (await projectReviewerIds(senior)).filter((x) => x !== me),
       category: "discipline",
+      group: "rv_discipline",
       title:
         rows.length === 1
           ? `Взыскание №${rows[0]!.id} ждёт одобрения`
@@ -402,6 +405,7 @@ export async function decidePunishment(
     await notify(db, {
       recipients: [row.authorId],
       category: "discipline",
+      group: "rv_discipline",
       tone: decisionTone(approve),
       title: `Взыскание №${id}: ${approve ? "одобрено" : "проект отклонён"}`,
       body: c ? `Комментарий: ${c}` : "",
@@ -450,6 +454,7 @@ export async function resubmitPunishment(id: number, raw: unknown): Promise<Puni
   await notify(db, {
     recipients: (await projectReviewerIds(r.who.senior)).filter((x) => x !== me),
     category: "discipline",
+    group: "rv_discipline",
     title: `Взыскание №${id} исправлено и ждёт одобрения`,
     body: `${kindTitle(r.draft.kind)} — ${r.subjectName}`,
     link: cardLink(id),
@@ -495,6 +500,7 @@ export async function cancelPunishment(id: number, comment: string): Promise<Pun
     await notify(db, {
       recipients: [row.subjectId],
       category: "discipline",
+      group: "mine_discipline",
       tone: "good",
       title: `Взыскание №${id} отменено`,
       body: `Причина: ${c}`,
@@ -542,6 +548,7 @@ export async function submitPunishmentRequest(
       (x) => x !== me,
     ),
     category: "discipline",
+    group: "rv_discipline",
     title: `${kind === "workoff" ? "Отработка" : "Обжалование"} взыскания №${punishmentId}`,
     body: p.subjectName,
     link: cardLink(punishmentId),
@@ -587,6 +594,7 @@ export async function decidePunishmentRequest(
   await notify(db, {
     recipients: [r.authorId],
     category: "discipline",
+    group: "mine_discipline",
     tone: decisionTone(approve),
     title: `${what} взыскания №${p.id}: ${approve ? "принято" : "отклонено"}`,
     body: approve ? (r.kind === "workoff" ? "Взыскание снято." : "Взыскание аннулировано.") : `Причина: ${c}`,

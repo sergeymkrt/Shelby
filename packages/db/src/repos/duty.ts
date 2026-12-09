@@ -109,6 +109,7 @@ export async function stopEmsDuty(
       {
         recipients: [open.userId],
         category: "system",
+        group: "mine_duty",
         title: `Вас сняли с дежурства: ${dutyTitle(open)}`,
         body: `Снял(а) ${input.actorName}. Причина: ${input.reason}`,
         link: DUTY_LINK,
@@ -206,6 +207,7 @@ export async function fixEmsDuty(
       {
         recipients: [d.userId],
         category: "system",
+        group: "mine_duty",
         title: `Время дежурства исправлено: ${dutyTitle(d)}`,
         body: `Исправил(а) ${input.actorName}. Причина: ${input.reason}`,
         link: DUTY_LINK,
@@ -242,6 +244,7 @@ export async function closeStaleEmsDuties(db: Db, now = new Date()): Promise<num
         {
           recipients: [lock.userId],
           category: "system",
+          group: "mine_duty",
           title: "Дежурство закрыто автоматически",
           body: `Вы не завершили дежурство: оно закрыто через ${minutesText(rules.autoCloseHours * 60)}. Если время другое — обратитесь к HAD или HighStaff отдела.`,
           link: DUTY_LINK,

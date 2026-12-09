@@ -1,11 +1,15 @@
 "use server";
 
-import { isReminder, NOTIFICATION_CATEGORY_TITLE, type NotificationCategory } from "@shelby/core/site";
+import {
+  isNotificationGroup,
+  NOTIFICATION_CATEGORY_TITLE,
+  type NotificationCategory,
+} from "@shelby/core/site";
 import {
   listNotifications,
   readAllNotifications,
   readNotificationsByLink,
-  setReminderPref,
+  setNotificationPref,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
@@ -29,16 +33,16 @@ export async function readVisited(links: string[]): Promise<void> {
 
 export type PrefsState = { ok: boolean; message: string } | null;
 
-/** Настройки напоминаний в профиле: для каждого вида — на сайте и в Discord. Обязательные не выключаются. */
-export async function saveReminderPrefs(_prev: PrefsState, form: FormData): Promise<PrefsState> {
+/** Настройки групп уведомлений в профиле (№114): для каждой группы — на сайте и в Discord. */
+export async function saveNotificationPrefs(_prev: PrefsState, form: FormData): Promise<PrefsState> {
   const { discordId } = await getViewer();
   if (!discordId) return { ok: false, message: "Войдите, чтобы менять настройки." };
-  const reminders = form.getAll("reminder").map(String).filter(isReminder);
+  const groups = form.getAll("group").map(String).filter(isNotificationGroup);
   const db = getDb();
-  for (const r of reminders) {
-    await setReminderPref(db, discordId, r, {
-      site: form.get(`${r}.site`) === "on",
-      discord: form.get(`${r}.discord`) === "on",
+  for (const g of groups) {
+    await setNotificationPref(db, discordId, g, {
+      site: form.get(`${g}.site`) === "on",
+      discord: form.get(`${g}.discord`) === "on",
     });
   }
   revalidatePath("/profile");

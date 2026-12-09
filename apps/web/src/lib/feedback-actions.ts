@@ -55,6 +55,7 @@ export async function submitFeedback(raw: {
   await notify(db, {
     recipients: [...readEnv().adminIds],
     category: "system",
+    group: "rv_feedback",
     title: `${FEEDBACK_KIND_TITLE[input.kind].title} №${id} от ${authorName}`,
     body: `${input.page ? `Страница ${input.page}\n` : ""}${input.text.slice(0, 500)}`,
     link: adminLink(id),
@@ -98,6 +99,7 @@ export async function updateFeedback(form: FormData): Promise<{ ok: boolean; mes
     await notify(db, {
       recipients: [before.authorId],
       category: "system",
+      group: "feedback",
       tone: status === "done" ? "good" : null,
       title: `Ваше замечание №${id}: ${FEEDBACK_STATUS_TITLE[status].toLowerCase()}`,
       body: newReply ?? before.text.slice(0, 200),

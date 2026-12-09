@@ -768,6 +768,7 @@ export async function flagOverduePunishments(db: Db, now = new Date()): Promise<
           {
             recipients: [p.decidedBy],
             category: "discipline",
+            group: "rv_discipline",
             tone: "bad",
             title: `Просрочена отработка взыскания №${p.id}`,
             body: `${p.subjectName}: срок отработки истёк. Решите, выдавать ли следующее взыскание.`,
@@ -782,6 +783,7 @@ export async function flagOverduePunishments(db: Db, now = new Date()): Promise<
           {
             recipients: [p.subjectId],
             category: "discipline",
+            group: "mine_discipline",
             tone: "bad",
             title: `Истёк срок отработки взыскания №${p.id}`,
             body: "Старший состав решит, что делать дальше.",

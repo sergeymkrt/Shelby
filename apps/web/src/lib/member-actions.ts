@@ -131,6 +131,7 @@ export async function saveMember(
     await notify(db, {
       recipients: [userId],
       category: "promotions",
+      group: "mine_staff",
       tone: before.rank === null ? null : decisionTone(edit.rank! > before.rank),
       title: before.rank === null ? `Вам выдан ранг ${edit.rank}` : `Ваш ранг: ${before.rank} → ${edit.rank}`,
       body: edit.note || "Ранг изменило руководство.",

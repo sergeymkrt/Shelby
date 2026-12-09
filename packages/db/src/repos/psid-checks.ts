@@ -181,6 +181,7 @@ export async function saveEmsPsidSlot(
       {
         recipients: [row.responsibleId],
         category: "calendar",
+        group: "psid",
         title: old ? `Проверка PSID изменена: ${when}` : `Вы ответственный за проверку PSID: ${when}`,
         body: `Каждую неделю, ближайшая — ${mskDay(next)}.${row.note ? `\n${row.note}` : ""}`,
         link: PSID_CHECKS_LINK,
@@ -194,6 +195,7 @@ export async function saveEmsPsidSlot(
         {
           recipients: [old.responsibleId],
           category: "calendar",
+          group: "psid",
           title: `Вы больше не ответственный за проверку PSID: ${slotText(old)} МСК, ${old.faction}`,
           body: `Теперь проверку ведёт ${row.responsibleName}.`,
           link: PSID_CHECKS_LINK,
@@ -236,6 +238,7 @@ export async function deleteEmsPsidSlot(
       {
         recipients: [old.responsibleId],
         category: "calendar",
+        group: "psid",
         title: `Проверка PSID убрана из графика: ${when}`,
         body: "Больше её вести не нужно.",
         link: PSID_CHECKS_LINK,
@@ -369,6 +372,7 @@ export async function recordEmsPsidCheck(
         {
           recipients: [slot.responsibleId],
           category: "calendar",
+          group: "psid",
           title: `${title}: отмечено «${input.conducted ? "Проведена" : "Не проведена"}»`,
           body: `Отметил(а) ${input.authorName}.${input.comment ? `\n${input.comment}` : ""}`,
           link: PSID_CHECKS_LINK,
@@ -400,7 +404,7 @@ export async function remindEmsPsidChecks(db: Db, now = new Date()): Promise<num
       {
         recipients: [slot.responsibleId],
         category: "calendar",
-        reminder: "calendar",
+        group: "calendar",
         title,
         body: `${slotText(slot)} МСК — вы ответственный.${slot.note ? `\n${slot.note}` : ""}`,
         link: PSID_CHECKS_LINK,

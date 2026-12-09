@@ -141,6 +141,7 @@ export async function takeEmsExam(
           {
             recipients: [e.subjectId],
             category: "applications",
+            group: "mine_forms",
             title: `${what(e)}: время отменено`,
             body: "Экзаменатор снят с записи. Новое время назначит другой экзаменатор.",
             link: examLink(e.id),
@@ -207,6 +208,7 @@ export async function scheduleEmsExam(
       {
         recipients: [e.subjectId],
         category: "applications",
+        group: "mine_forms",
         title: `${what(e)}: ${moved ? "время перенесено" : "назначено время"}`,
         body: `${input.whenText}, ${input.whereText}. Проводит ${input.actorName}.`,
         link: examLink(e.id),
@@ -267,6 +269,7 @@ export async function resultEmsExam(
       {
         recipients: [e.subjectId],
         category: "applications",
+        group: "mine_forms",
         tone: decisionTone(input.passed),
         title: `${what(e)}: ${examStatusTitle(e.kind, status).toLowerCase()}`,
         body: input.comment || (input.passed ? "Поздравляем!" : "Результат на сайте."),
@@ -303,6 +306,7 @@ export async function cancelEmsExam(
       {
         recipients: others,
         category: "applications",
+        group: "rv_exams",
         title: `${what(e)} ${e.kind === "lecture" ? "отменена" : "отменён"} — ${e.subjectName}`,
         body: input.comment || "Запись отменена.",
         link: examLink(e.id),
@@ -449,7 +453,7 @@ export async function remindEmsExams(db: Db, now = new Date()): Promise<number> 
         {
           recipients: [lock.subjectId, lock.examinerId].filter((x): x is string => !!x),
           category: "calendar",
-          reminder: "calendar",
+          group: "calendar",
           title: `${what(lock)} через ${minutes} мин`,
           body: `${lock.subjectName}${lock.channelName ? ` · 🔊 ${lock.channelName}` : ""}`,
           link: examLink(lock.id),

@@ -77,6 +77,7 @@ export async function setRank(
   await notify(getDb(), {
     recipients: [discordId],
     category: "promotions",
+    group: "mine_staff",
     tone: expectedFrom === null ? null : decisionTone(to > expectedFrom),
     title: expectedFrom === null ? `Вам выдан ранг ${to}` : `Ваш ранг: ${expectedFrom} → ${to}`,
     body: expectedFrom === null ? "Ранг выставлен на сайте." : "Ранг изменён после кадрового аудита.",

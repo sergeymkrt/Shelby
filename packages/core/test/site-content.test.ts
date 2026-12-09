@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   absoluteOutboxUrls,
   deliveryFor,
+  type EmsRoleMapping,
+  NOTIFICATION_GROUP_INFO,
+  NOTIFICATION_GROUPS,
+  notificationGroupsFor,
+  resolveEmsActor,
   EMS_PANEL_LINKS,
   emsPanelMessage,
   isSafeHref,
@@ -222,10 +227,38 @@ describe("блоки контента", () => {
 });
 
 describe("уведомления и очередь", () => {
-  it("обязательное — везде, напоминание — по настройке", () => {
-    expect(deliveryFor(null, { site: false, discord: false })).toEqual({ site: true, discord: true });
-    expect(deliveryFor("calendar", undefined)).toEqual({ site: true, discord: true });
-    expect(deliveryFor("calendar", { site: true, discord: false })).toEqual({ site: true, discord: false });
+  it("доставка — по настройке группы, без настройки — везде (№114)", () => {
+    expect(deliveryFor(undefined)).toEqual({ site: true, discord: true });
+    expect(deliveryFor({ site: true, discord: false })).toEqual({ site: true, discord: false });
+    expect(deliveryFor({ site: false, discord: false })).toEqual({ site: false, discord: false });
+  });
+
+  it("группы в профиле — по доступам и по тому, что уже приходило (№114)", () => {
+    const MAP: EmsRoleMapping[] = [
+      { discordRoleId: "ems", siteRole: "employee", department: null },
+      { discordRoleId: "pm", siteRole: "department", department: "PM" },
+      { discordRoleId: "had", siteRole: "department", department: "HAD" },
+      { discordRoleId: "psid", siteRole: "department", department: "PSID" },
+      { discordRoleId: "hs", siteRole: "high_staff", department: null },
+      { discordRoleId: "cd", siteRole: "cd", department: null },
+    ];
+    const who = (...roles: string[]) =>
+      resolveEmsActor({ discordId: roles.join("-"), roleIds: ["ems", ...roles], mappings: MAP });
+    const guest = notificationGroupsFor(null, { admin: false });
+    expect(guest).toEqual(["mine_forms", "feedback"]);
+    const pm = notificationGroupsFor(who("pm"), { admin: false });
+    expect(pm).toContain("mine_discipline");
+    expect(pm.some((g) => NOTIFICATION_GROUP_INFO[g].section === "review")).toBe(false);
+    expect(notificationGroupsFor(who("pm"), { admin: false, received: ["rv_events"] })).toContain(
+      "rv_events",
+    );
+    const hs = notificationGroupsFor(who("pm", "hs"), { admin: false });
+    expect(hs).toEqual(expect.arrayContaining(["rv_absences", "rv_discipline", "rv_forms"]));
+    expect(hs).not.toContain("rv_work");
+    expect(notificationGroupsFor(who("had"), { admin: false })).toContain("rv_work");
+    expect(notificationGroupsFor(who("psid"), { admin: false })).toContain("psid");
+    expect(notificationGroupsFor(who("cd"), { admin: false })).toEqual([...NOTIFICATION_GROUPS]);
+    expect(notificationGroupsFor(null, { admin: true })).toEqual([...NOTIFICATION_GROUPS]);
   });
 
   it("повторы с нарастающей паузой", () => {

@@ -83,6 +83,7 @@ async function notifyReviewers(db: Db, e: CalendarEventRow, reviewers: readonly 
     {
       recipients: to,
       category: "calendar",
+      group: "rv_events",
       title: `Событие на согласование: ${e.title}`,
       body: `${e.authorName} предлагает событие (${scopeText(e)}).`,
       link: calendarEventLink(e.id),
@@ -145,6 +146,7 @@ export async function decideCalendarEvent(
     {
       recipients: [row.authorId],
       category: "calendar",
+      group: "mine_events",
       tone: decisionTone(input.approve),
       title: input.approve ? `Событие опубликовано: ${row.title}` : `Событие не согласовано: ${row.title}`,
       body: input.approve
@@ -180,7 +182,7 @@ export async function cancelCalendarEvent(
       {
         recipients: going,
         category: "calendar",
-        reminder: "calendar",
+        group: "calendar",
         title: `Событие отменено: ${row.title}`,
         body: "Вы отмечали «Пойду».",
         link: calendarEventLink(row.id),
@@ -375,7 +377,7 @@ export async function remindCalendarEvents(db: Db, now = new Date()): Promise<nu
         {
           recipients: [r.userId],
           category: "calendar",
-          reminder: "calendar",
+          group: "calendar",
           title: `${e.title} — ${when}`,
           body: e.location ? `Место: ${e.location}` : "Напоминание календаря.",
           link: calendarEventLink(e.id),

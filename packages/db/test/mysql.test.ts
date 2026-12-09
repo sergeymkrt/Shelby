@@ -57,7 +57,9 @@ import {
   settleNotifications,
   retryOutbox,
   savePageContent,
-  setReminderPref,
+  setNotificationPref,
+  getNotificationPrefs,
+  receivedNotificationGroups,
   warnDepartmentConflicts,
   changeEmsSubmission,
   listEmsReports,
@@ -959,6 +961,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     const input = {
       recipients: [BIG, BIG2],
       category: "system" as const,
+      group: "system" as const,
       title: "Проверка",
       body: "Текст",
       link: "/profile",
@@ -968,7 +971,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await notify(db(), input, T1)).toBe(0);
     expect(await countUnreadNotifications(db(), BIG)).toBe(1);
     const [n] = await listNotifications(db(), BIG);
-    expect(n).toMatchObject({ title: "Проверка", category: "system", reminder: null, readAt: null });
+    expect(n).toMatchObject({ title: "Проверка", category: "system", reminder: "system", readAt: null });
     const dms = await listOutbox(db(), ["pending"]);
     expect(dms.map((d) => d.target).sort()).toEqual([BIG, BIG2].sort());
     expect(dms[0]!.notificationId).not.toBeNull();
@@ -1014,7 +1017,11 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     }
     await saveEmsDocTemplate(db(), { id: null, version: 0, template: { title: "Ш", items: [] } }, BIG, T0);
     const note = (dedupeKey: string) =>
-      notify(db(), { recipients: [BIG], category: "system", title: "т", body: "", dedupeKey }, T0);
+      notify(
+        db(),
+        { recipients: [BIG], category: "system", group: "system", title: "т", body: "", dedupeKey },
+        T0,
+      );
     await note("sent");
     const [sent] = await claimOutbox(db(), T0);
     await markOutboxSent(db(), sent!.id, T0);
@@ -1069,7 +1076,15 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     const send = (dedupeKey: string | null, link: string) =>
       notify(
         db(),
-        { recipients: [BIG, BIG2], category: "system", title: "x", body: "", link, dedupeKey },
+        {
+          recipients: [BIG, BIG2],
+          category: "system",
+          group: "system",
+          title: "x",
+          body: "",
+          link,
+          dedupeKey,
+        },
         T0,
       );
     await send("absence:1:new", "/a/1");
@@ -1097,7 +1112,14 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     const send = () =>
       notify(
         db(),
-        { recipients: [BIG, BIG2], category: "system", title: "Ответ", body: "", dmMembersOnly: true },
+        {
+          recipients: [BIG, BIG2],
+          category: "system",
+          group: "system",
+          title: "Ответ",
+          body: "",
+          dmMembersOnly: true,
+        },
         T1,
       );
     await upsertEmsMember(db(), member(), T0);
@@ -1110,17 +1132,33 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await countUnreadNotifications(db(), BIG2)).toBe(2);
   });
 
-  it("отключённое напоминание не приходит, обязательное — всё равно", async () => {
-    await setReminderPref(db(), BIG, "calendar", { site: false, discord: true }, T0);
+  it("выключенная группа не приходит, остальные — приходят (№114)", async () => {
+    await setNotificationPref(db(), BIG, "calendar", { site: false, discord: true }, T0);
+    await setNotificationPref(db(), BIG, "mine_staff", { site: true, discord: false }, T0);
     await notify(
       db(),
-      { recipients: [BIG], category: "calendar", reminder: "calendar", title: "Событие", body: "" },
+      { recipients: [BIG], category: "calendar", group: "calendar", title: "Событие", body: "" },
       T0,
     );
     expect(await listNotifications(db(), BIG)).toEqual([]);
     expect(await listOutbox(db(), ["pending"])).toHaveLength(1);
-    await notify(db(), { recipients: [BIG], category: "calendar", title: "Обязательное", body: "" }, T0);
+    await notify(
+      db(),
+      { recipients: [BIG], category: "promotions", group: "mine_staff", title: "Ранг", body: "" },
+      T0,
+    );
     expect(await listNotifications(db(), BIG)).toHaveLength(1);
+    expect(await listOutbox(db(), ["pending"])).toHaveLength(1);
+    await notify(
+      db(),
+      { recipients: [BIG], category: "system", group: "system", title: "Служебное", body: "" },
+      T0,
+    );
+    expect(await listNotifications(db(), BIG)).toHaveLength(2);
+    expect(await receivedNotificationGroups(db(), BIG)).toEqual(
+      expect.arrayContaining(["mine_staff", "system"]),
+    );
+    expect([...(await getNotificationPrefs(db(), BIG)).keys()].sort()).toEqual(["calendar", "mine_staff"]);
   });
 
   it("очередь: забор, повтор с паузой, недоставлено, повтор вручную", async () => {
@@ -1300,6 +1338,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
             notify: {
               recipients: [BIG],
               category: "applications",
+              group: "mine_forms",
               title: "Отклонено",
               body: "",
               link: "/r/x",
@@ -1389,6 +1428,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
           notify: {
             recipients: [BIG2],
             category: "applications",
+            group: "rv_forms",
             title: "Отозвано",
             body: "",
             link: `/r/${token}`,
@@ -2353,11 +2393,11 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         "SELECT recipient_id, reminder FROM site_notifications WHERE title LIKE 'Экзамен «ПМП»%' ORDER BY id",
       );
       expect(notes[0].map((r) => [String(r.recipient_id), r.reminder])).toEqual([
-        [BIG, null], // назначено время
+        [BIG, "mine_forms"], // назначено время
         [BIG, "calendar"], // напоминание
         [examiner, "calendar"],
-        [BIG, null], // время отменено
-        [BIG, null], // не сдан
+        [BIG, "mine_forms"], // время отменено
+        [BIG, "mine_forms"], // не сдан
       ]);
     });
 

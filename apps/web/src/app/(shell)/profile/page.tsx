@@ -1,10 +1,15 @@
-import { EMS_NICK_ISSUE_TEXT, type EmsNickIssue, hasDepartmentConflict, REMINDERS } from "@shelby/core/site";
-import { getReminderPrefs, getEmsRank } from "@shelby/db/site";
+import {
+  EMS_NICK_ISSUE_TEXT,
+  type EmsNickIssue,
+  hasDepartmentConflict,
+  notificationGroupsFor,
+} from "@shelby/core/site";
+import { getEmsRank, getNotificationPrefs, receivedNotificationGroups } from "@shelby/db/site";
 import { Avatar } from "@shelby/ui/avatar";
 import type { Metadata } from "next";
 import type * as React from "react";
 import { Denied } from "@/components/denied";
-import { ReminderPrefs } from "@/components/profile/reminder-prefs";
+import { NotificationPrefs } from "@/components/profile/notification-prefs";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { positionTitles } from "@/lib/home";
@@ -64,13 +69,13 @@ export default async function ProfilePage() {
     : viewer.actor?.employee
       ? `Сотрудник ${departments.join(", ") || "EMS"}`
       : null;
-  const [stored, rank] = await Promise.all([
-    getReminderPrefs(getDb(), viewer.discordId!),
+  const [stored, received, rank] = await Promise.all([
+    getNotificationPrefs(getDb(), viewer.discordId!),
+    receivedNotificationGroups(getDb(), viewer.discordId!),
     getEmsRank(getDb(), viewer.discordId!),
   ]);
-  const prefs = Object.fromEntries(
-    REMINDERS.map((r) => [r, stored.get(r) ?? { site: true, discord: true }]),
-  ) as React.ComponentProps<typeof ReminderPrefs>["prefs"];
+  const groups = notificationGroupsFor(viewer.actor, { admin: access.admin, received });
+  const prefs = Object.fromEntries(stored);
 
   return (
     <>
@@ -147,7 +152,7 @@ export default async function ProfilePage() {
       </div>
 
       <Card title="Уведомления">
-        <ReminderPrefs prefs={prefs} />
+        <NotificationPrefs groups={groups} prefs={prefs} />
       </Card>
     </>
   );

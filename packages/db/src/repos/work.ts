@@ -157,6 +157,7 @@ export async function createEmsBriefing(
         {
           recipients: [p.id],
           category: "discipline",
+          group: "mine_work",
           title: `Брифинг: ${input.title}`.slice(0, 200),
           body: `Время: ${input.heldText}, организатор — ${organizerName}.${ask}${input.note ? ` ${input.note}` : ""}`,
           link: MY_LINK,
@@ -250,6 +251,7 @@ export async function updateEmsBriefing(
         {
           recipients: [id],
           category: "discipline",
+          group: "mine_work",
           title: `${before.includes(id) ? "Брифинг изменён" : "Брифинг"}: ${input.title}`.slice(0, 200),
           body: `Время: ${input.heldText}, организатор — ${organizerName}.${ask}${input.note ? ` ${input.note}` : ""}`,
           link: MY_LINK,
@@ -265,6 +267,7 @@ export async function updateEmsBriefing(
         {
           recipients: removed,
           category: "discipline",
+          group: "mine_work",
           title: `Вы больше не участник брифинга: ${input.title}`.slice(0, 200),
           body: "Если отчёт ещё не сдан, сдавать его не нужно.",
           link: MY_LINK,
@@ -310,6 +313,7 @@ export async function cancelEmsBriefing(
       {
         recipients: (JSON.parse(b.participants) as { id: string }[]).map((p) => p.id),
         category: "discipline",
+        group: "mine_work",
         title: `Брифинг отменён: ${b.title}`.slice(0, 200),
         body: "Если отчёт ещё не сдан, сдавать его не нужно.",
         link: MY_LINK,
@@ -377,6 +381,7 @@ export async function createEmsWorkRequest(
       {
         recipients: [input.subjectId],
         category: "discipline",
+        group: "mine_work",
         title: `Запрос проделанной работы от ${input.initiatorName}`,
         body: `Период: ${input.periodText}. Ответьте отчётом до ${input.dueText}.${input.note ? ` ${input.note}` : ""}`,
         link: MY_LINK,
@@ -411,6 +416,7 @@ export async function cancelEmsWorkRequest(
       {
         recipients: [r.subjectId],
         category: "discipline",
+        group: "mine_work",
         title: `Запрос проделанной работы №${r.id} отменён`,
         body: "Отвечать не нужно.",
         link: MY_LINK,
@@ -473,6 +479,7 @@ export async function answerEmsWorkRequest(
       {
         recipients: [r.initiatorId],
         category: "discipline",
+        group: "rv_work",
         title: `${r.briefingId === null ? "Ответ на запрос работы" : "Отчёт после брифинга"} — ${input.authorName}`,
         body: late ? "Ответ пришёл после срока. Отчёт ждёт проверки." : "Отчёт ждёт проверки.",
         link: reportLink(id),
@@ -554,6 +561,7 @@ export async function decideEmsWorkReport(
       {
         recipients: [r.authorId],
         category: "discipline",
+        group: "mine_work",
         tone: decisionTone(input.approve),
         title: `${KIND_TITLE[r.kind] ?? "Отчёт"} №${r.id}: ${input.approve ? "принят" : "отклонён"}`,
         body: input.comment ?? (input.approve ? "Отчёт принят." : "Отчёт отклонён."),
@@ -568,6 +576,7 @@ export async function decideEmsWorkReport(
         {
           recipients: [r.organizerId],
           category: "discipline",
+          group: "rv_work",
           tone: "bad",
           title: `Ответ на запрос работы отклонён — ${r.authorName}`,
           body: "Решите, создавать ли взыскание.",
@@ -755,6 +764,7 @@ export async function flagOverdueWorkRequests(db: Db, now = new Date()): Promise
         {
           recipients: [r.initiatorId],
           category: "discipline",
+          group: "rv_work",
           tone: "bad",
           title: `Нет ответа на запрос работы — ${r.subjectName}`,
           body: "Срок ответа истёк. Решите, создавать ли взыскание.",
@@ -768,6 +778,7 @@ export async function flagOverdueWorkRequests(db: Db, now = new Date()): Promise
         {
           recipients: [r.subjectId],
           category: "discipline",
+          group: "mine_work",
           tone: "bad",
           title: "Истёк срок ответа на запрос работы",
           body: "Ответить ещё можно — отчёт будет помечен «Поздно».",
