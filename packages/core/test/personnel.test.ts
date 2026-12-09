@@ -217,7 +217,9 @@ describe("Д5: исполнение, назначения, вакансии, с�
     expect(checkVacancy({ department: "PM", title: "Санитар" })).toMatch(/из списка/);
     // №118: у IN должностей нет — его ведёт DI.
     expect(checkVacancy({ department: "IN", title: "Instructor" })).toMatch(/нет должностей/);
-    expect(POSITION_FORM.schema.questions[0]!.options!.some((o) => o.startsWith("IN "))).toBe(false);
+    const q = POSITION_FORM.schema.questions[0]!;
+    expect(q.type === "select" && q.options.some((o) => o.startsWith("IN "))).toBe(false);
+    expect(q.type === "select" && q.options.some((o) => o.startsWith("PM "))).toBe(true);
   });
 
   it("сверка ролей: перевод, назначение, снятие, уход из EMS", () => {

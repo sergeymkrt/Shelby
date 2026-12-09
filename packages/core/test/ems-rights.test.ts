@@ -186,9 +186,11 @@ describe("§7.2 отчёты", () => {
     }
   });
 
-  it("самопроверка запрещена даже CD и техадминистратору", () => {
+  it("самопроверка запрещена, даже техадминистратору; CD и DCD решают и по своему (№115)", () => {
     const cd = who("cd");
-    expect(emsCan(cd, promo("PM", cd))).toMatchObject({ allowed: false, by: "hard" });
+    expect(can(cd, promo("PM", cd))).toBe(true);
+    const acd = who("acd");
+    expect(emsCan(acd, promo("PM", acd))).toMatchObject({ allowed: false, by: "hard" });
     const admin = resolveEmsActor({ discordId: "adm", roleIds: [], mappings: MAP, admin: true });
     expect(can(admin, promo("PM"))).toBe(true);
     expect(can(admin, { ...promo("PM"), authorId: "adm" })).toBe(false);
@@ -352,7 +354,8 @@ describe("§7.4 взыскания, отпуска, документы", () => {
     expect(mine(curator, "review", curator.discordId)).toBe(false);
     expect(mine(who("had", "hs", "head"))).toBe(false);
     expect(mine(who("pm", "hs", "curator"))).toBe(false);
-    expect(mine(who("cd"))).toBe(false);
+    // №115: CD и DCD решают и по своему.
+    expect(mine(who("cd"))).toBe(true);
   });
 
   it("обжалование — HighStaff HAD, не автор взыскания; ACD — нет", () => {

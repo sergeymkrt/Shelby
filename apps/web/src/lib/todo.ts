@@ -6,6 +6,7 @@ import {
   canRequest,
   type EmsActor,
   emsCan,
+  isChief,
   isPunishmentOverdue,
   isTakeStale,
   PUNISHMENT_KIND_TITLE,
@@ -149,7 +150,7 @@ async function submissionTodo(viewer: Viewer, visible: boolean): Promise<TodoGro
   for (const { submission: s, form } of rows) {
     const mine = s.reviewerId !== null && s.reviewerId === viewer.discordId;
     if (s.status === "taken" && !mine && !isTakeStale(s.takenAt)) continue;
-    if (s.authorId === viewer.discordId && !visible) continue;
+    if (s.authorId === viewer.discordId && !visible && !isChief(a)) continue;
     if (!authors.has(s.authorId)) authors.set(s.authorId, await actorOf(s.authorId));
     const can = (permission: "review" | "view") =>
       emsCan(

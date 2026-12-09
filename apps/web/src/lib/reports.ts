@@ -4,6 +4,7 @@ import {
   EMS_DEPARTMENTS,
   type EmsActor,
   emsCan,
+  isChief,
   isTakeStale,
   type SubmissionStatus,
 } from "@shelby/core/site";
@@ -71,7 +72,8 @@ export async function reportRegistry(viewer: Viewer, filters: ReportFilters): Pr
   const visible: { row: (typeof rows)[number]; canTake: boolean }[] = [];
   for (const row of rows) {
     const { submission: s, form } = row;
-    if (s.authorId === viewer.discordId && !a.admin) continue;
+    // Своё в реестре — только у тех, кто решает и по своему: CD и DCD (№115, №116).
+    if (s.authorId === viewer.discordId && !a.admin && !isChief(a)) continue;
     const req = (p: "view" | "review", f: EmsFormRow, author: EmsActor | null) =>
       emsCan(a, formRequest(f, p, { authorId: s.authorId, author, createdAt: s.createdAt }), grants).allowed;
     const author = await authorOf(s.authorId);
