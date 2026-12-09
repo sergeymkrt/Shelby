@@ -17,7 +17,6 @@ import {
   psidChannelPost,
   psidSlotLine,
 } from "@shelby/db/site";
-import { Button } from "@shelby/ui/button";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { SendIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -34,6 +33,7 @@ import { canSetChannels } from "@/lib/discord-channels";
 import { currentPsidRules, psidRights, textChannels } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
 import { publishPanel, retryDelivery, saveChannel } from "./actions";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Discord" };
 
@@ -307,9 +307,9 @@ export default async function DiscordPage() {
                           {status === "failed" ? (
                             <form action={retryDelivery}>
                               <input type="hidden" name="id" value={r.id} />
-                              <Button type="submit" size="sm" variant="secondary">
+                              <SubmitButton size="sm" variant="secondary">
                                 Повторить
-                              </Button>
+                              </SubmitButton>
                             </form>
                           ) : null}
                         </td>
@@ -372,9 +372,7 @@ export default async function DiscordPage() {
                       ))}
                     </select>
                   </label>
-                  <Button type="submit" className="justify-self-start">
-                    Опубликовать
-                  </Button>
+                  <SubmitButton className="justify-self-start">Опубликовать</SubmitButton>
                 </form>
               ) : (
                 <p className="m-0 text-sm text-muted-foreground">

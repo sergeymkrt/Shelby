@@ -13,6 +13,7 @@ import { getPositionForm, openVacancies, positionApplications, vacancyOptions } 
 import { closeVacancy, openVacancy } from "@/lib/personnel-actions";
 import { getViewer } from "@/lib/viewer";
 import { RichText } from "@/components/content/rich-text";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Вакансии" };
 
@@ -54,9 +55,9 @@ export default async function VacanciesPage() {
         actions={
           editsForm ? (
             <form action={openPositionForm}>
-              <Button type="submit" size="sm" variant="secondary">
+              <SubmitButton size="sm" variant="secondary">
                 {form ? "Вопросы анкеты" : "Создать анкету"}
-              </Button>
+              </SubmitButton>
             </form>
           ) : null
         }

@@ -20,7 +20,6 @@ import {
   listEmsNickIssues,
   listEmsRoles,
 } from "@shelby/db/site";
-import { Button } from "@shelby/ui/button";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { BotIcon, CheckIcon, XIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -34,6 +33,7 @@ import { pageByPath } from "@/lib/pages";
 import { getRoleMap, getViewer } from "@/lib/viewer";
 import { removeGrant, removeRoleMapping } from "./actions";
 import { GrantForm, RoleMapForm } from "./forms";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Роли и права" };
 
@@ -101,9 +101,9 @@ function RemoveButton({
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="ghost" size="icon-sm" aria-label={label} title={label}>
+      <SubmitButton variant="ghost" size="icon-sm" aria-label={label} title={label}>
         <XIcon />
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

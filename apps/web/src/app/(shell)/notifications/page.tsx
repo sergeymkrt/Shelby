@@ -1,6 +1,5 @@
 import { NOTIFICATION_CATEGORY_TITLE, type NotificationCategory } from "@shelby/core/site";
 import { listNotifications } from "@shelby/db/site";
-import { Button } from "@shelby/ui/button";
 import { EmptyState } from "@shelby/ui/empty-state";
 import { BellIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -13,6 +12,7 @@ import { readAll } from "@/lib/notification-actions";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
 import { RichLine } from "@/components/content/rich-text";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Уведомления" };
 
@@ -80,9 +80,9 @@ export default async function NotificationsPage({
         lead="Решения по вашим заявлениям, кадровые изменения и напоминания. Напоминания можно отключить в профиле."
         actions={
           <form action={readAll}>
-            <Button type="submit" variant="secondary" size="sm">
+            <SubmitButton variant="secondary" size="sm">
               Отметить все прочитанными
-            </Button>
+            </SubmitButton>
           </form>
         }
       />

@@ -15,6 +15,7 @@ import { LateBadge } from "@/components/reports/late-badge";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { deleteFillDraft } from "@/lib/form-actions";
+import { SubmitButton } from "@/components/submit-button";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getViewer } from "@/lib/viewer";
@@ -94,14 +95,14 @@ export default async function MyApplicationsPage({
                   </span>
                 </Link>
                 <form action={deleteFillDraft.bind(null, form.id)} className="contents">
-                  <button
-                    type="submit"
+                  <SubmitButton
+                    variant="ghost"
                     aria-label={`Удалить черновик «${form.title}»`}
                     title="Удалить черновик"
-                    className="grid w-12 shrink-0 place-items-center rounded-xl border bg-card text-muted-foreground hover:bg-accent hover:text-destructive"
+                    className="h-auto w-12 shrink-0 rounded-xl border bg-card text-muted-foreground hover:bg-accent hover:text-destructive"
                   >
                     <Trash2Icon className="size-4" />
-                  </button>
+                  </SubmitButton>
                 </form>
               </li>
             ))}
