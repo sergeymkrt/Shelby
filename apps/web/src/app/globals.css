@@ -96,3 +96,67 @@
     color: var(--muted-foreground);
   }
 }
+
+/* Пасхалки (components/shell/easter-eggs.tsx): тост, «разряд» по логотипу, скорая и кепки по Konami. */
+.egg-toast {
+  animation: egg-toast 3.5s ease both;
+}
+@keyframes egg-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  8%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.egg-shock {
+  animation: egg-shock 0.5s ease;
+}
+@keyframes egg-shock {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  15% {
+    transform: translateX(-6px);
+    filter: brightness(1.6);
+  }
+  35% {
+    transform: translateX(5px);
+  }
+  55% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+.egg-ambulance {
+  left: 100%;
+  animation: egg-ambulance 4s linear both;
+}
+@keyframes egg-ambulance {
+  to {
+    left: -6rem;
+  }
+}
+.egg-cap {
+  animation: egg-cap 2.6s ease-in both;
+}
+@keyframes egg-cap {
+  to {
+    transform: translateY(110vh) rotate(540deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .egg-toast {
+    animation: none;
+  }
+}

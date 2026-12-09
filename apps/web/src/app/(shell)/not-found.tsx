@@ -5,6 +5,7 @@ import { CompassIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHead } from "@/components/shell/page-head";
+import { notFoundLine } from "@/lib/easter";
 import { getViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Страница не найдена" };
@@ -29,6 +30,7 @@ export default async function NotFound() {
         }
       >
         Проверьте адрес. Если вы пришли по ссылке с сайта, напишите об этом в разделе «Помощь».
+        <span className="mt-2 block text-xs text-muted-foreground/80 italic">{notFoundLine(ems)}</span>
       </EmptyState>
     </>
   );

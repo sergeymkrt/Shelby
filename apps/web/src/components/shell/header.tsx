@@ -35,6 +35,7 @@ import { Search } from "./search";
 import { type NavCounts, Sidebar } from "./sidebar";
 import { useSidebar } from "./sidebar-state";
 import { FeedbackButton } from "@/components/feedback/feedback-button";
+import { useLogoEgg } from "./easter-eggs";
 
 /** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
 const NAV = [
@@ -67,6 +68,7 @@ export function Header({
   const sidebar = useSidebar();
   const [scrolled, setScrolled] = useState(false);
   const [, startTransition] = useTransition();
+  const logoEgg = useLogoEgg();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -128,6 +130,7 @@ export function Header({
 
       <Link
         href="/"
+        onClick={logoEgg}
         className="font-display text-xl font-extrabold tracking-[-0.04em] text-foreground no-underline"
         aria-label="Shelby — на главную"
       >

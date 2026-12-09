@@ -9,6 +9,7 @@ import { setViewAsUser } from "@/lib/view-as-actions";
 import { reviewCounts } from "@/lib/todo";
 import { getViewer } from "@/lib/viewer";
 import { AutoRefresh } from "./auto-refresh";
+import { EasterEggs } from "./easter-eggs";
 import { Header } from "./header";
 import { NavProgress } from "./nav-progress";
 import { loadPins } from "@/lib/pins";
@@ -58,6 +59,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         {discordId ? <AutoRefresh /> : null}
       </Suspense>
       <ReadOnVisit links={unreadLinks} />
+      <EasterEggs />
       {discordId ? <PinsSync server={pins} /> : null}
       <Header
         viewer={access}

@@ -7,6 +7,7 @@ import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { control } from "@/components/work/fields";
+import { searchJoke } from "@/lib/easter";
 import { findPage } from "@/lib/pages";
 import { navTree } from "./nav";
 
@@ -190,13 +191,14 @@ function SearchBox({ viewer, onGo }: { viewer: SiteViewer; onGo: () => void }) {
         })}
       </div>
       <p role="status" className="m-0 text-sm text-muted-foreground empty:hidden">
-        {failed
-          ? "Заявления и сотрудники не загрузились: ищем только по страницам."
-          : query.trim() && !hits.length
-            ? loaded
-              ? "Ничего не нашли."
-              : "Ищем…"
-            : null}
+        {searchJoke(query) ??
+          (failed
+            ? "Заявления и сотрудники не загрузились: ищем только по страницам."
+            : query.trim() && !hits.length
+              ? loaded
+                ? "Ничего не нашли."
+                : "Ищем…"
+              : null)}
       </p>
     </div>
   );

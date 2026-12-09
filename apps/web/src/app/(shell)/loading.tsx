@@ -1,4 +1,5 @@
 import { Skeleton } from "@shelby/ui/skeleton";
+import { LoadingQuip } from "@/components/shell/easter-eggs";
 
 /**
  * Пока сервер собирает страницу: шапка и меню остаются, вместо содержимого — заготовка заголовка и
@@ -8,6 +9,7 @@ export default function Loading() {
   return (
     <div role="status" aria-live="polite" className="grid gap-6">
       <span className="sr-only">Загрузка страницы…</span>
+      <LoadingQuip />
       <div className="grid gap-3">
         <Skeleton className="h-3 w-32" />
         <Skeleton className="h-7 w-[min(420px,80%)]" />
