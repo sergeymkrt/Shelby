@@ -89,3 +89,12 @@ export async function listEmsActions(
     .orderBy(desc(emsActions.at), desc(emsActions.id))
     .limit(limit);
 }
+
+/** Сколько засчитанных служебных действий у человека с даты (№121: с прошлого повышения). */
+export async function countEmsActionsSince(db: Db, actorId: string, since: Date): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(emsActions)
+    .where(and(eq(emsActions.actorId, actorId), gte(emsActions.at, since), isNull(emsActions.cancelledAt)));
+  return Number(row?.n ?? 0);
+}

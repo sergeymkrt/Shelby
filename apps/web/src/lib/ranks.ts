@@ -5,6 +5,7 @@ import {
   type EmsDepartment,
   emsCan,
   isEmptyNorm,
+  promotionActionsNeeded,
   promotionDue,
   promotionNormScope,
   type PromotionOption,
@@ -19,6 +20,7 @@ import {
   weeklyDepartments,
 } from "@shelby/core/site";
 import {
+  countEmsActionsSince,
   findPromotionForm,
   findReportForm,
   getEmsRank,
@@ -68,6 +70,26 @@ export interface PromotionChoice extends PromotionOption {
   form: { slug: string; title: string } | null;
   /** Норматив на целевой ранг (Ж4); null — не задан. */
   norm: RankNorm | null;
+  /** С должностью (№121): сколько действий нужно с прошлого повышения и сколько уже есть; null — правила нет. */
+  actions: PromotionActions | null;
+}
+
+export interface PromotionActions {
+  needed: number;
+  done: number;
+}
+
+/**
+ * №121: сколько служебных действий нужно человеку с должностью для отчёта на повышение (у инструктора —
+ * из нормативов его отдела) и сколько он сделал с прошлого изменения ранга. null — правило не действует.
+ */
+export async function promotionActions(actor: EmsActor, to: number | null): Promise<PromotionActions | null> {
+  const { norms } = await currentNorms(promotionNormScope(actor, "", to));
+  const needed = promotionActionsNeeded(actor, norms.instructorActions);
+  if (needed === null) return null;
+  const since = (await listEmsRanksSince(getDb(), [actor.discordId])).get(actor.discordId)?.since;
+  if (!since) return null;
+  return { needed, done: await countEmsActionsSince(getDb(), actor.discordId, since) };
 }
 
 export interface WeeklyChoice {
@@ -104,6 +126,7 @@ export async function myPromotion(viewer: Viewer): Promise<{
         title: trackTitle(o.track),
         form: form ? { slug: form.slug, title: form.title } : null,
         norm: isEmptyNorm(norm) ? null : norm,
+        actions: o.track.kind === "high_staff" && o.to !== null ? await promotionActions(actor, o.to) : null,
       };
     }),
   );

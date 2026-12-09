@@ -24,7 +24,7 @@ export const NORM_SCOPES: readonly NormScope[] = ["", ...EMS_DEPARTMENTS];
 export const isNormScope = (v: unknown): v is NormScope => v === "" || isEmsDepartment(v);
 export const NORM_SCOPE_TITLE = (s: NormScope): string => (s === "" ? "Старший состав" : s);
 
-export const NORM_LIMITS = { points: 100_000, note: 1000, rankNote: 300 } as const;
+export const NORM_LIMITS = { points: 100_000, actions: 1000, note: 1000, rankNote: 300 } as const;
 
 export interface RankNorm {
   /** Целевой ранг. */
@@ -37,6 +37,11 @@ export interface Norms {
   ranks: RankNorm[];
   /** Минимум баллов недельника; у IN недельника нет. */
   weeklyMinPoints: number | null;
+  /**
+   * Сколько любых служебных действий с прошлого повышения нужно инструктору отдела (№121); пусто —
+   * как у остальных должностей (`POSITION_PROMOTION_ACTIONS`). У IN и старшего состава поля нет.
+   */
+  instructorActions: number | null;
   note: string;
 }
 
@@ -71,9 +76,13 @@ export function promotionNormScope(actor: EmsActor | null, form: NormScope, to: 
 
 export const hasWeekly = (scope: NormScope) => scope !== "IN";
 
+/** У отдела есть инструкторы: им задают число действий для повышения (№121). */
+export const hasInstructors = (scope: NormScope) => scope !== "" && scope !== "IN";
+
 export const emptyNorms = (scope: NormScope): Norms => ({
   ranks: normRankTargets(scope).map((to) => ({ to, minPoints: null, note: "" })),
   weeklyMinPoints: null,
+  instructorActions: null,
   note: "",
 });
 
@@ -112,9 +121,13 @@ export function checkNorms(scope: NormScope, raw: unknown): Norms | string {
   }
   const weekly = hasWeekly(scope) ? count(raw.weeklyMinPoints, NORM_LIMITS.points, "Недельник") : null;
   if (typeof weekly === "string") return weekly;
+  const instructor = hasInstructors(scope)
+    ? count(raw.instructorActions, NORM_LIMITS.actions, "Действий для повышения инструктора")
+    : null;
+  if (typeof instructor === "string") return instructor;
   const note = text(raw.note, NORM_LIMITS.note);
   if (note.length > NORM_LIMITS.note) return `Пояснение не длиннее ${NORM_LIMITS.note} знаков.`;
-  return { ranks, weeklyMinPoints: weekly, note };
+  return { ranks, weeklyMinPoints: weekly, instructorActions: instructor, note };
 }
 
 /** Сохранённые нормативы; испорченные или от старой версии набора — что прочиталось, остальное пусто. */

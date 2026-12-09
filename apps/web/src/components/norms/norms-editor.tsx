@@ -1,6 +1,13 @@
 "use client";
 
-import { hasWeekly, NORM_LIMITS, type NormScope, type Norms } from "@shelby/core/site";
+import {
+  hasInstructors,
+  hasWeekly,
+  NORM_LIMITS,
+  type NormScope,
+  type Norms,
+  POSITION_PROMOTION_ACTIONS,
+} from "@shelby/core/site";
 import { Button } from "@shelby/ui/button";
 import { cn } from "@shelby/ui/utils";
 import { useRouter } from "next/navigation";
@@ -126,8 +133,23 @@ export function NormsEditor({
         </p>
       )}
 
-      {hasWeekly(scope) ? (
+      {hasWeekly(scope) || hasInstructors(scope) ? (
         <section className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2">
+          {hasInstructors(scope) ? (
+            <label className="grid gap-1.5">
+              <span className="text-sm font-medium">Действий для повышения инструктора</span>
+              <NumberInput
+                value={norms.instructorActions}
+                max={NORM_LIMITS.actions}
+                label="Действий для повышения инструктора"
+                onChange={(v) => setNorms({ ...norms, instructorActions: v })}
+              />
+              <span className="text-xs text-muted-foreground">
+                Любые служебные действия с прошлого повышения. Пусто — {POSITION_PROMOTION_ACTIONS}, как у
+                других должностей.
+              </span>
+            </label>
+          ) : null}
           {hasWeekly(scope) ? (
             <label className="grid gap-1.5">
               <span className="text-sm font-medium">Минимум баллов недельника</span>

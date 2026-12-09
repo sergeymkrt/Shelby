@@ -20,15 +20,25 @@ const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
 function NormLine({ c }: { c: PromotionChoice }) {
   const n = c.norm;
-  if (!n) return null;
+  const a = c.actions;
+  if (!n && !a) return null;
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-      {n.minPoints !== null ? <span>норматив: {n.minPoints} баллов</span> : null}
-      {n.note ? (
-        <span className="basis-full">
-          <RichLine text={n.note} />
+      {a ? (
+        <span className={a.done >= a.needed ? "text-success" : undefined}>
+          служебных действий с прошлого повышения: {a.done} из {a.needed}
         </span>
       ) : null}
+      {!n ? null : (
+        <>
+          {n.minPoints !== null ? <span>норматив: {n.minPoints} баллов</span> : null}
+          {n.note ? (
+            <span className="basis-full">
+              <RichLine text={n.note} />
+            </span>
+          ) : null}
+        </>
+      )}
     </span>
   );
 }
@@ -71,7 +81,11 @@ function Choice({ c }: { c: PromotionChoice }) {
         )}
         <NormLine c={c} />
       </div>
-      {c.to === null ? null : c.form ? (
+      {c.to === null ? null : c.actions && c.actions.done < c.actions.needed ? (
+        <span className="text-sm text-muted-foreground">
+          Отчёт можно подать после {c.actions.needed} действий.
+        </span>
+      ) : c.form ? (
         <Button asChild>
           <Link href={`/ems/forms/${c.form.slug}`}>Подать отчёт</Link>
         </Button>

@@ -48,6 +48,60 @@ export function takenSeat(actor: EmsActor, to: number, staff: readonly EmsActor[
     : `${to} ранг — ${seat.title} ${departments.join(", ")}: ${seat.seats === 1 ? "должность занята" : `все места (${seat.seats}) заняты`}.`;
 }
 
+/**
+ * Потолок ранга по должности (№121): с должностью повышаются только до её ранга, выше — с новой
+ * должностью. Несколько должностей — по старшей. Без должности — null.
+ */
+export const POSITION_RANK_CAP: Readonly<Record<EmsPosition, number>> = {
+  instructor: 10,
+  dep_head: 11,
+  head: 12,
+  curator: 13,
+};
+export const LEADERSHIP_RANK_CAP = { acd: 14, dcd: 15, cd: 16 } as const;
+const POSITION_TITLE: Readonly<Record<EmsPosition, string>> = {
+  instructor: "инструктора",
+  dep_head: "Dep Head",
+  head: "Head",
+  curator: "куратора",
+};
+
+export function positionRankCap(actor: EmsActor): { cap: number; title: string } | null {
+  if (actor.cd) return { cap: LEADERSHIP_RANK_CAP.cd, title: "CD" };
+  if (actor.dcd) return { cap: LEADERSHIP_RANK_CAP.dcd, title: "DCD" };
+  if (actor.acd) return { cap: LEADERSHIP_RANK_CAP.acd, title: "ACD" };
+  let best: { cap: number; title: string } | null = null;
+  for (const set of actor.positions.values())
+    for (const p of set)
+      if (!best || POSITION_RANK_CAP[p] > best.cap)
+        best = { cap: POSITION_RANK_CAP[p], title: POSITION_TITLE[p] };
+  return best;
+}
+
+/** Сколько любых служебных действий с прошлого повышения нужно человеку с должностью (№121). */
+export const POSITION_PROMOTION_ACTIONS = 5;
+
+/** Только инструктор (без другой должности, не HighStaff и не руководство): число действий задаёт отдел. */
+export function isOnlyInstructor(actor: EmsActor): boolean {
+  const positions = [...actor.positions.values()].flatMap((s) => [...s]);
+  return (
+    !actor.highStaff &&
+    !isLeadership(actor) &&
+    positions.length > 0 &&
+    positions.every((x) => x === "instructor")
+  );
+}
+
+/**
+ * Сколько действий нужно для отчёта на повышение (№121): у должности — 5, у инструктора — сколько задал
+ * его отдел (пусто — тоже 5). Без должности — null: правило не действует.
+ */
+export function promotionActionsNeeded(actor: EmsActor, instructorActions: number | null): number | null {
+  if (!positionRankCap(actor)) return null;
+  if (isOnlyInstructor(actor)) return instructorActions ?? POSITION_PROMOTION_ACTIONS;
+  return POSITION_PROMOTION_ACTIONS;
+}
+
 export const isEmsRank = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= EMS_RANK.min && v <= EMS_RANK.max;
 
@@ -82,6 +136,16 @@ export function promotionOptions(
       { track: { kind: "high_staff" }, from: rank, to: null, blocked: "CD и DCD — высшие должности EMS." },
     ];
   if (usesHighStaffPromotion(actor, rank)) {
+    const cap = positionRankCap(actor);
+    if (cap && rank >= cap.cap)
+      return [
+        {
+          track: { kind: "high_staff" },
+          from: rank,
+          to: null,
+          blocked: `С должностью ${cap.title} повышаются до ${cap.cap} ранга, выше — с новой должностью.`,
+        },
+      ];
     const taken = takenSeat(actor, rank + 1, staff);
     if (taken) return [{ track: { kind: "high_staff" }, from: rank, to: null, blocked: taken }];
     return [

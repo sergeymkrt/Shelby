@@ -38,6 +38,7 @@ import {
 import { getDb } from "./db";
 import { readEnv } from "./env";
 import { staffActors } from "./punishments";
+import { promotionActions } from "./ranks";
 import { getGrants } from "./rights";
 import { getRoleMap, type Viewer } from "./viewer";
 
@@ -134,7 +135,19 @@ async function promotionCheck(viewer: Viewer, form: EmsFormRow): Promise<SubmitC
   const staff = (await staffActors()).map((x) => x.actor);
   const options = promotionOptions(viewer.actor!, rank, staff);
   const mine = options.find((o) => trackDepartment(o.track) === form.department);
-  if (mine && mine.to !== null) return { ok: true, reason: "", rank: { from: mine.from, to: mine.to } };
+  if (mine && mine.to !== null) {
+    // №121: с должностью — N любых служебных действий с прошлого повышения.
+    const actions =
+      mine.track.kind === "high_staff" && !viewer.access.admin
+        ? await promotionActions(viewer.actor!, mine.to)
+        : null;
+    if (actions && actions.done < actions.needed)
+      return {
+        ok: false,
+        reason: `Для отчёта на повышение нужно ${actions.needed} служебных действий с прошлого повышения, у вас — ${actions.done}.`,
+      };
+    return { ok: true, reason: "", rank: { from: mine.from, to: mine.to } };
+  }
   // Выше 13 ранга или на занятую должность отчёта нет (№91) — и без рангов его не подать.
   if (
     mine?.track.kind === "high_staff" &&

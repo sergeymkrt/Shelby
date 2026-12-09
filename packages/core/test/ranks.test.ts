@@ -7,8 +7,11 @@ import {
   type EmsRoleMapping,
   emsCan,
   isEmsRank,
+  checkNorms,
   PROMOTION_FORM_PRESETS,
   parseFormSchema,
+  positionRankCap,
+  promotionActionsNeeded,
   promotionOptions,
   resolveEmsActor,
   submissionEmbed,
@@ -24,6 +27,7 @@ const MAP: EmsRoleMapping[] = [
   { discordRoleId: "instr", siteRole: "instructor", department: null },
   { discordRoleId: "acd", siteRole: "acd", department: null },
   { discordRoleId: "cd", siteRole: "cd", department: null },
+  { discordRoleId: "head", siteRole: "head", department: "PM" },
 ];
 
 let seq = 0;
@@ -205,5 +209,36 @@ describe("стандартные формы повышения", () => {
       answers: {},
     });
     expect(msg.embeds?.[0]?.fields).toContainEqual({ name: "Ранг", value: "5 → 6" });
+  });
+});
+
+describe("повышение с должностью (№121)", () => {
+  it("потолок ранга — по старшей должности, у руководства — свой", () => {
+    expect(positionRankCap(who("pm", "instr"))).toEqual({ cap: 10, title: "инструктора" });
+    expect(positionRankCap(who("pm", "instr", "head"))?.cap).toBe(12);
+    expect(positionRankCap(who("acd"))?.cap).toBe(14);
+    expect(positionRankCap(who("pm"))).toBeNull();
+  });
+
+  it("на потолке повышаться отчётом нельзя", () => {
+    const [ins] = promotionOptions(who("pm", "instr"), 10);
+    expect(ins).toMatchObject({ to: null, blocked: expect.stringMatching(/до 10 ранга/) });
+    expect(promotionOptions(who("pm", "instr"), 9)[0]).toMatchObject({ to: 10, blocked: null });
+    expect(promotionOptions(who("pm", "head"), 11)[0]).toMatchObject({ to: 12 });
+    expect(promotionOptions(who("pm", "head"), 12)[0]).toMatchObject({ to: null });
+  });
+
+  it("действий нужно 5; инструктору — сколько задал отдел", () => {
+    expect(promotionActionsNeeded(who("pm", "head"), 2)).toBe(5);
+    expect(promotionActionsNeeded(who("pm", "instr"), 2)).toBe(2);
+    expect(promotionActionsNeeded(who("pm", "instr"), null)).toBe(5);
+    expect(promotionActionsNeeded(who("pm"), 2)).toBeNull();
+  });
+
+  it("число действий инструктора — в нормативах отдела, у IN и старшего состава поля нет", () => {
+    expect(checkNorms("PM", { ranks: [], instructorActions: "3" })).toMatchObject({ instructorActions: 3 });
+    expect(checkNorms("PM", { ranks: [], instructorActions: -1 })).toMatch(/инструктора/);
+    expect(checkNorms("IN", { ranks: [], instructorActions: 3 })).toMatchObject({ instructorActions: null });
+    expect(checkNorms("", { ranks: [], instructorActions: 3 })).toMatchObject({ instructorActions: null });
   });
 });
