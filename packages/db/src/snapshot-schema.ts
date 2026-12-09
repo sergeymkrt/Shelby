@@ -32,7 +32,8 @@ export const SNAPSHOT_FORMAT = 2;
 /**
  * Таблицы schema.ts, которых нет в снимке: сессии и токены входа на сайт (их не храним в копиях,
  * после восстановления люди входят заново), кэш сервера EMS (участники, роли, каналы), который бот EMS заполняет сам, и очередь
- * доставки в Discord (транзитная: старые сообщения после восстановления слать не нужно).
+ * доставки в Discord (транзитная: старые сообщения после восстановления слать не нужно); так же кэш сервера
+ * семьи и задания сайта боту семьи (family_*).
  */
 export const NOT_IN_SNAPSHOT: ReadonlySet<string> = new Set([
   "auth_user",
@@ -44,6 +45,11 @@ export const NOT_IN_SNAPSHOT: ReadonlySet<string> = new Set([
   "ems_roles",
   "ems_channels",
   "ems_outbox",
+  "family_members",
+  "family_member_roles",
+  "family_roles",
+  "family_channels",
+  "family_bot_jobs",
 ]);
 
 function sqliteType(mysqlType: string): SnapshotColumn["type"] {

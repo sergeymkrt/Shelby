@@ -3,16 +3,27 @@ import "server-only";
 import {
   type EmsActor,
   emsAdminTools,
+  type FamilyActor,
+  NO_FAMILY,
+  resolveFamilyActor,
   GUEST,
   isEmsStaff,
   resolveEmsActor,
   type SiteViewer,
 } from "@shelby/core/site";
-import { type EmsMember, type EmsRoleMapRow, getEmsMember, listEmsRoleMap } from "@shelby/db/site";
+import {
+  type EmsMember,
+  type EmsRoleMapRow,
+  type FamilyMember,
+  getEmsMember,
+  getFamilyMember,
+  listEmsRoleMap,
+} from "@shelby/db/site";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
 import { getAuth } from "./auth";
+import { getFamilyRoleSettings } from "./family";
 import { getDb } from "./db";
 import { missingEnv, readEnv } from "./env";
 import { getGrants } from "./rights";
@@ -31,6 +42,10 @@ export interface Viewer {
   discordId: string | null;
   /** Запись в кэше сервера EMS (в том числе ушедшего), null — на сервере не был. */
   member: EmsMember | null;
+  /** Запись в кэше сервера семьи (в том числе ушедшего), null — на сервере не был. */
+  familyMember: FamilyMember | null;
+  /** Кто человек для семьи: участник, руководство. */
+  family: FamilyActor;
   /** Роли сайта по ролям Discord; null — гость. Права на действия — `emsCan(actor, …)` (lib/rights.ts). */
   actor: EmsActor | null;
   /** Сопоставлена ли роли Discord роль «Сотрудник EMS» (Ж2). */
@@ -46,6 +61,8 @@ const GUEST_VIEWER: Viewer = {
   profile: null,
   discordId: null,
   member: null,
+  familyMember: null,
+  family: NO_FAMILY,
   actor: null,
   employeeRoleSet: false,
   realAdmin: false,
@@ -68,7 +85,8 @@ export function initialsOf(name: string): string {
 /**
  * Кто открыл страницу — один раз на запрос. Права решает `canOpen` из @shelby/core по этому результату.
  * Роли сайта — из ролей на сервере EMS по таблице Ж2 (`resolveEmsActor`). Снятие роли в Discord бот EMS
- * пишет в кэш сразу, поэтому доступ закрывается на следующем запросе. Семья появится с разделом семьи.
+ * пишет в кэш сразу, поэтому доступ закрывается на следующем запросе. Семья — по кэшу сервера семьи, который
+ * ведёт бот семьи: семейная роль и роли руководства из его настроек (`resolveFamilyActor`).
  */
 export const getViewer = cache(async (): Promise<Viewer> => {
   // Страница зависит от того, кто вошёл: не пререндерить её при сборке, даже если env ещё не задан.
@@ -78,12 +96,15 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   if (!session?.user.discordId) return GUEST_VIEWER;
 
   const discordId = String(session.user.discordId);
-  const [member, roleMap, grants] = await Promise.all([
+  const [member, roleMap, grants, familyMember, familyRoles] = await Promise.all([
     getEmsMember(getDb(), discordId),
     getRoleMap(),
     getGrants(),
+    getFamilyMember(getDb(), discordId),
+    getFamilyRoleSettings(),
   ]);
   const onServer = member !== null && member.leftAt === null;
+  const onFamilyServer = familyMember !== null && familyMember.leftAt === null;
   const realAdmin = readEnv().adminIds.has(discordId);
   // Просмотр без прав техадминистратора: права — только по ролям Discord, как у сотрудника.
   const viewAsUser = realAdmin && (await cookies()).get(VIEW_AS_USER_COOKIE)?.value === "1";
@@ -96,7 +117,16 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     admin,
   });
 
-  const nick = onServer ? (member.serverNick ?? member.globalName ?? member.username) : session.user.name;
+  // Семья — только по ролям сервера семьи; техадминистратор видит её разделы через `admin` в canOpen.
+  const family = onFamilyServer
+    ? resolveFamilyActor({ roleIds: familyMember.roleIds, ...familyRoles })
+    : NO_FAMILY;
+
+  const nick = onServer
+    ? (member.serverNick ?? member.globalName ?? member.username)
+    : onFamilyServer
+      ? (familyMember.serverNick ?? familyMember.globalName ?? familyMember.username)
+      : session.user.name;
   const nameForInitials =
     onServer && member.firstName ? [member.firstName, member.lastName].filter(Boolean).join(" ") : nick;
 
@@ -106,17 +136,24 @@ export const getViewer = cache(async (): Promise<Viewer> => {
       ems: actor.employee,
       emsStaff: isEmsStaff(actor),
       emsHad: actor.employee && actor.departments.has("HAD"),
-      family: false,
+      family: family.member,
+      familyLead: family.lead,
       adminTools: emsAdminTools(actor, grants),
       admin,
     },
     profile: {
       nick,
       initials: initialsOf(nameForInitials),
-      avatarUrl: (onServer ? member.avatarUrl : null) ?? session.user.image ?? null,
+      avatarUrl:
+        (onServer ? member.avatarUrl : null) ??
+        (onFamilyServer ? familyMember.avatarUrl : null) ??
+        session.user.image ??
+        null,
     },
     discordId,
     member,
+    familyMember,
+    family,
     actor,
     employeeRoleSet: roleMap.some((m) => m.siteRole === "employee"),
     realAdmin,

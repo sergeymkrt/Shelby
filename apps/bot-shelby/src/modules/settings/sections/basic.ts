@@ -8,8 +8,7 @@ import {
   Setting,
   sliceChars,
 } from "@shelby/core";
-import { listOpenApplicationsWithThreads } from "@shelby/db";
-import { getChiefRecruiterId, infoEmbed, resolveChannel } from "@shelby/discord";
+import { getChiefRecruiterId, infoEmbed } from "@shelby/discord";
 import {
   ButtonStyle,
   MessageFlags,
@@ -17,14 +16,13 @@ import {
   ChannelType,
   PermissionFlagsBits,
   RoleSelectMenuBuilder,
-  ThreadChannel,
   UserSelectMenuBuilder,
   type EmbedBuilder,
   type MessageComponentInteraction,
 } from "discord.js";
 import { selectValues } from "../../../framework/panel";
 import { showModal } from "../../../framework/modals";
-import { claimedByManagement, ensureChiefInThread } from "../../../shared/applications";
+import { addChiefToOpenApplications } from "../../../shared/applications";
 import { refreshRoster } from "../../../shared/roster";
 import { channelText, checkRole, roleText, rolesText } from "../format";
 import type { SettingsPanel } from "../panel";
@@ -255,12 +253,7 @@ async function onChiefRecruiter(panel: SettingsPanel, interaction: MessageCompon
   await panel.logChange(interaction.user, `Chief рекрутёров: ${member.toString()}`);
   await refreshRoster(ctx); // Chief Recruits есть и в составе
   // В уже открытые заявки тоже добавляем (кроме тех, что ведёт руководство), иначе он увидит только новые.
-  let added = 0;
-  for (const app of await listOpenApplicationsWithThreads(ctx.db)) {
-    const thread = await resolveChannel(ctx.client, app.threadId);
-    if (!(thread instanceof ThreadChannel) || (await claimedByManagement(guild, ctx.env, app))) continue;
-    if ((await ensureChiefInThread(ctx, thread)) === null) added++;
-  }
+  const added = await addChiefToOpenApplications(ctx, guild);
   let note = `✅ Chief рекрутёров: ${member.toString()}.`;
   if (added) note += ` Добавлен в открытые заявки: ${added}.`;
   await panel.rerender(interaction, note);

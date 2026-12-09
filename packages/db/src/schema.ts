@@ -2123,3 +2123,89 @@ export const siteFeedback = mysqlTable(
     index("ix_site_feedback_author").on(t.authorId, t.createdAt),
   ],
 );
+
+// ---------------- Семья на сайте (FAMQ, этап 13) ----------------
+// Кэш сервера семьи ведёт бот семьи (apps/bot-shelby, модуль site), как бот EMS — ems_*. Время — DATETIME(3) UTC.
+
+/** Участники сервера семьи (кэш бота семьи): по нему сайт решает, кто в семье и в руководстве. Ушедших не удаляем. */
+export const familyMembers = mysqlTable(
+  "family_members",
+  {
+    discordId: discordId("discord_id").primaryKey(),
+    username: varchar("username", { length: 64 }).notNull(),
+    globalName: varchar("global_name", { length: 64 }),
+    /** Ник на сервере семьи; null — не задан. */
+    serverNick: varchar("server_nick", { length: 64 }),
+    avatarUrl: varchar("avatar_url", { length: 255 }),
+    joinedAt: utc("joined_at"),
+    /** Ушёл с сервера; null — на сервере. */
+    leftAt: utc("left_at"),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [index("idx_family_members_left").on(t.leftAt)],
+);
+
+/** Роли участника на сервере семьи (кэш бота семьи). */
+export const familyMemberRoles = mysqlTable(
+  "family_member_roles",
+  {
+    discordId: discordId("discord_id").notNull(),
+    roleId: discordId("role_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "pk_family_member_roles", columns: [t.discordId, t.roleId] }),
+    index("idx_family_member_roles_role").on(t.roleId),
+    foreignKey({
+      name: "fk_family_member_roles_member",
+      columns: [t.discordId],
+      foreignColumns: [familyMembers.discordId],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Роли сервера семьи (кэш бота семьи): выбор роли в настройках бота на сайте. */
+export const familyRoles = mysqlTable("family_roles", {
+  roleId: discordId("role_id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  color: int("color").notNull().default(0),
+  position: int("position").notNull().default(0),
+  /** Роль бота или интеграции: её нельзя выдать вручную. */
+  managed: boolean("managed").notNull().default(false),
+  /** Бот семьи может её выдать: не managed и ниже его высшей роли. */
+  assignable: boolean("assignable").notNull().default(false),
+  deletedAt: utc("deleted_at"),
+  updatedAt: utc("updated_at").notNull(),
+});
+
+/** Каналы сервера семьи (кэш бота семьи): текстовые, объявлений, форумы — для настроек бота на сайте. */
+export const familyChannels = mysqlTable("family_channels", {
+  channelId: discordId("channel_id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  /** Тип канала Discord: 0 текстовый, 5 объявлений, 15 форум. */
+  type: int("type").notNull().default(0),
+  position: int("position").notNull().default(0),
+  parentName: varchar("parent_name", { length: 100 }),
+  deletedAt: utc("deleted_at"),
+  updatedAt: utc("updated_at").notNull(),
+});
+
+/**
+ * Задания сайта боту семьи: настройку поменяли на сайте — бот пишет её в лог (и лог-канал) и делает то же,
+ * что после правки в /настройки (обновить состав, список ЧС, поздравления). kind — `settings`,
+ * payload — JSON `FamilyBotJob`. status: pending → done | failed. Транзитная: в снимок бэкапа не попадает.
+ */
+export const familyBotJobs = mysqlTable(
+  "family_bot_jobs",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    payload: text("payload").notNull(),
+    actorId: discordId("actor_id"),
+    status: varchar("status", { length: 8 }).notNull().default("pending"),
+    attempts: int("attempts").notNull().default(0),
+    lastError: varchar("last_error", { length: 500 }),
+    createdAt: utc("created_at").notNull(),
+    doneAt: utc("done_at"),
+  },
+  (t) => [index("ix_family_bot_jobs_status").on(t.status, t.id)],
+);

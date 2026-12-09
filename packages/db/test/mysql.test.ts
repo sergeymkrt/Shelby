@@ -315,6 +315,16 @@ import {
   toggleGameParticipant,
   voteSuggestion,
   type Database,
+  type FamilyMemberSnapshot,
+  finishFamilyBotJob,
+  getFamilyMember,
+  listFamilyRoles,
+  markFamilyMemberLeft,
+  pendingFamilyBotJobs,
+  saveFamilySettings,
+  syncFamilyMembers,
+  syncFamilyRoles,
+  upsertFamilyMember,
 } from "../src";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -3604,5 +3614,103 @@ describe.skipIf(!url)("EMS на MySQL", () => {
       expect(await getUserPref(db(), BIG2, "ems.home.layout")).toBeNull();
       expect(await countMyEmsSubmissions(db(), BIG2)).toEqual(new Map());
     });
+  });
+});
+
+describe.skipIf(!url)("семья на MySQL (этап 13)", () => {
+  let database: Database;
+  const db = () => database.db;
+  const T0 = new Date("2026-12-09T10:00:00.000Z");
+  const member = (over: Partial<FamilyMemberSnapshot> = {}): FamilyMemberSnapshot => ({
+    discordId: BIG,
+    username: "tommy",
+    globalName: "Tommy",
+    serverNick: "Thomas Shelby",
+    avatarUrl: null,
+    joinedAt: T0,
+    roleIds: ["111", "222"],
+    ...over,
+  });
+
+  beforeAll(async () => {
+    database = createDatabase(url!);
+    await database.waitReady({ attempts: 3 });
+    await applyMigrations(database, { log: { info: () => {} } });
+  });
+  afterAll(async () => {
+    await database?.close();
+  });
+  beforeEach(async () => {
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
+    for (const t of ["family_members", "family_member_roles", "family_roles", "family_bot_jobs", "settings"])
+      await database.pool.query(`TRUNCATE TABLE \`${t}\``);
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 1");
+  });
+
+  it("участник: роли целиком, уход снимает роли, сверка помечает ушедших", async () => {
+    await upsertFamilyMember(db(), member(), T0);
+    expect((await getFamilyMember(db(), BIG))!.roleIds.sort()).toEqual(["111", "222"]);
+    await upsertFamilyMember(db(), member({ roleIds: ["333"] }), T0);
+    expect((await getFamilyMember(db(), BIG))!.roleIds).toEqual(["333"]);
+    await markFamilyMemberLeft(db(), BIG, T0);
+    expect(await getFamilyMember(db(), BIG)).toMatchObject({ roleIds: [], leftAt: T0 });
+    await upsertFamilyMember(db(), member(), T0);
+    expect((await getFamilyMember(db(), BIG))!.leftAt).toBeNull();
+    const { written, left } = await syncFamilyMembers(db(), [member({ discordId: BIG2 })], T0);
+    expect({ written, left }).toEqual({ written: 1, left: 1 });
+    expect((await getFamilyMember(db(), BIG))!.leftAt).not.toBeNull();
+  });
+
+  it("роли: сверка помечает удалённые, «бот может выдать» сохраняется", async () => {
+    const role = { name: "Shelby", color: 0, position: 2, managed: false, assignable: true };
+    await syncFamilyRoles(
+      db(),
+      [
+        { ...role, roleId: "1" },
+        { ...role, roleId: "2", assignable: false },
+      ],
+      T0,
+    );
+    await syncFamilyRoles(db(), [{ ...role, roleId: "1" }], T0);
+    expect((await listFamilyRoles(db())).map((r) => [r.roleId, r.assignable])).toEqual([["1", true]]);
+  });
+
+  it("настройки с сайта: формат Python, сброс сообщений при смене канала, задание боту", async () => {
+    await setSetting(db(), "roster_channel_id", BigInt(10));
+    await setSetting(db(), "roster_message_ids", [BigInt(5)]);
+    const job = { changes: ["Канал состава: <#10>"], effects: ["roster" as const] };
+    // Тот же канал — сообщения состава остаются.
+    await saveFamilySettings(
+      db(),
+      BIG,
+      [{ key: "roster_channel_id", value: BigInt(10), resets: ["roster_message_ids"] }],
+      job,
+      T0,
+    );
+    expect(await getSetting(db(), "roster_message_ids")).toEqual([5]);
+    // Другой канал — сбрасываются, бот опубликует заново; 19-значный ID — без потери точности.
+    await saveFamilySettings(
+      db(),
+      BIG,
+      [{ key: "roster_channel_id", value: BigInt(BIG), resets: ["roster_message_ids"] }],
+      job,
+      T0,
+    );
+    expect(await getSetting(db(), "roster_message_ids")).toBeUndefined();
+    expect(await getSetting(db(), "roster_channel_id")).toBe(BIG);
+    await saveFamilySettings(db(), BIG, [{ key: "roster_channel_id", value: null }], job, T0);
+    expect(await getSetting(db(), "roster_channel_id")).toBeUndefined();
+
+    const pending = await pendingFamilyBotJobs(db());
+    expect(pending).toHaveLength(3);
+    expect(pending[0]).toMatchObject({ kind: "settings", actorId: BIG, job, attempts: 0 });
+    await finishFamilyBotJob(db(), pending[0]!);
+    await finishFamilyBotJob(db(), pending[1]!, "сбой");
+    expect((await pendingFamilyBotJobs(db())).map((j) => [j.id, j.attempts])).toEqual([
+      [pending[1]!.id, 1],
+      [pending[2]!.id, 0],
+    ]);
+    await finishFamilyBotJob(db(), { id: pending[1]!.id, attempts: 2 }, "сбой");
+    expect((await pendingFamilyBotJobs(db())).map((j) => j.id)).toEqual([pending[2]!.id]);
   });
 });

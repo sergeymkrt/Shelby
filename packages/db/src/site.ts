@@ -28,3 +28,6 @@ export * from "./repos/personnel";
 export * from "./repos/calendar";
 export * from "./repos/ratings";
 export * from "./repos/management";
+export * from "./repos/family";
+export { getSetting, toId, idsFromValue } from "./repos/settings";
+export { listVehicles } from "./repos/transport";

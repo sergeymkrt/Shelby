@@ -6,9 +6,10 @@ import type { Viewer } from "./viewer";
 
 /**
  * Кто кроме техадминистратора правит блоки ✎ страницы: «Терапевт» (Д10) — куратор PSID и CD/DCD
- * (configure по квалификациям).
+ * (configure по квалификациям), «Семья Шелби» (Е1) — руководство семьи.
  */
 export async function contentEditor(viewer: Viewer, page: string): Promise<boolean> {
+  if (page === "/famq") return viewer.family.lead;
   const a = viewer.actor;
   if (!a || !viewer.discordId) return false;
   if (page === "/ems/work/therapist")

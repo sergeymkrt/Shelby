@@ -32,6 +32,7 @@ import { rosterModule } from "./roster";
 import { rulesModule } from "./rules";
 import { sayModule } from "./say";
 import { settingsModule } from "./settings";
+import { siteModule } from "./site";
 import { suggestionsModule } from "./suggestions";
 import { tasksModule } from "./tasks";
 import { tempvoiceModule } from "./tempvoice";
@@ -72,4 +73,5 @@ export const MODULES: Module[] = [
   // Новые модули (после перехода со старого бота).
   panelsModule,
   promotionsModule,
+  siteModule,
 ];

@@ -25,7 +25,6 @@ import {
   FilesIcon,
   GavelIcon,
   FolderOpenIcon,
-  HandCoinsIcon,
   HistoryIcon,
   HouseIcon,
   InfoIcon,
@@ -34,11 +33,9 @@ import {
   type LucideIcon,
   MessagesSquareIcon,
   NotebookPenIcon,
-  PartyPopperIcon,
   ReceiptIcon,
   RulerIcon,
   ScaleIcon,
-  ScrollTextIcon,
   ShieldIcon,
   SirenIcon,
   Trash2Icon,
@@ -245,17 +242,9 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
     case "famq":
       return build(viewer, "FAMQ", [
         { items: [["/famq", ShieldIcon]] },
-        {
-          label: "Семья",
-          items: [
-            ["/famq/home", HouseIcon],
-            ["/famq/contracts", ScrollTextIcon],
-            ["/famq/payouts", HandCoinsIcon],
-            ["/famq/events", PartyPopperIcon],
-            ["/famq/members", UsersIcon],
-            ["/famq/bot", BotIcon],
-          ],
-        },
+        // Кабинет, контракты, выплаты, мероприятия и состав (Е2–Е6) — после согласования с семьёй:
+        // адреса в каталоге остаются заглушками, в меню их нет.
+        { label: "Руководство семьи", items: [["/famq/bot", BotIcon]] },
       ]);
 
     case "admin":

@@ -40,7 +40,7 @@ import { FeedbackButton } from "@/components/feedback/feedback-button";
 const NAV = [
   { href: "/", label: "Главная", section: "general", soon: false },
   { href: "/ems", label: "EMS", section: "ems", soon: false },
-  { href: "/famq", label: "FAMQ", section: "famq", soon: true },
+  { href: "/famq", label: "FAMQ", section: "famq", soon: false },
 ];
 
 const iconBtn =

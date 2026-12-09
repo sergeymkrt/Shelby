@@ -575,7 +575,7 @@ export const PAGES: SitePage[] = [
     code: "Е7",
     title: "Бот семьи",
     lead: "Настройки бота семьи.",
-    audience: "family",
+    audience: "family-lead",
     section: "famq",
     stage: 13,
   },

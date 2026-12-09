@@ -18,8 +18,10 @@ export type SiteAudience =
   | "ems-staff"
   /** Служебное, открытое ещё и среднему составу HAD: отчёты, дисциплина, отпуска, контроль работы. */
   | "ems-had"
-  /** Участник семьи: кабинет FAMQ Е2–Е7. */
+  /** Участник семьи: кабинет FAMQ Е2–Е6. */
   | "family"
+  /** Руководство семьи (`management_role_ids` на сервере семьи): настройки бота Е7. */
+  | "family-lead"
   /** Технический администратор: админка Ж. */
   | "admin"
   /** Раздел админки, открытый ещё и по правам EMS (`emsAdminTools`). */
@@ -37,6 +39,8 @@ export interface SiteViewer {
   /** Отдел HAD, любой состав. */
   emsHad: boolean;
   family: boolean;
+  /** Руководство семьи. */
+  familyLead: boolean;
   /** Разделы админки по правам EMS. */
   adminTools: readonly AdminTool[];
   /** Технический администратор: заранее заданный список, не роли Discord. */
@@ -55,6 +59,7 @@ export const GUEST: SiteViewer = {
   emsStaff: false,
   emsHad: false,
   family: false,
+  familyLead: false,
   adminTools: [],
   admin: false,
 };
@@ -73,7 +78,9 @@ export function canOpen(viewer: SiteViewer, audience: SiteAudience): boolean {
     case "ems-had":
       return viewer.emsStaff || viewer.emsHad;
     case "family":
-      return viewer.family;
+      return viewer.family || viewer.familyLead;
+    case "family-lead":
+      return viewer.familyLead;
     case "admin":
       return false;
     default:

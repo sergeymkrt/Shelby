@@ -14,6 +14,7 @@ const ALL: SiteAudience[] = [
   "ems-staff",
   "ems-had",
   "family",
+  "family-lead",
   "admin",
   "admin-forms",
   "admin-feedback",

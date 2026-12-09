@@ -15,12 +15,13 @@ import {
   Setting,
   sliceChars,
 } from "@shelby/core";
-import { CLOSED_STATUSES, toId, type ApplicationRow } from "@shelby/db";
+import { CLOSED_STATUSES, listOpenApplicationsWithThreads, toId, type ApplicationRow } from "@shelby/db";
 import {
   discordErrorText,
   getChiefRecruiterId,
   infoEmbed,
   isManagement,
+  resolveChannel,
   type PermissionEnv,
 } from "@shelby/discord";
 import {
@@ -30,11 +31,11 @@ import {
   DiscordAPIError,
   PermissionFlagsBits,
   PermissionsBitField,
+  ThreadChannel,
   type EmbedBuilder,
   type Guild,
   type GuildMember,
   type TextChannel,
-  type ThreadChannel,
   type User,
 } from "discord.js";
 import type { BotContext } from "../framework/types";
@@ -276,3 +277,17 @@ export async function revokeApplicantAccess(thread: unknown, member: GuildMember
 
 /** ID канала из настройки (int(...) в Python). */
 export const settingChannelId = (value: unknown) => (value ? toId(value) : null);
+
+/**
+ * Chief рекрутёров сменился: добавить его во все открытые заявки, кроме тех, что ведёт руководство
+ * (иначе он увидит только новые). Возвращает, в сколько заявок добавлен.
+ */
+export async function addChiefToOpenApplications(ctx: BotContext, guild: Guild): Promise<number> {
+  let added = 0;
+  for (const app of await listOpenApplicationsWithThreads(ctx.db)) {
+    const thread = await resolveChannel(ctx.client, app.threadId);
+    if (!(thread instanceof ThreadChannel) || (await claimedByManagement(guild, ctx.env, app))) continue;
+    if ((await ensureChiefInThread(ctx, thread)) === null) added++;
+  }
+  return added;
+}

@@ -141,10 +141,37 @@ export const EMS_THERAPIST: PageContentDef = {
   },
 };
 
+/**
+ * Е1 «Семья Шелби» (публичная): тексты и фото правят техадминистратор и руководство семьи. Руководство,
+ * численность по рангам и автопарк — живые данные бота семьи, не блоки.
+ */
+export const FAMQ_INFO: PageContentDef = {
+  page: "/famq",
+  blocks: {
+    "hero.overline": text("Shelby FAMQ"),
+    "hero.title": text("Семья Шелби"),
+    "hero.lead": rich("Приветствие семьи. Текст добавит руководство."),
+    "hero.image": image("Баннер семьи"),
+    "about.title": text("Кто мы"),
+    "about.body": rich("История семьи и чем мы живём. Текст добавит руководство."),
+    "leaders.title": text("Руководство"),
+    "roster.title": text("Состав"),
+    "property.title": text("Имущество и автопарк"),
+    "property.body": rich("Имущество семьи. Текст добавит руководство."),
+    "life.title": text("Мероприятия и достижения"),
+    "life.body": rich("Совместные мероприятия, достижения и примеры жизни семьи. Текст добавит руководство."),
+    "life.photo1": image("Фото семьи"),
+    "life.photo2": image("Фото семьи"),
+    "life.photo3": image("Фото семьи"),
+    "join.title": text("Вступить в семью"),
+    "join.body": rich("Заявка подаётся в Discord семьи: канал верификации, кнопка «Пройти верификацию»."),
+    "join.link": link("Discord Shelby", ""),
+  },
+};
+
 /** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
 export const CONTENT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_THERAPIST, ...Object.values(EMS_DEPT_PAGES)].map((p) => [
-    p.page,
-    p,
-  ]),
+  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_THERAPIST, FAMQ_INFO, ...Object.values(EMS_DEPT_PAGES)].map(
+    (p) => [p.page, p],
+  ),
 );

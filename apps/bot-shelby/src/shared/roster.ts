@@ -11,22 +11,18 @@
  * страница — отдельное сообщение.
  */
 import { BOT_NAME, casefold, charLength, COLORS, compareIds, comparePy, pyStr, Setting } from "@shelby/core";
+import { FAMILY_RANKS } from "@shelby/core/site";
 import { toId, type SettingsStore } from "@shelby/db";
 import { baseEmbed, discordErrorText, getChiefRecruiterId } from "@shelby/discord";
 import { DiscordAPIError, type Guild, type Message } from "discord.js";
 import type { BotContext } from "../framework/types";
 
-/** Ранги сверху вниз: ключ в настройке, название, эмодзи. */
-export const RANKS: [string, string, string][] = [
-  ["leader", "Leader", "👑"],
-  ["first_lady", "First Lady", "💎"],
-  ["dep_leaders", "Dep Leaders", "⭐"],
-  ["assistant_leaders", "Assistant Leaders", "🛡️"],
-  ["recruits", "Recruits", "📋"],
-  ["trusted", "Trusted Members", "🤝"],
-  ["mains", "Mains", "🔹"],
-  ["fresh", "Fresh Faces", "🌱"],
-];
+/** Ранги сверху вниз: ключ в настройке, название, эмодзи. Тот же список — у сайта (FAMILY_RANKS). */
+export const RANKS: [string, string, string][] = FAMILY_RANKS.map(([key, title, emoji]) => [
+  key,
+  title,
+  emoji,
+]);
 const CHIEF_LABEL = "Chief Recruits";
 const RECRUITS_KEY = "recruits";
 const CHIEF_CAPTION = "__*Chief рекрутёров*__";
