@@ -37,28 +37,38 @@ export function timeIn(i: CalendarItem, day: Date): string {
 }
 
 function Entry({ i, day, compact }: { i: CalendarItem; day: Date; compact?: boolean }) {
-  const body = (
+  const time = timeIn(i, day);
+  // В клетке месяца узко: название — первой строкой, время — под ним («весь день» там не пишем),
+  // иначе от «Недельника» остаётся «Н.».
+  const body = compact ? (
     <>
-      <span className="shrink-0 font-mono text-xs text-muted-foreground">{timeIn(i, day)}</span>
-      <span className={cn("min-w-0", compact ? "truncate" : "")}>{i.title}</span>
-      {!compact ? <span className="text-xs text-muted-foreground">{i.tag}</span> : null}
+      <span className="min-w-0 truncate">{i.title}</span>
+      {time !== "весь день" ? (
+        <span className="truncate font-mono text-[11px] leading-tight text-muted-foreground">{time}</span>
+      ) : null}
+    </>
+  ) : (
+    <>
+      <span className="shrink-0 font-mono text-xs text-muted-foreground">{time}</span>
+      <span className="min-w-0">{i.title}</span>
+      <span className="text-xs text-muted-foreground">{i.tag}</span>
       {i.status === "pending" ? <span className="text-xs text-info">на согласовании</span> : null}
       {i.status === "rejected" ? <span className="text-xs text-ems-foreground">не согласовано</span> : null}
       {i.going ? <span className="text-xs text-success">иду</span> : null}
     </>
   );
   const cls = cn(
-    "flex min-w-0 items-baseline gap-1.5 rounded-sm border-l-2 bg-card px-1.5 py-0.5 text-[13px] text-foreground no-underline",
+    "flex min-w-0 rounded-sm border-l-2 bg-card px-1.5 py-0.5 text-[13px] text-foreground no-underline",
     KIND_BAR[i.kind],
-    compact ? "" : "flex-wrap py-1.5 text-sm",
+    compact ? "flex-col" : "flex-wrap items-baseline gap-1.5 py-1.5 text-sm",
     i.status === "rejected" || i.status === "pending" ? "opacity-70" : "",
   );
   return i.link ? (
-    <Link href={i.link} className={cn(cls, "hover:bg-glow")} title={`${i.title} · ${i.tag}`}>
+    <Link href={i.link} className={cn(cls, "hover:bg-glow")} title={`${i.title} · ${time} · ${i.tag}`}>
       {body}
     </Link>
   ) : (
-    <span className={cls} title={`${i.title} · ${i.tag}`}>
+    <span className={cls} title={`${i.title} · ${time} · ${i.tag}`}>
       {body}
     </span>
   );

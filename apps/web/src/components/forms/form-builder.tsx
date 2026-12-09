@@ -22,7 +22,7 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type * as React from "react";
 import { useState, useTransition } from "react";
-import { useUnsavedGuard } from "@/components/confirm";
+import { confirmAction, useUnsavedGuard } from "@/components/confirm";
 import {
   archiveForm,
   type BuilderSettings,
@@ -306,7 +306,16 @@ export function FormBuilder({
               earlier={questions.slice(0, i)}
               onChange={(p) => setQ(i, p)}
               onMove={(d) => move(i, d)}
-              onRemove={() => {
+              onRemove={async () => {
+                // Пустой вопрос убираем сразу, с текстом — переспрашиваем: вернуть его нечем.
+                if (
+                  q.title.trim() &&
+                  !(await confirmAction(`Удалить вопрос ${i + 1}? «${q.title.trim().slice(0, 80)}»`, {
+                    action: "Удалить",
+                    danger: true,
+                  }))
+                )
+                  return;
                 setQuestions((qs) => qs.filter((_, j) => j !== i));
                 touch();
               }}

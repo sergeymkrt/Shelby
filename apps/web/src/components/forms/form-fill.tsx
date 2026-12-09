@@ -716,31 +716,38 @@ export function FileField({
               e.target.value = "";
             }}
           />
-          {/* Папку выбирают на компьютере; на телефоне такого окна нет. */}
-          <label
-            className={cn(pickClass, "pointer-coarse:hidden", left <= 0 && "pointer-events-none opacity-50")}
-          >
-            <FolderOpenIcon aria-hidden className="size-4" strokeWidth={1.75} />
-            Папку целиком
-            <input
-              ref={folderRef}
-              type="file"
-              multiple
-              className="sr-only"
-              disabled={left <= 0}
-              onChange={(e) => {
-                add([...(e.target.files ?? [])]);
-                e.target.value = "";
-              }}
-            />
-          </label>
+          {/* Папку выбирают на компьютере; на телефоне такого окна нет. Только доказательства в отчётах:
+              скрину отпуска или взыскания папка ни к чему. */}
+          {archives ? (
+            <label
+              className={cn(
+                pickClass,
+                "pointer-coarse:hidden",
+                left <= 0 && "pointer-events-none opacity-50",
+              )}
+            >
+              <FolderOpenIcon aria-hidden className="size-4" strokeWidth={1.75} />
+              Папку целиком
+              <input
+                ref={folderRef}
+                type="file"
+                multiple
+                className="sr-only"
+                disabled={left <= 0}
+                onChange={(e) => {
+                  add([...(e.target.files ?? [])]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          ) : null}
         </div>
         <span className="grid min-w-0 flex-1 basis-40 text-xs text-muted-foreground">
           {/* Телефону перетаскивание и Ctrl+V не нужны. */}
           <span className="pointer-coarse:hidden">
             {over
               ? "Отпустите, чтобы добавить"
-              : "Можно перетащить сюда файлы или папку, вставить через Ctrl+V"}
+              : `Можно перетащить сюда файлы${archives ? " или папку" : ""}, вставить через Ctrl+V`}
           </span>
           <span>
             {rules.label}

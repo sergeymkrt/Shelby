@@ -39,9 +39,10 @@ function Weekly({ w, late, past }: { w: WeeklyChoice; late: boolean; past: boole
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted px-4 py-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
         <span className="text-[15px] font-semibold">{w.title}</span>
-        <span className="text-sm text-muted-foreground">
-          {w.minPoints !== null ? `Минимум ${w.minPoints} баллов` : "Минимум баллов не задан"}
-        </span>
+        {/* Минимум не задан — сотруднику писать не о чем. */}
+        {w.minPoints !== null ? (
+          <span className="text-sm text-muted-foreground">Минимум {w.minPoints} баллов</span>
+        ) : null}
       </div>
       {w.form ? (
         <Button asChild variant={late ? "secondary" : "default"}>

@@ -4,6 +4,7 @@ import { EMS_DEPARTMENTS, EMS_POSITION_TITLE, EMS_POSITIONS, STAFF_LIMITS } from
 import { Button } from "@shelby/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { confirmAction } from "@/components/confirm";
 import { control, EmployeePicker, Result, type WorkEmployee } from "@/components/work/fields";
 import type { PersonnelActionResult } from "@/lib/personnel-actions";
 
@@ -260,7 +261,18 @@ export function CloseVacancyButton({ close }: { close: () => Promise<PersonnelAc
   const { result, pending, run } = useRun();
   return (
     <span className="grid justify-items-end gap-1">
-      <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => run(close)}>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        disabled={pending}
+        onClick={async () => {
+          if (
+            await confirmAction("Закрыть вакансию? Заявления на неё больше не примут.", { action: "Закрыть" })
+          )
+            run(close);
+        }}
+      >
         Закрыть вакансию
       </Button>
       {result && !result.ok ? <Result result={result} /> : null}
