@@ -140,6 +140,17 @@ describe("брифинги: ход и завершение", () => {
     });
     expect(m.content).toContain("В 17:55 пройдет брифинг для <@&555>, IN на задней парковке ELSH.");
     expect(m.mentionRoles).toEqual(["555"]);
+    // №124: для всех отделов — одна роль фракции.
+    const all = briefingAnnouncement({
+      startsAt: new Date("2026-12-09T14:55:00.000Z"),
+      departments: ["PM", "IN", "DI", "PSID", "HAD"],
+      roles: { PM: "555" },
+      factionRole: "999",
+      location: "у больницы",
+      organizerId: "777",
+    });
+    expect(all.content).toContain("брифинг для <@&999> у больницы.");
+    expect(all.mentionRoles).toEqual(["999"]);
   });
 
   it("неявку одобряет старший состав HAD и руководство — даже проводивший", () => {

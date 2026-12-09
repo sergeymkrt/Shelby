@@ -2,6 +2,7 @@
 
 import {
   BRIEFING_LIMITS,
+  EMS_DEPARTMENTS,
   type EmsDepartment,
   type FormMediaAnswer,
   type FormQuestion,
@@ -45,6 +46,8 @@ export function BriefingCreateForm({
   const [result, setResult] = useState<Done>(null);
   const [pending, start] = useTransition();
 
+  const all =
+    departments.length === EMS_DEPARTMENTS.length && EMS_DEPARTMENTS.every((d) => chosen.includes(d));
   const toggle = (d: EmsDepartment) =>
     setChosen((v) => (v.includes(d) ? v.filter((x) => x !== d) : [...v, d]));
   const submit = () =>
@@ -59,6 +62,22 @@ export function BriefingCreateForm({
       <fieldset className="m-0 grid gap-2 border-0 p-0">
         <legend className={caption}>Для каких отделов</legend>
         <div className="flex flex-wrap gap-2">
+          {departments.length === EMS_DEPARTMENTS.length ? (
+            <label
+              className={cn(
+                "flex h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm",
+                all ? "border-primary/60 bg-primary/10" : "bg-card",
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={() => setChosen(all ? [] : [...departments])}
+                className="size-4 shrink-0 accent-[var(--color-primary)]"
+              />
+              Все отделы
+            </label>
+          ) : null}
           {departments.map((d) => (
             <label
               key={d}
@@ -77,6 +96,7 @@ export function BriefingCreateForm({
             </label>
           ))}
         </div>
+        {all ? <p className={hint}>В объявлении — роль всех сотрудников EMS вместо ролей отделов.</p> : null}
         {approvalForMany ? (
           <p className={hint}>
             Брифинг для нескольких отделов уходит на согласование старшему составу HAD или руководству.
@@ -304,7 +324,7 @@ export function BriefingRun({
       <section className="grid gap-3 rounded-xl border bg-card p-5">
         <h2 className="m-0 font-display text-base font-semibold">Скриншоты</h2>
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className={label}>
+          <div className={cn(label, "content-start")}>
             <span className={caption}>Планшет: кто в онлайне</span>
             <FileField
               q={SHOT_Q}
@@ -315,7 +335,7 @@ export function BriefingRun({
               onUploading={(d) => setUploading((n) => n + d)}
             />
           </div>
-          <div className={label}>
+          <div className={cn(label, "content-start")}>
             <span className={caption}>Строй</span>
             <FileField
               q={SHOT_Q}

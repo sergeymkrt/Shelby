@@ -250,17 +250,31 @@ const mskTime = new Intl.DateTimeFormat("ru-RU", {
   timeZone: "Europe/Moscow",
 });
 
-/** Объявление в канал брифингов: время, роли отделов (или их названия, если ролей нет), место. */
+/** Брифинг для всех отделов EMS. */
+export const isAllDepartments = (departments: readonly EmsDepartment[]): boolean =>
+  EMS_DEPARTMENTS.every((d) => departments.includes(d));
+
+/**
+ * Объявление в канал брифингов: время, роли отделов (или их названия, если ролей нет), место. Для всех
+ * отделов — одна роль фракции (роль «Сотрудник EMS», №124), если она есть.
+ */
 export function briefingAnnouncement(input: {
   startsAt: Date;
   departments: readonly EmsDepartment[];
   /** Роль Discord отдела; нет роли — название отдела. */
   roles: Partial<Record<EmsDepartment, string>>;
+  /** Роль фракции (сотрудники EMS) — для брифинга всем отделам. */
+  factionRole?: string | null;
   location: string;
   organizerId: string;
 }): OutboxMessage {
-  const tags = input.departments.map((d) => (input.roles[d] ? `<@&${input.roles[d]}>` : d));
-  const mentionRoles = input.departments.flatMap((d) => (input.roles[d] ? [input.roles[d]!] : []));
+  const all = isAllDepartments(input.departments) && !!input.factionRole;
+  const tags = all
+    ? [`<@&${input.factionRole}>`]
+    : input.departments.map((d) => (input.roles[d] ? `<@&${input.roles[d]}>` : d));
+  const mentionRoles = all
+    ? [input.factionRole!]
+    : input.departments.flatMap((d) => (input.roles[d] ? [input.roles[d]!] : []));
   return {
     content: [
       `Уважаемые коллеги! В ${mskTime.format(input.startsAt)} пройдет брифинг для ${tags.join(", ")} ${input.location}.`,
@@ -279,7 +293,9 @@ export function briefingCancelNotice(input: {
   departments: readonly EmsDepartment[];
 }): OutboxMessage {
   return {
-    content: `Брифинг в ${mskTime.format(input.startsAt)} для ${input.departments.join(", ")} отменён.`,
+    content: `Брифинг в ${mskTime.format(input.startsAt)} для ${
+      isAllDepartments(input.departments) ? "всех отделов" : input.departments.join(", ")
+    } отменён.`,
   };
 }
 

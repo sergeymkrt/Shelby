@@ -33,6 +33,7 @@ import {
   canManageBriefing,
   currentBriefingRules,
   departmentRoles,
+  factionRole,
   parseBriefingMedia,
 } from "./briefings";
 import { getDb } from "./db";
@@ -71,6 +72,7 @@ async function announce(b: {
       startsAt: b.startsAt,
       departments: parseDepartments(b.departments),
       roles: await departmentRoles(),
+      factionRole: await factionRole(),
       location: b.location,
       organizerId: b.organizerId,
     }),

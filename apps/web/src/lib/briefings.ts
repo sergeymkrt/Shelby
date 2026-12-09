@@ -72,6 +72,11 @@ export async function departmentRoles(): Promise<Partial<Record<EmsDepartment, s
   return out;
 }
 
+/** Роль фракции — роль Discord, сопоставленная «Сотруднику EMS» (№124: упоминание для всех отделов). */
+export async function factionRole(): Promise<string | null> {
+  return (await getRoleMap()).find((r) => r.siteRole === "employee")?.discordRoleId ?? null;
+}
+
 /** Скриншоты брифинга: планшет и строй. */
 export function parseBriefingMedia(json: string): { tablet: string[]; formation: string[] } {
   try {
