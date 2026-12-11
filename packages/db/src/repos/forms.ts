@@ -557,10 +557,24 @@ export async function registerEmsMedia(
   await db.insert(emsMedia).values({ ...input, createdAt: now });
 }
 
-/** Сколько файлов человек загрузил за последние сутки (защита бакета от бесконечной загрузки). */
-export async function countRecentEmsMedia(db: Db, ownerId: string, now = new Date()): Promise<number> {
+/** Кто загрузил файл; null — файла нет в ems_media. */
+export async function getEmsMediaOwner(db: Db, key: string): Promise<string | null> {
   const [row] = await db
-    .select({ n: sql<number>`count(*)` })
+    .select({ ownerId: emsMedia.ownerId })
+    .from(emsMedia)
+    .where(eq(emsMedia.key, key))
+    .limit(1);
+  return row ? String(row.ownerId) : null;
+}
+
+/** Сколько файлов и байт человек загрузил за последние сутки (защита бакета от бесконечной загрузки). */
+export async function countRecentEmsMedia(
+  db: Db,
+  ownerId: string,
+  now = new Date(),
+): Promise<{ files: number; bytes: number }> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)`, bytes: sql<number>`coalesce(sum(${emsMedia.size}), 0)` })
     .from(emsMedia)
     .where(
       and(
@@ -568,7 +582,7 @@ export async function countRecentEmsMedia(db: Db, ownerId: string, now = new Dat
         sql`${emsMedia.createdAt} > ${new Date(now.getTime() - 86_400_000)}`,
       ),
     );
-  return Number(row?.n ?? 0);
+  return { files: Number(row?.n ?? 0), bytes: Number(row?.bytes ?? 0) };
 }
 
 /**

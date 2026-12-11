@@ -10,7 +10,14 @@ import {
   type OutboxMessage,
   withEmsNickPrefix,
 } from "@shelby/core/site";
-import { type ClaimedOutbox, claimOutbox, type Db, markOutboxFailed, markOutboxSent } from "@shelby/db";
+import {
+  type ClaimedOutbox,
+  claimOutbox,
+  type Db,
+  listEmsRoleMap,
+  markOutboxFailed,
+  markOutboxSent,
+} from "@shelby/db";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -61,8 +68,23 @@ export function nextRoles(
   return next.size === now.size && [...next].every((id) => now.has(id)) ? null : [...next];
 }
 
+/** Смену отклонили до Discord: повторять бесполезно. */
+export class OutboxRefused extends Error {}
+
+/**
+ * Роли из смены, которых нет в «Роли сайта» (/admin/roles): бот трогает только сопоставленные роли EMS, даже
+ * если в очередь попало что-то другое (защита на случай ошибки сайта или правки базы руками).
+ */
+export function unmappedRoles(
+  change: { add: readonly string[]; remove: readonly string[] },
+  mapped: ReadonlySet<string>,
+): string[] {
+  return [...new Set([...change.add, ...change.remove])].filter((id) => !mapped.has(id));
+}
+
 /** Код ошибки Discord и окончательная ли она (повторять бесполезно). */
 export function classifyError(error: unknown): { text: string; permanent: boolean } {
+  if (error instanceof OutboxRefused) return { text: error.message, permanent: true };
   if (error instanceof DiscordAPIError) {
     const code = typeof error.code === "number" ? error.code : Number(error.code);
     return { text: `Discord ${error.code}: ${error.message}`, permanent: OUTBOX_PERMANENT_CODES.has(code) };
@@ -78,6 +100,10 @@ export function createOutboxWorker(client: Client, db: Db, options: OutboxWorker
     if (item.kind === "roles") {
       const change = item.message.roles;
       if (!change) throw new Error("В смене ролей не указаны роли");
+      const mapped = new Set((await listEmsRoleMap(db)).map((m) => String(m.discordRoleId)));
+      const foreign = unmappedRoles(change, mapped);
+      if (foreign.length)
+        throw new OutboxRefused(`Роли не сопоставлены в «Роли сайта», не меняю: ${foreign.join(", ")}`);
       const guild = await client.guilds.fetch(options.serverId);
       const member = await guild.members.fetch({ user: item.target, force: true });
       const now = member.roles.cache.map((r) => r.id);

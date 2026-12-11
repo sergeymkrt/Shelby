@@ -64,6 +64,17 @@ export async function getEmsDoc(db: Db, id: number): Promise<EmsDocWithFile | nu
   return (await withFiles(db, [doc]))[0]!;
 }
 
+/** Документ, в одной из версий которого лежит этот файл; null — файл не в документе (/media проверяет доступ). */
+export async function findEmsDocByFileKey(db: Db, key: string): Promise<EmsDocRow | null> {
+  const [row] = await db
+    .select({ doc: emsDocs })
+    .from(emsDocVersions)
+    .innerJoin(emsDocs, eq(emsDocs.id, emsDocVersions.docId))
+    .where(eq(emsDocVersions.fileKey, key))
+    .limit(1);
+  return row?.doc ?? null;
+}
+
 export async function listEmsDocVersions(db: Db, docId: number): Promise<EmsDocVersionRow[]> {
   return db
     .select()

@@ -10,6 +10,7 @@ import {
   parseFeedback,
 } from "@shelby/core/site";
 import {
+  countRecentFeedback,
   createFeedback,
   foreignEmsMedia,
   getFeedback,
@@ -22,36 +23,53 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "./db";
 import { readEnv } from "./env";
 import { issueMediaUpload, type UploadTicket } from "./uploads";
-import { getViewer } from "./viewer";
+import { getViewer, type Viewer } from "./viewer";
 
 /** Карточка замечания в админке — она же ключ, по которому гаснут уведомления о закрытом. */
 const adminLink = (id: number) => `/admin/feedback#f${id}`;
 
 export type FeedbackResult = { ok: true; id: number } | { ok: false; message: string };
 
-/** Ссылка на загрузку скриншота к замечанию: любой вошедший. */
-export async function requestFeedbackUpload(file: { type: string; size: number }): Promise<UploadTicket> {
+/**
+ * Кто может писать замечания: участник сервера EMS или семьи и техадминистратор. Войти на сайт может любой
+ * аккаунт Discord — чужим нельзя ни грузить файлы, ни слать техадминистраторам ЛС.
+ */
+async function feedbackAuthor(): Promise<{ viewer: Viewer; id: string } | string> {
   const viewer = await getViewer();
-  if (!viewer.discordId) return { ok: false, message: "Нужно войти через Discord." };
-  return issueMediaUpload(viewer.discordId, "photo", file);
+  if (!viewer.discordId) return "Нужно войти через Discord.";
+  const onServer =
+    (viewer.member !== null && viewer.member.leftAt === null) ||
+    (viewer.familyMember !== null && viewer.familyMember.leftAt === null);
+  if (!onServer && !viewer.realAdmin) return "Замечания отправляют участники серверов EMS и семьи.";
+  if ((await countRecentFeedback(getDb(), viewer.discordId)) >= FEEDBACK_LIMITS.perDay)
+    return `Не больше ${FEEDBACK_LIMITS.perDay} замечаний в сутки. Попробуйте завтра.`;
+  return { viewer, id: viewer.discordId };
 }
 
-/** Отправить замечание: любой вошедший. Техадминистраторам — уведомление (на сайте и в ЛС). */
+/** Ссылка на загрузку скриншота к замечанию: участник сервера EMS или семьи. */
+export async function requestFeedbackUpload(file: { type: string; size: number }): Promise<UploadTicket> {
+  const a = await feedbackAuthor();
+  if (typeof a === "string") return { ok: false, message: a };
+  return issueMediaUpload(a.id, "photo", file);
+}
+
+/** Отправить замечание: участник сервера EMS или семьи. Техадминистраторам — уведомление (на сайте и в ЛС). */
 export async function submitFeedback(raw: {
   kind: string;
   page: string;
   text: string;
   files: string[];
 }): Promise<FeedbackResult> {
-  const viewer = await getViewer();
-  if (!viewer.discordId) return { ok: false, message: "Нужно войти через Discord." };
+  const a = await feedbackAuthor();
+  if (typeof a === "string") return { ok: false, message: a };
+  const { viewer, id: me } = a;
   const input = parseFeedback(raw);
   if (typeof input === "string") return { ok: false, message: input };
   const db = getDb();
-  if ((await foreignEmsMedia(db, viewer.discordId, input.files)).length)
+  if ((await foreignEmsMedia(db, me, input.files)).length)
     return { ok: false, message: "Скриншот не загрузился — прикрепите его ещё раз." };
-  const authorName = viewer.profile?.nick ?? viewer.discordId;
-  const id = await createFeedback(db, { ...input, authorId: viewer.discordId, authorName });
+  const authorName = viewer.profile?.nick ?? me;
+  const id = await createFeedback(db, { ...input, authorId: me, authorName });
   await notify(db, {
     recipients: [...readEnv().adminIds],
     category: "system",

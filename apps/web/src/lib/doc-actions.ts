@@ -49,7 +49,7 @@ export async function requestDocUpload(file: { type: string; size: number }): Pr
     return { ok: false, message: `Файл слишком большой: ${DOC_FILES.label}.` };
   const storage = getStorage();
   if (!storage) return { ok: false, message: "Хранилище файлов не настроено (S3_* в apps/web/.env)." };
-  if ((await countRecentEmsMedia(getDb(), viewer.discordId)) >= DAILY_UPLOADS)
+  if ((await countRecentEmsMedia(getDb(), viewer.discordId)).files >= DAILY_UPLOADS)
     return { ok: false, message: "Слишком много файлов за сутки. Попробуйте завтра." };
   const key = `docs/${randomBytes(12).toString("hex")}.${ext}`;
   await registerEmsMedia(getDb(), {

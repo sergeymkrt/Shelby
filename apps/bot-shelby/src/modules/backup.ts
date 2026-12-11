@@ -10,7 +10,7 @@
  */
 import { BACKUP_TIME, formatSize, mskParts, parseIso, Setting } from "@shelby/core";
 import { nowIso } from "@shelby/db";
-import { baseEmbed, getGuildMember, isManagement, requires } from "@shelby/discord";
+import { baseEmbed, getGuildMember, isManagement, isOwner, requires } from "@shelby/discord";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -122,7 +122,11 @@ export function fitLines(used: number, items: string[], total: number): string[]
   return result;
 }
 
-async function buildEmbed(ctx: BotContext): Promise<EmbedBuilder> {
+/**
+ * Список копий. Ссылки на скачивание — только владельцу бота: в снимке все данные сайта EMS (взыскания,
+ * отсутствия, заявки), а руководство сервера семьи — не руководство EMS. Остальным — имя, размер и время.
+ */
+async function buildEmbed(ctx: BotContext, withLinks: boolean): Promise<EmbedBuilder> {
   const storage = ctx.storage;
   if (storage === null) {
     return baseEmbed(
@@ -147,12 +151,17 @@ async function buildEmbed(ctx: BotContext): Promise<EmbedBuilder> {
     return baseEmbed("📦 Бэкапы базы", lines.join("\n"));
   }
   if (backups.length > 0) {
-    lines.push(`\n**Копии** (${backups.length}, ссылки действуют 7 дней):`);
+    lines.push(
+      withLinks
+        ? `\n**Копии** (${backups.length}, ссылки действуют 7 дней):`
+        : `\n**Копии** (${backups.length}; скачать может только владелец бота):`,
+    );
     const items: string[] = [];
     for (const item of backups.slice(-LIST_LIMIT).reverse()) {
       const when = Math.floor(item.modified.getTime() / 1000);
       const name = item.key.startsWith(PREFIX) ? item.key.slice(PREFIX.length) : item.key;
-      items.push(`• [${name}](${await storage.url(item.key)}) · ${formatSize(item.size)} · <t:${when}:R>`);
+      const label = withLinks ? `[${name}](${await storage.url(item.key)})` : `\`${name}\``;
+      items.push(`• ${label} · ${formatSize(item.size)} · <t:${when}:R>`);
     }
     lines.push(...fitLines(lines.join("\n").length, items, backups.length));
   } else {
@@ -197,7 +206,10 @@ export const backupModule: Module = {
       checks: [requires(isManagement, "Бэкапы доступны только руководству.")],
       run: async (ctx, interaction) => {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        await interaction.editReply({ embeds: [await buildEmbed(ctx)], components: backupView(ctx) });
+        await interaction.editReply({
+          embeds: [await buildEmbed(ctx, isOwner(interaction.user, ctx.env))],
+          components: backupView(ctx),
+        });
         const message = await interaction.fetchReply();
         attachView(ctx, message, {
           owner: "BackupView",
@@ -216,7 +228,7 @@ export const backupModule: Module = {
               const note = status.ok ? "✅ Бэкап создан." : "❌ Бэкап не создан, ошибка в логе.";
               await i.editReply({
                 content: note,
-                embeds: [await buildEmbed(ctx)],
+                embeds: [await buildEmbed(ctx, isOwner(i.user, ctx.env))],
                 components: backupView(ctx),
               });
             },

@@ -29,7 +29,14 @@ export const isFeedbackKind = (v: unknown): v is FeedbackKind =>
 export const isFeedbackStatus = (v: unknown): v is FeedbackStatus =>
   typeof v === "string" && (FEEDBACK_STATUSES as readonly string[]).includes(v);
 
-export const FEEDBACK_LIMITS = { text: 4000, reply: 2000, page: 255, files: 3, minText: 10 } as const;
+export const FEEDBACK_LIMITS = {
+  text: 4000,
+  reply: 2000,
+  page: 255,
+  files: 3,
+  minText: 10,
+  perDay: 10,
+} as const;
 
 /** Ключ скриншота: файл формы (`forms/…`), загруженный тем же человеком. */
 const SCREENSHOT_KEY = /^forms\/[a-f0-9]{24}\.(jpg|png|webp)$/;

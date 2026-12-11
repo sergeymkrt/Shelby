@@ -1,6 +1,6 @@
 import { DiscordAPIError } from "discord.js";
 import { describe, expect, it } from "vitest";
-import { classifyError, nextRoles, toDiscordMessage } from "../src/outbox";
+import { classifyError, nextRoles, OutboxRefused, toDiscordMessage, unmappedRoles } from "../src/outbox";
 
 const apiError = (code: number, message: string) =>
   new DiscordAPIError({ code, message }, code, 403, "POST", "/users/@me/channels", { body: {}, files: [] });
@@ -44,6 +44,13 @@ describe("очередь в Discord", () => {
     const change = { add: ["di"], remove: ["pm", "in"] };
     expect(nextRoles(["all", "ems", "pm"], change, "all")).toEqual(["ems", "di"]);
     expect(nextRoles(["all", "ems", "di"], change, "all")).toBeNull();
+  });
+
+  it("смена ролей: только сопоставленные роли EMS, отказ — окончательно", () => {
+    const mapped = new Set(["ems", "pm", "di"]);
+    expect(unmappedRoles({ add: ["di"], remove: ["pm"] }, mapped)).toEqual([]);
+    expect(unmappedRoles({ add: ["admin", "di"], remove: ["admin"] }, mapped)).toEqual(["admin"]);
+    expect(classifyError(new OutboxRefused("нет"))).toEqual({ text: "нет", permanent: true });
   });
 
   it("закрытые личные сообщения — окончательно, прочее — повторить", () => {

@@ -1,6 +1,6 @@
 /** Замечания тестеров и пользователей (site_feedback): подача, списки, смена статуса с ответом автору. */
 import type { FeedbackInput, FeedbackStatus } from "@shelby/core/site";
-import { and, count, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, count, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { siteFeedback } from "../schema";
 
@@ -46,6 +46,20 @@ export async function createFeedback(
     updatedAt: now,
   });
   return res.insertId;
+}
+
+/** Сколько замечаний человек отправил за последние сутки (защита от спама уведомлениями). */
+export async function countRecentFeedback(db: Db, authorId: string, now = new Date()): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(siteFeedback)
+    .where(
+      and(
+        eq(siteFeedback.authorId, authorId),
+        sql`${siteFeedback.createdAt} > ${new Date(now.getTime() - 86_400_000)}`,
+      ),
+    );
+  return Number(row?.n ?? 0);
 }
 
 export async function getFeedback(db: Db, id: number): Promise<FeedbackRow | null> {

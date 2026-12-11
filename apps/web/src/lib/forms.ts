@@ -313,7 +313,9 @@ export async function submissionAccess(
 
   return {
     isAuthor,
-    answers: (!form.anonymous && !help) || internal,
+    // Ответы по ссылке — только вошедшим сотрудникам EMS: ссылки уходят в каналы Discord, и гость или
+    // уволенный по ним не должен читать заявку и открывать её файлы.
+    answers: (!form.anonymous && !help && (viewer.access.ems || admin)) || internal,
     author: form.anonymous ? isAuthor || admin : !help || internal,
     internal,
     take: status === "pending" && can("review"),
