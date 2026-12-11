@@ -9,7 +9,6 @@ import {
   isChief,
   isNotificationGroup,
   type NotificationCategory,
-  notificationMessage,
   type NotificationTone,
   OUTBOX_MAX_ATTEMPTS,
   type OutboxMessage,
@@ -22,8 +21,9 @@ import {
 import { and, asc, count, desc, eq, inArray, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
+  authAccount,
+  authUser,
   emsDiscordPosts,
-  emsMembers,
   emsOutbox,
   siteContent,
   siteNotificationPrefs,
@@ -186,6 +186,58 @@ export async function enqueueRoleChange(
   });
 }
 
+/**
+ * Смены ролей, которые ждут выдачи руками (бота на сервере EMS нет): очередь их не доставляет, сайт показывает
+ * руководству, что выдать и снять. Сделано — `completeRoleChange` или сама, когда у вошедшего человека роли
+ * совпали (`settleRoleChanges`).
+ */
+export async function listPendingRoleChanges(db: Db): Promise<OutboxRow[]> {
+  return db
+    .select()
+    .from(emsOutbox)
+    .where(and(eq(emsOutbox.kind, "roles"), eq(emsOutbox.status, "pending")))
+    .orderBy(asc(emsOutbox.id));
+}
+
+/** Отметить смену ролей выполненной руками. false — уже выполнена или заменена. */
+export async function completeRoleChange(db: Db, id: number, now = new Date()): Promise<boolean> {
+  const [res] = await db
+    .update(emsOutbox)
+    .set({ status: "sent", sentAt: now, lockedUntil: null, lastError: null })
+    .where(and(eq(emsOutbox.id, id), eq(emsOutbox.kind, "roles"), eq(emsOutbox.status, "pending")));
+  return res.affectedRows > 0;
+}
+
+/**
+ * Роли человека сверили с Discord: ждущая смена, у которой все выдаваемые роли есть, а снимаемых нет, считается
+ * выполненной. Ник не проверяем: префикс — подсказка, а не условие.
+ */
+export async function settleRoleChanges(
+  db: Db,
+  userId: string,
+  roleIds: readonly string[],
+  now = new Date(),
+): Promise<number> {
+  const rows = await db
+    .select({ id: emsOutbox.id, payload: emsOutbox.payload })
+    .from(emsOutbox)
+    .where(and(eq(emsOutbox.kind, "roles"), eq(emsOutbox.target, userId), eq(emsOutbox.status, "pending")));
+  const have = new Set(roleIds);
+  let done = 0;
+  for (const r of rows) {
+    let change: OutboxMessage["roles"];
+    try {
+      change = (JSON.parse(r.payload) as OutboxMessage).roles;
+    } catch {
+      continue;
+    }
+    if (!change) continue;
+    if (change.add.every((id) => have.has(id)) && change.remove.every((id) => !have.has(id)))
+      if (await completeRoleChange(db, r.id, now)) done += 1;
+  }
+  return done;
+}
+
 /** Последняя смена ролей человека: ждёт, сделана или не получилась. */
 export async function lastRoleChange(db: Db, userId: string): Promise<OutboxRow | null> {
   const [row] = await db
@@ -240,9 +292,13 @@ export async function claimOutbox(
       .select()
       .from(emsOutbox)
       .where(
-        or(
-          and(eq(emsOutbox.status, "pending"), lte(emsOutbox.nextAttemptAt, now)),
-          and(eq(emsOutbox.status, "sending"), lt(emsOutbox.lockedUntil, now)),
+        and(
+          // Смены ролей выдают руками (listPendingRoleChanges): бот EMS их не берёт.
+          inArray(emsOutbox.kind, ["channel", "dm"]),
+          or(
+            and(eq(emsOutbox.status, "pending"), lte(emsOutbox.nextAttemptAt, now)),
+            and(eq(emsOutbox.status, "sending"), lt(emsOutbox.lockedUntil, now)),
+          ),
         ),
       )
       .orderBy(asc(emsOutbox.id))
@@ -328,6 +384,8 @@ export async function outboxStats(
   const rows = await db
     .select({ status: emsOutbox.status, n: count() })
     .from(emsOutbox)
+    // Смены ролей выдают руками — это не доставка (listPendingRoleChanges).
+    .where(ne(emsOutbox.kind, "roles"))
     .groupBy(emsOutbox.status);
   const out = { pending: 0, sending: 0, sent: 0, failed: 0 };
   for (const r of rows) if (r.status in out) out[r.status as keyof typeof out] = Number(r.n);
@@ -338,7 +396,7 @@ export async function listOutbox(db: Db, statuses: readonly string[], limit = 50
   return db
     .select()
     .from(emsOutbox)
-    .where(inArray(emsOutbox.status, [...statuses]))
+    .where(and(inArray(emsOutbox.status, [...statuses]), ne(emsOutbox.kind, "roles")))
     .orderBy(desc(emsOutbox.id))
     .limit(limit);
 }
@@ -358,12 +416,11 @@ export interface NotifyInput {
   link?: string | null;
   /** Повтор с тем же ключом тому же человеку не создаёт дубль. */
   dedupeKey?: string | null;
-  /** В ЛС — только тем, кто сейчас на сервере EMS; остальным — лишь уведомление на сайте. */
-  dmMembersOnly?: boolean;
 }
 
 /**
- * Уведомить: на сайте и в личные сообщения Discord (через очередь), с учётом настроек группы.
+ * Уведомить на сайте с учётом настроек группы. Личных сообщений в Discord нет: бота на сервере EMS нет, а без
+ * общего сервера бот писать в ЛС не может. Кто оставил группу только «в Discord», получает её на сайте.
  * Возвращает, скольким людям что-то ушло.
  */
 export async function notify(db: Db, input: NotifyInput, now = new Date()): Promise<number> {
@@ -371,60 +428,25 @@ export async function notify(db: Db, input: NotifyInput, now = new Date()): Prom
   if (!recipients.length) return 0;
   const group = input.group;
   const prefs = await getGroupPrefsFor(db, recipients, group);
-  // null — в ЛС можно всем.
-  const members = input.dmMembersOnly
-    ? new Set(
-        (
-          await db
-            .select({ id: emsMembers.discordId })
-            .from(emsMembers)
-            .where(and(inArray(emsMembers.discordId, recipients), isNull(emsMembers.leftAt)))
-        ).map((m) => m.id),
-      )
-    : null;
   const link = input.link ?? null;
   let reached = 0;
   for (const recipientId of recipients) {
     const pref = deliveryFor(prefs.get(recipientId));
-    const to = { site: pref.site, discord: pref.discord && (!members || members.has(recipientId)) };
-    let notificationId: number | null = null;
-    if (to.site) {
-      const [res] = await db
-        .insert(siteNotifications)
-        .ignore()
-        .values({
-          recipientId,
-          category: input.category,
-          reminder: group,
-          title: input.title.slice(0, 200),
-          body: input.body,
-          link,
-          dedupeKey: input.dedupeKey?.slice(0, 128) ?? null,
-          createdAt: now,
-        });
-      if (!res.affectedRows) continue; // Уже уведомляли с этим ключом.
-      notificationId = res.insertId;
-    }
-    if (to.discord) {
-      await enqueueOutbox(
-        db,
-        {
-          kind: "dm",
-          target: recipientId,
-          message: notificationMessage({
-            category: input.category,
-            tone: input.tone,
-            title: input.title,
-            body: input.body,
-            link,
-          }),
-          dedupeKey: input.dedupeKey ? `n:${recipientId}:${input.dedupeKey}` : null,
-          notificationId,
-        },
-        now,
-      );
-    }
-    if (to.site || to.discord) reached += 1;
+    if (!pref.site && !pref.discord) continue;
+    const [res] = await db
+      .insert(siteNotifications)
+      .ignore()
+      .values({
+        recipientId,
+        category: input.category,
+        reminder: group,
+        title: input.title.slice(0, 200),
+        body: input.body,
+        link,
+        dedupeKey: input.dedupeKey?.slice(0, 128) ?? null,
+        createdAt: now,
+      });
+    if (res.affectedRows) reached += 1; // Нет — уже уведомляли с этим ключом.
   }
   return reached;
 }
@@ -708,4 +730,27 @@ export async function setUserPref(
     .insert(siteUserPrefs)
     .values({ discordId, key, value: json, updatedAt: now })
     .onDuplicateKeyUpdate({ set: { value: json, updatedAt: now } });
+}
+
+/** Вход Discord пользователя сайта: ID записи Better Auth и разрешения последнего входа; null — нет. */
+export async function getDiscordAccount(
+  db: Db,
+  userId: string,
+): Promise<{ id: string; scopes: string[] } | null> {
+  const [row] = await db
+    .select({ id: authAccount.id, scope: authAccount.scope })
+    .from(authAccount)
+    .where(and(eq(authAccount.userId, userId), eq(authAccount.providerId, "discord")))
+    .limit(1);
+  return row ? { id: row.id, scopes: (row.scope ?? "").split(/[\s,]+/).filter(Boolean) } : null;
+}
+
+/** Discord ID пользователя сайта (Better Auth); null — нет такого. */
+export async function getDiscordIdOfUser(db: Db, userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ discordId: authUser.discordId })
+    .from(authUser)
+    .where(eq(authUser.id, userId))
+    .limit(1);
+  return row?.discordId ? String(row.discordId) : null;
 }

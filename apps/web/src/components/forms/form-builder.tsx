@@ -246,7 +246,9 @@ export function FormBuilder({
         <Field
           label="Канал Discord для копии"
           hint={
-            channels.length ? "Туда бот EMS отправит заявку." : "Каналов нет: бот EMS ещё не сверял сервер."
+            channels.length
+              ? "Туда бот EMS отправит заявку."
+              : "Каналов нет: техадминистратор добавляет их вебхуками в разделе «Discord»."
           }
         >
           <select

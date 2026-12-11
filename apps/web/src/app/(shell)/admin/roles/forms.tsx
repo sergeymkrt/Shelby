@@ -13,7 +13,7 @@ import {
 import { Button } from "@shelby/ui/button";
 import type * as React from "react";
 import { useActionState, useEffect, useState } from "react";
-import { addGrant, addRoleMapping, type FormState } from "./actions";
+import { addGrant, addRoleMapping, type FormState, saveDiscordRole } from "./actions";
 
 /**
  * После удачного сохранения React сбрасывает поля формы к начальным значениям; выбор, от которого
@@ -57,6 +57,27 @@ function Submit({ pending, children, state }: { pending: boolean; children: stri
 export interface RoleOption {
   roleId: string;
   name: string;
+}
+
+/**
+ * Роль сервера EMS по ID и названию: бота на сервере нет, названий ролей сайт сам не узнаёт. Роли, которые сайт
+ * увидел у вошедших людей, уже есть в списке с названием-заглушкой — их переименовывают тем же ID.
+ */
+export function DiscordRoleForm() {
+  const [state, action, pending] = useActionState<FormState, FormData>(saveDiscordRole, null);
+  return (
+    <form action={action} className="grid gap-4 sm:grid-cols-3">
+      <Field label="ID роли" hint="Настройки сервера → Роли → ⋯ → «Копировать ID роли» (режим разработчика).">
+        <input name="roleId" required inputMode="numeric" className={control} />
+      </Field>
+      <Field label="Название, как в Discord">
+        <input name="name" required maxLength={100} className={control} />
+      </Field>
+      <Submit pending={pending} state={state}>
+        Сохранить роль
+      </Submit>
+    </form>
+  );
 }
 
 /** Строка «роль Discord → роль сайта». */

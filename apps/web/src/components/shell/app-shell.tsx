@@ -3,6 +3,7 @@ import { countUnreadNotifications, listUnreadLinks } from "@shelby/db/site";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import type * as React from "react";
+import { LoginButton } from "@/components/login-button";
 import { closedPages, unneededPages } from "@/lib/closed-pages";
 import { getDb } from "@/lib/db";
 import { setViewAsUser } from "@/lib/view-as-actions";
@@ -91,6 +92,20 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
               Вернуть права
             </button>
           </form>
+        ) : null}
+        {viewer.needsConsent ? (
+          <div
+            role="note"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/50 bg-card px-4 py-2 text-sm"
+          >
+            <span>
+              Войдите через Discord ещё раз и разрешите сайту видеть вашу карточку на сервере EMS: без этого
+              сайт не знает ваших ролей.
+            </span>
+            <LoginButton size="sm" variant="secondary">
+              Войти заново
+            </LoginButton>
+          </div>
         ) : null}
         <SectionTabs viewer={access} />
         {children}

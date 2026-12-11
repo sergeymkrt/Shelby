@@ -105,7 +105,7 @@ export const listPendingHighStaffAbsences = (db: Db) =>
     .orderBy(asc(emsAbsences.startsAt))
     .limit(LIST_LIMIT);
 
-/** Ж1: когда бот EMS последний раз записывал участников и роли сервера (null — ни разу). */
+/** Ж1: когда сайт последний раз сверял кого-то с сервером EMS (вход человека; null — ни разу). */
 export async function lastEmsServerSync(db: Db): Promise<Date | null> {
   const [[m], [r]] = await Promise.all([
     db.select({ at: max(emsMembers.updatedAt) }).from(emsMembers),

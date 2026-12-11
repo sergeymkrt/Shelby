@@ -35,6 +35,11 @@ import {
   setCalendarRsvp,
   updateCalendarEvent,
   claimOutbox,
+  completeRoleChange,
+  getEmsChannelWebhook,
+  listPendingRoleChanges,
+  saveEmsChannel,
+  settleRoleChanges,
   countUnreadNotifications,
   enqueueOutbox,
   deleteEmsDocTemplate,
@@ -962,7 +967,7 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect((await listEmsAudit(db(), { objectTypes: ["content"] })).map((e) => e.objectId)).toEqual(["/"]);
   });
 
-  it("уведомления: сайт и личные сообщения, дубль по ключу не создаётся", async () => {
+  it("уведомления: только на сайте, без ЛС; дубль по ключу не создаётся", async () => {
     const input = {
       recipients: [BIG, BIG2],
       category: "system" as const,
@@ -977,9 +982,8 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await countUnreadNotifications(db(), BIG)).toBe(1);
     const [n] = await listNotifications(db(), BIG);
     expect(n).toMatchObject({ title: "Проверка", category: "system", reminder: "system", readAt: null });
-    const dms = await listOutbox(db(), ["pending"]);
-    expect(dms.map((d) => d.target).sort()).toEqual([BIG, BIG2].sort());
-    expect(dms[0]!.notificationId).not.toBeNull();
+    // Бота на сервере EMS нет: в личные сообщения ничего не ставится.
+    expect(await listOutbox(db(), ["pending"])).toEqual([]);
 
     expect(await readNotification(db(), BIG2, n!.id)).toEqual({ found: false, link: null });
     expect(await readNotification(db(), BIG, n!.id, T1)).toEqual({ found: true, link: "/profile" });
@@ -1028,22 +1032,40 @@ describe.skipIf(!url)("EMS на MySQL", () => {
         T0,
       );
     await note("sent");
-    const [sent] = await claimOutbox(db(), T0);
-    await markOutboxSent(db(), sent!.id, T0);
     await note("waiting");
     await enqueueOutbox(db(), { kind: "channel", target: BIG, message: { content: "пост" } }, T0);
+    const [sent] = await claimOutbox(db(), T0);
+    await markOutboxSent(db(), sent!.id, T0);
+    await enqueueOutbox(db(), { kind: "channel", target: BIG, message: { content: "пост 2" } }, T0);
 
     expect(await countCleanup(db())).toMatchObject({ reports: 1, applications: 1, notifications: 2 });
     expect(await runCleanup(db(), ["reports"], BIG, T1)).toEqual({ reports: 1 });
     expect(await countCleanup(db())).toMatchObject({ reports: 0, applications: 1, notifications: 2 });
     expect((await db().select().from(emsFormDrafts)).map((d) => d.formId)).toEqual([2]);
 
-    await runCleanup(db(), CLEANUP_KEYS, BIG, T1);
+    await runCleanup(
+      db(),
+      CLEANUP_KEYS.filter((k) => k !== "server"),
+      BIG,
+      T1,
+    );
     expect(Object.values(await countCleanup(db())).every((n) => n === 0)).toBe(true);
     expect(await outboxStats(db())).toMatchObject({ pending: 1, sent: 1 });
     expect(await listEmsDocTemplates(db())).toHaveLength(1);
     expect(await db().$count(emsForms)).toBe(2);
-    expect(await listEmsAudit(db(), { objectTypes: ["cleanup"], limit: 5 })).toHaveLength(2);
+    // Переезд на другой сервер: участники, роли, каналы и очередь — заново.
+    await upsertEmsMember(db(), member(), T0);
+    await saveEmsChannel(
+      db(),
+      { channelId: BIG2, name: "заявки", type: 0, webhook: { id: BIG, token: "t" } },
+      T0,
+    );
+    expect(await countCleanup(db())).toMatchObject({ server: 1 });
+    await runCleanup(db(), ["server"], BIG, T1);
+    expect(await outboxStats(db())).toMatchObject({ pending: 0, sent: 0 });
+    expect(await getEmsMember(db(), BIG)).toBeNull();
+    expect(await getEmsChannelWebhook(db(), BIG2)).toBeNull();
+    expect(await listEmsAudit(db(), { objectTypes: ["cleanup"], limit: 5 })).toHaveLength(3);
   });
 
   it("шаблоны документов: версия защищает от одновременной правки, удалённого нет", async () => {
@@ -1063,18 +1085,24 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect(await saveEmsDocTemplate(db(), { id, version: 2, template }, BIG, T1)).toBeNull();
   });
 
-  it("смена ролей: новая заменяет прежнюю, и поздняя ошибка её не возвращает", async () => {
-    const roles = (add: string) => ({ add: [add], remove: [], reason: "тест" });
+  it("смена ролей: бот её не берёт, новая заменяет прежнюю, сделано — руками или по ролям", async () => {
+    const roles = (add: string) => ({ add: [add], remove: ["9"], reason: "тест" });
     await enqueueRoleChange(db(), BIG, roles("1"), T0);
-    const [old] = await claimOutbox(db(), T0);
-    expect(old).toMatchObject({ kind: "roles", target: BIG, message: { roles: roles("1") } });
+    // Выдают руками: очередь бота смену ролей не забирает.
+    expect(await claimOutbox(db(), T0)).toEqual([]);
     await enqueueRoleChange(db(), BIG, roles("2"), T0);
-    await markOutboxFailed(db(), old!.id, 1, "сбой", false, T0);
-    const next = await claimOutbox(db(), T1);
-    expect(next.map((x) => x.message.roles?.add)).toEqual([["2"]]);
-    await markOutboxSent(db(), next[0]!.id, T1);
+    const pending = await listPendingRoleChanges(db());
+    expect(pending.map((p) => JSON.parse(p.payload).roles.add)).toEqual([["2"]]);
+    // Роли у человека ещё старые — не сделано.
+    expect(await settleRoleChanges(db(), BIG, ["1", "9"], T1)).toBe(0);
+    expect(await settleRoleChanges(db(), BIG, ["2"], T1)).toBe(1);
     expect(await lastRoleChange(db(), BIG)).toMatchObject({ status: "sent" });
-    expect(await lastRoleChange(db(), BIG2)).toBeNull();
+    expect(await completeRoleChange(db(), pending[0]!.id, T1)).toBe(false);
+    await enqueueRoleChange(db(), BIG2, roles("3"), T0);
+    const [other] = await listPendingRoleChanges(db());
+    expect(await completeRoleChange(db(), other!.id, T1)).toBe(true);
+    expect(await listPendingRoleChanges(db())).toEqual([]);
+    expect(await outboxStats(db())).toMatchObject({ pending: 0, sent: 0 });
   });
 
   it("уведомления гаснут: дело решено — у всех, страница открыта — у себя", async () => {
@@ -1113,53 +1141,29 @@ describe.skipIf(!url)("EMS на MySQL", () => {
     expect((await listUnreadLinks(db(), BIG2)).sort()).toEqual(["/a/1", "/a/11", "/me"]);
   });
 
-  it("dmMembersOnly: в ЛС — только тем, кто на сервере EMS; на сайте — всем", async () => {
-    const send = () =>
-      notify(
-        db(),
-        {
-          recipients: [BIG, BIG2],
-          category: "system",
-          group: "system",
-          title: "Ответ",
-          body: "",
-          dmMembersOnly: true,
-        },
-        T1,
-      );
-    await upsertEmsMember(db(), member(), T0);
-    await send();
-    expect((await listOutbox(db(), ["pending"])).map((d) => d.target)).toEqual([BIG]);
-    await markEmsMemberLeft(db(), BIG, T1);
-    await send();
-    expect(await listOutbox(db(), ["pending"])).toHaveLength(1);
-    expect(await countUnreadNotifications(db(), BIG)).toBe(2);
-    expect(await countUnreadNotifications(db(), BIG2)).toBe(2);
-  });
-
   it("выключенная группа не приходит, остальные — приходят (№114)", async () => {
-    await setNotificationPref(db(), BIG, "calendar", { site: false, discord: true }, T0);
-    await setNotificationPref(db(), BIG, "mine_staff", { site: true, discord: false }, T0);
+    await setNotificationPref(db(), BIG, "calendar", { site: false, discord: false }, T0);
+    // Прежнее «только в Discord»: ЛС больше нет — приходит на сайт.
+    await setNotificationPref(db(), BIG, "mine_staff", { site: false, discord: true }, T0);
     await notify(
       db(),
       { recipients: [BIG], category: "calendar", group: "calendar", title: "Событие", body: "" },
       T0,
     );
     expect(await listNotifications(db(), BIG)).toEqual([]);
-    expect(await listOutbox(db(), ["pending"])).toHaveLength(1);
     await notify(
       db(),
       { recipients: [BIG], category: "promotions", group: "mine_staff", title: "Ранг", body: "" },
       T0,
     );
     expect(await listNotifications(db(), BIG)).toHaveLength(1);
-    expect(await listOutbox(db(), ["pending"])).toHaveLength(1);
     await notify(
       db(),
       { recipients: [BIG], category: "system", group: "system", title: "Служебное", body: "" },
       T0,
     );
     expect(await listNotifications(db(), BIG)).toHaveLength(2);
+    expect(await listOutbox(db(), ["pending"])).toEqual([]);
     expect(await receivedNotificationGroups(db(), BIG)).toEqual(
       expect.arrayContaining(["mine_staff", "system"]),
     );

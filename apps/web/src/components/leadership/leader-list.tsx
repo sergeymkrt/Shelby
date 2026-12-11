@@ -75,7 +75,7 @@ export function LeaderList({ people }: { people: LeaderView[] }) {
       <div className="grid place-items-center gap-2 rounded-xl border border-dashed p-10 text-center">
         <p className="m-0 font-display text-lg font-semibold">Список пока пуст</p>
         <p className="m-0 text-sm text-muted-foreground">
-          Он строится по ролям на сервере EMS: появится, когда бот EMS увидит роли руководства и High Staff.
+          Он строится по ролям на сервере EMS: появится, когда руководство и High Staff войдут на сайт.
         </p>
       </div>
     );

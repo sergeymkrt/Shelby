@@ -22,6 +22,9 @@ import {
   emsHonor,
   emsLicenseEvents,
   emsLicenses,
+  emsChannels,
+  emsMemberRoles,
+  emsMembers,
   emsOutbox,
   emsPremiumOverrides,
   emsPremiumWeeks,
@@ -32,6 +35,8 @@ import {
   emsQualifications,
   emsRankHistory,
   emsRanks,
+  emsRoleMap,
+  emsRoles,
   emsStaffEvents,
   emsSubmissionEvents,
   emsSubmissionRatingEvents,
@@ -72,6 +77,10 @@ const TABLES: Record<CleanupKey, { main: MySqlTable[]; rest: MySqlTable[] }> = {
   licenses: { main: [emsLicenses], rest: [emsLicenseEvents] },
   qualifications: { main: [emsQualifications], rest: [] },
   feedback: { main: [siteFeedback], rest: [] },
+  server: {
+    main: [emsMembers],
+    rest: [emsMemberRoles, emsRoles, emsRoleMap, emsChannels, emsDiscordPosts, emsOutbox],
+  },
 };
 
 /** Какие формы у группы: отчёты — вид `reports`, заявления — все прочие. */

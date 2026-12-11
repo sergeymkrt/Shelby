@@ -1,10 +1,11 @@
 import "server-only";
 
-import { authAccount, authSession, authUser, authVerification } from "@shelby/db/site";
+import { authAccount, authSession, authUser, authVerification, getDiscordIdOfUser } from "@shelby/db/site";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { getDb } from "./db";
+import { MEMBER_SCOPE, syncEmsMember } from "./ems-member-sync";
 import { readEnv } from "./env";
 
 /** Заглушка email из Discord ID — по ней же хук находит ID при создании пользователя. */
@@ -12,8 +13,9 @@ const PLACEHOLDER_EMAIL = /^(\d{17,20})@discord\.invalid$/;
 const placeholderEmail = (discordId: string) => `${discordId}@discord.invalid`;
 
 /**
- * Вход через Discord (Better Auth). Берём только Discord ID, имя и аватар (scope identify, без email).
- * Кто человек на сервере EMS, сайт узнаёт из кэша бота EMS (ems_members), а не из Discord: viewer.ts.
+ * Вход через Discord (Better Auth). Берём Discord ID, имя и аватар (scope identify, без email) и разрешение
+ * видеть карточку человека на сервере EMS (guilds.members.read): ник и роли. Бота на сервере EMS нет —
+ * так сайт узнаёт, кто сотрудник (ems-member-sync.ts): сразу при входе и потом раз в 15 минут.
  * Сессии — в базе (auth_session), токены Discord — зашифрованы.
  */
 function create() {
@@ -40,7 +42,7 @@ function create() {
         clientId: env.discordClientId,
         clientSecret: env.discordClientSecret,
         disableDefaultScope: true,
-        scope: ["identify"],
+        scope: ["identify", MEMBER_SCOPE],
         // Better Auth требует email; настоящий не спрашиваем — подставляем заведомо несуществующий адрес.
         mapProfileToUser: (profile) => ({
           email: placeholderEmail(profile.id),
@@ -50,6 +52,16 @@ function create() {
       },
     },
     databaseHooks: {
+      session: {
+        create: {
+          // Вошёл — сразу сверить роли на сервере EMS: первая же страница откроется с нужными правами.
+          after: async (session) => {
+            const discordId = await getDiscordIdOfUser(getDb(), session.userId);
+            if (discordId)
+              await syncEmsMember(session.userId, discordId, { force: true }).catch(() => undefined);
+          },
+        },
+      },
       user: {
         create: {
           // Discord ID — из заглушки email, которую ставит mapProfileToUser: Better Auth отдаёт хуку только

@@ -2,6 +2,7 @@ import { canOpen, hasDepartmentConflict, unmappedEmsRoles } from "@shelby/core/s
 import {
   countFeedbackByStatus,
   lastEmsServerSync,
+  listPendingRoleChanges,
   listEmsChannels,
   listEmsForms,
   listEmsNickIssues,
@@ -12,6 +13,7 @@ import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
+import { emsServerId } from "@/lib/env";
 import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { currentPsidRules } from "@/lib/psid-checks";
@@ -38,9 +40,6 @@ const SECTIONS: { path: string; label?: string }[] = [
   { path: "/ems/work/management" },
 ];
 
-/** Бот EMS сверяет сервер раз в SYNC_MINUTES (по умолчанию 15) минут; дольше часа без записи — повод проверить бота. */
-const SYNC_STALE_MS = 60 * 60_000;
-
 interface Check {
   key: string;
   title: string;
@@ -52,7 +51,7 @@ interface Check {
 
 /**
  * Ж1 «Обзор» (решено 2026-12-05, этап 12): разделы администрирования и состояние — очередь Discord,
- * сверка сервера ботом EMS, роли без Role ID, ники не по формату, два отдела, формы без канала,
+ * сверка ролей с сервером EMS, роли к выдаче руками, роли без Role ID, ники не по формату, два отдела, формы без канала,
  * расхождения роли «Терапевт», новые замечания.
  */
 export default async function AdminPage() {
@@ -62,11 +61,11 @@ export default async function AdminPage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
 
   const db = getDb();
-  const now = new Date();
-  const [stats, synced, roleMap, nicks, staff, forms, channels, psid, therapists, feedback] =
+  const [stats, synced, roleTasks, roleMap, nicks, staff, forms, channels, psid, therapists, feedback] =
     await Promise.all([
       outboxStats(db),
       lastEmsServerSync(db),
+      listPendingRoleChanges(db),
       getRoleMap(),
       listEmsNickIssues(db),
       staffActors(),
@@ -95,11 +94,19 @@ export default async function AdminPage() {
     },
     {
       key: "sync",
-      title: "Сверка сервера ботом EMS",
-      value: synced ? formatMsk(synced) : "ни разу",
-      bad: !synced || now.getTime() - synced.getTime() > SYNC_STALE_MS,
+      title: "Роли с сервера EMS",
+      value: !emsServerId() ? "не задан EMS_SERVER_ID" : synced ? formatMsk(synced) : "ни разу",
+      bad: !emsServerId(),
       link: "/admin/roles",
-      hint: "Бот сверяет участников и роли раз в 15 минут (SYNC_MINUTES).",
+      hint: "Бота на сервере нет: ник и роли сайт узнаёт у Discord, когда человек входит на сайт, и раз в 15 минут, пока он на сайте.",
+    },
+    {
+      key: "role-tasks",
+      title: "Ждут ролей в Discord",
+      value: roleTasks.length ? `${roleTasks.length}` : "нет",
+      bad: roleTasks.length > 0,
+      link: "/ems/work/members",
+      hint: "Назначения и переводы, после которых роли в Discord нужно выдать руками.",
     },
     {
       key: "unmapped",

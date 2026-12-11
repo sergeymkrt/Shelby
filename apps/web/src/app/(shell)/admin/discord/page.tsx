@@ -5,7 +5,6 @@ import {
   changelogMessage,
   DEFAULT_BRIEFING_RULES,
   emsPanelMessage,
-  notificationMessage,
   type OutboxMessage,
   submissionEmbed,
   truancyPost,
@@ -36,7 +35,8 @@ import { pageByPath } from "@/lib/pages";
 import { canSetChannels } from "@/lib/discord-channels";
 import { currentPsidRules, psidRights, textChannels } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
-import { publishPanel, retryDelivery, saveChannel } from "./actions";
+import { addServerChannel, publishPanel, removeServerChannel, retryDelivery, saveChannel } from "./actions";
+import { ServerChannelForm } from "@/components/discord/server-channel-form";
 import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Discord" };
@@ -152,19 +152,6 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
     setup: <>Канал — вверху страницы. Текст пишется вместе с обновлением; здесь — последняя запись.</>,
     example: changelogMessage(CHANGELOG.at(-1)!),
   },
-  {
-    title: "Уведомление в личные сообщения",
-    where:
-      "Личные сообщения: решения по заявлениям, отчётам, отпускам и взысканиям, кадровые изменения, служебные предупреждения, напоминания.",
-    setup: <>Напоминания человек отключает в профиле; обязательные уведомления не отключаются.</>,
-    example: notificationMessage({
-      category: "promotions",
-      tone: "good",
-      title: "Отчёт на повышение одобрен",
-      body: "Отчёт №42 одобрен. Повышение выдаст кадровый бот.",
-      link: "/r/example",
-    }),
-  },
 ];
 
 /**
@@ -182,10 +169,11 @@ export default async function DiscordPage() {
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   }
   const db = getDb();
-  const [stats, rows, channels, forms, psid, changelog, briefing] = await Promise.all([
+  const [stats, rows, channels, voice, forms, psid, changelog, briefing] = await Promise.all([
     outboxStats(db),
     listOutbox(db, ["failed", "pending", "sending"], 100),
     listEmsChannels(db),
+    listEmsChannels(db, "voice"),
     listEmsForms(db),
     currentPsidRules(),
     getChangelogSettings(db),
@@ -214,10 +202,57 @@ export default async function DiscordPage() {
         title={page.title}
         lead={
           admin
-            ? "Каналы и очередь сообщений: сайт ставит их сюда, бот EMS отправляет."
+            ? "Каналы и очередь сообщений: сайт ставит их сюда, бот EMS отправляет вебхуками каналов."
             : "В какие каналы сервера EMS пишет сайт."
         }
       />
+
+      {admin ? (
+        <section className="grid gap-3" aria-labelledby="server-channels-h">
+          <h2 id="server-channels-h" className="m-0 font-display text-lg font-semibold">
+            Каналы сервера EMS
+          </h2>
+          <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
+            Бота на сервере EMS нет: сайт пишет в канал вебхуком этого канала и правит только свои сообщения.
+            Добавьте сюда каналы, куда сайт должен писать, и голосовые каналы для экзаменов — потом их можно
+            выбрать в настройках ниже и в формах.
+          </p>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <section className="overflow-x-auto rounded-xl border bg-card">
+              {[...channels, ...voice].length ? (
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    {[...channels, ...voice].map((c) => (
+                      <tr key={c.channelId} className="border-b last:border-0">
+                        <td className="px-4 py-3">
+                          {c.parentName ? `${c.parentName} / ` : ""}
+                          {c.type === 2 ? "🔊 " : "#"}
+                          {c.name}
+                          <span className="block font-mono text-xs text-muted-foreground">{c.channelId}</span>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {c.type === 2 ? "голосовой" : c.webhookId ? "вебхук" : "нет вебхука"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <form action={removeServerChannel}>
+                            <input type="hidden" name="channelId" value={c.channelId} />
+                            <SubmitButton size="sm" variant="secondary">
+                              Убрать
+                            </SubmitButton>
+                          </form>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Каналов пока нет.</p>
+              )}
+            </section>
+            <ServerChannelForm add={addServerChannel} />
+          </div>
+        </section>
+      ) : null}
 
       <section className="grid gap-3" aria-labelledby="channels-h">
         <h2 id="channels-h" className="m-0 font-display text-lg font-semibold">
@@ -225,7 +260,7 @@ export default async function DiscordPage() {
         </h2>
         {!channels.length ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Бот EMS ещё не сверял каналы сервера — список появится после его запуска.
+            Каналов с вебхуком ещё нет — их добавляет техадминистратор на этой странице.
           </p>
         ) : null}
         <div className="grid gap-4 lg:grid-cols-2">
@@ -266,7 +301,7 @@ export default async function DiscordPage() {
           </h2>
           {!channels.length ? (
             <p className="m-0 text-sm text-muted-foreground">
-              Бот EMS ещё не сверял каналы сервера — названия появятся после его запуска.
+              Каналов с вебхуком ещё нет — названия появятся, когда их добавят выше.
             </p>
           ) : null}
           <section className="overflow-x-auto rounded-xl border bg-card">
@@ -296,7 +331,7 @@ export default async function DiscordPage() {
                           `#${name}`
                         ) : (
                           <span className="text-ems-foreground">
-                            канала нет на сервере <span className="font-mono text-xs">{r.channelId}</span>
+                            канала нет в списке <span className="font-mono text-xs">{r.channelId}</span>
                           </span>
                         )}
                       </td>
@@ -379,7 +414,7 @@ export default async function DiscordPage() {
             </section>
           ) : (
             <EmptyState icon={<SendIcon strokeWidth={1.75} />} title="Очередь пуста">
-              Всё доставлено. Если сообщения не уходят, проверьте, что бот EMS запущен.
+              Всё доставлено. Если сообщения не уходят, проверьте, что бот EMS запущен и у канала есть вебхук.
             </EmptyState>
           )}
 
@@ -405,8 +440,8 @@ export default async function DiscordPage() {
             </h2>
             <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
               Сообщение с кнопками-ссылками на разделы сайта — например, в общий канал. Кнопки только
-              открывают сайт, бот их не обрабатывает. Каждая публикация — новое сообщение: старое удалите в
-              Discord. Без адреса сайта у бота (SITE_URL) кнопки не отправятся.
+              открывают сайт. Каждая публикация — новое сообщение: старое удалите в Discord. Без адреса сайта
+              у бота EMS (SITE_URL) кнопки не отправятся.
             </p>
             <div className="grid items-start gap-4 lg:grid-cols-2">
               <EmbedPreview message={emsPanelMessage()} />
@@ -434,7 +469,7 @@ export default async function DiscordPage() {
                 </form>
               ) : (
                 <p className="m-0 text-sm text-muted-foreground">
-                  Бот EMS ещё не сверял каналы сервера — публиковать некуда.
+                  Каналов с вебхуком ещё нет — публиковать некуда.
                 </p>
               )}
             </div>

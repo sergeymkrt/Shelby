@@ -189,7 +189,7 @@ export async function recordAppointment(raw: unknown): Promise<PersonnelActionRe
   revalidatePath(`/ems/work/members/${e.userId}`);
   return {
     ok: true,
-    message: `${STAFF_EVENT_TITLE[e.kind]} записано: ${name}, ${title}. ${roles ?? "Роли в Discord меняет бот."}`,
+    message: `${STAFF_EVENT_TITLE[e.kind]} записано: ${name}, ${title}. ${roles ?? "Какие роли выдать и снять в Discord — на карточке сотрудника."}`,
   };
 }
 

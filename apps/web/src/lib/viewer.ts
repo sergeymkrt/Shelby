@@ -15,17 +15,19 @@ import {
   type EmsMember,
   type EmsRoleMapRow,
   type FamilyMember,
+  getDiscordAccount,
   getEmsMember,
   getFamilyMember,
   listEmsRoleMap,
 } from "@shelby/db/site";
 import { cookies, headers } from "next/headers";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { cache } from "react";
 import { getAuth } from "./auth";
 import { getFamilyRoleSettings } from "./family";
 import { getDb } from "./db";
-import { missingEnv, readEnv } from "./env";
+import { MEMBER_SCOPE, SYNC_MS, syncEmsMember } from "./ems-member-sync";
+import { emsServerId, missingEnv, readEnv } from "./env";
 import { getGrants } from "./rights";
 import { VIEW_AS_USER_COOKIE } from "./view-as";
 
@@ -54,6 +56,8 @@ export interface Viewer {
   realAdmin: boolean;
   /** Техадминистратор смотрит сайт без своих прав — только по ролям Discord (cookie `view_as_user`). */
   viewAsUser: boolean;
+  /** Вошёл без разрешения видеть карточку на сервере EMS: роли не узнать, нужно войти заново. */
+  needsConsent: boolean;
 }
 
 const GUEST_VIEWER: Viewer = {
@@ -67,6 +71,7 @@ const GUEST_VIEWER: Viewer = {
   employeeRoleSet: false,
   realAdmin: false,
   viewAsUser: false,
+  needsConsent: false,
 };
 
 /** Таблица «роль Discord → роль сайта» — один раз на запрос. */
@@ -84,8 +89,9 @@ export function initialsOf(name: string): string {
 
 /**
  * Кто открыл страницу — один раз на запрос. Права решает `canOpen` из @shelby/core по этому результату.
- * Роли сайта — из ролей на сервере EMS по таблице Ж2 (`resolveEmsActor`). Снятие роли в Discord бот EMS
- * пишет в кэш сразу, поэтому доступ закрывается на следующем запросе. Семья — по кэшу сервера семьи, который
+ * Роли сайта — из ролей на сервере EMS по таблице Ж2 (`resolveEmsActor`). Бота на сервере EMS нет: роли
+ * сайт спрашивает у Discord сам от имени человека (`syncEmsMember`) при входе и раз в 15 минут, пока он
+ * ходит по сайту, — после ответа страницы, поэтому снятая в Discord роль закрывает доступ с опозданием. Семья — по кэшу сервера семьи, который
  * ведёт бот семьи: семейная роль и роли руководства из его настроек (`resolveFamilyActor`).
  */
 export const getViewer = cache(async (): Promise<Viewer> => {
@@ -96,13 +102,23 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   if (!session?.user.discordId) return GUEST_VIEWER;
 
   const discordId = String(session.user.discordId);
-  const [member, roleMap, grants, familyMember, familyRoles] = await Promise.all([
+  const [member, roleMap, grants, familyMember, familyRoles, account] = await Promise.all([
     getEmsMember(getDb(), discordId),
     getRoleMap(),
     getGrants(),
     getFamilyMember(getDb(), discordId),
     getFamilyRoleSettings(),
+    getDiscordAccount(getDb(), session.user.id),
   ]);
+  const needsConsent = emsServerId() !== null && !account?.scopes.includes(MEMBER_SCOPE);
+  // Роли давно не сверяли — спросить Discord после ответа: страница не ждёт, новые роли — со следующей.
+  if (!needsConsent && (!member || Date.now() - member.updatedAt.getTime() > SYNC_MS))
+    after(() =>
+      syncEmsMember(session.user.id, discordId).then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
   const onServer = member !== null && member.leftAt === null;
   const onFamilyServer = familyMember !== null && familyMember.leftAt === null;
   const realAdmin = readEnv().adminIds.has(discordId);
@@ -158,5 +174,6 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     employeeRoleSet: roleMap.some((m) => m.siteRole === "employee"),
     realAdmin,
     viewAsUser,
+    needsConsent,
   };
 });

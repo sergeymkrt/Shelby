@@ -1,12 +1,21 @@
 "use server";
 
-import { BRIEFING_RULES_SCOPE, canOpen, emsPanelMessage, PSID_RULES_SCOPE } from "@shelby/core/site";
+import {
+  BRIEFING_RULES_SCOPE,
+  canOpen,
+  emsPanelMessage,
+  isDiscordId,
+  parseWebhookUrl,
+  PSID_RULES_SCOPE,
+} from "@shelby/core/site";
 import {
   enqueueOutbox,
   getBriefingRules,
   getPsidRules,
   listEmsChannels,
+  removeEmsChannel,
   retryOutbox,
+  saveEmsChannel,
   saveEmsNorms,
   setChangelogChannel,
   writeEmsAudit,
@@ -14,6 +23,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { canSetChannels } from "@/lib/discord-channels";
+import { emsServerId } from "@/lib/env";
 import { psidRights, textChannels } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
 
@@ -145,4 +155,94 @@ export async function saveChannel(
   }
   revalidatePath("/admin/discord");
   return { ok: true, message: "Сохранено." };
+}
+
+export type ServerChannelState = { ok: boolean; message: string } | null;
+
+/** Что отвечает Discord на GET ссылки вебхука (без авторизации — секрет в ссылке). */
+interface WebhookInfo {
+  type?: number;
+  channel_id?: string;
+  guild_id?: string;
+  name?: string;
+}
+
+/**
+ * Добавить канал сервера EMS (только техадминистратор). Текстовый — ссылкой вебхука: сайт спрашивает у Discord,
+ * какого он канала и сервера (только чтение), и запоминает. Голосовой — ID и названием, для экзаменов.
+ */
+export async function addServerChannel(
+  _prev: ServerChannelState,
+  form: FormData,
+): Promise<ServerChannelState> {
+  const viewer = await getViewer();
+  if (!canOpen(viewer.access, "admin") || !viewer.discordId)
+    return { ok: false, message: "Каналы добавляет только техадминистратор." };
+  const kind = form.get("kind") === "voice" ? "voice" : "text";
+  const name = String(form.get("name") ?? "")
+    .trim()
+    .replace(/^#/, "");
+  const parentName = String(form.get("parentName") ?? "").trim() || null;
+  if (!name) return { ok: false, message: "Укажите название канала, как в Discord." };
+  const db = getDb();
+  if (kind === "voice") {
+    const channelId = String(form.get("channelId") ?? "").trim();
+    if (!isDiscordId(channelId))
+      return { ok: false, message: "ID канала — 17–20 цифр (ПКМ по каналу → «Копировать ID»)." };
+    await saveEmsChannel(db, { channelId, name, type: 2, parentName });
+    await writeEmsAudit(db, {
+      actorId: viewer.discordId,
+      action: "channel.add",
+      objectType: "outbox",
+      objectId: channelId,
+      summary: `Голосовой канал ${name} добавлен`,
+    });
+  } else {
+    const hook = parseWebhookUrl(String(form.get("webhook") ?? ""));
+    if (!hook)
+      return { ok: false, message: "Это не ссылка вебхука Discord (https://discord.com/api/webhooks/…)." };
+    let info: WebhookInfo;
+    try {
+      const res = await fetch(`https://discord.com/api/v10/webhooks/${hook.id}/${hook.token}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return { ok: false, message: "Discord не нашёл такой вебхук: скопируйте ссылку заново." };
+      info = (await res.json()) as WebhookInfo;
+    } catch {
+      return { ok: false, message: "Discord не ответил. Попробуйте ещё раз." };
+    }
+    if (info.type !== 1 || !info.channel_id || !isDiscordId(info.channel_id))
+      return { ok: false, message: "Нужен обычный вебхук канала (Интеграции → Вебхуки)." };
+    const server = emsServerId();
+    if (server && info.guild_id !== server)
+      return { ok: false, message: "Этот вебхук с другого сервера, а не с сервера EMS." };
+    await saveEmsChannel(db, { channelId: info.channel_id, name, type: 0, parentName, webhook: hook });
+    await writeEmsAudit(db, {
+      actorId: viewer.discordId,
+      action: "channel.add",
+      objectType: "outbox",
+      objectId: info.channel_id,
+      summary: `Канал #${name} добавлен вебхуком «${info.name ?? ""}»`,
+    });
+  }
+  revalidatePath("/admin/discord");
+  return { ok: true, message: "Канал добавлен." };
+}
+
+/** Убрать канал из списка (вебхук сайт забывает; в Discord его удаляют руками). Только техадминистратор. */
+export async function removeServerChannel(form: FormData): Promise<void> {
+  const viewer = await getViewer();
+  if (!canOpen(viewer.access, "admin") || !viewer.discordId) return;
+  const channelId = String(form.get("channelId") ?? "");
+  if (!isDiscordId(channelId)) return;
+  const db = getDb();
+  await removeEmsChannel(db, channelId);
+  await writeEmsAudit(db, {
+    actorId: viewer.discordId,
+    action: "channel.remove",
+    objectType: "outbox",
+    objectId: channelId,
+    summary: `Канал ${channelId} убран из списка`,
+  });
+  revalidatePath("/admin/discord");
 }

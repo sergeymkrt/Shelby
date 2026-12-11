@@ -96,7 +96,7 @@ export function ExamScheduleForm({
       </div>
       {!voices.length ? (
         <p className="m-0 text-sm text-muted-foreground">
-          Голосовых каналов нет: бот EMS ещё не прочитал их с сервера.
+          Голосовых каналов нет: их добавляет техадминистратор в разделе «Discord».
         </p>
       ) : null}
       <div>

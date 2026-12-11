@@ -1,3 +1,4 @@
+import { RoleTask } from "@/components/members/role-task";
 import { canOpen } from "@shelby/core/site";
 import { Avatar } from "@shelby/ui/avatar";
 import { buttonVariants } from "@shelby/ui/button";
@@ -81,9 +82,6 @@ export default async function MemberPage({
     ["На сервере с", c.member.joinedAt ? formatMsk(c.member.joinedAt) : "—"],
     ...(c.member.leftAt ? [["Выход с сервера", formatMsk(c.member.leftAt)] as [string, string]] : []),
   ];
-  const problem = c.editable
-    ? `: ${c.roleChange?.error ?? "неизвестная ошибка"}. Роль бота должна быть выше выдаваемых и с правами «Управлять ролями» и «Управлять никнеймами».`
-    : ".";
 
   return (
     <>
@@ -123,13 +121,7 @@ export default async function MemberPage({
               </div>
             ))}
           </dl>
-          {c.roleChange ? (
-            <p role="note" className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm">
-              {c.roleChange.failed
-                ? `Бот не смог поменять роли или ник в Discord${problem}`
-                : "Бот меняет роли и ник в Discord: обновите страницу через несколько секунд."}
-            </p>
-          ) : null}
+          {c.roleChange ? <RoleTask userId={id} task={c.roleChange} canComplete={c.editable} /> : null}
         </section>
         {c.editable ? (
           <section className={card}>

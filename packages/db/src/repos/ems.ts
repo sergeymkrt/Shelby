@@ -414,6 +414,53 @@ export async function syncEmsRoles(
   });
 }
 
+/**
+ * Роли, которых сайт ещё не знает (увидел у вошедшего человека): заводятся с названием-заглушкой, техадминистратор
+ * переименует их в /admin/roles. Бота на сервере EMS нет, названий ролей сайт сам не узнаёт.
+ */
+export async function addUnknownEmsRoles(
+  db: Db,
+  roleIds: readonly string[],
+  now = new Date(),
+): Promise<void> {
+  const ids = [...new Set(roleIds)];
+  if (!ids.length) return;
+  await db
+    .insert(emsRoles)
+    .ignore()
+    .values(
+      ids.map((roleId) => ({
+        roleId,
+        name: `Роль ${roleId}`,
+        color: 0,
+        position: 0,
+        managed: false,
+        updatedAt: now,
+      })),
+    );
+}
+
+/** Роль, которую техадминистратор завёл или переименовал руками: ID и название. */
+export async function saveEmsRole(
+  db: Db,
+  role: { roleId: string; name: string; color?: number },
+  now = new Date(),
+): Promise<void> {
+  await db
+    .insert(emsRoles)
+    .values({
+      roleId: role.roleId,
+      name: role.name.slice(0, 100),
+      color: role.color ?? 0,
+      position: 0,
+      managed: false,
+      updatedAt: now,
+    })
+    .onDuplicateKeyUpdate({
+      set: { name: role.name.slice(0, 100), color: role.color ?? 0, deletedAt: null, updatedAt: now },
+    });
+}
+
 /** Роли сервера, кроме удалённых, сверху вниз как в Discord. */
 export async function listEmsRoles(db: Db) {
   return db
