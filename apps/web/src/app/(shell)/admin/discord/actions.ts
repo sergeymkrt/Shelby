@@ -21,11 +21,20 @@ import {
   writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { randomBytes } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { canSetChannels } from "@/lib/discord-channels";
 import { emsServerId } from "@/lib/env";
 import { psidRights, textChannels } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
+import {
+  encodeOAuthState,
+  WEBHOOK_OAUTH_COOKIE,
+  WEBHOOK_OAUTH_PATH,
+  webhookAuthorizeUrl,
+} from "@/lib/webhook-oauth";
 
 /** Ж5 «Повторить»: недоставленное сообщение — снова в очередь. Только техадминистратор. */
 export async function retryDelivery(form: FormData): Promise<void> {
@@ -227,6 +236,32 @@ export async function addServerChannel(
   }
   revalidatePath("/admin/discord");
   return { ok: true, message: "Канал добавлен." };
+}
+
+/**
+ * Подключить текстовый канал через Discord (только техадминистратор): сайт запоминает название и категорию на 10
+ * минут и отправляет в окно Discord, где выбирают канал. Вебхук сайт получает на `/admin/discord/webhook`.
+ */
+export async function connectChannelViaDiscord(form: FormData): Promise<void> {
+  const viewer = await getViewer();
+  if (!canOpen(viewer.access, "admin") || !viewer.discordId) redirect("/admin/discord?webhook=rights");
+  const state = randomBytes(24).toString("base64url");
+  const name = String(form.get("name") ?? "")
+    .trim()
+    .replace(/^#/, "")
+    .slice(0, 100);
+  const parentName =
+    String(form.get("parentName") ?? "")
+      .trim()
+      .slice(0, 100) || null;
+  (await cookies()).set(WEBHOOK_OAUTH_COOKIE, encodeOAuthState({ state, name, parentName }), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: WEBHOOK_OAUTH_PATH,
+    maxAge: 600,
+  });
+  redirect(webhookAuthorizeUrl(state));
 }
 
 /** Убрать канал из списка (вебхук сайт забывает; в Discord его удаляют руками). Только техадминистратор. */
