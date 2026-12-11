@@ -22,6 +22,7 @@ import {
 import { and, asc, count, desc, eq, inArray, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
+  emsDiscordPosts,
   emsMembers,
   emsOutbox,
   siteContent,
@@ -194,6 +195,26 @@ export async function lastRoleChange(db: Db, userId: string): Promise<OutboxRow 
     .orderBy(desc(emsOutbox.id))
     .limit(1);
   return row ?? null;
+}
+
+/** Постоянное сообщение в канале (`postKey`): где оно и какое сообщение очереди применено последним. */
+export async function getDiscordPost(db: Db, postKey: string) {
+  const [row] = await db.select().from(emsDiscordPosts).where(eq(emsDiscordPosts.postKey, postKey));
+  return row ?? null;
+}
+
+/** Запомнить сообщение по ключу после отправки или правки. */
+export async function saveDiscordPost(
+  db: Db,
+  post: { postKey: string; channelId: string; messageId: string; outboxId: number },
+  now = new Date(),
+): Promise<void> {
+  await db
+    .insert(emsDiscordPosts)
+    .values({ ...post, updatedAt: now })
+    .onDuplicateKeyUpdate({
+      set: { channelId: post.channelId, messageId: post.messageId, outboxId: post.outboxId, updatedAt: now },
+    });
 }
 
 export interface ClaimedOutbox {

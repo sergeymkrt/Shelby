@@ -35,6 +35,7 @@ import {
   MessagesSquareIcon,
   NotebookPenIcon,
   ReceiptIcon,
+  RouteIcon,
   RulerIcon,
   ScaleIcon,
   ShieldIcon,
@@ -246,6 +247,7 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
             ["/ems/work/members", UsersIcon],
             ["/ems/work/personnel", UserCogIcon],
             ["/ems/work/discipline", GavelIcon],
+            ["/ems/truancy", RouteIcon],
             ["/ems/work/absences", CalendarClockIcon],
             ["/ems/work/control", ListChecksIcon],
             {

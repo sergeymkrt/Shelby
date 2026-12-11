@@ -10,6 +10,7 @@ import { canManageRanks } from "./ranks";
 import { ratingRights } from "./ratings";
 import { canSeeReports } from "./reports";
 import { getGrants } from "./rights";
+import { truancyRights } from "./truancy";
 import type { Viewer } from "./viewer";
 
 /**
@@ -31,6 +32,8 @@ export async function closedPages(viewer: Viewer): Promise<string[]> {
   if (!exams.conduct.length) closed.push("/ems/work/exams");
   if (!(await canSeeReports(viewer))) closed.push("/ems/work/reports");
   if (!psid.view) closed.push("/ems/psid/checks");
+  // Проверка на прогулы: отдел HAD и руководство.
+  if (!(await truancyRights(viewer)).view) closed.push("/ems/truancy");
   // Брифинги (№119): проводят HAD, старший состав отделов, сотрудники DI (для IN) и руководство.
   const briefings = briefingRights(viewer);
   if (!briefings.view) closed.push("/ems/briefings", "/ems/briefings/new");

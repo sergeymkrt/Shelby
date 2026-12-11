@@ -14,6 +14,7 @@ const pm: SiteViewer = {
     "/ems/psid/checks",
     "/ems/briefings",
     "/ems/briefings/new",
+    "/ems/truancy",
   ],
 };
 const labels = (v: SiteViewer) => navTree("ems", v).sections.map((s) => s.items.map((i) => i.label));

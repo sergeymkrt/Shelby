@@ -148,6 +148,8 @@ export interface NewEmsPunishment {
   batchKey?: string | null;
   /** Проект за неявку на брифинг (№119). */
   briefingId?: number | null;
+  /** Проект выговора по проверке на прогулы. */
+  truancyCheckId?: number | null;
   kindTitle: string;
 }
 
@@ -178,6 +180,7 @@ export async function createEmsPunishment(
         decidedAt: input.issue ? now : null,
         batchKey: input.batchKey ?? null,
         briefingId: input.briefingId ?? null,
+        truancyCheckId: input.truancyCheckId ?? null,
         createdAt: now,
         updatedAt: now,
       });

@@ -14,9 +14,11 @@ import {
   type ClaimedOutbox,
   claimOutbox,
   type Db,
+  getDiscordPost,
   listEmsRoleMap,
   markOutboxFailed,
   markOutboxSent,
+  saveDiscordPost,
 } from "@shelby/db";
 import {
   ActionRowBuilder,
@@ -25,6 +27,7 @@ import {
   type Client,
   DiscordAPIError,
   type MessageCreateOptions,
+  RESTJSONErrorCodes,
 } from "discord.js";
 
 export interface OutboxWorkerOptions {
@@ -124,10 +127,37 @@ export function createOutboxWorker(client: Client, db: Db, options: OutboxWorker
       await user.send(payload);
       return;
     }
-    const channel = await client.channels.fetch(item.target);
+    const key = item.message.postKey;
+    const post = key ? await getDiscordPost(db, key) : null;
+    // Запоздалый повтор старой версии постоянного сообщения: новее уже применено.
+    if (post && post.outboxId > item.id) return;
+    const channelId = post?.channelId ?? item.target;
+    const channel = await client.channels.fetch(channelId);
     if (!channel || !channel.isSendable() || !("guildId" in channel) || channel.guildId !== options.serverId)
-      throw new Error(`Канал ${item.target} не найден на сервере EMS или в него нельзя писать`);
-    await channel.send(payload);
+      throw new Error(`Канал ${channelId} не найден на сервере EMS или в него нельзя писать`);
+    if (!key) {
+      await channel.send(payload);
+      return;
+    }
+    // Постоянное сообщение: правим прежнее; его удалили — отправляем заново и запоминаем новое.
+    if (post) {
+      try {
+        const message = await channel.messages.fetch(post.messageId);
+        await message.edit({
+          content: payload.content ?? null,
+          embeds: payload.embeds ?? [],
+          components: payload.components ?? [],
+          allowedMentions: payload.allowedMentions,
+        });
+        await saveDiscordPost(db, { postKey: key, channelId, messageId: message.id, outboxId: item.id });
+        return;
+      } catch (error) {
+        if (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownMessage)
+          throw error;
+      }
+    }
+    const sent = await channel.send(payload);
+    await saveDiscordPost(db, { postKey: key, channelId, messageId: sent.id, outboxId: item.id });
   }
 
   async function tick() {

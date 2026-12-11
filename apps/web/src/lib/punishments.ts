@@ -100,6 +100,8 @@ export async function punishmentAccess(viewer: Viewer, p: EmsPunishmentRow) {
     subjectId: p.subjectId,
     // Выговор за неявку на брифинг (№119): одобряет любой старший состав HAD и руководство.
     fromBriefing: p.briefingId !== null,
+    // Выговор по проверке на прогулы: одобряют Dep Head, Head, куратор HAD и руководство, даже свой.
+    fromTruancy: p.truancyCheckId !== null,
   };
   const own = p.subjectId === me;
   const senior = await isSeniorRow(p);

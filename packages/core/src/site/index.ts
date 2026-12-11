@@ -35,3 +35,4 @@ export * from "./calendar";
 export * from "./ratings";
 export * from "./family";
 export * from "./briefings";
+export * from "./truancy";

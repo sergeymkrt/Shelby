@@ -68,6 +68,7 @@ export const NOTIFICATION_GROUPS = [
   "rv_work",
   "rv_exams",
   "psid",
+  "truancy",
   "rv_feedback",
   "system",
 ] as const;
@@ -181,6 +182,12 @@ export const NOTIFICATION_GROUP_INFO: Record<
     section: "review",
     audience: "psid",
   },
+  truancy: {
+    title: "Проверка на прогулы",
+    hint: "Решения по вашим отчётам о проверке маршрута, напоминание об отчёте, изменение маршрута, неизвестные Static.",
+    section: "review",
+    audience: "had",
+  },
   rv_feedback: {
     title: "Новые замечания тестеров",
     hint: "Ошибки, поправки и идеи со страницы «Помощь».",
@@ -262,6 +269,11 @@ export interface OutboxMessage {
   }[];
   /** Кнопки-ссылки под сообщением (до 25, по 5 в ряд): открывают сайт, бот их не обрабатывает. */
   buttons?: { label: string; url: string; emoji?: string }[];
+  /**
+   * Постоянное сообщение в канале (вид «channel»): первое с этим ключом бот отправляет и запоминает его ID
+   * (`ems_discord_posts`), следующие — правят то же сообщение. Не длиннее 64 знаков.
+   */
+  postKey?: string;
 }
 
 /** Сколько попыток доставки, прежде чем пометить сообщение недоставленным. */
