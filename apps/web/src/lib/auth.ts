@@ -8,6 +8,9 @@ import { getDb } from "./db";
 import { MEMBER_SCOPE, syncEmsMember } from "./ems-member-sync";
 import { readEnv } from "./env";
 
+/** Что вход просит у Discord: ID, имя и аватар, ник и роли на сервере EMS. */
+const DISCORD_SCOPES = ["identify", MEMBER_SCOPE] as const;
+
 /** Заглушка email из Discord ID — по ней же хук находит ID при создании пользователя. */
 const PLACEHOLDER_EMAIL = /^(\d{17,20})@discord\.invalid$/;
 const placeholderEmail = (discordId: string) => `${discordId}@discord.invalid`;
@@ -42,7 +45,7 @@ function create() {
         clientId: env.discordClientId,
         clientSecret: env.discordClientSecret,
         disableDefaultScope: true,
-        scope: ["identify", MEMBER_SCOPE],
+        scope: [...DISCORD_SCOPES],
         // Better Auth требует email; настоящий не спрашиваем — подставляем заведомо несуществующий адрес.
         mapProfileToUser: (profile) => ({
           email: placeholderEmail(profile.id),
@@ -52,6 +55,16 @@ function create() {
       },
     },
     databaseHooks: {
+      account: {
+        update: {
+          // Better Auth при входе обновляет токены, но не scope (меняет его только linkSocial). Вход всегда
+          // просит DISCORD_SCOPES, и Discord выдаёт ровно их: свежий токен без scope — значит, с ними.
+          before: async (account) =>
+            account.accessToken && account.scope === undefined
+              ? { data: { ...account, scope: DISCORD_SCOPES.join(",") } }
+              : undefined,
+        },
+      },
       session: {
         create: {
           // Вошёл — сразу сверить роли на сервере EMS: первая же страница откроется с нужными правами.
