@@ -18,6 +18,7 @@ import {
   isSeniorWeekly,
   weeklyState,
   weeklyTerms,
+  truancyPhase,
   workRequestPhase,
 } from "@shelby/core/site";
 import {
@@ -32,6 +33,8 @@ import {
   listOpenEmsSubmissions,
   listPendingCalendarEvents,
   listPendingPunishmentRequests,
+  listMyTruancyChecks,
+  listTruancyForReview,
 } from "@shelby/db/site";
 import { cache } from "react";
 import { decidableAbsences } from "./absences";
@@ -44,6 +47,7 @@ import { personnelView } from "./personnel";
 import { punishmentAccess } from "./punishments";
 import type { WeeklyChoice } from "./ranks";
 import { briefingRights } from "./briefings";
+import { canDecideTruancy, truancyRights } from "./truancy";
 import { getGrants } from "./rights";
 import { getViewer, type Viewer } from "./viewer";
 import { workReportAccess } from "./work";
@@ -339,6 +343,35 @@ async function briefingTodo(viewer: Viewer, now: Date): Promise<TodoGroup> {
   return { id: "briefings", title: "Брифинги", href: "/ems/briefings", items };
 }
 
+/** Проверка на прогулы: отчёты на рассмотрении (по иерархии) и свои проверки без отчёта. */
+async function truancyTodo(viewer: Viewer, now: Date): Promise<TodoGroup> {
+  const me = viewer.discordId!;
+  const items: TodoItem[] = [];
+  if ((await truancyRights(viewer)).view) {
+    const db = getDb();
+    for (const c of await listTruancyForReview(db))
+      if (await canDecideTruancy(viewer, c, "approve"))
+        items.push({
+          key: `tr-${c.id}`,
+          title: `Проверка №${c.id}: маршрут №${c.routeNumber}`,
+          note: `${c.authorName} · ${formatMsk(c.startsAt)} МСК`,
+          link: `/ems/truancy/${c.id}`,
+        });
+    for (const c of await listMyTruancyChecks(db, me, now, 2)) {
+      const phase = truancyPhase(c, now);
+      if (phase === "active" || phase === "overdue" || phase === "rejected")
+        items.push({
+          key: `trm-${c.id}`,
+          title: `Маршрут №${c.routeNumber}: ${phase === "rejected" ? "исправить отчёт" : "отправить отчёт"}`,
+          note: `${formatMsk(c.startsAt)} МСК`,
+          link: `/ems/truancy/${c.id}`,
+          late: phase === "overdue",
+        });
+    }
+  }
+  return { id: "truancy", title: "Проверка на прогулы", href: "/ems/truancy", items };
+}
+
 /** Что ждёт решения этого человека — по тем же правам, что и на страницах разделов. */
 export async function reviewTodo(
   viewer: Viewer,
@@ -354,6 +387,7 @@ export async function reviewTodo(
     examTodo(viewer, now),
     eventTodo(viewer),
     briefingTodo(viewer, now),
+    truancyTodo(viewer, now),
   ]);
   const executions: TodoGroup = {
     id: "executions",

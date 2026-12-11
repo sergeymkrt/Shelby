@@ -1560,11 +1560,14 @@ export const emsPunishments = mysqlTable(
     batchKey: varchar("batch_key", { length: 32 }),
     /** Проект за неявку на брифинг (№119): одобряет любой старший состав HAD и руководство. */
     briefingId: bigint("briefing_id", { mode: "number" }),
+    /** Проект выговора по проверке на прогулы: одобряют Dep Head, Head, куратор HAD и руководство. */
+    truancyCheckId: bigint("truancy_check_id", { mode: "number" }),
     createdAt: utc("created_at").notNull(),
     updatedAt: utc("updated_at").notNull(),
   },
   (t) => [
     index("ix_ems_punishments_subject").on(t.subjectId, t.status),
+    index("ix_ems_punishments_truancy").on(t.truancyCheckId),
     index("ix_ems_punishments_status").on(t.status, t.id),
     index("ix_ems_punishments_due").on(t.status, t.dueAt),
     unique("uq_ems_punishments_batch").on(t.batchKey, t.subjectId),
@@ -1724,6 +1727,95 @@ export const emsBriefings = mysqlTable(
     index("ix_ems_briefings_organizer").on(t.organizerId, t.startsAt),
   ],
 );
+
+/**
+ * Проверка на прогулы | HAD: маршруты (номер и точки). Удалённый (deleted_at) не бронируется, история
+ * проверок по нему остаётся.
+ */
+export const emsTruancyRoutes = mysqlTable(
+  "ems_truancy_routes",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    number: int("number").notNull(),
+    /** JSON — список точек. */
+    points: text("points").notNull(),
+    createdBy: discordId("created_by").notNull(),
+    deletedAt: utc("deleted_at"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [index("ix_ems_truancy_routes_number").on(t.deletedAt, t.number)],
+);
+
+/**
+ * Проверка маршрута: бронь → отчёт → решение. status: booked (ждёт, идёт или просрочена — по времени),
+ * review, approved, rejected, cancelled. Номер и точки маршрута — копия: правка маршрута меняет их только
+ * у броней и идущих проверок. finished_at — фактический конец (отчёт, но не позже 30 минут от начала);
+ * verification — итог сверки Static за время проверки. posted_phase — что последним ушло в канал.
+ */
+export const emsTruancyChecks = mysqlTable(
+  "ems_truancy_checks",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    routeId: bigint("route_id", { mode: "number" }).notNull(),
+    routeNumber: int("route_number").notNull(),
+    points: text("points").notNull(),
+    authorId: discordId("author_id").notNull(),
+    authorName: varchar("author_name", { length: 100 }).notNull(),
+    authorStatic: varchar("author_static", { length: 16 }),
+    startsAt: utc("starts_at").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    cancelledAt: utc("cancelled_at"),
+    cancelledBy: discordId("cancelled_by"),
+    finishedAt: utc("finished_at"),
+    submittedAt: utc("submitted_at"),
+    evidence: mediumtext("evidence"),
+    statics: text("statics"),
+    verification: mediumtext("verification"),
+    comment: varchar("comment", { length: 1000 }).notNull().default(""),
+    reviewerId: discordId("reviewer_id"),
+    decidedAt: utc("decided_at"),
+    rejectReason: varchar("reject_reason", { length: 1000 }),
+    postedPhase: varchar("posted_phase", { length: 16 }),
+    remindedAt: utc("reminded_at"),
+    createdAt: utc("created_at").notNull(),
+    updatedAt: utc("updated_at").notNull(),
+  },
+  (t) => [
+    index("ix_ems_truancy_checks_status").on(t.status, t.startsAt),
+    index("ix_ems_truancy_checks_author").on(t.authorId, t.startsAt),
+    index("ix_ems_truancy_checks_route").on(t.routeId, t.startsAt),
+  ],
+);
+
+/** История проверки на прогулы: бронь, отмена, отчёт и исправления (data — снимок), решения и их смена. */
+export const emsTruancyEvents = mysqlTable(
+  "ems_truancy_events",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    checkId: bigint("check_id", { mode: "number" }).notNull(),
+    actorId: discordId("actor_id").notNull(),
+    action: varchar("action", { length: 16 }).notNull(),
+    toStatus: varchar("to_status", { length: 16 }),
+    comment: varchar("comment", { length: 1000 }),
+    data: mediumtext("data"),
+    createdAt: utc("created_at").notNull(),
+  },
+  (t) => [index("ix_ems_truancy_events_check").on(t.checkId, t.id)],
+);
+
+/**
+ * Постоянные сообщения сайта в каналах Discord (ключ `postKey` сообщения очереди): бот отправляет первое и
+ * запоминает его ID, следующие правят его. outbox_id — последнее применённое: запоздалый повтор старой
+ * версии не затирает новую.
+ */
+export const emsDiscordPosts = mysqlTable("ems_discord_posts", {
+  postKey: varchar("post_key", { length: 64 }).primaryKey(),
+  channelId: discordId("channel_id").notNull(),
+  messageId: discordId("message_id").notNull(),
+  outboxId: bigint("outbox_id", { mode: "number" }).notNull(),
+  updatedAt: utc("updated_at").notNull(),
+});
 
 /**
  * Запрос «проделанной работы» (Д6, Q18): инициатор просит у сотрудника отчёт за период; срок ответа

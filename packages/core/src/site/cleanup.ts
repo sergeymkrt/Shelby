@@ -20,7 +20,11 @@ export const CLEANUP_GROUPS = {
   },
   punishments: { title: "Взыскания", hint: "Выговоры, отработки и обжалования.", main: true },
   absences: { title: "Отпуска и перерывы", hint: "Заявки, согласования и действующие.", main: true },
-  work: { title: "Контроль работы", hint: "Брифинги, запросы и отчёты о работе.", main: true },
+  work: {
+    title: "Контроль работы",
+    hint: "Брифинги, запросы и отчёты о работе, проверки на прогулы (маршруты остаются).",
+    main: true,
+  },
   exams: { title: "Экзамены и лекции", hint: "Записи и результаты.", main: true },
   checks: { title: "Результаты проверок PSID", hint: "Сам график остаётся.", main: true },
   duties: { title: "Дежурства", hint: "Часы и открытые дежурства.", main: true },

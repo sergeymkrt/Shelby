@@ -46,6 +46,7 @@ export * from "./repos/punishments";
 export * from "./repos/absences";
 export * from "./repos/work";
 export * from "./repos/briefings";
+export * from "./repos/truancy";
 export * from "./repos/exams";
 export * from "./repos/psid-checks";
 export * from "./repos/duty";

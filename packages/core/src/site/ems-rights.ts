@@ -70,6 +70,7 @@ export const EMS_OBJECTS = [
   "qualifications",
   "ratings",
   "management",
+  "truancy",
 ] as const;
 export type EmsObject = (typeof EMS_OBJECTS)[number];
 
@@ -118,6 +119,7 @@ export const EMS_OBJECT_TITLE: Record<EmsObject, string> = {
   qualifications: "квалификации",
   ratings: "рейтинги, премии, доска почёта",
   management: "панель руководства и служебный аудит",
+  truancy: "проверка на прогулы",
 };
 
 /** Решения по чужому объекту: самому себе их принимать нельзя. */
@@ -143,6 +145,8 @@ export interface EmsRightsRequest {
   seniorSubject?: boolean;
   /** Проект взыскания за неявку на брифинг (№119): одобряет любой старший состав HAD и руководство, даже свой. */
   fromBriefing?: boolean;
+  /** Проект выговора по проверке на прогулы: одобряют Dep Head, Head, куратор HAD и руководство, даже свой. */
+  fromTruancy?: boolean;
   /** Кому взыскание или запрос работы: его отдел и ступень иерархии (№97, №111). Не указан — право вообще. */
   subject?: EmsActor | null;
   /** База знаний: раздел инструкторов или HighStaff (без отдела, но не общий). */
@@ -220,14 +224,31 @@ const ownBriefingPunishment = (a: EmsActor, r: EmsRightsRequest) =>
   r.subjectId !== a.discordId &&
   (isLeadership(a) || seniorHad(a));
 
+/** Старший состав HAD для проверки на прогулы: Dep Head, Head, куратор. */
+const hadLead = (a: EmsActor) =>
+  holds(a, "dep_head", "HAD") || holds(a, "head", "HAD") || holds(a, "curator", "HAD");
+
+/**
+ * Проверка на прогулы: куратор HAD и руководство рассматривают и свои отчёты; проект выговора по ней
+ * одобряют и тот, кто проверял (старший состав HAD, руководство), — но не выговор себе.
+ */
+const ownTruancy = (a: EmsActor, r: EmsRightsRequest) =>
+  (r.object === "truancy" && (isLeadership(a) || holds(a, "curator", "HAD"))) ||
+  (r.object === "punishments" &&
+    r.fromTruancy === true &&
+    (r.permission === "approve" || r.permission === "reject") &&
+    r.subjectId !== a.discordId &&
+    (isLeadership(a) || hadLead(a)));
+
 export const EMS_HARD_RULES: readonly HardRule[] = [
   {
     id: "self-decision",
-    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке. Исключения: CD и DCD решают и по своему, кроме своего экзамена (№115); проект за неявку на брифинг решает и проводивший его (№119); куратор HAD рассматривает обжалование взыскания, которое выдал сам, и одобряет свой проект не старшему составу (№105, №110).",
+    text: "Нельзя проверять, одобрять, отклонять и менять решение по своему: своему отчёту, своему взысканию, своей заявке. Исключения: CD и DCD решают и по своему, кроме своего экзамена (№115); проект за неявку на брифинг решает и проводивший его (№119); куратор HAD рассматривает обжалование взыскания, которое выдал сам, и одобряет свой проект не старшему составу (№105, №110); отчёт о проверке на прогулы рассматривают свой куратор HAD и руководство, выговор по ней одобряет и автор проверки.",
     check: (a, r) =>
       DECISIONS.has(r.permission) &&
       !(isChief(a) && r.object !== "exams") &&
       !ownBriefingPunishment(a, r) &&
+      !ownTruancy(a, r) &&
       !ownPunishmentByHadCurator(a, r) &&
       (r.authorId === a.discordId || r.subjectId === a.discordId)
         ? "Решение по своему объекту принимает другой человек."
@@ -267,9 +288,10 @@ export const EMS_HARD_RULES: readonly HardRule[] = [
   },
   {
     id: "acd-no-forms-punishments",
-    text: "ACD не редактирует формы и не рассматривает взыскания.",
+    text: "ACD не редактирует формы и не рассматривает взыскания (кроме выговоров по проверке на прогулы).",
     check: (a, r) => {
       if (!a.acd || isChief(a) || a.admin) return null;
+      if (r.object === "punishments" && r.fromTruancy === true) return null;
       if (r.object === "forms" && r.permission === "configure") return "ACD не редактирует формы.";
       if (r.object === "punishments" && (DECISIONS.has(r.permission) || r.permission === "assign"))
         return "ACD не рассматривает взыскания.";
@@ -445,6 +467,51 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       r.fromBriefing === true &&
       (r.permission === "approve" || r.permission === "reject") &&
       (isLeadership(a) || seniorHad(a)),
+  },
+  {
+    id: "punishments-truancy",
+    source: "Прогулы",
+    text: "Проект выговора по проверке на прогулы одобряют и отклоняют Dep Head, Head и куратор HAD и руководство — даже если проверку проводили они сами.",
+    allows: (a, r) =>
+      r.object === "punishments" &&
+      r.fromTruancy === true &&
+      (r.permission === "approve" || r.permission === "reject") &&
+      (isLeadership(a) || hadLead(a)),
+  },
+  {
+    id: "truancy-use",
+    source: "Прогулы",
+    text: "Проверку на прогулы видят, бронируют маршруты и сдают отчёты весь отдел HAD и руководство; свою бронь отменяет автор.",
+    allows: (a, r) =>
+      r.object === "truancy" &&
+      (inHad(a) || isLeadership(a)) &&
+      (r.permission === "view" ||
+        r.permission === "create" ||
+        (r.permission === "modify_own" && r.authorId === a.discordId)),
+  },
+  {
+    id: "truancy-review",
+    source: "Прогулы",
+    text: "Отчёты о проверке на прогулы рассматривают: Dep Head и Head HAD — обычных сотрудников, куратор HAD — всех, кроме руководства (и свои), руководство — все. Менять решение в архиве — куратор HAD и руководство.",
+    allows: (a, r) => {
+      if (r.object !== "truancy") return false;
+      const decide = ["review", "approve", "reject"].includes(r.permission);
+      if (!decide && r.permission !== "override_decision") return false;
+      if (isLeadership(a)) return true;
+      const author = r.author;
+      if (!author) return false;
+      if (holds(a, "curator", "HAD")) return !isLeadership(author);
+      return decide && hadLead(a) && !hadLead(author) && !isLeadership(author);
+    },
+  },
+  {
+    id: "truancy-configure",
+    source: "Прогулы",
+    text: "Маршруты и настройки проверки на прогулы правят куратор HAD и руководство; они же отменяют чужую бронь.",
+    allows: (a, r) =>
+      r.object === "truancy" &&
+      (r.permission === "configure" || r.permission === "revoke") &&
+      (isLeadership(a) || holds(a, "curator", "HAD")),
   },
   {
     id: "absences-view",

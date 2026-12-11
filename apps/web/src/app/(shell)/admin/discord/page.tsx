@@ -8,6 +8,7 @@ import {
   notificationMessage,
   type OutboxMessage,
   submissionEmbed,
+  truancyPost,
 } from "@shelby/core/site";
 import {
   getChangelogSettings,
@@ -115,6 +116,34 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
       roles: { PM: "1", IN: "2" },
       location: DEFAULT_BRIEFING_RULES.location,
       organizerId: "3",
+    }),
+  },
+  {
+    title: "Проверка на прогулы",
+    where:
+      "Канал «Проверка на прогулы»: бронь маршрута. Одно сообщение на проверку — бот правит его при начале, просрочке, отчёте, отмене и решении.",
+    setup: (
+      <>
+        Канал и статья устава за прогул —{" "}
+        <Link href="/ems/truancy" className={LINK}>
+          настройки на странице раздела
+        </Link>{" "}
+        (куратор HAD и руководство).
+      </>
+    ),
+    example: truancyPost({
+      id: 7,
+      phase: "review",
+      authorId: "1",
+      authorName: "Atario Shelby",
+      authorStatic: "12345",
+      routeNumber: 1,
+      startsAt: new Date("2026-12-11T12:00:00.000Z"),
+      endsAt: new Date("2026-12-11T12:24:00.000Z"),
+      evidence: { files: ["forms/a.png"], links: ["https://imgur.com/example"] },
+      verdicts: [{ staticId: "54321", outcome: "ok", discordId: "2", name: "Томас Шелби", detail: "" }],
+      reviewerId: null,
+      rejectReason: null,
     }),
   },
   {

@@ -213,7 +213,10 @@ export const SERVICE_AUDIT = {
   },
   reports: { label: "Формы и отчёты", types: ["form", "submission", "norms"] },
   discipline: { label: "Дисциплина", types: ["punishment"] },
-  work: { label: "Работа", types: ["duty", "psid_slot", "calendar_event", "briefing"] },
+  work: {
+    label: "Работа",
+    types: ["duty", "psid_slot", "calendar_event", "briefing", "truancy", "truancy_route"],
+  },
   ratings: { label: "Премии и доска почёта", types: ["premium_week", "honor"] },
   docs: { label: "Документы", types: ["doc", "doc_template", "charter", "prices", "kb", "license"] },
 } as const;

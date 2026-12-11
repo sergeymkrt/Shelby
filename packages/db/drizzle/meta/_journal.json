@@ -218,6 +218,13 @@
       "when": 1796826071094,
       "tag": "0030_briefings_v2",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1796982988807,
+      "tag": "0031_truancy",
+      "breakpoints": true
     }
   ]
 }

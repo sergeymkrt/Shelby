@@ -29,6 +29,7 @@ import {
   syncEmsChannels,
   syncEmsMembers,
   syncEmsRoles,
+  tickTruancyChecks,
   upsertEmsChannel,
   upsertEmsMember,
   upsertEmsRole,
@@ -233,6 +234,9 @@ export function createEmsBot(config: EmsBotConfig, log: ConsoleLog) {
         if (u) log.info(`Записей списка изменений: ${u}`);
         const c = await remindCalendarEvents(db);
         if (c) log.info(`Напоминаний о событиях календаря: ${c}`);
+        // Проверка на прогулы: смена фазы брони в канале, напоминание об отчёте через час после начала.
+        const t = await tickTruancyChecks(db);
+        if (t) log.info(`Проверка на прогулы: обновлений и напоминаний — ${t}`);
       });
       void remind();
       remindTimer = setInterval(remind, 60_000);
