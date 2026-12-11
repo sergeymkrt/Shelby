@@ -333,49 +333,6 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       "Профиль и уведомления открываются в своём меню, без разделов EMS. Руководству и техадминистратору там же видны ссылки на администрирование и панель руководства",
     ],
   },
-];
-
-/** Настройка в ems_norms (область не длиннее 8 знаков). */
-export const CHANGELOG_SCOPE = "CHANGES";
-
-export interface ChangelogSettings {
-  channelId: string | null;
-  /** Последняя опубликованная запись. */
-  posted: string | null;
-}
-
-export function parseChangelogSettings(data: string | null | undefined): ChangelogSettings {
-  try {
-    const v = JSON.parse(data ?? "{}") as Partial<Record<keyof ChangelogSettings, unknown>> | null;
-    const str = (x: unknown) => (typeof x === "string" && x ? x : null);
-    return { channelId: str(v?.channelId), posted: str(v?.posted) };
-  } catch {
-    return { channelId: null, posted: null };
-  }
-}
-
-/** Что ещё не опубликовано, по порядку. Ещё ничего не публиковали — только последняя запись. */
-export function pendingChangelog(
-  posted: string | null,
-  entries: readonly ChangelogEntry[] = CHANGELOG,
-): readonly ChangelogEntry[] {
-  const i = entries.findIndex((e) => e.id === posted);
-  return i < 0 ? entries.slice(-1) : entries.slice(i + 1);
-}
-
-const MONTHS = [
-  "января",
-  "февраля",
-  "марта",
-  "апреля",
-  "мая",
-  "июня",
-  "июля",
-  "августа",
-  "сентября",
-  "октября",
-  "ноября",
-  "декабря",
   {
     id: "2026-12-09-11",
     improved: [
@@ -396,20 +353,20 @@ const MONTHS = [
   },
   {
     id: "2026-12-09-14",
-    changed: [
+    improved: [
       "В реестрах и списках открывать запись можно кликом по любому месту строки, а не только по номеру или имени: брифинги, отчёты, взыскания, отсутствия, лицензии, сотрудники, кадровые заявления, ближайшие события",
     ],
   },
   {
     id: "2026-12-09-15",
-    changed: [
+    improved: [
       "Недельник принимается только в свой срок, в остальное время форма закрыта: основной состав — с четверга 00:00 до субботы 23:59 МСК",
       "Недельник старшего состава — с четверга 00:00 до воскресенья 08:00 МСК, с 08:00 до 23:59 воскресенья — с отметкой «Поздно»",
     ],
   },
   {
     id: "2026-12-09-16",
-    changed: [
+    improved: [
       "Завершение брифинга с отчётом: вместо периода «с — по» — сколько минут работать после брифинга (до 60), отсчёт с момента завершения; отчёт сдают за 30 минут после этого времени",
       "Дата и время во всех формах — календарь для даты и списки часов и минут: при прокрутке ничего не проскакивает",
       "В итогах брифинга видно, кто был в онлайне, но взыскания не получил: не из отделов брифинга, руководство или проводивший",
@@ -455,6 +412,49 @@ const MONTHS = [
       "После назначения или перевода на карточке сотрудника видно, какие роли выдать и снять в Discord: руководство меняет их вручную",
     ],
   },
+];
+
+/** Настройка в ems_norms (область не длиннее 8 знаков). */
+export const CHANGELOG_SCOPE = "CHANGES";
+
+export interface ChangelogSettings {
+  channelId: string | null;
+  /** Последняя опубликованная запись. */
+  posted: string | null;
+}
+
+export function parseChangelogSettings(data: string | null | undefined): ChangelogSettings {
+  try {
+    const v = JSON.parse(data ?? "{}") as Partial<Record<keyof ChangelogSettings, unknown>> | null;
+    const str = (x: unknown) => (typeof x === "string" && x ? x : null);
+    return { channelId: str(v?.channelId), posted: str(v?.posted) };
+  } catch {
+    return { channelId: null, posted: null };
+  }
+}
+
+/** Что ещё не опубликовано, по порядку. Ещё ничего не публиковали — только последняя запись. */
+export function pendingChangelog(
+  posted: string | null,
+  entries: readonly ChangelogEntry[] = CHANGELOG,
+): readonly ChangelogEntry[] {
+  const i = entries.findIndex((e) => e.id === posted);
+  return i < 0 ? entries.slice(-1) : entries.slice(i + 1);
+}
+
+const MONTHS: readonly string[] = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
 ];
 
 /** Пост в Discord: дата, разделы со значками, кнопка на сайт. */
