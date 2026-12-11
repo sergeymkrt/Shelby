@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { getDb } from "@/lib/db";
+import { readEnv } from "@/lib/env";
 import { getViewer } from "@/lib/viewer";
 import {
   decodeOAuthState,
@@ -26,7 +27,10 @@ function sameState(a: string, b: string): boolean {
  */
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const back = (code: string) => {
-    const res = NextResponse.redirect(new URL(`/admin/discord?webhook=${code}#server-channels-h`, req.url));
+    // За прокси Railway req.url — внутренний адрес (localhost:8080), поэтому назад — по адресу сайта.
+    const res = NextResponse.redirect(
+      new URL(`/admin/discord?webhook=${code}#server-channels-h`, readEnv().authUrl),
+    );
     res.cookies.set(WEBHOOK_OAUTH_COOKIE, "", { path: WEBHOOK_OAUTH_PATH, maxAge: 0 });
     return res;
   };
