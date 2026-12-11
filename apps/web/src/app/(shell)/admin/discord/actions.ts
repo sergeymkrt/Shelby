@@ -3,6 +3,8 @@
 import {
   BRIEFING_RULES_SCOPE,
   canOpen,
+  CHANGELOG,
+  changelogMessage,
   emsPanelMessage,
   isDiscordId,
   parseWebhookUrl,
@@ -11,6 +13,7 @@ import {
 import {
   enqueueOutbox,
   getBriefingRules,
+  getChangelogSettings,
   getPsidRules,
   listEmsChannels,
   removeEmsChannel,
@@ -262,6 +265,33 @@ export async function connectChannelViaDiscord(form: FormData): Promise<void> {
     maxAge: 600,
   });
   redirect(webhookAuthorizeUrl(state));
+}
+
+/**
+ * Опубликовать последнюю запись списка изменений ещё раз (техадминистратор): например, если канал подключили
+ * позже, чем бот её выпустил.
+ */
+export async function republishChangelog(): Promise<void> {
+  const viewer = await getViewer();
+  if (!canOpen(viewer.access, "admin") || !viewer.discordId) return;
+  const db = getDb();
+  const { channelId } = await getChangelogSettings(db);
+  const entry = CHANGELOG.at(-1);
+  if (!channelId || !entry) return;
+  await enqueueOutbox(db, {
+    kind: "channel",
+    target: channelId,
+    message: changelogMessage(entry),
+    dedupeKey: `changelog:${entry.id}:${Date.now()}`,
+  });
+  await writeEmsAudit(db, {
+    actorId: viewer.discordId,
+    action: "changelog.republish",
+    objectType: "outbox",
+    objectId: channelId,
+    summary: `Список изменений: запись ${entry.id} опубликована ещё раз`,
+  });
+  revalidatePath("/admin/discord");
 }
 
 /** Убрать канал из списка (вебхук сайт забывает; в Discord его удаляют руками). Только техадминистратор. */

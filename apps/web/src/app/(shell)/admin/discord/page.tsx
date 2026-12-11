@@ -40,6 +40,7 @@ import {
   addServerChannel,
   connectChannelViaDiscord,
   publishPanel,
+  republishChangelog,
   removeServerChannel,
   retryDelivery,
   saveChannel,
@@ -281,6 +282,19 @@ export default async function DiscordPage({ searchParams }: { searchParams: Prom
               channels={options}
               save={saveChannel.bind(null, "changelog")}
             />
+          ) : null}
+          {admin && changelog.channelId ? (
+            <form
+              action={republishChangelog}
+              className="flex flex-wrap items-center gap-3 text-sm lg:col-span-2"
+            >
+              <SubmitButton size="sm" variant="secondary">
+                Опубликовать последнюю запись ещё раз
+              </SubmitButton>
+              <span className="text-muted-foreground">
+                Если канал подключили позже обновления: запись уйдёт в канал списка изменений.
+              </span>
+            </form>
           ) : null}
           {common ? (
             <ChannelForm
