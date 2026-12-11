@@ -26,11 +26,13 @@ export default async function MyWorkPage() {
   if (!canOpen(viewer.access, page.audience) || !me)
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
   const db = getDb();
-  const [requests, reports] = await Promise.all([
+  const [waiting, reports] = await Promise.all([
     listEmsWorkRequests(db, { subjectId: me, phase: "waiting" }),
     listEmsWorkReports(db, { authorId: me, limit: 50 }),
   ]);
   const now = new Date();
+  // Отчёт после брифинга, который уже не принимают, сдавать не нужно (№132).
+  const requests = waiting.filter((r) => r.briefingId === null || workRequestPhase(r, now) !== "overdue");
 
   return (
     <>
@@ -56,16 +58,14 @@ export default async function MyWorkPage() {
                   </p>
                   <p className={`m-0 text-sm ${overdue ? "text-ems-foreground" : "text-muted-foreground"}`}>
                     {overdue
-                      ? r.briefingId !== null
-                        ? `Срок сдачи истёк ${formatMsk(r.dueAt)} МСК — отчёт после брифинга больше не принимается.`
-                        : `Срок ответа истёк ${formatMsk(r.dueAt)} МСК — ответ будет помечен «Поздно».`
+                      ? `Срок ответа истёк ${formatMsk(r.dueAt)} МСК — ответ будет помечен «Поздно».`
                       : `Ответить до ${formatMsk(r.dueAt)} МСК.`}
                   </p>
                   {r.note ? <RichText text={r.note} /> : null}
                 </div>
                 {now < r.periodTo ? (
                   <p className="m-0 text-sm text-muted-foreground">Сдать можно после конца периода.</p>
-                ) : overdue && r.briefingId !== null ? null : (
+                ) : (
                   <AnswerForm answer={answerWorkRequest.bind(null, r.id)} briefing={r.briefingId !== null} />
                 )}
               </article>

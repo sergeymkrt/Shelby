@@ -90,6 +90,8 @@ export async function ownTodo(
 
   for (const r of requests) {
     const late = workRequestPhase(r, now) === "overdue";
+    // Отчёт после брифинга со сроком в прошлом не принимают — и не ждут (№132).
+    if (late && r.briefingId !== null) continue;
     items.push({
       key: `work-${r.id}`,
       title:
