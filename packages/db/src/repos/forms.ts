@@ -114,13 +114,83 @@ export async function syncEmsChannels(
 /** Текстовые (0) и объявлений (5) — для копии формы; голосовые (2) и трибуны (13) — для экзаменов. */
 const CHANNEL_TYPES = { text: [0, 5], voice: [2, 13] } as const;
 
-/** Каналы сервера, кроме удалённых: по категории, потом по порядку в Discord. По умолчанию — текстовые. */
+/** Канал, который добавил техадминистратор: текстовый — с вебхуком, голосовой — без. */
+export interface EmsChannelInput {
+  channelId: string;
+  name: string;
+  type: number;
+  parentName?: string | null;
+  webhook?: { id: string; token: string } | null;
+}
+
+/** Добавить или обновить канал (/admin/discord). Удалённый с тем же ID возвращается. */
+export async function saveEmsChannel(db: Db, c: EmsChannelInput, now = new Date()): Promise<void> {
+  const row = {
+    channelId: c.channelId,
+    name: c.name.slice(0, 100),
+    type: c.type,
+    position: 0,
+    parentName: c.parentName?.slice(0, 100) || null,
+    webhookId: c.webhook?.id ?? null,
+    webhookToken: c.webhook?.token ?? null,
+    deletedAt: null,
+    updatedAt: now,
+  };
+  await db
+    .insert(emsChannels)
+    .values(row)
+    .onDuplicateKeyUpdate({
+      set: {
+        name: row.name,
+        type: row.type,
+        parentName: row.parentName,
+        webhookId: row.webhookId,
+        webhookToken: row.webhookToken,
+        deletedAt: null,
+        updatedAt: now,
+      },
+    });
+}
+
+/** Убрать канал из списка: вебхук забываем, запись остаётся (на неё ссылаются старые настройки). */
+export async function removeEmsChannel(db: Db, channelId: string, now = new Date()): Promise<void> {
+  await db
+    .update(emsChannels)
+    .set({ deletedAt: now, updatedAt: now, webhookId: null, webhookToken: null })
+    .where(eq(emsChannels.channelId, channelId));
+}
+
+/** Вебхук канала для бота EMS; null — канала нет в списке или у него нет вебхука. */
+export async function getEmsChannelWebhook(
+  db: Db,
+  channelId: string,
+): Promise<{ id: string; token: string } | null> {
+  const [row] = await db
+    .select({ id: emsChannels.webhookId, token: emsChannels.webhookToken })
+    .from(emsChannels)
+    .where(and(eq(emsChannels.channelId, channelId), isNull(emsChannels.deletedAt)));
+  return row?.id && row.token ? { id: row.id, token: row.token } : null;
+}
+
+/** Колонки канала без секрета вебхука: список уходит на страницы сайта. */
+const CHANNEL_COLUMNS = {
+  channelId: emsChannels.channelId,
+  name: emsChannels.name,
+  type: emsChannels.type,
+  position: emsChannels.position,
+  parentName: emsChannels.parentName,
+  webhookId: emsChannels.webhookId,
+  deletedAt: emsChannels.deletedAt,
+  updatedAt: emsChannels.updatedAt,
+};
+
+/** Каналы сервера, кроме удалённых: по категории, потом по названию. По умолчанию — текстовые. Без секрета вебхука. */
 export async function listEmsChannels(db: Db, kind: keyof typeof CHANNEL_TYPES = "text") {
   return db
-    .select()
+    .select(CHANNEL_COLUMNS)
     .from(emsChannels)
     .where(and(isNull(emsChannels.deletedAt), inArray(emsChannels.type, [...CHANNEL_TYPES[kind]])))
-    .orderBy(sql`coalesce(${emsChannels.parentName}, '')`, emsChannels.position);
+    .orderBy(sql`coalesce(${emsChannels.parentName}, '')`, emsChannels.position, emsChannels.name);
 }
 
 // ---------------- Формы (Ж3) ----------------

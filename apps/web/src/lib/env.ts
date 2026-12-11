@@ -52,8 +52,8 @@ export function parseAdminIds(value: string | undefined): ReadonlySet<string> {
 }
 
 /**
- * ID сервера EMS в Discord (необязательно): из него сайт строит ссылку на голосовой канал экзамена.
- * Без него показывается только название канала.
+ * ID сервера EMS в Discord: по нему сайт спрашивает у Discord ник и роли вошедшего (ems-member-sync.ts) и
+ * строит ссылку на голосовой канал экзамена. Без него сайт не знает, кто сотрудник.
  */
 export function emsServerId(): string | null {
   const v = process.env.EMS_SERVER_ID?.trim() ?? "";

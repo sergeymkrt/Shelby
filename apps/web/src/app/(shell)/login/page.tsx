@@ -35,7 +35,7 @@ export default async function LoginPage({
     <>
       <PageHead
         title="Вход"
-        lead="Сайт берёт из Discord только ваш ID, имя и аватар. Имя, Static и доступ — по нику и ролям на сервере EMS."
+        lead="Сайт берёт из Discord ваш ID, имя, аватар и вашу карточку на сервере EMS: имя, Static и доступ — по нику и ролям там."
       />
       {missing.length ? (
         <EmptyState icon={<SettingsIcon strokeWidth={1.75} />} title="Вход ещё не настроен" tone="error">
@@ -47,8 +47,9 @@ export default async function LoginPage({
         <section className="grid max-w-[440px] gap-4 rounded-xl border bg-card p-6">
           <h2 className="m-0 font-display text-lg font-semibold tracking-[-0.015em]">Войти через Discord</h2>
           <p className="m-0 text-sm text-muted-foreground">
-            Discord попросит разрешить сайту узнать ваше имя пользователя и аватар. Писать от вашего имени и
-            видеть ваши серверы сайт не сможет.
+            Discord попросит разрешить сайту узнать ваше имя пользователя, аватар и ваши ник и роли на
+            серверах (сайт смотрит только сервер EMS). Писать от вашего имени и видеть список ваших серверов
+            сайт не сможет.
           </p>
           {error ? (
             <p

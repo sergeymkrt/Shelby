@@ -9,6 +9,7 @@ import {
   isEmsDepartment,
   isEmsObject,
   isEmsPermission,
+  isDiscordId,
   isEmsSiteRole,
 } from "@shelby/core/site";
 import {
@@ -20,6 +21,8 @@ import {
   listEmsRoles,
   removeEmsGrant,
   removeEmsRoleMapping,
+  saveEmsRole,
+  writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
@@ -44,6 +47,29 @@ const done = (message: string): FormState => {
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
 // ---------------- Роли ----------------
+
+/** Завести или переименовать роль сервера EMS (ID и название из Discord). */
+export async function saveDiscordRole(_prev: FormState, form: FormData): Promise<FormState> {
+  const by = await adminId();
+  if (!by) return DENIED;
+  const roleId = field(form, "roleId");
+  const name = field(form, "name").replace(/^@/, "");
+  if (!isDiscordId(roleId)) return { ok: false, message: "ID роли — 17–20 цифр." };
+  if (!name) return { ok: false, message: "Укажите название роли." };
+  const db = getDb();
+  const before = (await listEmsRoles(db)).find((r) => r.roleId === roleId);
+  await saveEmsRole(db, { roleId, name, color: before?.color });
+  await writeEmsAudit(db, {
+    actorId: by,
+    action: before ? "role.rename" : "role.add",
+    objectType: "role_map",
+    objectId: roleId,
+    oldValue: before?.name ?? null,
+    newValue: name,
+    summary: before ? `Роль Discord «${before.name}» → «${name}»` : `Роль Discord «${name}» добавлена`,
+  });
+  return done("Роль сохранена.");
+}
 
 export async function addRoleMapping(_prev: FormState, form: FormData): Promise<FormState> {
   const by = await adminId();

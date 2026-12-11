@@ -13,8 +13,9 @@ import { type PrefsState, saveNotificationPrefs } from "@/lib/notification-actio
 const box = "size-4 accent-[var(--color-primary)]";
 
 /**
- * Уведомления в профиле (А4, №114): группа × «на сайте» / «в Discord». Видны группы по доступам человека
- * и те, что ему уже приходили; любую можно выключить.
+ * Уведомления в профиле (А4, №114): какие группы приходят на сайт. В Discord уведомления не уходят: бота на
+ * сервере EMS нет. Прежнее «только в Discord» считается включённым на сайте. Видны группы по доступам
+ * человека и те, что ему уже приходили; любую можно выключить.
  */
 export function NotificationPrefs({
   groups,
@@ -31,8 +32,7 @@ export function NotificationPrefs({
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="h-9 pr-4 font-medium">Уведомления</th>
-              <th className="h-9 px-3 text-center font-medium">На сайте</th>
-              <th className="h-9 px-3 text-center font-medium">В Discord</th>
+              <th className="h-9 px-3 text-center font-medium">Присылать</th>
             </tr>
           </thead>
           {NOTIFICATION_GROUP_SECTIONS.map((section) => {
@@ -42,7 +42,7 @@ export function NotificationPrefs({
               <tbody key={section.key}>
                 <tr>
                   <th
-                    colSpan={3}
+                    colSpan={2}
                     className="pt-4 pb-1 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase"
                   >
                     {section.title}
@@ -62,17 +62,8 @@ export function NotificationPrefs({
                         <input
                           type="checkbox"
                           name={`${g}.site`}
-                          defaultChecked={pref.site}
+                          defaultChecked={pref.site || pref.discord}
                           aria-label={`${info.title} на сайте`}
-                          className={box}
-                        />
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <input
-                          type="checkbox"
-                          name={`${g}.discord`}
-                          defaultChecked={pref.discord}
-                          aria-label={`${info.title} в Discord`}
                           className={box}
                         />
                       </td>
@@ -85,7 +76,7 @@ export function NotificationPrefs({
         </table>
       </div>
       <p className="m-0 text-xs text-muted-foreground">
-        Выключенное на сайте не появится в колокольчике, в Discord — не придёт в личные сообщения. Сами
+        Выключенное не появится в колокольчике. В личные сообщения Discord уведомления не приходят. Сами
         заявления, взыскания и запросы остаются на своих страницах и в блоке «Ждёт вас».
       </p>
       <div className="flex flex-wrap items-center gap-3">

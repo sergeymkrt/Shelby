@@ -1,8 +1,11 @@
 import { canOpen } from "@shelby/core/site";
+import { listPendingRoleChanges } from "@shelby/db/site";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { MemberTable } from "@/components/members/member-table";
 import { PageHead } from "@/components/shell/page-head";
+import { getDb } from "@/lib/db";
 import { memberRows } from "@/lib/members";
 import { pageByPath } from "@/lib/pages";
 import { getViewer, initialsOf } from "@/lib/viewer";
@@ -17,14 +20,33 @@ export default async function MembersPage() {
   const page = pageByPath("/ems/work/members");
   if (!canOpen(viewer.access, page.audience))
     return <Denied page={page} signedIn={viewer.access.signedIn} path={page.path} />;
-  const rows = await memberRows(viewer);
+  const [rows, tasks] = await Promise.all([memberRows(viewer), listPendingRoleChanges(getDb())]);
+  const waiting = new Set(tasks.map((t) => t.target));
+  const roleTasks = rows.filter((r) => waiting.has(r.discordId));
   return (
     <>
       <PageHead
         crumbs={[{ href: "/ems", label: "EMS" }, { label: "Проверка и управление" }, { label: page.title }]}
         title={page.title}
-        lead="Нажмите на человека, чтобы открыть его карточку и историю."
+        lead="Нажмите на человека, чтобы открыть его карточку и историю. В списке — те, кто хоть раз входил на сайт: бота на сервере EMS нет, всех участников сайт не видит."
       />
+      {roleTasks.length ? (
+        <p role="note" className="m-0 rounded-md border border-primary/40 bg-glow px-3 py-2 text-sm">
+          Ждут ролей в Discord:{" "}
+          {roleTasks.map((r, i) => (
+            <span key={r.discordId}>
+              {i ? ", " : ""}
+              <Link
+                href={`/ems/work/members/${r.discordId}`}
+                className="text-amber-300 no-underline hover:underline"
+              >
+                {r.name}
+              </Link>
+            </span>
+          ))}
+          . Что выдать и снять — в карточке.
+        </p>
+      ) : null}
       <MemberTable
         people={rows.map(({ joinedAt, ...r }) => ({
           ...r,

@@ -995,8 +995,9 @@ export const emsOutbox = mysqlTable(
 // ---------------- Формы EMS (этап 5, §8, Ж3) ----------------
 
 /**
- * Текстовые каналы сервера EMS (бот EMS сверяет вместе с ролями): из них выбирают канал формы (Ж3, Ж5).
- * type — тип канала Discord: 0 текстовый, 5 объявлений.
+ * Каналы сервера EMS, которые техадминистратор добавил в /admin/discord: текстовые — вебхуком канала (из них
+ * выбирают канал формы, PSID, брифингов…, Ж3, Ж5), голосовые — по ID и названию (для экзаменов). Бота на
+ * сервере EMS нет: сайт пишет в канал только вебхуком. type — тип канала Discord: 0 текстовый, 2 голосовой.
  */
 export const emsChannels = mysqlTable("ems_channels", {
   channelId: discordId("channel_id").primaryKey(),
@@ -1005,6 +1006,9 @@ export const emsChannels = mysqlTable("ems_channels", {
   position: int("position").notNull().default(0),
   /** Название категории, если канал в ней. */
   parentName: varchar("parent_name", { length: 100 }),
+  /** Вебхук канала (ID и секрет из ссылки вебхука): им бот EMS пишет и правит свои сообщения. */
+  webhookId: discordId("webhook_id"),
+  webhookToken: varchar("webhook_token", { length: 128 }),
   deletedAt: utc("deleted_at"),
   updatedAt: utc("updated_at").notNull(),
 });

@@ -10,8 +10,7 @@
     "start:dev": "node --env-file-if-exists=.env --enable-source-maps dist/index.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "setup-test:dev": "tsx --env-file-if-exists=.env src/setup-test-server.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@shelby/config": "workspace:*",
@@ -25,7 +24,6 @@
   "dependencies": {
     "@shelby/core": "workspace:*",
     "@shelby/db": "workspace:*",
-    "discord.js": "^14.28.1",
     "drizzle-orm": "^0.45.4",
     "mysql2": "^3.24.6"
   }

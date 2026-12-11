@@ -12,18 +12,23 @@ import {
   memberNickPrefix,
   type MemberRolePlan,
   type MemberStanding,
+  type OutboxMessage,
   planMemberRoles,
   primaryDepartment,
   standingOf,
   standingPosition,
 } from "@shelby/core/site";
 import {
+  auditEmsRoleChanges,
+  completeRoleChange,
   enqueueRoleChange,
   getEmsMember,
   getEmsRank,
+  lastRoleChange,
   notify,
   recordStaffEvent,
   setEmsRank,
+  upsertEmsMember,
   writeEmsAudit,
 } from "@shelby/db/site";
 import { revalidatePath } from "next/cache";
@@ -41,7 +46,8 @@ const placeTitle = (p: { department: string | null; standing: MemberStanding }) 
   `${p.department ?? "без отдела"}, ${MEMBER_STANDING_TITLE[p.standing]}`;
 
 /**
- * Руководство меняет отдел, должность и ранг прямо в карточке, без отчётов (№91). Роли Discord меняет бот.
+ * Руководство меняет отдел, должность и ранг прямо в карточке, без отчётов (№91). Роли Discord выдают руками
+ * по подсказке на карточке (`completeRoleTask`).
  * base — что было в форме при открытии: если это уже поменял другой — отказ.
  */
 export async function saveMember(
@@ -186,4 +192,57 @@ export async function saveMember(
     ok: true,
     message: moved ? "Сохранено. Роли и ник в Discord бот поменяет за несколько секунд." : "Сохранено.",
   };
+}
+
+/**
+ * «Роли выданы»: бота на сервере EMS нет, руководство выдаёт и снимает роли в Discord руками по карточке и
+ * отмечает здесь. Сайт сразу считает роли такими (кэш ems_member_roles), а при следующей сверке человека с
+ * Discord (его вход на сайт) берёт настоящие — если роли не выдали, всё вернётся.
+ */
+export async function completeRoleTask(userId: string, id: number): Promise<MemberResult> {
+  const viewer = await getViewer();
+  const me = viewer.discordId;
+  if (!me || typeof userId !== "string" || !/^\d{1,20}$/.test(userId) || !Number.isSafeInteger(id))
+    return fail("Обновите страницу.");
+  const db = getDb();
+  const [member, subject, change] = await Promise.all([
+    getEmsMember(db, userId),
+    actorOf(userId),
+    lastRoleChange(db, userId),
+  ]);
+  if (!member || member.leftAt || !subject) return fail("Этого человека нет на сервере EMS.");
+  if (!viewer.access.admin && (await memberEditDenied(viewer, subject)))
+    return fail("Роли этому сотруднику вы не меняете.");
+  if (!change || change.id !== id || change.status !== "pending")
+    return fail("Уже отмечено: обновите страницу.");
+  let roles: OutboxMessage["roles"];
+  try {
+    roles = (JSON.parse(change.payload) as OutboxMessage).roles;
+  } catch {
+    roles = undefined;
+  }
+  if (!roles || !(await completeRoleChange(db, id))) return fail("Уже отмечено: обновите страницу.");
+  const next = new Set(member.roleIds.filter((r) => !roles.remove.includes(r)));
+  for (const r of roles.add) next.add(r);
+  const roleChange = await upsertEmsMember(db, {
+    discordId: userId,
+    username: member.username,
+    globalName: member.globalName,
+    serverNick: member.serverNick,
+    avatarUrl: member.avatarUrl,
+    joinedAt: member.joinedAt,
+    roleIds: [...next],
+  });
+  if (roleChange) await auditEmsRoleChanges(db, [roleChange]);
+  await writeEmsAudit(db, {
+    actorId: me,
+    action: "staff.roles",
+    objectType: "staff_member",
+    objectId: userId,
+    newValue: roles,
+    summary: `Роли в Discord выданы руками: ${userId}`,
+  });
+  revalidatePath(`/ems/work/members/${userId}`);
+  revalidatePath("/ems/work/members");
+  return { ok: true, message: "Отмечено." };
 }

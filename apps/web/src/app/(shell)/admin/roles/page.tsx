@@ -32,12 +32,13 @@ import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getRoleMap, getViewer } from "@/lib/viewer";
 import { removeGrant, removeRoleMapping } from "./actions";
-import { GrantForm, RoleMapForm } from "./forms";
+import { DiscordRoleForm, GrantForm, RoleMapForm } from "./forms";
 import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Роли и права" };
 
 const SECTIONS = [
+  ["discord-roles", "Роли Discord"],
   ["map", "Роли сайта"],
   ["grants", "Точечные права"],
   ["conflicts", "Два отдела"],
@@ -168,18 +169,37 @@ export default async function AdminRolesPage() {
       </nav>
 
       <Section
+        id="discord-roles"
+        title="Роли Discord"
+        aside="Бота на сервере EMS нет: роли и их названия заводятся здесь"
+      >
+        {roles.length ? (
+          <Table head={["Роль", "ID"]}>
+            {roles.map((r) => (
+              <tr key={r.roleId} className="border-b last:border-0">
+                <td className={td}>{r.name}</td>
+                <td className={`${td} font-mono text-xs text-muted-foreground`}>{r.roleId}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : null}
+        <DiscordRoleForm />
+      </Section>
+
+      <Section
         id="map"
         title="Роли сайта"
         aside={
           <>
-            На сервере: <span className="font-mono text-foreground">{membersCount}</span>, сотрудников EMS:{" "}
-            <span className="font-mono text-foreground">{employees}</span>
+            Входили на сайт: <span className="font-mono text-foreground">{membersCount}</span>, сотрудников
+            EMS: <span className="font-mono text-foreground">{employees}</span>
           </>
         }
       >
         {!roles.length ? (
-          <EmptyState icon={<BotIcon strokeWidth={1.75} />} title="Бот EMS ещё не сверял сервер">
-            Роли появятся здесь после первого запуска бота EMS: pnpm ems:dev.
+          <EmptyState icon={<BotIcon strokeWidth={1.75} />} title="Ролей Discord пока нет">
+            Заведите роли выше по ID — или они появятся сами с названием-заглушкой, когда сотрудники войдут на
+            сайт.
           </EmptyState>
         ) : (
           <>

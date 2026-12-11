@@ -6,6 +6,7 @@ export * from "./ems-rights";
 export * from "./content";
 export * from "./rich";
 export * from "./notifications";
+export * from "./webhooks";
 export * from "./changelog";
 export * from "./feedback";
 export * from "./forms";

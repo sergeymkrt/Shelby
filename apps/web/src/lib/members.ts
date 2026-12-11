@@ -29,6 +29,7 @@ import {
   standingOf,
   SUBMISSION_STATUS_TITLE,
   type SubmissionStatus,
+  type OutboxMessage,
 } from "@shelby/core/site";
 import {
   enqueueRoleChange,
@@ -44,6 +45,7 @@ import {
   listEmsPunishments,
   listEmsRankHistory,
   listEmsRanks,
+  listEmsRoles,
   listMyEmsSubmissions,
   listStaffEvents,
 } from "@shelby/db/site";
@@ -313,19 +315,41 @@ async function memberHistory(
   return { events: events.sort((a, b) => b.at.getTime() - a.at.getTime()), current };
 }
 
+/** Что выдать и снять в Discord руками: названия ролей и префикс ника. */
+export interface RoleTask {
+  id: number;
+  add: string[];
+  remove: string[];
+  nickPrefix: string | null;
+}
+
+function roleTask(id: number, payload: string, roles: { roleId: string; name: string }[]): RoleTask | null {
+  let change: OutboxMessage["roles"];
+  try {
+    change = (JSON.parse(payload) as OutboxMessage).roles;
+  } catch {
+    return null;
+  }
+  if (!change) return null;
+  const name = new Map(roles.map((r) => [r.roleId, r.name]));
+  const named = (ids: string[]) => ids.map((r) => name.get(r) ?? r);
+  return { id, add: named(change.add), remove: named(change.remove), nickPrefix: change.nickPrefix ?? null };
+}
+
 /** Карточка сотрудника; null — такого нет или смотреть нельзя. */
 export async function memberCard(viewer: Viewer, id: string) {
   if (!/^\d{1,20}$/.test(id)) return null;
   const db = getDb();
   const [member, subject] = await Promise.all([getEmsMember(db, id), actorOf(id)]);
   if (!member || !subject || !(await canSeeMember(viewer, subject))) return null;
-  const [full, rank, all, denied, change, punishable] = await Promise.all([
+  const [full, rank, all, denied, change, punishable, roles] = await Promise.all([
     canSeeMember(viewer, subject, true),
     getEmsRank(db, id),
     memberHistory(viewer, id),
     memberEditDenied(viewer, subject),
     lastRoleChange(db, id),
     punishableEmployees(viewer),
+    listEmsRoles(db),
   ]);
   const history = full
     ? all
@@ -344,10 +368,7 @@ export async function memberCard(viewer: Viewer, id: string) {
     positions: positionTitlesOf(subject),
     place: { department, standing: standingOf(subject, department), rank },
     editable: denied === null && member.leftAt === null,
-    roleChange:
-      change && change.status !== "sent"
-        ? { failed: change.status === "failed", error: change.lastError }
-        : null,
+    roleChange: change?.status === "pending" ? roleTask(change.id, change.payload, roles) : null,
     history: history.events,
     current: history.current,
     punishable: punishable.some((e) => e.discordId === id),
@@ -355,7 +376,8 @@ export async function memberCard(viewer: Viewer, id: string) {
 }
 
 /**
- * Роли Discord после назначения или снятия в Д5; null — бот меняет, строка — почему нет. Чужую должность и
+ * Роли Discord после назначения или снятия в Д5; null — сайт записал, что выдать и снять (выдают руками по
+ * карточке сотрудника), строка — почему нет. Чужую должность и
  * вышестоящего так не тронуть: право назначить такого права не даёт.
  */
 export async function appointRoles(
