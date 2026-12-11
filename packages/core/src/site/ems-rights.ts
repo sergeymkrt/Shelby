@@ -344,6 +344,12 @@ const isWeeklyDecision = (r: EmsRightsRequest) =>
   r.object === "reports" &&
   r.reportKind === "weekly" &&
   ["review", "approve", "reject", "return_for_revision"].includes(r.permission);
+/**
+ * Проверяет отчёты отдела: его HighStaff, Dep Head, Head или куратор. Должность важна и сама: роль High Staff
+ * в Discord могли не выдать (№133).
+ */
+const leadsReports = (a: EmsActor, d: EmsDepartment) =>
+  isHighStaffOf(a, d) || holds(a, "dep_head", d) || holds(a, "head", d) || holds(a, "curator", d);
 const isInstructor = (a: EmsActor) => [...a.positions.values()].some((s) => s.has("instructor"));
 const isOwn = (a: EmsActor, r: EmsRightsRequest) => r.authorId === a.discordId || r.subjectId === a.discordId;
 /** Автор отчёта — обычный состав: не инструктор и не HighStaff. Неизвестный автор — не обычный. */
@@ -377,7 +383,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "reports-view",
     source: "§7.2",
-    text: "Отчёты читают: инструктор и HighStaff — своего отдела, весь DI — ещё IN, весь HAD и ACD — все отделы.",
+    text: "Отчёты читают: инструктор, HighStaff, Dep Head, Head и куратор — своего отдела, весь DI — ещё IN, весь HAD и ACD — все отделы.",
     allows: (a, r) => {
       if (r.object !== "reports") return false;
       if (r.permission === "view_all") return inHad(a) || a.acd;
@@ -385,7 +391,7 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       const d = dept(r);
       if (inHad(a) || a.acd) return true;
       if (!d) return false;
-      return isInstructorOf(a, d) || isHighStaffOf(a, d) || (d === "IN" && inDi(a));
+      return isInstructorOf(a, d) || leadsReports(a, d) || (d === "IN" && inDi(a));
     },
   },
   {
@@ -400,19 +406,19 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   {
     id: "promotion-high-staff",
     source: "§7.2, №102",
-    text: "HighStaff принимает и отклоняет отчёты на повышение своего отдела; отчёты IN — ещё весь отдел DI.",
+    text: "HighStaff, Dep Head, Head и куратор принимают и отклоняют отчёты на повышение своего отдела; отчёты IN — ещё весь отдел DI.",
     allows: (a, r) => {
       const d = dept(r);
-      return isPromotionDecision(r) && !!d && (isHighStaffOf(a, d) || (d === "IN" && inDi(a)));
+      return isPromotionDecision(r) && !!d && (leadsReports(a, d) || (d === "IN" && inDi(a)));
     },
   },
   {
     id: "weekly-high-staff",
     source: "§7.2",
-    text: "Недельники рассматривает HighStaff своего отдела. Инструкторы недельники не рассматривают.",
+    text: "Недельники рассматривают HighStaff, Dep Head, Head и куратор своего отдела. Инструкторы недельники не рассматривают.",
     allows: (a, r) => {
       const d = dept(r);
-      return isWeeklyDecision(r) && !!d && isHighStaffOf(a, d);
+      return isWeeklyDecision(r) && !!d && leadsReports(a, d);
     },
   },
   {

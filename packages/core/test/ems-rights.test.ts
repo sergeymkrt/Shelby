@@ -130,6 +130,21 @@ describe("§7.2 отчёты", () => {
     expect(can(a, promo("IN"))).toBe(false);
   });
 
+  it("куратор, Head и Dep Head без роли High Staff: отчёты своего отдела (№133)", () => {
+    for (const position of ["curator", "head", "dephead"])
+      for (const [role, d] of [
+        ["had", "HAD"],
+        ["pm", "PM"],
+        ["psid", "PSID"],
+      ] as const) {
+        const a = who(role, position);
+        expect(can(a, view(d))).toBe(true);
+        expect(can(a, promo(d))).toBe(true);
+        expect(can(a, weekly(d))).toBe(true);
+        expect(can(a, weekly("DI"))).toBe(false);
+      }
+  });
+
   it("HighStaff DI: DI и IN, недельники только DI", () => {
     const a = who("di", "hs");
     expect(can(a, view("IN"))).toBe(true);

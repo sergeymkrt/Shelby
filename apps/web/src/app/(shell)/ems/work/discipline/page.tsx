@@ -7,6 +7,7 @@ import {
   type PunishmentRequestKind,
 } from "@shelby/core/site";
 import {
+  getEmsPunishment,
   listCharter,
   listEmsPunishments,
   listPendingPunishmentRequests,
@@ -27,6 +28,7 @@ import {
   currentPunishmentRules,
   disciplineRights,
   issuesToSenior,
+  punishmentAccess,
   punishableEmployees,
 } from "@/lib/punishments";
 import { getViewer } from "@/lib/viewer";
@@ -38,6 +40,8 @@ type Search = {
   tab?: string;
   /** Выбрать сотрудника в форме выдачи (из контроля работы). */
   subject?: string;
+  /** Следующее взыскание после просроченного (№134): из него сотрудник, отдел и статья. */
+  next?: string;
   q?: string;
   dept?: string;
   status?: string;
@@ -294,7 +298,13 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
       />
     );
   } else {
-    const [employees, charter] = await Promise.all([punishableEmployees(viewer), listCharter(db)]);
+    const nextId = Number(sp.next);
+    const [employees, charter, found] = await Promise.all([
+      punishableEmployees(viewer),
+      listCharter(db),
+      tab === "new" && Number.isSafeInteger(nextId) && nextId > 0 ? getEmsPunishment(db, nextId) : null,
+    ]);
+    const previous = found && (await punishmentAccess(viewer, found)).view ? found : null;
     const articles: ArticleChoice[] = charter.articles.map((a) => ({
       id: a.id,
       number: a.number,
@@ -309,7 +319,9 @@ export default async function DisciplinePage({ searchParams }: { searchParams: P
         issue={rights.issue}
         issueSenior={issuesToSenior(viewer)}
         mode={{ kind: tab === "mass" ? "mass" : "new" }}
-        preset={sp.subject}
+        preset={previous?.subjectId ?? sp.subject}
+        presetDepartment={previous?.department}
+        presetArticle={previous?.articleId}
       />
     );
   }

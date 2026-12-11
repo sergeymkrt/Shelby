@@ -205,7 +205,7 @@ export default async function PunishmentPage({ params }: { params: Promise<{ id:
             Следующее взыскание сайт сам не выдаёт: решите и выдайте его вручную.
           </p>
           {(await disciplineRights(viewer)).create.length ? (
-            <Link href="/ems/work/discipline?tab=new" className="text-sm">
+            <Link href={`/ems/work/discipline?tab=new&next=${p.id}`} className="text-sm">
               Выдать следующее
             </Link>
           ) : null}

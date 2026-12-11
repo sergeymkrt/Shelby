@@ -71,6 +71,8 @@ const EVIDENCE_Q = {
   weight: null,
 } satisfies FormQuestion;
 
+const articleReason = (a: ArticleChoice) => `${a.number}. ${a.text}`.slice(0, PUNISHMENT_TEXT.reason);
+
 const deptTitle = (d: string) => d || "Без отдела";
 
 /**
@@ -86,6 +88,8 @@ export function PunishmentForm({
   issueSenior = false,
   mode,
   preset,
+  presetDepartment,
+  presetArticle,
 }: {
   employees: EmployeeChoice[];
   articles: ArticleChoice[];
@@ -97,10 +101,15 @@ export function PunishmentForm({
   mode: { kind: "new" } | { kind: "mass" } | { kind: "resubmit"; id: number; initial: PunishmentInitial };
   /** Сотрудник, выбранный заранее («Создать взыскание» из контроля работы). */
   preset?: string;
+  /** Отдел и статья, выбранные заранее («Выдать следующее» из просроченного взыскания). */
+  presetDepartment?: string;
+  presetArticle?: number | null;
 }) {
   const router = useRouter();
   const init = mode.kind === "resubmit" ? mode.initial : null;
   const presetEmployee = mode.kind === "new" ? employees.find((e) => e.discordId === preset) : undefined;
+  const presetArticleChoice = mode.kind === "new" ? articles.find((a) => a.id === presetArticle) : undefined;
+  const mayPick = (d: string) => create.includes(d) || issue.includes(d);
   const [subjectId, setSubjectId] = useState<string | null>(
     init?.subjectId ?? presetEmployee?.discordId ?? null,
   );
@@ -110,13 +119,18 @@ export function PunishmentForm({
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState<string>(
     init?.department ??
-      presetEmployee?.departments.find((d) => create.includes(d) || issue.includes(d)) ??
+      (presetDepartment !== undefined && mayPick(presetDepartment) ? presetDepartment : undefined) ??
+      presetEmployee?.departments.find(mayPick) ??
       "",
   );
   const [kind, setKind] = useState<PunishmentKind>((init?.kind as PunishmentKind) ?? "strict");
-  const [articleId, setArticleId] = useState<number | null>(init?.articleId ?? null);
+  const [articleId, setArticleId] = useState<number | null>(
+    init?.articleId ?? presetArticleChoice?.id ?? null,
+  );
   const [articleQuery, setArticleQuery] = useState("");
-  const [reason, setReason] = useState(init?.reason ?? "");
+  const [reason, setReason] = useState(
+    init?.reason ?? (presetArticleChoice ? articleReason(presetArticleChoice) : ""),
+  );
   const [evidence, setEvidence] = useState<FormMediaAnswer>(init?.evidence ?? { files: [], links: [] });
   const [uploading, setUploading] = useState(0);
   const [preview, setPreview] = useState<MassPreviewRow[] | null>(null);
@@ -161,11 +175,10 @@ export function PunishmentForm({
     if (d !== undefined) setDepartment(d);
   };
   const chooseArticle = (a: ArticleChoice) => {
-    const auto = article ? `${article.number}. ${article.text}`.slice(0, PUNISHMENT_TEXT.reason) : "";
+    const auto = article ? articleReason(article) : "";
     setArticleId(a.id);
     setArticleQuery("");
-    if (!reason.trim() || reason === auto)
-      setReason(`${a.number}. ${a.text}`.slice(0, PUNISHMENT_TEXT.reason));
+    if (!reason.trim() || reason === auto) setReason(articleReason(a));
   };
 
   const payload = () => ({
