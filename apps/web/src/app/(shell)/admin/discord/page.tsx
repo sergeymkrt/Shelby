@@ -35,7 +35,15 @@ import { pageByPath } from "@/lib/pages";
 import { canSetChannels } from "@/lib/discord-channels";
 import { currentPsidRules, psidRights, textChannels } from "@/lib/psid-checks";
 import { getViewer } from "@/lib/viewer";
-import { addServerChannel, publishPanel, removeServerChannel, retryDelivery, saveChannel } from "./actions";
+import { WEBHOOK_OAUTH_MESSAGES } from "@/lib/webhook-oauth";
+import {
+  addServerChannel,
+  connectChannelViaDiscord,
+  publishPanel,
+  removeServerChannel,
+  retryDelivery,
+  saveChannel,
+} from "./actions";
 import { ServerChannelForm } from "@/components/discord/server-channel-form";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -159,7 +167,8 @@ const MESSAGES: { title: string; where: string; setup: React.ReactNode; example:
  * отправляет. Здесь видно, что застряло, и недоставленное можно отправить ещё раз. Ниже — какие сообщения
  * сайт пишет (тексты в коде, решено 2026-12-05) и в какие каналы, с проверкой, что канал задан и есть.
  */
-export default async function DiscordPage() {
+export default async function DiscordPage({ searchParams }: { searchParams: Promise<{ webhook?: string }> }) {
+  const notice = WEBHOOK_OAUTH_MESSAGES[(await searchParams).webhook ?? ""] ?? null;
   const viewer = await getViewer();
   const page = pageByPath("/admin/discord");
   const admin = viewer.access.admin;
@@ -214,8 +223,8 @@ export default async function DiscordPage() {
           </h2>
           <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
             Бота на сервере EMS нет: сайт пишет в канал вебхуком этого канала и правит только свои сообщения.
-            Добавьте сюда каналы, куда сайт должен писать, и голосовые каналы для экзаменов — потом их можно
-            выбрать в настройках ниже и в формах.
+            Подключите каналы, куда сайт должен писать («нет вебхука» — ещё не подключён), и добавьте
+            голосовые каналы для экзаменов — потом их можно выбрать в настройках ниже и в формах.
           </p>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <section className="overflow-x-auto rounded-xl border bg-card">
@@ -249,7 +258,7 @@ export default async function DiscordPage() {
                 <p className="m-0 px-4 py-3 text-sm text-muted-foreground">Каналов пока нет.</p>
               )}
             </section>
-            <ServerChannelForm add={addServerChannel} />
+            <ServerChannelForm add={addServerChannel} connect={connectChannelViaDiscord} notice={notice} />
           </div>
         </section>
       ) : null}
