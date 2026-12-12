@@ -664,6 +664,48 @@ export async function removeEmsRoleMapping(
   });
 }
 
+/**
+ * Убрать роль сервера из списка (№137): она помечается удалённой, её строки «роль сайта» и точечные права роли
+ * снимаются. Если сайт снова увидит её у человека, она не вернётся сама — только если завести её руками.
+ */
+export async function deleteEmsRole(
+  db: Db,
+  roleId: string,
+  by: string | null,
+  now = new Date(),
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [role] = await tx
+      .select()
+      .from(emsRoles)
+      .where(and(eq(emsRoles.roleId, roleId), isNull(emsRoles.deletedAt)))
+      .limit(1);
+    if (!role) return false;
+    await tx.update(emsRoles).set({ deletedAt: now, updatedAt: now }).where(eq(emsRoles.roleId, roleId));
+    const [maps] = await tx.delete(emsRoleMap).where(eq(emsRoleMap.discordRoleId, roleId));
+    const [grants] = await tx
+      .delete(emsGrants)
+      .where(and(eq(emsGrants.subject, "role"), eq(emsGrants.subjectId, roleId)));
+    const removed = [
+      maps.affectedRows ? `строк ролей сайта: ${maps.affectedRows}` : "",
+      grants.affectedRows ? `точечных прав: ${grants.affectedRows}` : "",
+    ].filter(Boolean);
+    await writeEmsAudit(
+      tx,
+      {
+        actorId: by,
+        action: "role.remove",
+        objectType: "role_map",
+        objectId: roleId,
+        oldValue: role.name,
+        summary: `Роль Discord «${role.name}» удалена${removed.length ? ` (снято ${removed.join(", ")})` : ""}`,
+      },
+      now,
+    );
+    return true;
+  });
+}
+
 // ---------------- Точечные права (Ж2) ----------------
 
 export interface EmsGrantRow extends EmsGrant {

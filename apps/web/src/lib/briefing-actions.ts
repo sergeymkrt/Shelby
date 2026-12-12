@@ -128,7 +128,7 @@ export async function decideBriefing(id: number, approve: boolean, raw: unknown)
   const db = getDb();
   const b = await getEmsBriefing(db, id);
   if (!b) return fail("Брифинг не найден.");
-  if (b.organizerId === me) return fail("Свой брифинг не согласовывают.");
+  if (b.organizerId === me && !viewer.access.admin) return fail("Свой брифинг не согласовывают.");
   const res = await decideEmsBriefing(db, {
     id,
     actorId: me,

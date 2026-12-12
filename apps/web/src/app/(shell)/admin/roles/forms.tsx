@@ -13,7 +13,8 @@ import {
 import { Button } from "@shelby/ui/button";
 import type * as React from "react";
 import { useActionState, useEffect, useState } from "react";
-import { addGrant, addRoleMapping, type FormState, saveDiscordRole } from "./actions";
+import { PencilIcon, Trash2Icon } from "lucide-react";
+import { addGrant, addRoleMapping, deleteDiscordRole, type FormState, saveDiscordRole } from "./actions";
 
 /**
  * После удачного сохранения React сбрасывает поля формы к начальным значениям; выбор, от которого
@@ -80,6 +81,90 @@ export function DiscordRoleForm() {
   );
 }
 
+/**
+ * Строка списка ролей Discord (№137): переименовать на месте и убрать. Удаление снимает и строки «роль сайта», и
+ * точечные права роли — поэтому сначала спрашиваем, сколько их.
+ */
+export function DiscordRoleRow({ role, uses }: { role: RoleOption; uses: number }) {
+  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [state, action, pending] = useActionState<FormState, FormData>(saveDiscordRole, null);
+  useResetOnSuccess(state, () => setMode("view"));
+  const cell = "h-11 px-3 align-middle";
+  return (
+    <tr className="border-b last:border-0">
+      <td className={cell}>
+        {mode === "edit" ? (
+          <form action={action} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="roleId" value={role.roleId} />
+            <input
+              name="name"
+              required
+              maxLength={100}
+              defaultValue={role.name}
+              autoFocus
+              aria-label="Название роли"
+              className={`${control} h-9 max-w-xs`}
+            />
+            <Button type="submit" size="sm" disabled={pending}>
+              {pending ? "Сохраняем" : "Сохранить"}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setMode("view")}>
+              Отмена
+            </Button>
+            {state && !state.ok ? (
+              <span role="status" className="text-sm text-ems-foreground">
+                {state.message}
+              </span>
+            ) : null}
+          </form>
+        ) : (
+          role.name
+        )}
+      </td>
+      <td className={`${cell} font-mono text-xs text-muted-foreground`}>{role.roleId}</td>
+      <td className={`${cell} w-px whitespace-nowrap text-right`}>
+        {mode === "delete" ? (
+          <form action={deleteDiscordRole} className="flex items-center justify-end gap-2">
+            <input type="hidden" name="roleId" value={role.roleId} />
+            <span className="text-sm text-muted-foreground">
+              {uses ? `Снимутся и ${uses} настроек с этой ролью.` : "Удалить роль?"}
+            </span>
+            <Button type="submit" size="sm" variant="destructive">
+              Удалить
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setMode("view")}>
+              Отмена
+            </Button>
+          </form>
+        ) : mode === "view" ? (
+          <span className="inline-flex gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Переименовать роль"
+              title="Переименовать"
+              onClick={() => setMode("edit")}
+            >
+              <PencilIcon />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Удалить роль"
+              title="Удалить"
+              onClick={() => setMode("delete")}
+            >
+              <Trash2Icon />
+            </Button>
+          </span>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
 /** Строка «роль Discord → роль сайта». */
 export function RoleMapForm({ roles }: { roles: RoleOption[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addRoleMapping, null);
@@ -118,7 +203,7 @@ export function RoleMapForm({ roles }: { roles: RoleOption[] }) {
         label="Отдел"
         hint={
           rule === "optional"
-            ? "Без отдела — должность действует в отделе человека."
+            ? "Общая роль — по роли отдела у человека (как HighStaff). Своя роль на каждый отдел — выберите отдел."
             : rule === "none"
               ? "У этой роли нет отдела."
               : undefined
@@ -133,7 +218,11 @@ export function RoleMapForm({ roles }: { roles: RoleOption[] }) {
           className={control}
         >
           <option value="" disabled={rule === "required"}>
-            {rule === "required" ? "Выберите отдел" : "Без отдела"}
+            {rule === "required"
+              ? "Выберите отдел"
+              : rule === "optional"
+                ? "По роли отдела у человека"
+                : "Без отдела"}
           </option>
           {EMS_DEPARTMENTS.map((d) => (
             <option key={d} value={d}>

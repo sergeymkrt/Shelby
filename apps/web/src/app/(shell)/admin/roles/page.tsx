@@ -32,7 +32,7 @@ import { formatMsk } from "@/lib/format";
 import { pageByPath } from "@/lib/pages";
 import { getRoleMap, getViewer } from "@/lib/viewer";
 import { removeGrant, removeRoleMapping } from "./actions";
-import { DiscordRoleForm, GrantForm, RoleMapForm } from "./forms";
+import { DiscordRoleForm, DiscordRoleRow, GrantForm, RoleMapForm } from "./forms";
 import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Роли и права" };
@@ -174,12 +174,16 @@ export default async function AdminRolesPage() {
         aside="Бота на сервере EMS нет: роли и их названия заводятся здесь"
       >
         {roles.length ? (
-          <Table head={["Роль", "ID"]}>
+          <Table head={["Роль", "ID", ""]}>
             {roles.map((r) => (
-              <tr key={r.roleId} className="border-b last:border-0">
-                <td className={td}>{r.name}</td>
-                <td className={`${td} font-mono text-xs text-muted-foreground`}>{r.roleId}</td>
-              </tr>
+              <DiscordRoleRow
+                key={r.roleId}
+                role={{ roleId: r.roleId, name: r.name }}
+                uses={
+                  roleMap.filter((m) => m.discordRoleId === r.roleId).length +
+                  grants.filter((g) => g.subject === "role" && g.subjectId === r.roleId).length
+                }
+              />
             ))}
           </Table>
         ) : null}
@@ -216,7 +220,15 @@ export default async function AdminRolesPage() {
                       {roleName.get(m.discordRoleId) ?? <Missing id={m.discordRoleId} />}
                     </td>
                     <td className={td}>{EMS_SITE_ROLE_INFO[m.siteRole].title}</td>
-                    <td className={`${td} font-mono`}>{m.department ?? "—"}</td>
+                    <td className={td}>
+                      {m.department ? (
+                        <span className="font-mono">{m.department}</span>
+                      ) : EMS_SITE_ROLE_INFO[m.siteRole].department === "optional" ? (
+                        <span className="text-muted-foreground">по роли отдела</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className={`${td} text-muted-foreground`}>{formatMsk(m.createdAt)}</td>
                     <td className={`${td} w-10`}>
                       <RemoveButton action={removeRoleMapping} id={m.id} label="Убрать строку" />
@@ -354,7 +366,7 @@ export default async function AdminRolesPage() {
       </Section>
 
       <Section id="defaults" title="Права по умолчанию" aside="Из ТЗ §7.2–7.4, меняются только в коде">
-        <h3 className="m-0 text-sm font-semibold">Жёсткие запреты — для всех, включая техадминистраторов</h3>
+        <h3 className="m-0 text-sm font-semibold">Жёсткие запреты — для всех, кроме техадминистраторов</h3>
         <ul className="m-0 grid gap-2 pl-5 text-sm">
           {EMS_HARD_RULES.map((r) => (
             <li key={r.id}>{r.text}</li>
@@ -369,8 +381,10 @@ export default async function AdminRolesPage() {
           ))}
         </ul>
         <p className="m-0 text-xs text-muted-foreground">
-          Техадминистратору разрешено всё, кроме жёстких запретов. HighStaff отдела — роль High Staff вместе с
-          ролью отдела; средний состав HAD — отдел HAD без High Staff.
+          Техадминистратору разрешено всё, даже то, что запрещают жёсткие запреты (№138); режим
+          техадминистратора выключают в профиле. HighStaff отдела — роль High Staff вместе с ролью отдела; так
+          же куратор, Head, Dep Head и инструктор, если их роль сопоставлена «по роли отдела». Средний состав
+          HAD — отдел HAD без High Staff.
         </p>
       </Section>
 

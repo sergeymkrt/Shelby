@@ -201,14 +201,17 @@ describe("§7.2 отчёты", () => {
     }
   });
 
-  it("самопроверка запрещена, даже техадминистратору; CD и DCD решают и по своему (№115)", () => {
+  it("самопроверка запрещена; CD и DCD решают и по своему (№115), техадминистратор — всё (№138)", () => {
     const cd = who("cd");
     expect(can(cd, promo("PM", cd))).toBe(true);
     const acd = who("acd");
     expect(emsCan(acd, promo("PM", acd))).toMatchObject({ allowed: false, by: "hard" });
     const admin = resolveEmsActor({ discordId: "adm", roleIds: [], mappings: MAP, admin: true });
     expect(can(admin, promo("PM"))).toBe(true);
-    expect(can(admin, { ...promo("PM"), authorId: "adm" })).toBe(false);
+    expect(can(admin, { ...promo("PM"), authorId: "adm" })).toBe(true);
+    // Выключил режим техадминистратора — снова как все.
+    const plain = resolveEmsActor({ discordId: "adm", roleIds: ["ems", "pm", "hs"], mappings: MAP });
+    expect(emsCan(plain, { ...promo("PM"), authorId: "adm" })).toMatchObject({ allowed: false, by: "hard" });
   });
 });
 
@@ -584,8 +587,10 @@ describe("Ж2: несопоставленные роли", () => {
   it("отделы — по каждому, должность — общая или по отделам", () => {
     const all = unmappedEmsRoles([]);
     expect(all.map((r) => r.title)).toContain("Отдел PM");
-    expect(all.map((r) => r.title)).toContain("Куратор HAD");
-    expect(all).toHaveLength(1 + 5 + 1 + 4 * 5 + 3 + 1);
+    // Должность без строк — одной строкой: общая роль Discord вместе с ролью отдела (№139).
+    expect(all.map((r) => r.title)).toContain("Куратор");
+    expect(all.map((r) => r.title)).not.toContain("Куратор HAD");
+    expect(all).toHaveLength(1 + 5 + 1 + 4 + 3 + 1);
     const some = unmappedEmsRoles([
       { siteRole: "employee", department: null },
       { siteRole: "department", department: "PM" },

@@ -41,6 +41,13 @@ export const isEmsSiteRole = (value: unknown): value is EmsSiteRole =>
 /** Как к роли сайта относится отдел: обязателен, можно указать или нельзя. */
 export type DepartmentRule = "required" | "optional" | "none";
 
+/**
+ * Должность (№139, №140): обычно в Discord это одна общая роль («Куратор», «Head»), а отдел даёт роль отдела —
+ * как у HighStaff. Если на сервере своя роль на каждый отдел («Head PM»), отдел указывают в строке.
+ */
+const POSITION_HINT =
+  "Общая роль Discord — оставьте «По роли отдела»: должность действует в отделе, роль которого есть у человека.";
+
 export const EMS_SITE_ROLE_INFO: Record<
   EmsSiteRole,
   { title: string; hint: string; department: DepartmentRule }
@@ -56,10 +63,10 @@ export const EMS_SITE_ROLE_INFO: Record<
     hint: "Общая роль: HighStaff своего отдела (отделов). Без отдела — не действует.",
     department: "none",
   },
-  curator: { title: "Куратор", hint: "Куратор отдела.", department: "optional" },
-  head: { title: "Head", hint: "Глава отдела.", department: "optional" },
-  dep_head: { title: "Dep Head", hint: "Заместитель главы отдела.", department: "optional" },
-  instructor: { title: "Инструктор", hint: "Инструктор отдела.", department: "optional" },
+  curator: { title: "Куратор", hint: `Куратор отдела. ${POSITION_HINT}`, department: "optional" },
+  head: { title: "Head", hint: `Глава отдела. ${POSITION_HINT}`, department: "optional" },
+  dep_head: { title: "Dep Head", hint: `Заместитель главы отдела. ${POSITION_HINT}`, department: "optional" },
+  instructor: { title: "Инструктор", hint: `Инструктор отдела. ${POSITION_HINT}`, department: "optional" },
   cd: { title: "Chief Doctor", hint: "Руководство: полный контроль.", department: "none" },
   dcd: { title: "Deputy Chief Doctor", hint: "Руководство: полный контроль.", department: "none" },
   acd: {
@@ -225,7 +232,8 @@ export interface UnmappedEmsRole {
 
 /**
  * Роли сайта, которым ещё не сопоставлена роль Discord (Ж2: «покажи список ролей для настройки»).
- * Отдел — по одной роли на каждый отдел; должность — общая роль (без отдела) или своя в каждом отделе.
+ * Отдел — по одной роли на каждый отдел; должность — общая роль (без отдела) или своя в каждом отделе: пока нет
+ * ни одной, должность показана одной строкой.
  */
 export function unmappedEmsRoles(
   mappings: readonly Pick<EmsRoleMapping, "siteRole" | "department">[],
@@ -241,8 +249,12 @@ export function unmappedEmsRoles(
       for (const d of EMS_DEPARTMENTS)
         if (!has(role, d)) out.push({ siteRole: role, department: d, title: `${info.title} ${d}` });
     } else if (!has(role, null)) {
-      for (const d of EMS_DEPARTMENTS)
-        if (!has(role, d)) out.push({ siteRole: role, department: d, title: `${info.title} ${d}` });
+      // Ни одной строки — ждём общую роль (с ролью отдела у человека, №139); начали по отделам — недостающие.
+      const perDepartment = EMS_DEPARTMENTS.filter((d) => has(role, d));
+      if (!perDepartment.length) out.push({ siteRole: role, department: null, title: info.title });
+      else
+        for (const d of EMS_DEPARTMENTS)
+          if (!has(role, d)) out.push({ siteRole: role, department: d, title: `${info.title} ${d}` });
     }
   }
   return out;

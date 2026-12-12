@@ -15,6 +15,7 @@ import {
 import {
   addEmsGrant,
   addEmsRoleMapping,
+  deleteEmsRole,
   getEmsMemberNames,
   listEmsGrants,
   listEmsRoleMap,
@@ -69,6 +70,15 @@ export async function saveDiscordRole(_prev: FormState, form: FormData): Promise
     summary: before ? `Роль Discord «${before.name}» → «${name}»` : `Роль Discord «${name}» добавлена`,
   });
   return done("Роль сохранена.");
+}
+
+/** Убрать роль сервера из списка вместе с её ролями сайта и точечными правами (№137). */
+export async function deleteDiscordRole(form: FormData): Promise<void> {
+  const by = await adminId();
+  if (!by) return;
+  const roleId = field(form, "roleId");
+  if (!isDiscordId(roleId)) return;
+  if (await deleteEmsRole(getDb(), roleId, by)) revalidatePath("/", "layout");
 }
 
 export async function addRoleMapping(_prev: FormState, form: FormData): Promise<FormState> {

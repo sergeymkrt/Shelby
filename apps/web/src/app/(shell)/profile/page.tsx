@@ -14,7 +14,9 @@ import { PageHead } from "@/components/shell/page-head";
 import { getDb } from "@/lib/db";
 import { positionTitles } from "@/lib/home";
 import { pageByPath } from "@/lib/pages";
+import { setViewAsUser } from "@/lib/view-as-actions";
 import { getViewer } from "@/lib/viewer";
+import { SubmitButton } from "@/components/submit-button";
 
 export const metadata: Metadata = { title: "Профиль" };
 
@@ -150,6 +152,24 @@ export default async function ProfilePage() {
           </Card>
         ) : null}
       </div>
+
+      {viewer.realAdmin ? (
+        <Card title="Режим техадминистратора">
+          <form
+            action={setViewAsUser.bind(null, !viewer.viewAsUser)}
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
+            <p className="m-0 max-w-prose text-sm text-muted-foreground">
+              {viewer.viewAsUser
+                ? "Выключен: сайт открыт вам только по ролям Discord, как обычному сотруднику."
+                : "Включён: полный доступ ко всем разделам, отделам, заявкам и формам, даже к своим. Выключите, чтобы пользоваться сайтом по своим ролям Discord."}
+            </p>
+            <SubmitButton variant={viewer.viewAsUser ? "default" : "secondary"}>
+              {viewer.viewAsUser ? "Включить" : "Выключить"}
+            </SubmitButton>
+          </form>
+        </Card>
+      ) : null}
 
       <Card title="Уведомления">
         <NotificationPrefs groups={groups} prefs={prefs} />

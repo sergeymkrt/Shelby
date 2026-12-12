@@ -1033,11 +1033,12 @@ export function emsCan(
   request: EmsRightsRequest,
   grants: readonly EmsGrant[] = [],
 ): EmsDecision {
+  // Техадминистратор — полный доступ, и жёсткие запреты тоже не действуют (№138): режим выключают в профиле.
+  if (actor.admin) return { allowed: true, by: "admin", reason: "Технический администратор." };
   for (const rule of EMS_HARD_RULES) {
     const reason = rule.check(actor, request);
     if (reason) return { allowed: false, by: "hard", reason };
   }
-  if (actor.admin) return { allowed: true, by: "admin", reason: "Технический администратор." };
   if (actor.offServer) return { allowed: false, by: "default", reason: "Нет на сервере EMS." };
 
   const matching = grants.filter((g) => grantMatches(g, actor, request));
