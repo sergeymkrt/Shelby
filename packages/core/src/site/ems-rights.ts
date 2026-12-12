@@ -169,6 +169,8 @@ export interface EmsRightsRequest {
   staffForm?: StaffFormKind;
   /** Должность вакансии или заявления на неё (№89). */
   vacancy?: string;
+  /** Форма для тех, кто не в EMS (восстановление, перевод из другой фракции, трудоустройство): решает руководство (№141). */
+  outsideForm?: boolean;
   /** Видимость события календаря (А2): отдел (`department`), весь EMS или открытое. */
   eventScope?: CalendarPublicScope;
   /** Кто принял решение, которое хотят изменить (override_decision, §8.2). */
@@ -297,6 +299,16 @@ export const EMS_HARD_RULES: readonly HardRule[] = [
         return "ACD не рассматривает взыскания.";
       return null;
     },
+  },
+  {
+    id: "outside-forms",
+    text: "Заявления людей не из EMS (форма «Вошёл через Discord, но не состоит в EMS») рассматривает только руководство: CD, DCD, ACD. №141",
+    check: (a, r) =>
+      r.outsideForm === true &&
+      (DECISIONS.has(r.permission) || (r.permission === "view" && r.authorId !== a.discordId)) &&
+      !isLeadership(a)
+        ? "Заявления людей не из EMS рассматривает руководство."
+        : null,
   },
   {
     id: "had-head",
@@ -604,6 +616,13 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
       r.object === "qualifications" &&
       ["assign", "revoke", "configure"].includes(r.permission) &&
       holds(a, "curator", "PSID"),
+  },
+  {
+    id: "outside-forms",
+    source: "№141",
+    text: "Заявления людей не из EMS (восстановление, перевод из другой фракции, трудоустройство) рассматривает руководство: CD, DCD и ACD.",
+    allows: (a, r) =>
+      r.outsideForm === true && (DECISIONS.has(r.permission) || r.permission === "view") && isLeadership(a),
   },
   {
     id: "forms-psid-curator",

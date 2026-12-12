@@ -194,7 +194,14 @@ export function FormBuilder({
             />
           </Field>
         </div>
-        <Field label="Кто подаёт" hint="Войти через Discord нужно в любом случае.">
+        <Field
+          label="Кто подаёт"
+          hint={
+            settings.audience === "outside"
+              ? "Войти через Discord нужно в любом случае. Заявки людей не из EMS рассматривает только руководство: CD, DCD, ACD."
+              : "Войти через Discord нужно в любом случае."
+          }
+        >
           <select
             value={settings.audience}
             onChange={(e) => setS({ audience: e.target.value })}

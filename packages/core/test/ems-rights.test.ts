@@ -6,6 +6,7 @@ import {
   type EmsRightsRequest,
   type EmsRoleMapping,
   emsAdminTools,
+  EMS_HARD_RULES,
   emsCan,
   emsMappingError,
   hasDepartmentConflict,
@@ -604,6 +605,37 @@ describe("Ж2: несопоставленные роли", () => {
     expect(titles.filter((t) => t.startsWith("Куратор"))).toEqual([]);
     expect(titles).toContain("Head PM");
     expect(titles).not.toContain("Head DI");
+  });
+});
+
+describe("№141 формы для людей не из EMS", () => {
+  const req = (permission: "review" | "approve" | "view", department: EmsDepartment | null = null) =>
+    ({
+      permission,
+      object: "forms",
+      department,
+      outsideForm: true,
+      authorId: "outsider",
+    }) as EmsRightsRequest;
+
+  it("рассматривает только руководство, даже если у формы есть отдел", () => {
+    for (const r of ["cd", "dcd", "acd"]) expect(can(who(r), req("approve"))).toBe(true);
+    expect(can(who("acd"), req("review", "PSID"))).toBe(true);
+    expect(emsCan(who("psid", "curator"), req("review", "PSID"))).toMatchObject({
+      allowed: false,
+      by: "hard",
+    });
+    expect(can(who("pm", "hs"), req("view", "PM"))).toBe(false);
+  });
+
+  it("свою заявку автор видит", () => {
+    const a = who("pm");
+    expect(
+      EMS_HARD_RULES.find((x) => x.id === "outside-forms")!.check(a, {
+        ...req("view"),
+        authorId: a.discordId,
+      }),
+    ).toBeNull();
   });
 });
 

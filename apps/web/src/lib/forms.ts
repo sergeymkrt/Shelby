@@ -94,6 +94,8 @@ export function formRequest(
     department: isEmsDepartment(form.department) ? form.department : null,
     reportKind: (form.reportKind as FormReportKind | null) ?? undefined,
     staffForm: isStaffFormKind(form.staffKind) ? form.staffKind : undefined,
+    // Форма для тех, кто не в EMS, — на рассмотрение руководству (№141).
+    outsideForm: form.audience === "outside" || undefined,
     ...extra,
   };
 }
