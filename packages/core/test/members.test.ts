@@ -73,15 +73,43 @@ describe("место в отделе и роли Discord (№91)", () => {
     ).toMatch(/вручную/);
   });
 
-  it("роли руководства план не трогает", () => {
-    const plan = planMemberRoles({
+  it("руководство — тоже ступень: снять ACD и поставить CD", () => {
+    const down = planMemberRoles({
       roleIds: ["ems", "acd"],
       mappings: MAP,
       department: "PM",
       standing: "none",
     });
-    expect(plan).toMatchObject({ add: ["pm"] });
-    expect((plan as { remove: string[] }).remove).not.toContain("acd");
+    expect(down).toMatchObject({ add: ["pm"] });
+    expect((down as { remove: string[] }).remove).toContain("acd");
+    const up = planMemberRoles({
+      roleIds: ["ems", "acd", "pm"],
+      mappings: MAP,
+      department: null,
+      standing: "cd",
+    });
+    expect((up as { add: string[] }).add).toEqual(["cd"]);
+    expect((up as { remove: string[] }).remove).toEqual(expect.arrayContaining(["acd", "pm"]));
+    expect(standingOf(who("acd", "pm"), "PM")).toBe("acd");
+    expect(checkMemberEdit({ department: null, standing: "dcd", rank: null })).toMatchObject({
+      standing: "dcd",
+    });
+  });
+
+  it("руководство ставят: ACD — CD и DCD, DCD и CD — только CD, техадминистратор — всех", () => {
+    const req = (leadership: "acd" | "dcd" | "cd") =>
+      ({ permission: "assign", object: "staff", leadership, subjectId: "x" }) as const;
+    const dcd = resolveEmsActor({
+      discordId: "d",
+      roleIds: ["ems", "dcdr"],
+      mappings: [...MAP, { discordRoleId: "dcdr", siteRole: "dcd", department: null }],
+    });
+    expect(emsCan(who("cd"), req("dcd")).allowed).toBe(true);
+    expect(emsCan(dcd, req("acd")).allowed).toBe(true);
+    expect(emsCan(dcd, req("cd")).allowed).toBe(false);
+    expect(emsCan(who("acd"), req("acd")).allowed).toBe(false);
+    const admin = resolveEmsActor({ discordId: "a", roleIds: [], mappings: MAP, admin: true });
+    expect(emsCan(admin, { ...req("cd"), subjectId: "a" }).allowed).toBe(true);
   });
 
   it("нынешняя ступень — старшая", () => {
@@ -96,7 +124,8 @@ describe("место в отделе и роли Discord (№91)", () => {
     expect(memberNickPrefix(who("di"), "DI", "curator")).toBe("Cur. DI");
     expect(memberNickPrefix(who("di"), "PM", "none")).toBe("PM");
     expect(memberNickPrefix(who("di"), null, "none")).toBeNull();
-    expect(memberNickPrefix(who("acd"), "DI", "head")).toBeNull();
+    expect(memberNickPrefix(who("acd"), "DI", "head")).toBe("Head DI");
+    expect(memberNickPrefix(who("di"), null, "dcd")).toBe("DCD");
     expect(withEmsNickPrefix("Inst. DI | Yan Shelby | 25307", "Head DI")).toBe(
       "Head DI | Yan Shelby | 25307",
     );

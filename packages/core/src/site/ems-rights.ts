@@ -169,6 +169,8 @@ export interface EmsRightsRequest {
   staffForm?: StaffFormKind;
   /** Должность вакансии или заявления на неё (№89). */
   vacancy?: string;
+  /** Назначить или снять руководство в карточке сотрудника: ACD, DCD или CD (object staff). */
+  leadership?: "acd" | "dcd" | "cd";
   /** Форма для тех, кто не в EMS (восстановление, перевод из другой фракции, трудоустройство): решает руководство (№141). */
   outsideForm?: boolean;
   /** Видимость события календаря (А2): отдел (`department`), весь EMS или открытое. */
@@ -308,6 +310,19 @@ export const EMS_HARD_RULES: readonly HardRule[] = [
       (DECISIONS.has(r.permission) || (r.permission === "view" && r.authorId !== a.discordId)) &&
       !isChief(a)
         ? "Заявления людей не из EMS рассматривают CD и DCD."
+        : null,
+  },
+  {
+    id: "leadership-staff",
+    text: "Руководство в карточке сотрудника ставят и снимают: ACD — CD и DCD, DCD и CD — только CD (и техадминистратор).",
+    check: (a, r) =>
+      r.object === "staff" &&
+      (r.permission === "assign" || r.permission === "revoke") &&
+      !!r.leadership &&
+      !(a.cd || (a.dcd && r.leadership === "acd"))
+        ? r.leadership === "acd"
+          ? "ACD ставят и снимают CD и DCD."
+          : "DCD и CD ставит и снимает только CD."
         : null,
   },
   {

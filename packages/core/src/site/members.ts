@@ -4,8 +4,8 @@
  * - Место в отделе — отдел и одна ступень: без должности, инструктор, Dep Head, Head, куратор. HighStaff —
  *   не должность (№101): роль идёт вместе с Dep Head и выше; ступень есть только у тех, у кого роль без должности.
  * - Ник на сервере меняется вместе с местом (№101): префикс — `memberNickPrefix`, имя и Static остаются.
- * - Роли Discord под место считает `planMemberRoles` по таблице Ж2; меняет их бот EMS через очередь.
- *   Роли сотрудника, руководства и «Терапевт» не трогаются; роли не из таблицы — тоже.
+ * - Роли Discord под место считает `planMemberRoles` по таблице Ж2; выдают их руками по подсказке.
+ *   Руководство (ACD, DCD, CD) — тоже ступень. Роли сотрудника и «Терапевт» не трогаются; роли не из таблицы — тоже.
  */
 import {
   EMS_POSITIONS,
@@ -15,11 +15,20 @@ import {
   type EmsPosition,
   type EmsRoleMapping,
   isEmsDepartment,
-  isLeadership,
   resolveEmsActor,
 } from "./ems-roles";
 
-export const MEMBER_STANDINGS = ["none", "instructor", "high_staff", "dep_head", "head", "curator"] as const;
+export const MEMBER_STANDINGS = [
+  "none",
+  "instructor",
+  "high_staff",
+  "dep_head",
+  "head",
+  "curator",
+  "acd",
+  "dcd",
+  "cd",
+] as const;
 export type MemberStanding = (typeof MEMBER_STANDINGS)[number];
 
 export const MEMBER_STANDING_TITLE: Record<MemberStanding, string> = {
@@ -29,7 +38,18 @@ export const MEMBER_STANDING_TITLE: Record<MemberStanding, string> = {
   dep_head: "Dep Head",
   head: "Head",
   curator: "Куратор",
+  acd: "Assistant Chief Doctor",
+  dcd: "Deputy Chief Doctor",
+  cd: "Chief Doctor",
 };
+
+/** Руководство (ACD, DCD, CD): в карточке их ставит техадминистратор и CD/DCD; отдел — по желанию. */
+export const LEADERSHIP_STANDINGS = ["acd", "dcd", "cd"] as const;
+export type LeadershipStanding = (typeof LEADERSHIP_STANDINGS)[number];
+export const isLeadershipStanding = (s: unknown): s is LeadershipStanding =>
+  typeof s === "string" && (LEADERSHIP_STANDINGS as readonly string[]).includes(s);
+
+const NICK_LEADERSHIP: Record<LeadershipStanding, string> = { acd: "ACD", dcd: "DCD", cd: "CD" };
 
 export const isMemberStanding = (v: unknown): v is MemberStanding =>
   typeof v === "string" && (MEMBER_STANDINGS as readonly string[]).includes(v);
@@ -47,13 +67,14 @@ const NICK_POSITION: Record<EmsPosition, string> = {
   curator: "Cur.",
 };
 
-/** Префикс ника под место; null — ник не трогать: нет отдела или это руководство (у него свой). */
+/** Префикс ника под место: «CD», «Head PM», «PM»; null — ник не трогать (нет отдела). */
 export function memberNickPrefix(
-  actor: EmsActor,
+  _actor: EmsActor,
   department: EmsDepartment | null,
   standing: MemberStanding,
 ): string | null {
-  if (!department || isLeadership(actor)) return null;
+  if (isLeadershipStanding(standing)) return NICK_LEADERSHIP[standing];
+  if (!department) return null;
   const position = standingPosition(standing);
   return position ? `${NICK_POSITION[position]} ${department}` : department;
 }
@@ -64,6 +85,9 @@ export const standingPosition = (s: MemberStanding): EmsPosition | null =>
 
 /** Нынешняя ступень человека в отделе: старшая из его должностей. */
 export function standingOf(actor: EmsActor, department: EmsDepartment | null): MemberStanding {
+  if (actor.cd) return "cd";
+  if (actor.dcd) return "dcd";
+  if (actor.acd) return "acd";
   const held = department ? actor.positions.get(department) : undefined;
   // EMS_POSITIONS — от старшей к младшей; HighStaff старше инструктора.
   for (const p of EMS_POSITIONS) {
@@ -98,7 +122,8 @@ export function checkMemberEdit(raw: unknown): MemberEdit | string {
   const department = isEmsDepartment(r.department) ? r.department : null;
   if (r.department && !department) return "Нет такого отдела.";
   if (!isMemberStanding(r.standing)) return "Выберите должность.";
-  if (!department && r.standing !== "none") return "Для должности нужен отдел.";
+  if (!department && r.standing !== "none" && !isLeadershipStanding(r.standing))
+    return "Для должности нужен отдел.";
   const rank = r.rank === null || r.rank === "" || r.rank === undefined ? null : Number(r.rank);
   if (rank !== null && (!Number.isInteger(rank) || rank < 1 || rank > 16)) return "Ранг — от 1 до 16.";
   const note = typeof r.note === "string" ? r.note.trim() : "";
@@ -112,7 +137,12 @@ export interface MemberRolePlan {
   remove: string[];
 }
 
-const PLACEMENT: ReadonlySet<string> = new Set(["department", "high_staff", ...EMS_POSITIONS]);
+const PLACEMENT: ReadonlySet<string> = new Set([
+  "department",
+  "high_staff",
+  ...EMS_POSITIONS,
+  ...LEADERSHIP_STANDINGS,
+]);
 
 /**
  * Роли Discord под место в отделе. Строка — почему так сделать нельзя: роль не сопоставлена в Ж2 или одна
@@ -127,12 +157,15 @@ export function planMemberRoles(input: {
   const { department, standing, mappings } = input;
   const position = standingPosition(standing);
   const highStaff = standing === "high_staff" || (position !== null && position !== "instructor");
+  const leader = isLeadershipStanding(standing) ? standing : null;
   const wanted = (m: EmsRoleMapping) =>
     m.siteRole === "department"
       ? m.department === department
       : m.siteRole === "high_staff"
         ? highStaff
-        : m.siteRole === position && (m.department === null || m.department === department);
+        : isLeadershipStanding(m.siteRole)
+          ? m.siteRole === leader
+          : m.siteRole === position && (m.department === null || m.department === department);
 
   const byRole = new Map<string, EmsRoleMapping[]>();
   for (const m of mappings) byRole.set(m.discordRoleId, [...(byRole.get(m.discordRoleId) ?? []), m]);
@@ -160,7 +193,8 @@ export function planMemberRoles(input: {
   const problem =
     (department ? need("department", `Отдел ${department}`) : null) ??
     (position ? need(position, `${EMS_SITE_ROLE_INFO[position].title} ${department ?? ""}`.trim()) : null) ??
-    (highStaff ? need("high_staff", "HighStaff") : null);
+    (highStaff ? need("high_staff", "HighStaff") : null) ??
+    (leader ? need(leader, EMS_SITE_ROLE_INFO[leader].title) : null);
   if (problem) return problem;
 
   // Проверка итога той же функцией, что решает права.
@@ -170,7 +204,10 @@ export function planMemberRoles(input: {
     after.employee &&
     [...after.departments].join() === (department ?? "") &&
     positions.join() === (position ? `${department}:${position}` : "") &&
-    after.highStaff === highStaff;
+    after.highStaff === highStaff &&
+    after.cd === (leader === "cd") &&
+    after.dcd === (leader === "dcd") &&
+    after.acd === (leader === "acd");
   if (!ok)
     return "Роли Discord так не поменять: одна из них даёт сразу нужное и лишнее. Поправьте вручную в Discord.";
   return { add: [...add], remove };

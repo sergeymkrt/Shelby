@@ -8,6 +8,7 @@ import {
   type EmsPosition,
   emsCan,
   holds,
+  isLeadershipStanding,
   MEMBER_STANDING_TITLE,
   memberNickPrefix,
   type MemberRolePlan,
@@ -97,6 +98,19 @@ export async function saveMember(
     for (const [d, p] of removed) {
       const r = check("revoke", d, p);
       if (!r.allowed) return fail(`Снять с должности ${EMS_POSITION_TITLE[p]} ${d} нельзя. ${r.reason}`);
+    }
+    // Руководство (ACD, DCD, CD) — тоже ступень: снять прежнюю и поставить новую.
+    if (edit.standing !== before.standing) {
+      const leader = (permission: "assign" | "revoke", leadership: "acd" | "dcd" | "cd") =>
+        emsCan(a, { permission, object: "staff", leadership, subjectId: userId }, grants);
+      if (isLeadershipStanding(before.standing)) {
+        const r = leader("revoke", before.standing);
+        if (!r.allowed) return fail(`Снять ${MEMBER_STANDING_TITLE[before.standing]} нельзя. ${r.reason}`);
+      }
+      if (isLeadershipStanding(edit.standing)) {
+        const r = leader("assign", edit.standing);
+        if (!r.allowed) return fail(`Назначить ${MEMBER_STANDING_TITLE[edit.standing]} нельзя. ${r.reason}`);
+      }
     }
     if (added) {
       const r = check("assign", edit.department!, position);
