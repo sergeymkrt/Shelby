@@ -37,7 +37,8 @@ import { psidRights } from "@/lib/psid-checks";
 import { myPromotion } from "@/lib/ranks";
 import { getViewer } from "@/lib/viewer";
 
-const card = "grid content-start gap-3 rounded-xl border bg-card p-5";
+// Своя колонка minmax(0,1fr): длинное название статьи обрезается многоточием, а не выходит из блока (№143).
+const card = "grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-xl border bg-card p-5";
 const cardTitle = "m-0 font-display text-lg font-semibold tracking-[-0.015em]";
 
 /** Служебные страницы отдела; видит тот, кому они открыты. */
@@ -224,7 +225,9 @@ export async function DeptPage({ dept, name }: { dept: EmsDepartment; name: stri
                       className="flex gap-3 rounded-md px-2 py-1.5 text-[15px] text-foreground no-underline hover:bg-accent"
                     >
                       <span className="min-w-0 flex-1 truncate">{x.title}</span>
-                      <span className="text-sm text-muted-foreground">{formatMskDay(x.updatedAt)}</span>
+                      <span className="shrink-0 text-sm text-muted-foreground">
+                        {formatMskDay(x.updatedAt)}
+                      </span>
                     </Link>
                   </li>
                 ))}

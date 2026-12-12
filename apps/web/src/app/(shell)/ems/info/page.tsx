@@ -44,7 +44,7 @@ function InfoCard({
   foot?: React.ReactNode;
 }) {
   return (
-    <section className="grid content-start gap-3 rounded-xl border bg-card p-5">
+    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-xl border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <EText k={title} as="h2" className={cardTitle} />
         <Link href={href} className={more}>
@@ -169,7 +169,9 @@ export default async function EmsInfoPage() {
                     className="flex gap-3 rounded-md px-2 py-1.5 text-[15px] text-foreground no-underline hover:bg-accent"
                   >
                     <span className="min-w-0 flex-1 truncate">{d.title}</span>
-                    {d.category ? <span className="text-sm text-muted-foreground">{d.category}</span> : null}
+                    {d.category ? (
+                      <span className="shrink-0 text-sm text-muted-foreground">{d.category}</span>
+                    ) : null}
                   </Link>
                 </li>
               ))}
