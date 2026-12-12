@@ -618,9 +618,9 @@ describe("№141 формы для людей не из EMS", () => {
       authorId: "outsider",
     }) as EmsRightsRequest;
 
-  it("рассматривает только руководство, даже если у формы есть отдел", () => {
-    for (const r of ["cd", "dcd", "acd"]) expect(can(who(r), req("approve"))).toBe(true);
-    expect(can(who("acd"), req("review", "PSID"))).toBe(true);
+  it("рассматривают только CD и DCD, даже если у формы есть отдел (№144: ACD — нет)", () => {
+    for (const r of ["cd", "dcd"]) expect(can(who(r), req("approve"))).toBe(true);
+    expect(emsCan(who("acd"), req("review", "PSID"))).toMatchObject({ allowed: false, by: "hard" });
     expect(emsCan(who("psid", "curator"), req("review", "PSID"))).toMatchObject({
       allowed: false,
       by: "hard",

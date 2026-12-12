@@ -302,12 +302,12 @@ export const EMS_HARD_RULES: readonly HardRule[] = [
   },
   {
     id: "outside-forms",
-    text: "Заявления людей не из EMS (форма «Вошёл через Discord, но не состоит в EMS») рассматривает только руководство: CD, DCD, ACD. №141",
+    text: "Заявления людей не из EMS (форма «Вошёл через Discord, но не состоит в EMS») рассматривают только CD и DCD (№141, №144: ACD — нет).",
     check: (a, r) =>
       r.outsideForm === true &&
       (DECISIONS.has(r.permission) || (r.permission === "view" && r.authorId !== a.discordId)) &&
-      !isLeadership(a)
-        ? "Заявления людей не из EMS рассматривает руководство."
+      !isChief(a)
+        ? "Заявления людей не из EMS рассматривают CD и DCD."
         : null,
   },
   {
@@ -619,10 +619,10 @@ export const EMS_DEFAULT_RULES: readonly DefaultRule[] = [
   },
   {
     id: "outside-forms",
-    source: "№141",
-    text: "Заявления людей не из EMS (восстановление, перевод из другой фракции, трудоустройство) рассматривает руководство: CD, DCD и ACD.",
+    source: "№141, №144",
+    text: "Заявления людей не из EMS (восстановление, перевод из другой фракции, трудоустройство) рассматривают CD и DCD.",
     allows: (a, r) =>
-      r.outsideForm === true && (DECISIONS.has(r.permission) || r.permission === "view") && isLeadership(a),
+      r.outsideForm === true && (DECISIONS.has(r.permission) || r.permission === "view") && isChief(a),
   },
   {
     id: "forms-psid-curator",

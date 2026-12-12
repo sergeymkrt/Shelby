@@ -198,7 +198,7 @@ export function FormBuilder({
           label="Кто подаёт"
           hint={
             settings.audience === "outside"
-              ? "Войти через Discord нужно в любом случае. Заявки людей не из EMS рассматривает только руководство: CD, DCD, ACD."
+              ? "Войти через Discord нужно в любом случае. Заявки людей не из EMS рассматривают только CD и DCD."
               : "Войти через Discord нужно в любом случае."
           }
         >
