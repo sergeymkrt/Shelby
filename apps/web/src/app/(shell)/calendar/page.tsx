@@ -1,5 +1,6 @@
 import {
   CALENDAR_KIND_TITLE,
+  EMS_ENABLED,
   CALENDAR_KINDS,
   CALENDAR_STATUS_TITLE,
   CALENDAR_VIEW_TITLE,
@@ -63,10 +64,17 @@ const MONTHS = [
 
 const SOURCES: { value: CalendarSource | "all"; label: string }[] = [
   { value: "all", label: "Все" },
-  { value: "ems", label: "EMS" },
-  { value: "dept", label: "Мой отдел" },
+  ...(EMS_ENABLED
+    ? [
+        { value: "ems" as const, label: "EMS" },
+        { value: "dept" as const, label: "Мой отдел" },
+      ]
+    : []),
+  { value: "shelby", label: "Shelby" },
   { value: "personal", label: "Личные" },
 ];
+/** EMS выключен (`EMS_ENABLED`): автоматических записей EMS нет, в фильтре только события и игры. */
+const KINDS = EMS_ENABLED ? CALENDAR_KINDS : CALENDAR_KINDS.filter((k) => k === "event" || k === "game");
 
 type Search = { view?: string; d?: string; src?: string; t?: string };
 
@@ -175,7 +183,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             ) : null}
           </div>
         </div>
-        {signedIn && viewer.actor?.employee ? (
+        {signedIn && (viewer.actor?.employee || viewer.access.family || viewer.access.familyLead) ? (
           <FilterFold active={(src === "all" ? 0 : 1) + (kind ? 1 : 0)}>
             <div className="flex flex-wrap gap-1.5" aria-label="Чьи события">
               {SOURCES.map((s) => (
@@ -188,7 +196,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               <Link href={href({ t: null })} className={chip(!kind)}>
                 Все виды
               </Link>
-              {CALENDAR_KINDS.map((k) => (
+              {KINDS.map((k) => (
                 <Link
                   key={k}
                   href={href({ t: k })}

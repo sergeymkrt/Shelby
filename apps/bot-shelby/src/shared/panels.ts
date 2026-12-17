@@ -38,6 +38,7 @@ import { refreshRoster } from "./roster";
 import { APPLY_ID as PROMOTION_ID, panelPayload as promotionsPanel } from "./promotions";
 import { getRulesPayloads } from "./rules";
 import { NEW_ID as TASK_ID, panelPayload as tasksPanel } from "./tasks";
+import { BJ_PLAY_ID, panelPayload as blackjackPanel } from "./blackjack";
 import { refreshPanel as refreshTransport } from "./transport";
 
 /** Панели с кнопками без своего ключа места: узнаются по custom_id. */
@@ -52,6 +53,7 @@ export const BUTTON_PANELS = {
   },
   tasks: { label: "Задачи", customIds: [TASK_ID], payload: tasksPanel },
   promotions: { label: "Повышение", customIds: [PROMOTION_ID], payload: promotionsPanel },
+  blackjack: { label: "Блэкджек", customIds: [BJ_PLAY_ID], payload: blackjackPanel },
 } as const satisfies Record<
   ButtonPanelKind,
   { label: string; customIds: readonly string[]; payload: () => object }
@@ -155,8 +157,10 @@ async function refreshRules(ctx: BotContext, location: PanelLocation): Promise<P
 }
 
 /** Обновляет все панели. Возвращает строки отчёта. */
-export async function refreshAllPanels(ctx: BotContext): Promise<string[]> {
+export async function refreshAllPanels(ctx: BotContext, only: string | null = null): Promise<string[]> {
   const lines: string[] = [];
+  /** only — одна панель (ключ BOT_PANELS из @shelby/core/site, сайт), иначе все. */
+  const want = (kind: string) => only === null || only === kind;
   const serverId = ctx.config.serverId;
 
   const step = async (label: string, run: () => Promise<string>) => {
@@ -180,7 +184,7 @@ export async function refreshAllPanels(ctx: BotContext): Promise<string[]> {
   // ---- Панели без своего ключа места ----
   let locations = await getPanelLocations(ctx);
   const missing = (Object.keys(BUTTON_PANELS) as ButtonPanelKind[]).filter(
-    (kind) => !locations.some((l) => l.kind === kind),
+    (kind) => want(kind) && !locations.some((l) => l.kind === kind),
   );
   if (missing.length > 0) {
     const { found, channels } = await scanPanels(ctx);
@@ -193,6 +197,10 @@ export async function refreshAllPanels(ctx: BotContext): Promise<string[]> {
     (typeof BUTTON_PANELS)[ButtonPanelKind],
   ][]) {
     const own = locations.filter((l) => l.kind === kind);
+    if (!want(kind)) {
+      kept.push(...own);
+      continue;
+    }
     if (own.length === 0) {
       lines.push(
         `⚪ ${panel.label}: не найдена — выложи через /настройки${kind === "verification" ? " или /панель-заявок" : ""}`,
@@ -217,8 +225,9 @@ export async function refreshAllPanels(ctx: BotContext): Promise<string[]> {
     });
   }
 
-  const rules = locations.filter((l) => l.kind === "rules");
-  if (rules.length === 0) {
+  const rules = want("rules") ? locations.filter((l) => l.kind === "rules") : [];
+  if (!want("rules")) kept.push(...locations.filter((l) => l.kind === "rules"));
+  else if (rules.length === 0) {
     lines.push("⚪ Правила: место не запомнено — выложи один раз через /панель-правил");
   }
   for (const location of rules) {
@@ -234,17 +243,18 @@ export async function refreshAllPanels(ctx: BotContext): Promise<string[]> {
   await saveLocations(ctx, kept);
 
   // ---- Панели со своим ключом места ----
-  await step("Помощь с БП", async () => {
-    const threadId = toId(await ctx.settings.getSetting(Setting.BP_HELP_PANEL));
-    if (!threadId) return "⚪ Помощь с БП: не опубликована";
-    const thread = await resolveChannel(ctx.client, threadId);
-    if (!(thread instanceof ThreadChannel))
-      return "⚪ Помощь с БП: публикация удалена — опубликуй в /настройки";
-    const starter = await thread.fetchStarterMessage();
-    if (!starter) return "⚪ Помощь с БП: первое сообщение публикации удалено — опубликуй в /настройки";
-    await editMessage(starter, bphelpPanel() as MessageEditOptions);
-    return `✅ Помощь с БП: ${starter.url}`;
-  });
+  if (want("bphelp"))
+    await step("Помощь с БП", async () => {
+      const threadId = toId(await ctx.settings.getSetting(Setting.BP_HELP_PANEL));
+      if (!threadId) return "⚪ Помощь с БП: не опубликована";
+      const thread = await resolveChannel(ctx.client, threadId);
+      if (!(thread instanceof ThreadChannel))
+        return "⚪ Помощь с БП: публикация удалена — опубликуй в /настройки";
+      const starter = await thread.fetchStarterMessage();
+      if (!starter) return "⚪ Помощь с БП: первое сообщение публикации удалено — опубликуй в /настройки";
+      await editMessage(starter, bphelpPanel() as MessageEditOptions);
+      return `✅ Помощь с БП: ${starter.url}`;
+    });
 
   const listStep = async (label: string, channelKey: string, refresh: () => Promise<string | null>) =>
     step(label, async () => {
@@ -252,27 +262,31 @@ export async function refreshAllPanels(ctx: BotContext): Promise<string[]> {
       const problem = await refresh();
       return problem ? `❌ ${label}: ${problem}` : `✅ ${label}`;
     });
-  await listStep("Транспорт", Setting.TRANSPORT_MESSAGE, () => refreshTransport(ctx));
-  await listStep("Состав", Setting.ROSTER_CHANNEL, () => refreshRoster(ctx));
-  await listStep("Список выговоров", Setting.WARNINGS_CHANNEL, () => refreshWarningsList(ctx));
-  await listStep("Чёрный список", Setting.BLACKLIST_CHANNEL, () => refreshBlacklist(ctx));
+  if (want("transport")) await listStep("Транспорт", Setting.TRANSPORT_MESSAGE, () => refreshTransport(ctx));
+  if (want("roster")) await listStep("Состав", Setting.ROSTER_CHANNEL, () => refreshRoster(ctx));
+  if (want("warnings"))
+    await listStep("Список выговоров", Setting.WARNINGS_CHANNEL, () => refreshWarningsList(ctx));
+  if (want("blacklist"))
+    await listStep("Чёрный список", Setting.BLACKLIST_CHANNEL, () => refreshBlacklist(ctx));
 
-  await step("Панели контрактов", async () => {
-    const c = contractsCtx(ctx);
-    if ((await c.store.listPanels()).length === 0) return "⚪ Панели контрактов: не опубликованы";
-    const [updated, removed] = await rebuildPanels(c);
-    return `✅ Панели контрактов: ${updated}${removed ? ` (удалённых забыто: ${removed})` : ""}`;
-  });
+  if (want("contracts"))
+    await step("Панели контрактов", async () => {
+      const c = contractsCtx(ctx);
+      if ((await c.store.listPanels()).length === 0) return "⚪ Панели контрактов: не опубликованы";
+      const [updated, removed] = await rebuildPanels(c);
+      return `✅ Панели контрактов: ${updated}${removed ? ` (удалённых забыто: ${removed})` : ""}`;
+    });
 
-  await step("Роли за реакцию", async () => {
-    const panels = (await listRrPanels(ctx.db)).filter((p) => p.messageId);
-    if (panels.length === 0) return "⚪ Роли за реакцию: панели не опубликованы";
-    const results = [];
-    for (const panel of panels) results.push(await publishRrPanel(ctx, panel.id));
-    const ok = results.filter((r) => r.startsWith("✅")).length;
-    const problems = results.filter((r) => !r.startsWith("✅"));
-    return `${problems.length ? "⚠️" : "✅"} Роли за реакцию: ${ok} из ${panels.length}${problems.length ? `\n${problems.join("\n")}` : ""}`;
-  });
+  if (want("reactionroles"))
+    await step("Роли за реакцию", async () => {
+      const panels = (await listRrPanels(ctx.db)).filter((p) => p.messageId);
+      if (panels.length === 0) return "⚪ Роли за реакцию: панели не опубликованы";
+      const results = [];
+      for (const panel of panels) results.push(await publishRrPanel(ctx, panel.id));
+      const ok = results.filter((r) => r.startsWith("✅")).length;
+      const problems = results.filter((r) => !r.startsWith("✅"));
+      return `${problems.length ? "⚠️" : "✅"} Роли за реакцию: ${ok} из ${panels.length}${problems.length ? `\n${problems.join("\n")}` : ""}`;
+    });
 
   return lines;
 }

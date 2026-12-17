@@ -8,10 +8,25 @@
  *    как /настройки, и делаем то же, что после правки там: обновить состав, список ЧС, поздравления,
  *    добавить Chief рекрутёров в открытые заявки.
  */
-import { createConsoleLog } from "@shelby/core";
-import { CHANNEL_ANNOUNCEMENT, CHANNEL_FORUM, CHANNEL_TEXT, type FamilyEffect } from "@shelby/core/site";
+import { createConsoleLog, parseIso, Setting } from "@shelby/core";
+import { setSystemColor } from "@shelby/discord";
+import { getSettings, invalidateCache, rebuildPanels } from "@shelby/core";
 import {
+  CHANNEL_ANNOUNCEMENT,
+  CHANNEL_CATEGORY,
+  CHANNEL_FORUM,
+  CHANNEL_TEXT,
+  CHANNEL_VOICE,
+  type ContractDiscordAction,
+  type FamilyEffect,
+  type GameDiscordAction,
+  type MaintenanceOp,
+  parsePanelJob,
+} from "@shelby/core/site";
+import {
+  FAMILY_JOB_ATTEMPTS,
   finishFamilyBotJob,
+  getGame,
   type FamilyChannelSnapshot,
   type FamilyMemberSnapshot,
   type FamilyRoleSnapshot,
@@ -29,14 +44,38 @@ import { on, type BotContext, type Module } from "../framework/types";
 import { addChiefToOpenApplications } from "../shared/applications";
 import { refreshBlacklist } from "../shared/blacklist";
 import { refreshRoster } from "../shared/roster";
+import { checkLowPoints, refreshWarningsList } from "../shared/punishments";
+import { checkPanels, runPanelJob } from "../shared/panelRegistry";
+import { RATING_MS, refreshRating } from "../shared/rating";
+import { commandRegistry } from "../shared/commandRules";
+import { refreshPanel as refreshTransport } from "../shared/transport";
 import { rescheduleBirthdays } from "./birthdays";
+import { writeBotStatus } from "../shared/botStatus";
+import { runBackup } from "./backup";
+import { contractsCtx } from "./contracts";
+import {
+  cancelGameEvent,
+  finishGameEventBy,
+  publishGameEvent,
+  renderGameEvent,
+  rescheduleGameEvent,
+} from "./games";
 
 const log = createConsoleLog("shelby");
 const SYNC_MS = 30 * 60_000;
 const JOBS_MS = 5_000;
+let lastRating = 0;
+let lastStatus = 0;
+const STATUS_MS = 60_000;
 
-/** Каналы, которые сайт предлагает в настройках: текстовые, объявлений, форумы. */
-const CACHED_CHANNEL_TYPES = new Set<number>([CHANNEL_TEXT, CHANNEL_ANNOUNCEMENT, CHANNEL_FORUM]);
+/** Каналы, которые сайт предлагает в настройках: текстовые, объявлений, форумы, голосовые, категории. */
+const CACHED_CHANNEL_TYPES = new Set<number>([
+  CHANNEL_TEXT,
+  CHANNEL_ANNOUNCEMENT,
+  CHANNEL_FORUM,
+  CHANNEL_VOICE,
+  CHANNEL_CATEGORY,
+]);
 
 export function memberSnapshot(m: GuildMember): FamilyMemberSnapshot {
   return {
@@ -113,6 +152,12 @@ async function fullSync(ctx: BotContext, reason: string): Promise<void> {
     const people = [...g.members.cache.values()].filter((m) => !m.user.bot);
     const { written, left } = await syncFamilyMembers(ctx.db, people.map(memberSnapshot));
     lastSync = Date.now();
+    // Реестр панелей для сайта: при каждой полной сверке (каналы и права могли поменяться в Discord).
+    try {
+      await checkPanels(ctx);
+    } catch (error) {
+      log.error("Реестр панелей для сайта: проверка не удалась", error);
+    }
     const sec = ((performance.now() - started) / 1000).toFixed(1);
     log.info(
       `Кэш сервера для сайта (${reason}): участников ${written}, ушли ${left}, ролей ${roles}, каналов ${channels.length}, ${sec} с`,
@@ -154,7 +199,142 @@ async function runEffect(ctx: BotContext, effect: FamilyEffect): Promise<string 
       if (g) await addChiefToOpenApplications(ctx, g);
       return null;
     }
+    case "contracts": {
+      // Настройки контрактов бот кэширует: сбросить и пересобрать панели подачи (заголовок, текст).
+      invalidateCache();
+      await rebuildPanels(contractsCtx(ctx));
+      return null;
+    }
+    case "warnings":
+      return refreshWarningsList(ctx);
+    case "transport":
+      return refreshTransport(ctx);
+    case "system":
+      await loadSystemColor(ctx);
+      return null;
+    case "rating":
+      return refreshRating(ctx);
   }
+}
+
+/** Реестр команд для веб-панели (`command_registry`): пишется, если изменился. */
+export async function writeCommandRegistry(ctx: BotContext): Promise<void> {
+  const { MODULES } = await import("./index");
+  const next = commandRegistry(MODULES);
+  const current = await ctx.settings.getSetting(Setting.COMMAND_REGISTRY);
+  if (JSON.stringify(current) !== JSON.stringify(next))
+    await ctx.settings.setSetting(Setting.COMMAND_REGISTRY, next);
+}
+
+/** Цвет системных сообщений из настройки (панель, «Общие»). */
+export async function loadSystemColor(ctx: BotContext): Promise<void> {
+  const raw = await ctx.settings.getSetting(Setting.SYSTEM_COLOR);
+  setSystemColor(
+    typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 0xffffff ? raw : null,
+  );
+}
+
+/**
+ * Действия с контрактами в Discord после операции на сайте: сообщение рассмотренного отчёта, ЛС автору,
+ * закрытие отчётов после выплаты — тем же notifier, что у бота. Отчёт, удалённый с тех пор, пропускается.
+ */
+async function runContractActions(ctx: BotContext, actions: readonly ContractDiscordAction[]): Promise<void> {
+  const c = contractsCtx(ctx);
+  const s = await getSettings(c);
+  for (const a of actions) {
+    if (a.op === "close") {
+      const reports = [];
+      for (const id of a.reportIds) {
+        const r = await c.store.getReport(id);
+        if (r) reports.push(r);
+      }
+      if (reports.length) await c.notifier.closeReports(reports, a.remove);
+      continue;
+    }
+    const report = await c.store.getReport(a.reportId);
+    if (!report) continue;
+    if (a.op === "reviewed") await c.notifier.markReviewed(report, s);
+    else await c.notifier.dm(a.memberId, a.kind, report, s);
+  }
+}
+
+/** Анонсы игр с сайта. Возвращает строки отчёта (ссылка на анонс или ошибка). */
+export async function runGameActions(
+  ctx: BotContext,
+  actions: GameDiscordAction[],
+  actor: string | null,
+): Promise<string[]> {
+  const lines: string[] = [];
+  for (const a of actions) {
+    if (a.op === "announce") {
+      const game = await getGame(ctx.db, a.gameId);
+      if (!game) {
+        lines.push("❌ Игра не найдена.");
+        continue;
+      }
+      if (!game.enabled) {
+        lines.push(`❌ Игра «${game.name}» выключена.`);
+        continue;
+      }
+      const res = await publishGameEvent(
+        ctx,
+        game,
+        actor ?? ctx.client.user!.id,
+        parseIso(a.startsAt)!,
+        a.extra,
+      );
+      lines.push("error" in res ? `❌ ${res.error}` : `✅ Анонс опубликован: ${res.url}`);
+      continue;
+    }
+    if (a.op === "refresh") {
+      await renderGameEvent(ctx, a.eventId);
+      lines.push("✅ Пост обновлён.");
+      continue;
+    }
+    const error =
+      a.op === "reschedule"
+        ? await rescheduleGameEvent(ctx, a.eventId, parseIso(a.startsAt)!, actor)
+        : a.op === "cancel"
+          ? await cancelGameEvent(ctx, a.eventId, actor)
+          : await finishGameEventBy(ctx, a.eventId, actor);
+    lines.push(error ? `❌ ${error}` : "✅ Готово.");
+  }
+  return lines;
+}
+
+/** Перезапуск после задания: процесс выходит с кодом 1, Railway поднимает его снова (Restart Policy On Failure). */
+let restartRequested = false;
+export const takeRestartRequest = () => {
+  const r = restartRequested;
+  restartRequested = false;
+  return r;
+};
+
+/** Обслуживание с сайта. Возвращает строки отчёта. */
+export async function runMaintenance(ctx: BotContext, ops: readonly MaintenanceOp[]): Promise<string[]> {
+  const lines: string[] = [];
+  for (const op of ops) {
+    if (op === "reload") {
+      invalidateCache();
+      await loadSystemColor(ctx);
+      await writeCommandRegistry(ctx);
+      await rebuildPanels(contractsCtx(ctx));
+      await rescheduleBirthdays(ctx);
+      await fullSync(ctx, "по запросу сайта");
+      lines.push("✅ Настройки перечитаны: кэш контрактов, цвет, реестр команд, дни рождения, кэш сервера.");
+    } else if (op === "backup") {
+      if (!ctx.storage) {
+        lines.push("❌ Бэкап: хранилище S3 не подключено.");
+        continue;
+      }
+      const status = await runBackup(ctx);
+      lines.push(status.ok ? `✅ Бэкап: ${status.key}` : `❌ Бэкап: ${status.error ?? "ошибка"}`);
+    } else if (op === "restart") {
+      restartRequested = true;
+      lines.push("🔄 Бот перезапускается.");
+    }
+  }
+  return lines;
 }
 
 let busy = false;
@@ -172,6 +352,40 @@ export async function processSiteJobs(ctx: BotContext): Promise<number> {
           for (const text of row.job.changes) {
             await ctx.logger.log("settings", "setting_changed", { actor, message: `${text} (на сайте)` });
           }
+          for (const l of row.job.logs ?? []) {
+            await ctx.logger.log(l.category, l.action, {
+              actor,
+              user: l.user ?? undefined,
+              message: `${l.message} (на сайте)`,
+              metadata: { источник: "site" },
+              ...(l.files?.length ? { files: l.files } : {}),
+            });
+          }
+          if (row.job.maintenance?.length) {
+            const lines = await runMaintenance(ctx, row.job.maintenance);
+            await ctx.logger.log("settings", "setting_changed", {
+              actor,
+              message: `Обслуживание: ${lines.join(" · ")} (на сайте)`,
+            });
+            await finishFamilyBotJob(ctx.db, row, null, new Date(), lines.join("\n"));
+            done++;
+            if (takeRestartRequest()) {
+              log.warn("Перезапуск по запросу сайта: выход с кодом 1");
+              setTimeout(() => process.kill(process.pid, "SIGUSR2"), 500);
+              return done;
+            }
+            continue;
+          }
+          if (row.job.games?.length) {
+            // Анонс не повторяем: при сбое посередине повтор опубликовал бы его дважды.
+            const lines = await runGameActions(ctx, row.job.games, row.actorId);
+            await finishFamilyBotJob(ctx.db, row, null, new Date(), lines.join("\n"));
+            done++;
+            continue;
+          }
+          if (row.job.contracts?.length) await runContractActions(ctx, row.job.contracts);
+          for (const p of row.job.points ?? []) await checkLowPoints(ctx, p.userId, p.old, p.next);
+          if (row.job.points?.length) await refreshRating(ctx, false);
           const notes: string[] = [];
           for (const effect of row.job.effects) {
             const note = await runEffect(ctx, effect);
@@ -183,11 +397,24 @@ export async function processSiteJobs(ctx: BotContext): Promise<number> {
               message: `⚠️ После правки на сайте: ${notes.join("; ")}`,
             });
           }
+        } else if (row.kind === "panels") {
+          // Публикацию не повторяем: при сбое посередине повтор выложил бы панель дважды.
+          const job = parsePanelJob(row.raw);
+          if (!job) throw new Error("непонятное задание панелей");
+          const lines = await runPanelJob(ctx, job, row.actorId);
+          await finishFamilyBotJob(ctx.db, row, null, new Date(), lines.join("\n"));
+          done++;
+          continue;
         }
         await finishFamilyBotJob(ctx.db, row);
         done++;
       } catch (error) {
-        await finishFamilyBotJob(ctx.db, row, error instanceof Error ? error.message : String(error));
+        const once =
+          row.kind === "panels" ||
+          (row.kind === "settings" && (row.job.games?.length || row.job.maintenance?.length))
+            ? { ...row, attempts: FAMILY_JOB_ATTEMPTS - 1 }
+            : row;
+        await finishFamilyBotJob(ctx.db, once, error instanceof Error ? error.message : String(error));
         await ctx.logger.logException("site_job_error", error, { message: `Задание сайта #${row.id}` });
       }
     }
@@ -200,9 +427,30 @@ export async function processSiteJobs(ctx: BotContext): Promise<number> {
 /** Каждые JOBS_MS: задания сайта; раз в SYNC_MS — полная сверка кэша. Ошибки не останавливают цикл. */
 async function tick(ctx: BotContext): Promise<void> {
   try {
-    if (Date.now() - lastSync >= SYNC_MS) await fullSync(ctx, lastSync ? "по расписанию" : "старт");
+    if (Date.now() - lastStatus >= STATUS_MS) {
+      lastStatus = Date.now();
+      await writeBotStatus(ctx);
+    }
+  } catch (error) {
+    log.error("Состояние бота для сайта не записано", error);
+  }
+  try {
+    if (Date.now() - lastSync >= SYNC_MS) {
+      await loadSystemColor(ctx);
+      await writeCommandRegistry(ctx);
+      await fullSync(ctx, lastSync ? "по расписанию" : "старт");
+    }
   } catch (error) {
     log.error("Кэш сервера для сайта: сверка не удалась", error);
+  }
+  try {
+    if (Date.now() - lastRating >= RATING_MS) {
+      lastRating = Date.now();
+      const problem = await refreshRating(ctx, false);
+      if (problem) log.warn(`Рейтинг баллов: ${problem}`);
+    }
+  } catch (error) {
+    log.error("Рейтинг баллов не обновился", error);
   }
   try {
     await processSiteJobs(ctx);
@@ -216,6 +464,9 @@ export function resetSiteState(): void {
   syncing = false;
   busy = false;
   lastSync = 0;
+  lastRating = 0;
+  lastStatus = 0;
+  restartRequested = false;
 }
 
 export const siteModule: Module = {

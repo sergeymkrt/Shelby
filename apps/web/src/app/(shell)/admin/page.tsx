@@ -1,4 +1,4 @@
-import { canOpen, hasDepartmentConflict, unmappedEmsRoles } from "@shelby/core/site";
+import { canOpen, EMS_ENABLED, hasDepartmentConflict, isEmsPath, unmappedEmsRoles } from "@shelby/core/site";
 import {
   countFeedbackByStatus,
   lastEmsServerSync,
@@ -84,7 +84,7 @@ export default async function AdminPage() {
   const therapistDiff = therapists.noRole.length + therapists.noRecord.length;
   const waiting = stats.pending + stats.sending;
 
-  const checks: Check[] = [
+  const allChecks: Check[] = [
     {
       key: "outbox",
       title: "Очередь Discord",
@@ -153,14 +153,23 @@ export default async function AdminPage() {
       hint: "Ошибки, поправки и идеи тестеров, которые ещё не разобраны.",
     },
   ];
-  const sections = SECTIONS.map((s) => ({ ...s, page: pageByPath(s.path) }));
+  // EMS выключен (`EMS_ENABLED`): ни состояния EMS, ни его разделов.
+  const checks = EMS_ENABLED ? allChecks : allChecks.filter((c) => c.key === "feedback");
+  const sections = SECTIONS.filter((s) => EMS_ENABLED || !isEmsPath(s.path)).map((s) => ({
+    ...s,
+    page: pageByPath(s.path),
+  }));
 
   return (
     <>
       <PageHead
         crumbs={[{ label: "Администрирование" }, { label: page.title }]}
         title="Администрирование"
-        lead="Состояние сайта, бота EMS и очереди Discord; разделы администрирования."
+        lead={
+          EMS_ENABLED
+            ? "Состояние сайта, бота EMS и очереди Discord; разделы администрирования."
+            : "Состояние сайта и разделы администрирования."
+        }
       />
 
       <section className="grid gap-3" aria-labelledby="state-h">

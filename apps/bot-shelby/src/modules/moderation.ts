@@ -32,7 +32,6 @@ import {
 import {
   canModerate,
   discordErrorText,
-  errorEmbed,
   infoEmbed,
   isForbidden,
   isOwner,
@@ -59,6 +58,7 @@ import {
 } from "discord.js";
 import { opt, params } from "../framework/commands";
 import { send } from "../framework/reply";
+import { notifyEmbed } from "../shared/notify";
 import { on, type BotContext, type Module } from "../framework/types";
 import { attachView } from "../framework/views";
 import { findActor } from "../shared/auditLog";
@@ -106,7 +106,22 @@ async function resolveMember(
   return member;
 }
 
-async function tryDm(user: User, embed: EmbedBuilder): Promise<boolean> {
+/** Переменные шаблонов ЛС о наказании (панель, «Оповещения»). */
+function dmVars(
+  interaction: ChatInputCommandInteraction,
+  user: User,
+  reason: string,
+): Record<string, string> {
+  return {
+    user: user.toString(),
+    username: user.username,
+    server: interaction.guild?.name ?? BOT_NAME,
+    reason,
+    moderator: interaction.user.toString(),
+  };
+}
+
+export async function tryDm(user: User, embed: EmbedBuilder): Promise<boolean> {
   try {
     await user.send({ embeds: [embed] });
     return true;
@@ -140,6 +155,84 @@ async function alertManagement(
   }
 }
 
+/**
+ * Выдать выговор: запись, история дела, списание баллов, ЛС по шаблону, лог, уведомление руководству при
+ * пороге и обновление списка. Общая часть /выговор и автомодерации (ступень «Выговор»).
+ */
+export async function issueWarning(
+  ctx: BotContext,
+  opts: {
+    user: User;
+    actor: User;
+    server: string;
+    reason: string;
+    ms: number | null;
+    evidence: string | null;
+  },
+) {
+  const { user, reason, ms, evidence } = opts;
+  const actor = opts.actor;
+  const warningId = await addWarning(ctx.db, {
+    userId: user.id,
+    authorId: actor.id,
+    reason,
+    expiresAt: ms ? mskIsoSeconds(new Date(Date.now() + ms)) : null,
+    evidence,
+  });
+  const warning = (await getWarning(ctx.db, warningId))!;
+  const activeCount = await activeWarningCount(ctx.db, user.id);
+  await addCaseHistory(ctx.db, {
+    userId: user.id,
+    action: "warning_issued",
+    newValue: `Выговор #${warningId}` + (ms ? ` на ${formatWarnDuration(ms)}` : ""),
+    authorId: actor.id,
+    reason,
+  });
+  const charged = await chargeWarning(ctx, user.id, actor.id, warningId);
+
+  const dm = await notifyEmbed(ctx, "warn", {
+    user: user.toString(),
+    username: user.username,
+    server: opts.server,
+    reason,
+    moderator: actor.toString(),
+    duration: ms ? formatWarnDuration(ms) : "бессрочно",
+  });
+  if (dm) {
+    dm.addFields({ name: "Срок", value: warningEnds(warning), inline: false });
+    if (charged) dm.addFields({ name: "Баллы", value: `${charged[0]} → ${charged[1]}`, inline: false });
+    await tryDm(user, dm);
+  }
+
+  await ctx.logger.log("warnings", "warning_issued", {
+    user: user.id,
+    actor,
+    target: user.id,
+    message: `Выговор #${warningId}`,
+    metadata: {
+      причина: reason,
+      срок: ms ? formatWarnDuration(ms) : "бессрочно",
+      доказательства: evidence,
+      активных: activeCount,
+      баллы: charged ? `${charged[0]} → ${charged[1]}` : null,
+    },
+  });
+
+  const threshold = (await getPunishSettings(ctx)).warn_alert;
+  if (threshold && activeCount >= threshold) {
+    await alertManagement(ctx, user, activeCount, threshold);
+    await ctx.logger.log("warnings", "three_warnings_alert", {
+      user: user.id,
+      actor,
+      target: user.id,
+      message: `У участника ${threshold} и более активных выговоров`,
+      metadata: { активных: activeCount },
+    });
+  }
+  const problem = await refreshWarningsList(ctx);
+  return { warningId, warning, activeCount, charged, problem };
+}
+
 async function warn(ctx: BotContext, interaction: ChatInputCommandInteraction): Promise<void> {
   const user = optionUser(interaction)!;
   checkTarget(ctx, interaction, user);
@@ -163,58 +256,14 @@ async function warn(ctx: BotContext, interaction: ChatInputCommandInteraction): 
   const evidence = sanitizeSingleLine(interaction.options.getString("доказательства") ?? "", 500) || null;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  const warningId = await addWarning(ctx.db, {
-    userId: user.id,
-    authorId: interaction.user.id,
+  const { warningId, warning, activeCount, charged, problem } = await issueWarning(ctx, {
+    user,
+    actor: interaction.user,
+    server: interaction.guild?.name ?? BOT_NAME,
     reason,
-    expiresAt: ms ? mskIsoSeconds(new Date(Date.now() + ms)) : null,
+    ms,
     evidence,
   });
-  const warning = (await getWarning(ctx.db, warningId))!;
-  const activeCount = await activeWarningCount(ctx.db, user.id);
-  await addCaseHistory(ctx.db, {
-    userId: user.id,
-    action: "warning_issued",
-    newValue: `Выговор #${warningId}` + (ms ? ` на ${formatWarnDuration(ms)}` : ""),
-    authorId: interaction.user.id,
-    reason,
-  });
-  const charged = await chargeWarning(ctx, user.id, interaction.user.id, warningId);
-
-  const dm = warningEmbed(`Выдан выговор в семье ${BOT_NAME}`, reason).addFields({
-    name: "Срок",
-    value: warningEnds(warning),
-    inline: false,
-  });
-  if (charged) dm.addFields({ name: "Баллы", value: `${charged[0]} → ${charged[1]}`, inline: false });
-  await tryDm(user, dm);
-
-  await ctx.logger.log("warnings", "warning_issued", {
-    user: user.id,
-    actor: interaction.user,
-    target: user.id,
-    message: `Выговор #${warningId}`,
-    metadata: {
-      причина: reason,
-      срок: ms ? formatWarnDuration(ms) : "бессрочно",
-      доказательства: evidence,
-      активных: activeCount,
-      баллы: charged ? `${charged[0]} → ${charged[1]}` : null,
-    },
-  });
-
-  const threshold = (await getPunishSettings(ctx)).warn_alert;
-  if (threshold && activeCount >= threshold) {
-    await alertManagement(ctx, user, activeCount, threshold);
-    await ctx.logger.log("warnings", "three_warnings_alert", {
-      user: user.id,
-      actor: interaction.user,
-      target: user.id,
-      message: `У участника ${threshold} и более активных выговоров`,
-      metadata: { активных: activeCount },
-    });
-  }
-  const problem = await refreshWarningsList(ctx);
 
   let text = `Выговор выдан. ID: \`${warningId}\`, срок: ${warningEnds(warning)}. Активных выговоров: \`${activeCount}\`.`;
   if (charged) text += `\nБаллы: \`${charged[0]}\` → \`${charged[1]}\`.`;
@@ -470,6 +519,11 @@ moderationModule.commands = [
       const reason =
         sanitizeSingleLine(interaction.options.getString("причина") ?? "", 500) || `Модерация ${BOT_NAME}`;
       await target.timeout(ms, reason);
+      const dm = await notifyEmbed(ctx, "mute", {
+        ...dmVars(interaction, user, reason),
+        duration: timedeltaStr(ms),
+      });
+      if (dm) await tryDm(user, dm);
       await ctx.logger.log("moderation", "timeout_added", {
         user: target,
         actor: interaction.user,
@@ -520,6 +574,9 @@ moderationModule.commands = [
       const target = (await resolveMember(ctx, interaction, user))!;
       const reason =
         sanitizeSingleLine(interaction.options.getString("причина", true), 500) || `Кик ${BOT_NAME}`;
+      // ЛС до кика: после него общего сервера может не остаться.
+      const dm = await notifyEmbed(ctx, "kick", dmVars(interaction, user, reason));
+      if (dm) await tryDm(user, dm);
       await target.kick(reason);
       await setUserStatus(ctx.db, target.id, "left");
       await ctx.logger.log("moderation", "member_kicked", {
@@ -553,7 +610,8 @@ moderationModule.commands = [
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       await resolveMember(ctx, interaction, user, { required: false }); // проверка иерархии, если человек на сервере
-      await tryDm(user, errorEmbed(`Вы забанены в семье ${BOT_NAME}`, reason));
+      const dm = await notifyEmbed(ctx, "ban", dmVars(interaction, user, reason));
+      if (dm) await tryDm(user, dm);
       await interaction.guild!.bans.create(user, { deleteMessageSeconds: deleteDays * 86400, reason });
       await setUserStatus(ctx.db, user.id, "banned");
       await ctx.logger.log("moderation", "member_banned", {

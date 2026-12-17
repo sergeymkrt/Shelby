@@ -111,3 +111,30 @@ export function warningPages(rows: WarningLike[]): string[] {
   pages.push(current || "Активных выговоров нет.");
   return pages;
 }
+
+export interface RatingLike {
+  discordId: string;
+  inGameNick: string | null;
+  static: string | null;
+  points: number | null;
+}
+
+const MEDALS = ["🥇", "🥈", "🥉"];
+
+/** Рейтинг баллов для канала: «🥇 @участник — Ник (Static) — 120», страницы по MAX_LIST_CHARS. */
+export function ratingPages(rows: readonly RatingLike[]): string[] {
+  const pages: string[] = [];
+  let current = "";
+  rows.forEach((row, i) => {
+    const place = MEDALS[i] ?? `**${i + 1}.**`;
+    const who = [row.inGameNick, row.static ? `(${row.static})` : null].filter(Boolean).join(" ");
+    const line = `${place} <@${row.discordId}>${who ? ` — ${who}` : ""} — **${row.points ?? 0}**`;
+    if (current && charLength(current) + charLength(line) + 1 > MAX_LIST_CHARS) {
+      pages.push(current);
+      current = "";
+    }
+    current = current ? `${current}\n${line}` : line;
+  });
+  pages.push(current || "В семье пока нет участников с личным делом.");
+  return pages;
+}

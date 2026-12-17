@@ -232,6 +232,41 @@
       "when": 1796987981935,
       "tag": "0032_ems_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1797514696936,
+      "tag": "0033_family_panels",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "5",
+      "when": 1797533182468,
+      "tag": "0034_automod_strikes",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "5",
+      "when": 1797534048700,
+      "tag": "0035_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1797534578724,
+      "tag": "0036_games_enabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "5",
+      "when": 1797535073081,
+      "tag": "0037_scoin_blackjack",
+      "breakpoints": true
     }
   ]
 }

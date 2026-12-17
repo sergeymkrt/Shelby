@@ -37,6 +37,7 @@ import {
   listGames,
   scheduledGameEvents,
   setGameEventMessage,
+  setGameEventStart,
   setGameEventStatus,
   toggleGameParticipant,
   updateGame,
@@ -51,6 +52,7 @@ import {
   fetchMessage,
   getGuildMember,
   infoEmbed,
+  type Person,
   POSTABLE_TYPES,
   requires,
   resolveChannel,
@@ -68,6 +70,7 @@ import {
   StringSelectMenuBuilder,
   ThreadChannel,
   type AutocompleteInteraction,
+  type User,
   type ChatInputCommandInteraction,
   type EmbedBuilder,
   type Message,
@@ -205,13 +208,18 @@ async function sendChunks(channel: Sendable, text: string): Promise<string[]> {
 async function autocompleteGame(ctx: BotContext, interaction: AutocompleteInteraction): Promise<void> {
   const text = pyStrip(String(interaction.options.getFocused()).toLowerCase());
   const names = (await listGames(ctx.db))
-    .filter((g) => g.name.toLowerCase().includes(text))
+    .filter((g) => g.enabled && g.name.toLowerCase().includes(text))
     .map((g) => sliceChars(g.name, 100))
     .slice(0, 25);
   await interaction.respond(names.map((name) => ({ name, value: name })));
 }
 
-async function render(ctx: BotContext, eventId: number, message: Message | null = null): Promise<void> {
+/** Перерисовывает пост анонса по базе (участники, кнопки). Сайт просит после записи на игру (`refresh`). */
+export async function renderGameEvent(
+  ctx: BotContext,
+  eventId: number,
+  message: Message | null = null,
+): Promise<void> {
   const event = await getGameEvent(ctx.db, eventId);
   if (event === null) return;
   const participants = await listGameParticipants(ctx.db, eventId);
@@ -234,7 +242,10 @@ async function announce(ctx: BotContext, interaction: ChatInputCommandInteractio
   const game = await getGameByName(ctx.db, pyStrip(name).toLowerCase());
   if (game === null) {
     const names =
-      (await listGames(ctx.db)).map((g) => `\`${g.name}\``).join(", ") || "пока нет — их добавляют в `/игры`";
+      (await listGames(ctx.db))
+        .filter((g) => g.enabled)
+        .map((g) => `\`${g.name}\``)
+        .join(", ") || "пока нет — их добавляют в `/игры`";
     await interaction.reply({
       content: `Игра не найдена. Доступные игры: ${names}`,
       flags: MessageFlags.Ephemeral,
@@ -247,17 +258,38 @@ async function announce(ctx: BotContext, interaction: ChatInputCommandInteractio
     return;
   }
 
-  const target =
-    (await resolveChannel(ctx.client, game.channelId)) ??
-    interaction.channel ??
-    (await ctx.client.channels.fetch(interaction.channelId));
+  if (!game.enabled) {
+    await interaction.reply({ content: `Игра «${game.name}» выключена.`, flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const fallback = interaction.channel ?? (await ctx.client.channels.fetch(interaction.channelId));
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const res = await publishGameEvent(ctx, game, interaction.user, startsAt, rawExtra, fallback);
+  await interaction.editReply({ content: "error" in res ? res.error : `✅ Анонс опубликован: ${res.url}` });
+}
 
+type Actor = Person;
+
+/**
+ * Опубликовать анонс игры (из /игра и с сайта). Канал — канал игры, иначе `fallback` (где вызвана команда).
+ * Возвращает ссылку на сообщение или текст ошибки.
+ */
+export async function publishGameEvent(
+  ctx: BotContext,
+  game: GameRow,
+  author: User | string,
+  startsAt: Date,
+  rawExtra: string | null,
+  fallback: unknown = null,
+): Promise<{ url: string } | { error: string }> {
+  const authorId = typeof author === "string" ? author : author.id;
+  const target = (await resolveChannel(ctx.client, game.channelId)) ?? (fallback as { id: string } | null);
+  if (!target) return { error: `У игры «${game.name}» не задан канал анонсов.` };
   const extra = rawExtra ? pyStrip(rawExtra) : null;
   const eventId = await addGameEvent(ctx.db, {
     game,
-    authorId: interaction.user.id,
-    channelId: target!.id,
+    authorId,
+    channelId: target.id,
     startsAt: mskIsoMinutes(startsAt),
     extra,
   });
@@ -277,18 +309,76 @@ async function announce(ctx: BotContext, interaction: ChatInputCommandInteractio
   } catch (err) {
     if (!(err instanceof DiscordAPIError)) throw err;
     await deleteGameEvent(ctx.db, eventId);
-    await interaction.editReply({
-      content: `Не удалось опубликовать анонс в ${target!.toString()}: ${discordErrorText(err)}`,
-    });
-    return;
+    return { error: `Не удалось опубликовать анонс в ${target.toString()}: ${discordErrorText(err)}` };
   }
   await setGameEventMessage(ctx.db, eventId, message.channelId, message.id);
   await ctx.logger.log("games", "game_announced", {
-    user: interaction.user,
+    user: author,
     message: `${game.name}, начало ${mskStrftime(startsAt, "%d.%m.%Y %H:%M")}`,
     jumpLink: message.url,
   });
-  await interaction.editReply({ content: `✅ Анонс опубликован: ${message.url}` });
+  return { url: message.url };
+}
+
+/** Отменить запланированную игру: пост обновляется, записавшихся тегают. Текст ошибки или null. */
+export async function cancelGameEvent(
+  ctx: BotContext,
+  eventId: number,
+  actor: Actor,
+  message: Message | null = null,
+): Promise<string | null> {
+  const event = await getGameEvent(ctx.db, eventId);
+  if (event === null || event.status !== "SCHEDULED") return "Эта игра уже началась или отменена.";
+  if (!(await setGameEventStatus(ctx.db, eventId, "CANCELLED"))) return "Эта игра уже началась или отменена.";
+  await renderGameEvent(ctx, eventId, message);
+  const participants = await listGameParticipants(ctx.db, eventId);
+  const channel = message?.channel ?? (await resolveChannel(ctx.client, event.channelId));
+  if (participants.length > 0 && channel) {
+    const mentions = participants.map((uid) => `<@${uid}>`).join(" ");
+    await sendChunks(channel as unknown as Sendable, `⛔ **${event.gameName}** отменена. ${mentions}`);
+  }
+  await ctx.logger.log("games", "game_cancelled", { actor, message: event.gameName });
+  return null;
+}
+
+/** Завершить игру: запись закрывается, пост удаляется через FINISH_DELETE_AFTER. Текст ошибки или null. */
+export async function finishGameEventBy(
+  ctx: BotContext,
+  eventId: number,
+  actor: Actor,
+  message: Message | null = null,
+): Promise<string | null> {
+  const event = await getGameEvent(ctx.db, eventId);
+  if (event === null || !["SCHEDULED", "STARTED"].includes(event.status))
+    return "Эта игра уже завершена или отменена.";
+  if (!(await finishGameEvent(ctx.db, eventId))) return "Эта игра уже завершена или отменена.";
+  await renderGameEvent(ctx, eventId, message);
+  await ctx.logger.log("games", "game_finished", {
+    actor,
+    message: event.gameName,
+    ...(message ? { jumpLink: message.url } : {}),
+  });
+  return null;
+}
+
+/** Перенести начало запланированной игры (с сайта). Текст ошибки или null. */
+export async function rescheduleGameEvent(
+  ctx: BotContext,
+  eventId: number,
+  startsAt: Date,
+  actor: Actor,
+): Promise<string | null> {
+  const event = await getGameEvent(ctx.db, eventId);
+  if (event === null || event.status !== "SCHEDULED")
+    return "Перенести можно только игру, которая ещё не началась.";
+  if (!(await setGameEventStart(ctx.db, eventId, mskIsoMinutes(startsAt))))
+    return "Перенести можно только игру, которая ещё не началась.";
+  await renderGameEvent(ctx, eventId);
+  await ctx.logger.log("games", "game_rescheduled", {
+    actor,
+    message: `${event.gameName}: начало ${mskStrftime(startsAt, "%d.%m.%Y %H:%M")}`,
+  });
+  return null;
 }
 
 // ---------- кнопки ----------
@@ -311,7 +401,7 @@ async function onJoin(ctx: BotContext, interaction: MessageComponentInteraction,
   }
   await interaction.deferUpdate();
   const joined = await toggleGameParticipant(ctx.db, eventId, interaction.user.id);
-  await render(ctx, eventId, interaction.message);
+  await renderGameEvent(ctx, eventId, interaction.message);
   const text = joined ? "✅ Ты записан. Бот тегнет тебя, когда игра начнётся." : "Запись снята.";
   await interaction.followUp({ content: text, flags: MessageFlags.Ephemeral });
 }
@@ -327,17 +417,7 @@ async function onCancel(ctx: BotContext, interaction: MessageComponentInteractio
     return;
   }
   await interaction.deferUpdate();
-  if (!(await setGameEventStatus(ctx.db, eventId, "CANCELLED"))) return;
-  await render(ctx, eventId, interaction.message);
-  const participants = await listGameParticipants(ctx.db, eventId);
-  if (participants.length > 0) {
-    const mentions = participants.map((uid) => `<@${uid}>`).join(" ");
-    await sendChunks(
-      interaction.channel as unknown as Sendable,
-      `⛔ **${event.gameName}** отменена. ${mentions}`,
-    );
-  }
-  await ctx.logger.log("games", "game_cancelled", { actor: interaction.user, message: event.gameName });
+  await cancelGameEvent(ctx, eventId, interaction.user, interaction.message);
 }
 
 async function onFinish(ctx: BotContext, interaction: MessageComponentInteraction, eventId: number) {
@@ -351,17 +431,11 @@ async function onFinish(ctx: BotContext, interaction: MessageComponentInteractio
     return;
   }
   await interaction.deferUpdate();
-  if (!(await finishGameEvent(ctx.db, eventId))) return;
-  await render(ctx, eventId, interaction.message);
+  if (await finishGameEventBy(ctx, eventId, interaction.user, interaction.message)) return;
   const minutes = Math.floor(FINISH_DELETE_AFTER_MS / 60_000);
   await interaction.followUp({
     content: `🏁 Игра завершена. Пост удалится через ${minutes} мин.`,
     flags: MessageFlags.Ephemeral,
-  });
-  await ctx.logger.log("games", "game_finished", {
-    actor: interaction.user,
-    message: event.gameName,
-    jumpLink: interaction.message.url,
   });
 }
 
@@ -436,7 +510,7 @@ async function deletePost(ctx: BotContext, event: GameEventRow): Promise<void> {
 }
 
 async function startEvent(ctx: BotContext, event: GameEventRow, late: boolean): Promise<void> {
-  await render(ctx, event.id);
+  await renderGameEvent(ctx, event.id);
   if (late) return;
   const participants = await listGameParticipants(ctx.db, event.id);
   const channel = await resolveChannel(ctx.client, event.channelId);
@@ -491,7 +565,7 @@ class GamesPanel {
 
     const lines = games.map(
       (g) =>
-        `**${g.name}** — роль ${g.roleId ? `<@&${g.roleId}>` : "нет"}, ` +
+        `**${g.name}**${g.enabled ? "" : " (выключена на сайте)"} — роль ${g.roleId ? `<@&${g.roleId}>` : "нет"}, ` +
         `канал ${g.channelId ? `<#${g.channelId}>` : "где вызвана команда"}`,
     );
     const embed = infoEmbed(

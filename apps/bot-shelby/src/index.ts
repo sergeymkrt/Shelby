@@ -21,18 +21,20 @@ try {
 }
 
 let stopping = false;
-async function shutdown(signal: string) {
+async function shutdown(signal: string, code = 0) {
   if (stopping) return;
   stopping = true;
   log.info(`${signal}: бот останавливается`);
   try {
     await bot.stop();
   } finally {
-    process.exit(0);
+    process.exit(code);
   }
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
+// Перезапуск с сайта («Обслуживание»): код 1 — Railway перезапускает процесс (Restart Policy On Failure).
+process.on("SIGUSR2", () => void shutdown("SIGUSR2 (перезапуск с сайта)", 1));
 
 try {
   await bot.start();

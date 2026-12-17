@@ -1,6 +1,6 @@
 /** Каталог игр, анонсы и записи участников (database/games.py старого бота). */
 import { dumpsPy, parseDigits, pyLoads, pyStr } from "@shelby/core";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { nowIso } from "../helpers";
 import { gameEvents, gameParticipants, games } from "../schema";
@@ -59,7 +59,7 @@ export async function addGame(db: Db, name: string, imageUrl: string | null): Pr
 export async function updateGame(
   db: Db,
   gameId: number,
-  values: Partial<Pick<GameRow, "name" | "imageUrl" | "roleId" | "channelId">>,
+  values: Partial<Pick<GameRow, "name" | "imageUrl" | "roleId" | "channelId" | "enabled">>,
 ): Promise<void> {
   await db.update(games).set(values).where(eq(games.id, gameId));
 }
@@ -122,6 +122,30 @@ export async function setGameEventStatus(
     .set({ status })
     .where(and(eq(gameEvents.id, eventId), eq(gameEvents.status, expected)));
   return result.affectedRows > 0;
+}
+
+/** Перенести начало запланированной игры. false — она уже началась или отменена. */
+export async function setGameEventStart(db: Db, eventId: number, startsAt: string): Promise<boolean> {
+  const [result] = await db
+    .update(gameEvents)
+    .set({ startsAt })
+    .where(and(eq(gameEvents.id, eventId), eq(gameEvents.status, "SCHEDULED")));
+  return result.affectedRows > 0;
+}
+
+/** Анонсы для сайта: сначала ближайшие запланированные и идущие, затем недавние, с числом записавшихся. */
+export async function listGameEventsWithCounts(
+  db: Db,
+  limit = 50,
+): Promise<(GameEventRow & { participants: number })[]> {
+  const rows = await db
+    .select({ event: gameEvents, participants: sql<number>`count(${gameParticipants.userId})` })
+    .from(gameEvents)
+    .leftJoin(gameParticipants, eq(gameParticipants.eventId, gameEvents.id))
+    .groupBy(gameEvents.id)
+    .orderBy(desc(gameEvents.id))
+    .limit(limit);
+  return rows.map((r) => ({ ...r.event, participants: Number(r.participants) }));
 }
 
 /** Завершает запланированную или идущую игру. false — её уже завершили или отменили. */

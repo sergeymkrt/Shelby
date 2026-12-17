@@ -1,4 +1,4 @@
-import { canOpen, type SiteAudience, type SiteViewer } from "@shelby/core/site";
+import { BOT_TABS, canOpen, EMS_ENABLED, type SiteAudience, type SiteViewer } from "@shelby/core/site";
 
 /**
  * Каталог страниц сайта: адрес, код ТЗ (§1.1), название, кому открыта, на каком этапе появится.
@@ -6,7 +6,7 @@ import { canOpen, type SiteAudience, type SiteViewer } from "@shelby/core/site";
  * хлебные крошки и проверка доступа. Готовая страница получает свой page.tsx, запись в каталоге остаётся.
  */
 /** account — личные страницы (профиль, уведомления): своё меню, не кабинет EMS (№120). */
-export type SiteSection = "general" | "ems" | "famq" | "admin" | "account";
+export type SiteSection = "general" | "ems" | "famq" | "bot" | "admin" | "account";
 
 /** Личные страницы: профиль и уведомления — у всех в своём меню (№120). */
 const ACCOUNT_PATHS: readonly string[] = ["/profile", "/notifications"];
@@ -31,6 +31,7 @@ export const SECTION_TITLE: Record<SiteSection, string> = {
   general: "Shelby",
   ems: "EMS",
   famq: "FAMQ",
+  bot: "Панель бота",
   admin: "Администрирование",
   account: "Профиль",
 };
@@ -579,7 +580,7 @@ export const PAGES: SitePage[] = [
     code: "Е2",
     title: "Кабинет участника",
     nav: "Кабинет",
-    lead: "Кабинет участника семьи.",
+    lead: "Ник, ранг, мои контракты и выплаты, игры, рейтинг и объявления семьи.",
     audience: "family",
     section: "famq",
     stage: 13,
@@ -588,7 +589,7 @@ export const PAGES: SitePage[] = [
     path: "/famq/contracts",
     code: "Е3",
     title: "Контракты",
-    lead: "Контракты семьи.",
+    lead: "Мои отчёты о контрактах и прайс.",
     audience: "family",
     section: "famq",
     stage: 13,
@@ -597,7 +598,7 @@ export const PAGES: SitePage[] = [
     path: "/famq/payouts",
     code: "Е4",
     title: "Выплаты и рейтинги",
-    lead: "Выплаты и рейтинги участников.",
+    lead: "Мои выплаты и рейтинг семьи по контрактам.",
     audience: "family",
     section: "famq",
     stage: 13,
@@ -606,7 +607,7 @@ export const PAGES: SitePage[] = [
     path: "/famq/events",
     code: "Е5",
     title: "Мероприятия",
-    lead: "Мероприятия, регистрация и розыгрыши.",
+    lead: "Игры семьи: запись, кто записан, прошедшие.",
     audience: "family",
     section: "famq",
     stage: 13,
@@ -616,7 +617,7 @@ export const PAGES: SitePage[] = [
     code: "Е6",
     title: "Состав семьи",
     nav: "Состав",
-    lead: "Участники и роли.",
+    lead: "Участники по рангам, движение и карточка участника.",
     audience: "family",
     section: "famq",
     stage: 13,
@@ -624,12 +625,22 @@ export const PAGES: SitePage[] = [
   {
     path: "/famq/bot",
     code: "Е7",
-    title: "Бот семьи",
-    lead: "Настройки бота семьи.",
-    audience: "family-lead",
-    section: "famq",
-    stage: 13,
+    title: "Панель бота",
+    nav: "Главная",
+    lead: "Состояние бота Shelby и работа модулей.",
+    audience: "bot-admin",
+    section: "bot",
+    stage: 14,
   },
+  ...BOT_TABS.map((t): SitePage => ({
+    path: `/famq/bot/${t.key}`,
+    code: "Е7",
+    title: t.title,
+    lead: t.lead,
+    audience: "bot-admin",
+    section: "bot",
+    stage: 14,
+  })),
 
   // Ж. Администрирование
   {
@@ -745,7 +756,7 @@ export function pageByPath(path: string): SitePage {
 export function sectionOf(pathname: string, viewer: SiteViewer): SiteSection {
   if (ACCOUNT_PATHS.includes(pathname)) return "account";
   const section = addressSection(pathname);
-  if (!canOpen(viewer, "ems")) return section;
+  if (!EMS_ENABLED || !canOpen(viewer, "ems")) return section;
   if (section === "general" && pathname !== "/") return "ems";
   if (section === "admin" && !viewer.admin) return "ems";
   return section;
@@ -753,6 +764,7 @@ export function sectionOf(pathname: string, viewer: SiteViewer): SiteSection {
 
 function addressSection(pathname: string): SiteSection {
   if (pathname === "/ems" || pathname.startsWith("/ems/")) return "ems";
+  if (pathname === "/famq/bot" || pathname.startsWith("/famq/bot/")) return "bot";
   if (pathname === "/famq" || pathname.startsWith("/famq/")) return "famq";
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return "admin";
   return "general";

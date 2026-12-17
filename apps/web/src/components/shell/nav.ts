@@ -1,5 +1,14 @@
-import { canOpen, emsEntryPath, type SiteViewer } from "@shelby/core/site";
+import { BOT_TABS, type BotTab, canOpen, emsEntryPath, type SiteViewer } from "@shelby/core/site";
 import {
+  AlarmClockIcon,
+  Gamepad2Icon,
+  HandshakeIcon,
+  PanelsTopLeftIcon,
+  ScrollTextIcon,
+  SettingsIcon,
+  TerminalIcon,
+  TrophyIcon,
+  WrenchIcon,
   AwardIcon,
   BadgeCheckIcon,
   BellIcon,
@@ -44,8 +53,27 @@ import {
   TrendingUpIcon,
   UserIcon,
   UsersIcon,
+  FileTextIcon,
+  WalletIcon,
 } from "lucide-react";
 import { navLabel, pageByPath, type SiteSection } from "@/lib/pages";
+
+/** Иконки вкладок панели бота. */
+const BOT_TAB_ICONS: Record<BotTab, LucideIcon> = {
+  general: SettingsIcon,
+  moderation: GavelIcon,
+  audit: ScrollTextIcon,
+  rating: TrophyIcon,
+  notifications: MegaphoneIcon,
+  commands: TerminalIcon,
+  reminders: AlarmClockIcon,
+  fun: Gamepad2Icon,
+  contracts: HandshakeIcon,
+  members: UsersIcon,
+  tasks: ListChecksIcon,
+  panels: PanelsTopLeftIcon,
+  maintenance: WrenchIcon,
+};
 
 /** Пункт левой панели. Название и доступ берутся из каталога страниц. */
 export interface NavItem {
@@ -276,9 +304,28 @@ export function navTree(section: SiteSection, viewer: SiteViewer): NavTree {
     case "famq":
       return build(viewer, "FAMQ", [
         { items: [["/famq", ShieldIcon]] },
-        // Кабинет, контракты, выплаты, мероприятия и состав (Е2–Е6) — после согласования с семьёй:
-        // адреса в каталоге остаются заглушками, в меню их нет.
+        // Е2–Е6 — участникам семьи (пункты без доступа `build` не показывает).
+        {
+          label: "Участнику",
+          items: [
+            ["/famq/home", HouseIcon],
+            ["/famq/contracts", FileTextIcon],
+            ["/famq/payouts", WalletIcon],
+            ["/famq/events", CalendarDaysIcon],
+            ["/famq/members", UsersIcon],
+          ],
+        },
         { label: "Руководство семьи", items: [["/famq/bot", BotIcon]] },
+      ]);
+
+    case "bot":
+      return build(viewer, "Панель бота", [
+        { items: [["/famq/bot", LayoutDashboardIcon]] },
+        {
+          label: "Настройки",
+          items: BOT_TABS.map((t): Spec => [`/famq/bot/${t.key}`, BOT_TAB_ICONS[t.key]]),
+        },
+        { label: "Семья", items: [["/famq", ShieldIcon]] },
       ]);
 
     case "admin":

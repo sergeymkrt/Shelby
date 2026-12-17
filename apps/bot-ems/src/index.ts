@@ -1,9 +1,19 @@
 /** Точка входа бота EMS: node dist/index.js (переменные — .env.example). */
 import { createConsoleLog } from "@shelby/core";
+import { EMS_ENABLED } from "@shelby/core/site";
 import { createEmsBot } from "./bot";
 import { loadConfig } from "./config";
 
 const log = createConsoleLog("ems");
+
+// EMS-часть сайта выключена (`EMS_ENABLED`): очередь и таймеры не трогаем, процесс просто ждёт остановки.
+if (!EMS_ENABLED) {
+  log.info("EMS на сайте выключен (EMS_ENABLED = false): бот EMS ничего не делает");
+  setInterval(() => undefined, 1 << 30);
+  process.on("SIGTERM", () => process.exit(0));
+  process.on("SIGINT", () => process.exit(0));
+  await new Promise<never>(() => undefined);
+}
 
 let bot: ReturnType<typeof createEmsBot>;
 try {

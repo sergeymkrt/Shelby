@@ -1,6 +1,6 @@
 /** Личные дела, заметки и история дела (database/users.py, database/cases.py старого бота). */
 import { Setting } from "@shelby/core";
-import { and, count, desc, eq, isNotNull, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, ne } from "drizzle-orm";
 import type { Db } from "../client";
 import { nowIso, upsertSet } from "../helpers";
 import { caseHistory, caseNotes, users, warnings } from "../schema";
@@ -94,6 +94,22 @@ export async function listCaseFiles(db: Db) {
 }
 
 export type CaseFileRow = Awaited<ReturnType<typeof listCaseFiles>>[number];
+
+/** Рейтинг баллов: активные личные дела, больше баллов — выше (при равенстве — раньше вступил). */
+export async function listRating(db: Db) {
+  return db
+    .select({
+      discordId: users.discordId,
+      inGameNick: users.inGameNick,
+      static: users.static,
+      points: users.points,
+    })
+    .from(users)
+    .where(eq(users.status, "active"))
+    .orderBy(desc(users.points), asc(users.joinedAt), asc(users.discordId));
+}
+
+export type RatingRow = Awaited<ReturnType<typeof listRating>>[number];
 
 export async function activeWarningCount(db: Db, userId: string): Promise<number> {
   const [row] = await db

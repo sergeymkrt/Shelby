@@ -17,6 +17,8 @@ import {
   sliceChars,
   charLength,
   pyStr,
+  isLogDisabled,
+  Setting,
 } from "@shelby/core";
 import { toId, type LogRow, type SettingsStore } from "@shelby/db";
 import {
@@ -201,6 +203,8 @@ export class Logger {
     if (category === "errors") console_.error(line);
     else console_.info(line);
 
+    // Выключенные на панели категория или событие: в базе запись есть, в канал не шлём.
+    if (isLogDisabled(await this.store.getSetting(Setting.LOG_DISABLED), category, action)) return;
     const channel = await this.resolveChannel(category);
     if (!channel) return;
 

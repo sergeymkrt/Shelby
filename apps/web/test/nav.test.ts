@@ -1,4 +1,4 @@
-import { GUEST, type SiteViewer } from "@shelby/core/site";
+import { EMS_ENABLED, GUEST, isEmsPath, type SiteViewer } from "@shelby/core/site";
 import { describe, expect, it } from "vitest";
 import { hubOf, navTree } from "../src/components/shell/nav";
 import { sectionOf } from "../src/lib/pages";
@@ -78,7 +78,7 @@ describe("меню сотрудника EMS", () => {
     expect(hubOf(tree, "/calendar")).toBeNull();
   });
 
-  it("главная Shelby — не в EMS; другие общие страницы у сотрудника — в кабинете", () => {
+  it.runIf(EMS_ENABLED)("главная Shelby — не в EMS; другие общие страницы у сотрудника — в кабинете", () => {
     expect(sectionOf("/", pm)).toBe("general");
     expect(sectionOf("/calendar", pm)).toBe("ems");
     expect(sectionOf("/", GUEST)).toBe("general");
@@ -93,5 +93,20 @@ describe("меню сотрудника EMS", () => {
         .sections.flatMap((s) => s.items)
         .every((i) => !i.tabs),
     ).toBe(true);
+  });
+});
+
+describe("EMS выключен (EMS_ENABLED)", () => {
+  it.runIf(!EMS_ENABLED)("общие страницы у сотрудника EMS и техадминистратора — не в кабинете EMS", () => {
+    expect(sectionOf("/calendar", pm)).toBe("general");
+    expect(sectionOf("/calendar", { ...pm, admin: true })).toBe("general");
+    expect(sectionOf("/admin", { ...pm, admin: false })).toBe("admin");
+  });
+
+  it("адреса EMS: раздел, заявки по ссылке и EMS-разделы админки", () => {
+    for (const p of ["/ems", "/ems/home", "/r/abc", "/admin/forms", "/admin/roles", "/admin/cleanup"])
+      expect(isEmsPath(p)).toBe(true);
+    for (const p of ["/", "/famq", "/famq/bot", "/calendar", "/admin", "/admin/feedback", "/help", "/rules"])
+      expect(isEmsPath(p)).toBe(false);
   });
 });

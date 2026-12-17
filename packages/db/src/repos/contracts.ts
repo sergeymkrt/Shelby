@@ -385,3 +385,44 @@ export function createContractsStore(db: Db): ContractsStore {
       changePoints(db, memberId, authorId, { delta, reason }),
   };
 }
+
+/** Фильтр отчётов для сайта (вкладка «Контракты → Отчёты»). paid: false — не выплаченные. */
+export interface ContractReportFilter {
+  status?: "PENDING" | "APPROVED" | "REJECTED" | null;
+  paid?: boolean | null;
+  categoryId?: number | null;
+  memberId?: string | null;
+}
+
+function reportWhere(f: ContractReportFilter): SQL | undefined {
+  const where: SQL[] = [];
+  if (f.status) where.push(eq(reports.status, f.status));
+  if (f.paid !== null && f.paid !== undefined) where.push(eq(reports.paid, f.paid ? 1 : 0));
+  if (f.categoryId) where.push(eq(reports.categoryId, f.categoryId));
+  if (f.memberId) where.push(eq(reports.memberId, f.memberId));
+  return where.length ? and(...where) : undefined;
+}
+
+/** Отчёты по фильтру, новые сверху, и сколько их всего. */
+export async function listContractReports(db: Db, filter: ContractReportFilter, limit = 50, offset = 0) {
+  const where = reportWhere(filter);
+  const [rows, [total]] = await Promise.all([
+    db.select().from(reports).where(where).orderBy(desc(reports.id)).limit(limit).offset(offset),
+    db.select({ n: count() }).from(reports).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
+}
+
+/** Одобренные невыплаченные и отклонённые незакрытые — то, что заберёт следующая выплата (для расчёта). */
+export async function listPayoutCandidates(db: Db, includeRejected: boolean) {
+  return db
+    .select()
+    .from(reports)
+    .where(
+      and(
+        eq(reports.paid, 0),
+        inArray(reports.status, includeRejected ? ["APPROVED", "REJECTED"] : ["APPROVED"]),
+      ),
+    )
+    .orderBy(asc(reports.id));
+}

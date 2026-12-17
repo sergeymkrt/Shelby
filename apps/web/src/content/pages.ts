@@ -12,10 +12,10 @@ export const HOME: PageContentDef = {
   blocks: {
     "hero.overline": text("Shelby Company Limited"),
     "hero.title": text("Добро пожаловать"),
-    "hero.lead": rich("Сайт фракции EMS и семьи Shelby. Текст приветствия появится здесь."),
+    "hero.lead": rich("Сайт семьи Shelby. Текст приветствия появится здесь."),
     "hero.image": image("Баннер Shelby"),
     "intro.title": text("Что за сайт"),
-    "intro.body": rich("Коротко о сайте, EMS и семье Shelby. Текст добавит редактор."),
+    "intro.body": rich("Коротко о сайте и семье Shelby. Текст добавит редактор."),
     "card.ems.title": text("EMS"),
     "card.ems.body": rich("О фракции EMS."),
     "card.famq.title": text("Shelby FAMQ"),
@@ -30,7 +30,7 @@ export const HOME: PageContentDef = {
     "action.rules": text("Устав и цены"),
     "action.rules.hint": text("Устав, документы, лицензии и прейскурант"),
     "action.calendar": text("Общий календарь"),
-    "action.calendar.hint": text("События EMS и семьи"),
+    "action.calendar.hint": text("События семьи"),
     "about.title": text("О проекте"),
     "about.body": rich("Текст «О проекте» добавит редактор."),
     "contacts.title": text("Помощь и контакты"),
@@ -169,9 +169,25 @@ export const FAMQ_INFO: PageContentDef = {
   },
 };
 
+/** Е2 «Кабинет участника»: семейные объявления — правит руководство семьи. */
+export const FAMQ_HOME: PageContentDef = {
+  page: "/famq/home",
+  blocks: {
+    "news.title": text("Семейные объявления"),
+    "news.body": rich("Объявлений пока нет. Их добавит руководство семьи."),
+  },
+};
+
 /** Все страницы с ✎: по адресу сервер узнаёт, какие ключи и какого вида можно сохранить. */
 export const CONTENT_PAGES: Record<string, PageContentDef> = Object.fromEntries(
-  [HOME, HELP, EMS_INFO, EMS_LICENSES, EMS_THERAPIST, FAMQ_INFO, ...Object.values(EMS_DEPT_PAGES)].map(
-    (p) => [p.page, p],
-  ),
+  [
+    HOME,
+    HELP,
+    EMS_INFO,
+    EMS_LICENSES,
+    EMS_THERAPIST,
+    FAMQ_INFO,
+    FAMQ_HOME,
+    ...Object.values(EMS_DEPT_PAGES),
+  ].map((p) => [p.page, p]),
 );

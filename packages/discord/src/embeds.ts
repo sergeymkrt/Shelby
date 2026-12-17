@@ -16,7 +16,14 @@ EmbedBuilder.prototype.setDescription = function (this: EmbedBuilder, descriptio
   return this;
 };
 
-export function baseEmbed(title: string, description = "", color: number = COLORS.info): EmbedBuilder {
+/** Цвет системных (info) эмбедов из настройки `system_color`; null — стандартный COLORS.info. */
+let systemColor: number | null = null;
+export function setSystemColor(color: number | null): void {
+  systemColor = color;
+}
+export const infoColor = (): number => systemColor ?? COLORS.info;
+
+export function baseEmbed(title: string, description = "", color: number = infoColor()): EmbedBuilder {
   return new EmbedBuilder()
     .setTitle(title)
     .setDescription(description || null)
@@ -28,12 +35,12 @@ export function baseEmbed(title: string, description = "", color: number = COLOR
 export const successEmbed = (title: string, description = "") =>
   baseEmbed(title, description, COLORS.success);
 export const errorEmbed = (title: string, description = "") => baseEmbed(title, description, COLORS.error);
-export const infoEmbed = (title: string, description = "") => baseEmbed(title, description, COLORS.info);
+export const infoEmbed = (title: string, description = "") => baseEmbed(title, description, infoColor());
 export const warningEmbed = (title: string, description = "") =>
   baseEmbed(title, description, COLORS.warning);
 export const darkEmbed = (title: string, description = "") => baseEmbed(title, description, COLORS.dark);
 
 /** Эмбед из JSON (формат Discord API). Без цвета берётся стандартный info. */
 export function embedFromDict(data: APIEmbed): EmbedBuilder {
-  return new EmbedBuilder({ color: COLORS.info, ...data });
+  return new EmbedBuilder({ color: infoColor(), ...data });
 }

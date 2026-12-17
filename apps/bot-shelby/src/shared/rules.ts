@@ -1,23 +1,11 @@
 /** Правила семьи: хранение в JSON (формат Discohook) и отправка (utils/rules.py). Используют /правила и /настройки. */
-import { BOT_NAME, exportMessages, Setting, type StoredMessage } from "@shelby/core";
+import { DEFAULT_RULES, RULES_TITLE, rulesJson, Setting, type StoredMessage } from "@shelby/core";
 import { buildMessages, infoEmbed, type BuiltMessage } from "@shelby/discord";
 import type { Message, SendableChannels, User } from "discord.js";
 import type { BotContext } from "../framework/types";
 import { send, type RepliableInteraction } from "../framework/reply";
 
-export const DEFAULT_RULES = `Правила семьи ${BOT_NAME}
-
-1. Уважайте участников семьи и сервера.
-2. Не нарушайте правила Majestic RP.
-3. Соблюдайте РП-логичность и адекватность.
-4. Не разглашайте личные данные участников.
-5. Выполняйте поручения руководящего состава.
-6. Не используйте баги и читы.
-7. Не занимайтесь деаном, токсичностью и провокациями.
-8. Вопросы по семье решаются через руководство или рекрутов.
-`;
-
-export const RULES_TITLE = `Правила семьи ${BOT_NAME}`;
+export { DEFAULT_RULES, RULES_TITLE } from "@shelby/core";
 
 /** Первые 4000 символов (Python str[:4000]). */
 function first4000(text: string): string {
@@ -40,12 +28,10 @@ export async function getRulesPayloads(ctx: BotContext): Promise<BuiltMessage[]>
 
 /** Текущие правила в JSON. Если JSON ещё не задавали, шаблон из старого текста. */
 export async function getRulesJson(ctx: BotContext): Promise<string> {
-  let messages = await ctx.settings.getSetting(Setting.RULES_MESSAGES);
-  if (!(Array.isArray(messages) && messages.length > 0)) {
-    const text = (await ctx.settings.getSetting(Setting.RULES_TEXT)) || DEFAULT_RULES;
-    messages = [{ content: "", embeds: [{ title: RULES_TITLE, description: first4000(String(text)) }] }];
-  }
-  return exportMessages(messages as StoredMessage[]);
+  return rulesJson(
+    await ctx.settings.getSetting(Setting.RULES_MESSAGES),
+    await ctx.settings.getSetting(Setting.RULES_TEXT),
+  );
 }
 
 export async function saveRules(ctx: BotContext, messages: StoredMessage[], actor: User): Promise<void> {

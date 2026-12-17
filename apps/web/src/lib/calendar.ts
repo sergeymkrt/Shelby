@@ -9,6 +9,7 @@ import {
   type CalendarScope,
   type CalendarStatus,
   EMS_DEPARTMENTS,
+  EMS_ENABLED,
   type EmsDepartment,
   emsCan,
   type EmsRightsRequest,
@@ -20,6 +21,7 @@ import {
   weeklyTerms,
   weeklyWindowsIn,
 } from "@shelby/core/site";
+import { parseIso } from "@shelby/core";
 import {
   type CalendarEventRow,
   calendarEventLink,
@@ -28,6 +30,7 @@ import {
   listCalendarExams,
   listCalendarWorkoffs,
   listCalendarWorkRequests,
+  famqGameEventsBetween,
   listPsidOccurrences,
   listWeeklyDepartments,
   myCalendarRsvps,
@@ -41,8 +44,8 @@ import { employeeOptions, staffActors } from "./punishments";
 import { getGrants } from "./rights";
 import type { Viewer } from "./viewer";
 
-/** Откуда запись — для фильтров «EMS», «Мой отдел», «Личные». */
-export type CalendarSource = "ems" | "dept" | "personal";
+/** Откуда запись — для фильтров «EMS», «Мой отдел», «Shelby» (игры семьи), «Личные». */
+export type CalendarSource = "ems" | "dept" | "shelby" | "personal";
 
 /** Запись календаря: разы событий людей и автоматические события из данных сайта. */
 export interface CalendarItem {
@@ -104,7 +107,8 @@ export async function calendarOptions(viewer: Viewer) {
   if (!signedIn) return { signedIn, options };
   if (!canCreateEvents(viewer)) return { signedIn, options };
   options.push({ scope: "personal", department: null, publish: true });
-  for (const d of EMS_DEPARTMENTS) {
+  // EMS выключен (`EMS_ENABLED`): событий отделов и всего EMS нет.
+  for (const d of EMS_ENABLED ? EMS_DEPARTMENTS : []) {
     const r = { object: "events" as const, eventScope: "department" as const, department: d };
     const publish = can({ ...r, permission: "publish" });
     if (publish || can({ ...r, permission: "create" }))
@@ -112,7 +116,7 @@ export async function calendarOptions(viewer: Viewer) {
   }
   const ems = { object: "events" as const, eventScope: "ems" as const, department: null };
   const emsPublish = can({ ...ems, permission: "publish" });
-  if (emsPublish || can({ ...ems, permission: "create" }))
+  if (EMS_ENABLED && (emsPublish || can({ ...ems, permission: "create" })))
     options.push({ scope: "ems", department: null, publish: emsPublish });
   if (can({ object: "events", eventScope: "open", department: null, permission: "publish" }))
     options.push({ scope: "open", department: null, publish: true });
@@ -207,7 +211,10 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
     viewer.access.admin,
   );
   const visible: CalendarEventRow[] = [];
-  for (const e of events) if (await canSee(viewer, e, can)) visible.push(e);
+  for (const e of events)
+    // EMS выключен (`EMS_ENABLED`): только общие и личные события.
+    if ((EMS_ENABLED || e.scope === "open" || e.scope === "personal") && (await canSee(viewer, e, can)))
+      visible.push(e);
   const going = me
     ? await myCalendarRsvps(
         db,
@@ -233,7 +240,29 @@ export async function calendarItems(viewer: Viewer, from: Date, to: Date): Promi
         going: going.has(e.id),
       });
 
-  if (!me || !a?.employee) return sortItems(items);
+  // Игры семьи (Е5): анонсы бота семьи — участникам семьи; «мои» — куда записан.
+  if (viewer.access.family || viewer.access.familyLead)
+    for (const g of await famqGameEventsBetween(db, from, to)) {
+      const start = parseIso(g.startsAt);
+      if (!start) continue;
+      const joined = !!me && g.participants.includes(me);
+      items.push({
+        key: `g:${g.id}`,
+        kind: "game",
+        source: "shelby",
+        title: g.gameName,
+        start,
+        end: new Date(start.getTime() + HOUR),
+        deadline: false,
+        mine: joined,
+        tag: `Shelby · ${g.participants.length} зап.`,
+        link: `/famq/events#game-${g.id}`,
+        status: null,
+        going: joined,
+      });
+    }
+
+  if (!EMS_ENABLED || !me || !a?.employee) return sortItems(items);
 
   const [weeklyDepts, psid, absenceDepts, workoffs, exams, requests] = await Promise.all([
     listWeeklyDepartments(db),

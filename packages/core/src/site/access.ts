@@ -22,6 +22,8 @@ export type SiteAudience =
   | "family"
   /** Руководство семьи (`management_role_ids` на сервере семьи): настройки бота Е7. */
   | "family-lead"
+  /** Администратор веб-панели бота (доверенные роли и список, `FamilyActor.botAdmin`). */
+  | "bot-admin"
   /** Технический администратор: админка Ж. */
   | "admin"
   /** Раздел админки, открытый ещё и по правам EMS (`emsAdminTools`). */
@@ -41,6 +43,8 @@ export interface SiteViewer {
   family: boolean;
   /** Руководство семьи. */
   familyLead: boolean;
+  /** Администратор веб-панели бота. */
+  botAdmin?: boolean;
   /** Разделы админки по правам EMS. */
   adminTools: readonly AdminTool[];
   /** Технический администратор: заранее заданный список, не роли Discord. */
@@ -81,6 +85,8 @@ export function canOpen(viewer: SiteViewer, audience: SiteAudience): boolean {
       return viewer.family || viewer.familyLead;
     case "family-lead":
       return viewer.familyLead;
+    case "bot-admin":
+      return viewer.botAdmin === true;
     case "admin":
       return false;
     default:

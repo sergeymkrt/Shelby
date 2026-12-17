@@ -1,10 +1,11 @@
-import { isChief } from "@shelby/core/site";
+import { EMS_ENABLED, isChief, isEmsPath } from "@shelby/core/site";
 import { countUnreadNotifications, listUnreadLinks } from "@shelby/db/site";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import type * as React from "react";
 import { LoginButton } from "@/components/login-button";
 import { closedPages, unneededPages } from "@/lib/closed-pages";
+import { PAGES } from "@/lib/pages";
 import { getDb } from "@/lib/db";
 import { reviewCounts } from "@/lib/todo";
 import { getViewer } from "@/lib/viewer";
@@ -30,12 +31,15 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, discordId } = viewer;
   const access = {
     ...viewer.access,
-    closed: [...(await closedPages(viewer)), ...unneededPages(viewer)],
+    // EMS выключен (`EMS_ENABLED`): в меню нет ни одной страницы EMS, у техадминистратора тоже.
+    closed: EMS_ENABLED
+      ? [...(await closedPages(viewer)), ...unneededPages(viewer)]
+      : PAGES.map((p) => p.path).filter(isEmsPath),
     chief: !!viewer.actor && isChief(viewer.actor),
     departments: [...(viewer.actor?.departments ?? [])],
   };
   // Не ждём: числа у пунктов меню появятся, когда посчитаются.
-  const counts = reviewCounts();
+  const counts = EMS_ENABLED ? reviewCounts() : Promise.resolve<Record<string, number>>({});
   const [unread, unreadLinks, pins] = discordId
     ? await Promise.all([
         countUnreadNotifications(getDb(), discordId),

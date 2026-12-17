@@ -17,7 +17,10 @@ import { sql } from "drizzle-orm";
 import type { RowDataPacket } from "mysql2";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  addAutomodStrike,
   applyMigrations,
+  resetAutomodStrikes,
+  resetUserAutomodStrikes,
   countCleanup,
   runCleanup,
   emsForms,
@@ -320,6 +323,13 @@ import {
   saveUserProfile,
   setApplicationRejected,
   setGameEventStatus,
+  enqueueFamilyBotJob,
+  recentGameJobs,
+  famqMemberSummary,
+  famqMemberPayouts,
+  famqContractRating,
+  famqGameEvents,
+  famqGameEventsBetween,
   setSetting,
   suggestionVoteCounts,
   takeTask,
@@ -337,6 +347,35 @@ import {
   syncFamilyMembers,
   syncFamilyRoles,
   upsertFamilyMember,
+  contractStats,
+  countBelow,
+  enqueuePanelJob,
+  homeStats,
+  listFamilyPanels,
+  memberPoints,
+  PointsConflict,
+  pointsStats,
+  recentPanelJobs,
+  replaceFamilyPanels,
+  warningStats,
+  accrueScoin,
+  adminScoin,
+  changeScoin,
+  ensureScoinAccount,
+  getGame,
+  listGameEventsWithCounts,
+  listScoinAccounts,
+  listScoinHistory,
+  ScoinShortage,
+  scoinGameStats,
+  setGameEventStart,
+  claimReminder,
+  createReminder,
+  deleteReminder,
+  dueReminders,
+  finishReminder,
+  getReminder,
+  setReminderEnabled,
 } from "../src";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -3821,5 +3860,262 @@ describe.skipIf(!url)("семья на MySQL (этап 13)", () => {
     ]);
     await finishFamilyBotJob(db(), { id: pending[1]!.id, attempts: 2 }, "сбой");
     expect((await pendingFamilyBotJobs(db())).map((j) => j.id)).toEqual([pending[2]!.id]);
+  });
+});
+
+describe.skipIf(!url)("веб-панель бота на MySQL (этап 14)", () => {
+  let database: Database;
+  const db = () => database.db;
+  const T = "2026-12-15T10:00:00.000000+03:00";
+
+  beforeAll(async () => {
+    database = createDatabase(url!);
+    await database.waitReady({ attempts: 3 });
+    await applyMigrations(database, { log: { info: () => {} } });
+  });
+  afterAll(async () => {
+    await database?.close();
+  });
+  beforeEach(async () => {
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
+    for (const t of [
+      "users",
+      "points_history",
+      "warnings",
+      "family_panels",
+      "family_bot_jobs",
+      "contract_reports",
+      "contract_payouts",
+      "automod_strikes",
+      "reminders",
+      "scoin_accounts",
+      "scoin_history",
+      "blackjack_tables",
+      "games",
+      "game_events",
+      "game_participants",
+    ])
+      await database.pool.query(`TRUNCATE TABLE \`${t}\``);
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 1");
+  });
+
+  it("предупреждения автомодерации: учёт, срок и сброс", async () => {
+    const u = "301234567890123456";
+    const add = (at: string, since: string | null) =>
+      addAutomodStrike(db(), { userId: u, filter: "caps", reason: "капс", createdAt: at }, since);
+    await add("2026-11-01T10:00:00+03:00", null);
+    const second = await add(T, null);
+    expect(second.active).toHaveLength(2);
+    const third = await add(T, "2026-12-01T00:00:00+03:00");
+    expect(third.active).toEqual([second.id, third.id]);
+    await resetAutomodStrikes(db(), [second.id]);
+    expect((await add(T, null)).active).toHaveLength(3);
+    expect(await resetUserAutomodStrikes(db(), u)).toBe(3);
+    expect((await add(T, null)).active).toHaveLength(1);
+  });
+
+  it("напоминания: забирает одно, отправку записывает", async () => {
+    const id = await createReminder(db(), BIG, {
+      title: "t",
+      text: "x",
+      color: null,
+      target: "channel",
+      channelId: BIG2,
+      userId: null,
+      mentionRoles: null,
+      mentionUsers: null,
+      schedule: '{"kind":"daily","time":"20:00"}',
+      enabled: 1,
+      nextAt: "2026-12-15T17:00:00.000Z",
+    });
+    expect(await dueReminders(db(), new Date("2026-12-15T16:59:00Z"))).toHaveLength(0);
+    const [row] = await dueReminders(db(), new Date("2026-12-15T17:00:30Z"));
+    expect(row!.id).toBe(id);
+    expect(await claimReminder(db(), row!, "2026-12-16T17:00:00.000Z")).toBe(true);
+    expect(await claimReminder(db(), row!, "2026-12-16T17:00:00.000Z")).toBe(false);
+    await finishReminder(db(), id, null, new Date("2026-12-15T17:00:31Z"));
+    await finishReminder(db(), id, "нет канала");
+    expect(await getReminder(db(), id)).toMatchObject({
+      sentCount: 1,
+      lastError: "нет канала",
+      nextAt: "2026-12-16T17:00:00.000Z",
+      lastSentAt: "2026-12-15T17:00:31.000Z",
+    });
+    expect(await setReminderEnabled(db(), id, false, null)).toBe(true);
+    expect(await dueReminders(db(), new Date("2027-01-01T00:00:00Z"))).toHaveLength(0);
+    expect(await deleteReminder(db(), id)).toBe(true);
+  });
+
+  it("SCoin: старт, ставка без ухода в минус, правка, начисление", async () => {
+    const acc = await ensureScoinAccount(db(), BIG, 1000);
+    expect(acc.balance).toBe(1000);
+    expect((await ensureScoinAccount(db(), BIG, 5000)).balance).toBe(1000);
+    expect(await changeScoin(db(), BIG, -300, "bet", "Стол #1")).toBe(700);
+    await expect(changeScoin(db(), BIG, -800, "bet")).rejects.toBeInstanceOf(ScoinShortage);
+    expect(await adminScoin(db(), BIG, "sub", 5000, BIG2, "штраф", 1000)).toEqual({ old: 700, next: 0 });
+    expect(await adminScoin(db(), BIG2, "add", 50, BIG, "приз", 1000)).toEqual({ old: 1000, next: 1050 });
+    expect(await accrueScoin(db(), 100, "daily")).toBe(2);
+    expect((await listScoinAccounts(db())).map((a) => [a.userId, a.balance])).toEqual([
+      [BIG2, 1150],
+      [BIG, 100],
+    ]);
+    const h = await listScoinHistory(db(), { userId: BIG });
+    expect(h.map((x) => x.kind)).toEqual(["daily", "admin_sub", "bet", "start"]);
+    expect(h[0]!.balanceAfter).toBe(100);
+    expect(await scoinGameStats(db(), new Date(0))).toEqual({ bets: 300, payouts: 0, games: 1 });
+  });
+
+  it("анонсы игр: перенос только запланированной, счётчик записавшихся", async () => {
+    const gameId = await addGame(db(), "Мафия", null);
+    const game = (await getGame(db(), gameId))!;
+    expect(game.enabled).toBe(1);
+    const eventId = await addGameEvent(db(), {
+      game,
+      authorId: BIG,
+      channelId: BIG2,
+      startsAt: "2026-12-20T18:00:00+03:00",
+      extra: null,
+    });
+    await toggleGameParticipant(db(), eventId, BIG2);
+    expect(await setGameEventStart(db(), eventId, "2026-12-21T18:00:00+03:00")).toBe(true);
+    const [row] = await listGameEventsWithCounts(db());
+    expect(row).toMatchObject({ id: eventId, participants: 1, startsAt: "2026-12-21T18:00:00+03:00" });
+    await setGameEventStatus(db(), eventId, "CANCELLED");
+    expect(await setGameEventStart(db(), eventId, "2026-12-22T18:00:00+03:00")).toBe(false);
+  });
+
+  it("баллы: сверка с балансом не даёт применить повтор", async () => {
+    await database.pool.query(
+      "INSERT INTO users (discord_id, points, created_at, updated_at) VALUES (?, 100, ?, ?)",
+      [BIG, T, T],
+    );
+    expect(await changePoints(db(), BIG, BIG2, { delta: 10, reason: "x", expected: 100 })).toEqual([
+      100, 110,
+    ]);
+    await expect(
+      changePoints(db(), BIG, BIG2, { delta: 10, reason: "x", expected: 100 }),
+    ).rejects.toBeInstanceOf(PointsConflict);
+    expect((await memberPoints(db(), BIG)).points).toBe(110);
+  });
+
+  it("статистика: запросы считают по своим датам, отсутствие порога — не ноль", async () => {
+    await database.pool.query(
+      "INSERT INTO users (discord_id, points, created_at, updated_at) VALUES (?, 50, ?, ?), (?, 150, ?, ?)",
+      [BIG, T, T, BIG2, T, T],
+    );
+    await database.pool.query(
+      "INSERT INTO warnings (user_id, author_id, reason, active, created_at, removed_at, removed_by) VALUES (?, ?, 'a', 1, ?, NULL, NULL), (?, ?, 'a', 0, ?, ?, NULL)",
+      [BIG, BIG2, T, BIG, BIG2, T, T],
+    );
+    await database.pool.query(
+      "INSERT INTO points_history (user_id, author_id, amount, balance_after, reason, created_at) VALUES (?, ?, -20, 50, 'Выговор #1', ?), (?, ?, 5, 55, 'руками', ?)",
+      [BIG, BIG2, T, BIG, BIG2, T],
+    );
+    const period = { since: new Date("2026-12-10T00:00:00Z"), until: null };
+    const w = await warningStats(db(), period);
+    expect(w).toMatchObject({
+      issued: 2,
+      active: 1,
+      removed: 0,
+      expired: 1,
+      byDay: [{ day: "2026-12-15", n: 2 }],
+    });
+    const p = await pointsStats(db(), period, 100);
+    expect(p).toMatchObject({ average: 100, people: 2, below: 1 });
+    expect(p.byKind.find((k) => k.kind === "warning")).toMatchObject({ minus: -20 });
+    expect(p.byKind.find((k) => k.kind === "manual")).toMatchObject({ plus: 5 });
+    const home = await homeStats(db(), period);
+    expect(home.warnings).toEqual({ active: 1, issued: 2 });
+    expect(home.points.people).toBe(2);
+    const c = await contractStats(db(), period);
+    expect(c).toMatchObject({ submitted: 0, approved: 0, paidSum: 0 });
+    expect(await countBelow(db(), 100)).toBe(1);
+  });
+
+  it("раздел семьи: сводка участника, выплаты, рейтинг, игры для календаря", async () => {
+    await database.pool.query(
+      "INSERT INTO users (discord_id, points, in_game_nick, created_at, updated_at) VALUES (?, 90, 'Tommy', ?, ?)",
+      [BIG, T, T],
+    );
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
+    await database.pool.query(
+      "INSERT INTO contract_payouts (id, actor_id, approved_count, rejected_count, recipient_count, total_amount, created_at) VALUES (1, ?, 2, 0, 2, 300, ?)",
+      [BIG2, T],
+    );
+    const report = (member: string, status: string, amount: number, paid: number, payout: number | null) =>
+      database.pool.query(
+        "INSERT INTO contract_reports (category_id, option_id, member_id, static_id, quantity, unit_price, total_amount, category_name, option_name, status, paid, payout_id, reviewed_at, created_at) VALUES (1, 1, ?, '1', 1, ?, ?, 'Рыба', 'Окунь', ?, ?, ?, ?, ?)",
+        [member, amount, amount, status, paid, payout, status === "PENDING" ? null : T, T],
+      );
+    await report(BIG, "APPROVED", 100, 1, 1);
+    await report(BIG2, "APPROVED", 200, 1, 1);
+    await report(BIG, "APPROVED", 50, 0, null);
+    await report(BIG, "PENDING", 70, 0, null);
+    await report(BIG, "REJECTED", 999, 0, null);
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 1");
+
+    const s = await famqMemberSummary(db(), BIG, new Date("2026-12-01T00:00:00Z"));
+    expect(s).toMatchObject({
+      points: 90,
+      nick: "Tommy",
+      activeWarnings: 0,
+      period: { submitted: 4, approved: 2, sum: 150 },
+      money: { pending: 70, accrued: 50, paid: 100 },
+      scoin: null,
+    });
+    expect(await famqMemberPayouts(db(), BIG)).toMatchObject([{ payoutId: 1, reports: 1, sum: 100 }]);
+    expect(await famqContractRating(db(), null)).toMatchObject([
+      { memberId: BIG2, sum: 200 },
+      { memberId: BIG, sum: 150, reports: 2 },
+    ]);
+
+    const gameId = await addGame(db(), "Мафия", null);
+    const game = (await getGame(db(), gameId))!;
+    const add = (startsAt: string) =>
+      addGameEvent(db(), { game, authorId: BIG, channelId: BIG2, startsAt, extra: null });
+    const soon = await add("2026-12-20T18:00:00.000000+03:00");
+    const gone = await add("2026-12-21T18:00:00.000000+03:00");
+    await toggleGameParticipant(db(), soon, BIG2);
+    await setGameEventStatus(db(), gone, "CANCELLED");
+    expect(await famqGameEvents(db(), true)).toMatchObject([{ id: soon, participants: [BIG2] }]);
+    expect(await famqGameEvents(db(), false)).toMatchObject([{ id: gone, participants: [] }]);
+    const between = await famqGameEventsBetween(
+      db(),
+      new Date("2026-12-19T00:00:00Z"),
+      new Date("2026-12-23T00:00:00Z"),
+    );
+    expect(between.map((e) => e.id)).toEqual([soon]);
+
+    await enqueueFamilyBotJob(db(), BIG, {
+      changes: [],
+      effects: [],
+      games: [{ op: "refresh", eventId: soon }],
+    });
+    await enqueueFamilyBotJob(db(), BIG, {
+      changes: [],
+      effects: [],
+      games: [{ op: "cancel", eventId: soon }],
+    });
+    expect((await recentGameJobs(db())).length).toBe(1);
+  });
+
+  it("реестр панелей переписывается целиком, задание панелей хранит отчёт", async () => {
+    const row = {
+      kind: "tasks",
+      channelId: BIG,
+      messageId: BIG2,
+      url: null,
+      state: "ok",
+      detail: null,
+      preview: "{}",
+    };
+    await replaceFamilyPanels(db(), [row, { ...row, kind: "rules" }]);
+    await replaceFamilyPanels(db(), [row]);
+    expect((await listFamilyPanels(db())).map((r) => [r.kind, r.channelId])).toEqual([["tasks", BIG]]);
+    const id = await enqueuePanelJob(db(), BIG, { op: "check" });
+    const [job] = await pendingFamilyBotJobs(db());
+    expect(job).toMatchObject({ id, kind: "panels", raw: { op: "check" } });
+    await finishFamilyBotJob(db(), job!, null, new Date(), "✅ ok");
+    expect((await recentPanelJobs(db()))[0]).toMatchObject({ status: "done", result: "✅ ok" });
   });
 });

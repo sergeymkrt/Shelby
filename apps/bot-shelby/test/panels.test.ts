@@ -96,3 +96,15 @@ describe("панель по кнопкам", () => {
     expect(panelKindOf({ components: [] } as unknown as Message)).toBeNull();
   });
 });
+
+describe("реестр панелей для сайта", () => {
+  it("все панели с кнопками есть во вкладке «Панели Discord», пример с кнопками", async () => {
+    const { BOT_PANELS, panelPreviewOf } = await import("@shelby/core/site");
+    for (const [kind, panel] of Object.entries(BUTTON_PANELS)) {
+      expect(BOT_PANELS.some((p) => p.key === kind)).toBe(true);
+      const preview = panelPreviewOf(JSON.parse(JSON.stringify(panel.payload())));
+      expect(preview.embeds.length).toBeGreaterThan(0);
+      expect(preview.rows.flat().length).toBeGreaterThan(0);
+    }
+  });
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import type { SiteViewer } from "@shelby/core/site";
+import { EMS_ENABLED, type SiteViewer } from "@shelby/core/site";
 import { Avatar } from "@shelby/ui/avatar";
 import {
   DropdownMenu,
@@ -25,7 +25,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { authClient } from "@/lib/auth-client";
 import { LoginButton } from "@/components/login-button";
-import { sectionOf } from "@/lib/pages";
+import { sectionOf, type SiteSection } from "@/lib/pages";
 import type { ViewerProfile } from "@/lib/viewer";
 import { NotificationBell } from "./notification-bell";
 import { Search } from "./search";
@@ -34,10 +34,14 @@ import { useSidebar } from "./sidebar-state";
 import { FeedbackButton } from "@/components/feedback/feedback-button";
 import { useLogoEgg } from "./easter-eggs";
 
+/** Панель бота — часть FAMQ: в Header подсвечен «FAMQ». */
+const headerSection = (s: SiteSection): SiteSection => (s === "bot" ? "famq" : s);
+
 /** Центр Header (§1.2): «Главная», «EMS», «FAMQ». */
 const NAV = [
   { href: "/", label: "Главная", section: "general", soon: false },
-  { href: "/ems", label: "EMS", section: "ems", soon: false },
+  // EMS выключен (`EMS_ENABLED`) — пункта нет.
+  ...(EMS_ENABLED ? [{ href: "/ems", label: "EMS", section: "ems", soon: false }] : []),
   { href: "/famq", label: "FAMQ", section: "famq", soon: false },
 ];
 
@@ -77,7 +81,7 @@ export function Header({
         key={n.href}
         href={n.href}
         onClick={onNavigate}
-        aria-current={n.section === sectionOf(pathname, viewer) ? "page" : undefined}
+        aria-current={n.section === headerSection(sectionOf(pathname, viewer)) ? "page" : undefined}
         className={cn(
           "inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground no-underline transition-colors duration-160 hover:bg-accent hover:text-foreground",
           "aria-[current=page]:bg-secondary aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--primary)]",

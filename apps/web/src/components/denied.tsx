@@ -15,6 +15,7 @@ const WHO: Record<Exclude<SiteAudience, "public">, string> = {
   "ems-had": "отделу HAD, старшему составу и инструкторам",
   family: "участникам семьи",
   "family-lead": "руководству семьи",
+  "bot-admin": "администраторам панели бота",
   admin: "техническим администраторам",
   "admin-forms": "CD, DCD, кураторам, Head и Dep Head",
   "admin-norms": "CD, DCD и кураторам",

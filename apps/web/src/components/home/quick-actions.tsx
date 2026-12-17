@@ -1,5 +1,6 @@
 "use client";
 
+import { EMS_ENABLED } from "@shelby/core/site";
 import { cn } from "@shelby/ui/utils";
 import {
   ArrowUpRightIcon,
@@ -95,26 +96,29 @@ function JoinFamily() {
 export function QuickActions({ joinHref }: { joinHref: string }) {
   return (
     <div className="grid gap-3" data-testid="quick-actions">
-      <div className="grid gap-3 md:grid-cols-3">
-        <InternalAction
-          href={joinHref}
-          icon={<HeartPulseIcon strokeWidth={1.75} />}
-          title="action.joinEms"
-          hint="action.joinEms.hint"
-        />
-        <InternalAction
-          href="/ems/info#services"
-          icon={<StethoscopeIcon strokeWidth={1.75} />}
-          title="action.service"
-          hint="action.service.hint"
-        />
-        <InternalAction
-          href="/ems/info#rules"
-          icon={<BookOpenIcon strokeWidth={1.75} />}
-          title="action.rules"
-          hint="action.rules.hint"
-        />
-      </div>
+      {/* EMS выключен (`EMS_ENABLED`) — остаются семья и календарь. */}
+      {EMS_ENABLED ? (
+        <div className="grid gap-3 md:grid-cols-3">
+          <InternalAction
+            href={joinHref}
+            icon={<HeartPulseIcon strokeWidth={1.75} />}
+            title="action.joinEms"
+            hint="action.joinEms.hint"
+          />
+          <InternalAction
+            href="/ems/info#services"
+            icon={<StethoscopeIcon strokeWidth={1.75} />}
+            title="action.service"
+            hint="action.service.hint"
+          />
+          <InternalAction
+            href="/ems/info#rules"
+            icon={<BookOpenIcon strokeWidth={1.75} />}
+            title="action.rules"
+            hint="action.rules.hint"
+          />
+        </div>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <JoinFamily />
         <InternalAction

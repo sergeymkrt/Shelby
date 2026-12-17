@@ -32,4 +32,26 @@ export * from "./repos/ratings";
 export * from "./repos/management";
 export * from "./repos/family";
 export { getSetting, toId, idsFromValue } from "./repos/settings";
-export { listVehicles } from "./repos/transport";
+export {
+  addVehicle,
+  getVehicle,
+  listVehicles,
+  setVehicleRoles,
+  setVehicleStatus,
+  updateVehicle,
+} from "./repos/transport";
+export {
+  type ContractReportFilter,
+  createContractsStore,
+  listContractReports,
+  listPayoutCandidates,
+} from "./repos/contracts";
+export * from "./repos/bot-stats";
+export { changePoints, PointsConflict } from "./repos/points";
+export * from "./repos/automod";
+export * from "./repos/reminders";
+export * from "./repos/games";
+export * from "./repos/scoin";
+export * from "./repos/tempvoice";
+export * from "./repos/maintenance";
+export * from "./repos/famq";

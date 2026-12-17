@@ -29,7 +29,7 @@
 | Deploy → Custom Start Command | `pnpm -s bot:start`                                                                                              |
 | Deploy → Replicas             | 1. Два процесса с одним токеном отвечают на кнопки дважды                                                        |
 | Deploy → Overlap / Draining   | overlap 0 (старая копия останавливается раньше, чем стартует новая), draining 15 с                               |
-| Deploy → Restart Policy       | On Failure, до 10 раз                                                                                            |
+| Deploy → Restart Policy       | On Failure, до 10 раз. Нужна и для «Перезапустить бота» на сайте: бот выходит с кодом 1, Railway поднимает его   |
 
 `-s` убирает из лога эхо команд pnpm (`$ …`): pnpm пишет его в stderr, и Railway красит такие строки красным. Ошибки скриптов и код выхода `-s` не скрывает.
 

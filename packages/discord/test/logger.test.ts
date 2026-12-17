@@ -165,3 +165,23 @@ describe("Logger: запись и эмбед", () => {
     expect(cut("🙂🙂🙂", 2)).toBe("🙂…");
   });
 });
+
+describe("Logger: выключенные на панели категории и события", () => {
+  it("в канал не уходит, в базу пишется", async () => {
+    const channel = new FakeChannel();
+    const { logger, store } = make(channel, {
+      log_contracts_channel_id: 10,
+      log_disabled: { contracts: ["contract_submit"] },
+    });
+    await logger.log("contracts", "contract_submit", { message: "Отчёт" });
+    await logger.log("contracts", "contract_approve", { message: "Одобрен" });
+    expect(store.rows.map((r) => r.action)).toEqual(["contract_submit", "contract_approve"]);
+    expect(channel.sent).toHaveLength(1);
+  });
+  it("категория целиком", async () => {
+    const channel = new FakeChannel();
+    const { logger } = make(channel, { log_contracts_channel_id: 10, log_disabled: { contracts: ["*"] } });
+    await logger.log("contracts", "contract_approve", { message: "Одобрен" });
+    expect(channel.sent).toHaveLength(0);
+  });
+});

@@ -3,12 +3,10 @@
  * Слово со звёздочкой на конце (`мат*`) ловит все слова, которые с него начинаются; без звёздочки — только
  * слово целиком. Можно задавать фразы с пробелами. Регистр и «ё/е» не важны.
  */
-import { casefold, Setting } from "@shelby/core";
+import { MAX_TIMEOUT_MINUTES, normalize, PY_WS, pySplit, Setting, stripStars, WORD } from "@shelby/core";
 import type { SettingsStore } from "@shelby/db";
 
-export const MAX_WORDS = 300;
-export const MAX_WORD_LEN = 64;
-export const MAX_TIMEOUT_MINUTES = 40320; // 28 дней — предел тайм-аута Discord
+export { MAX_TIMEOUT_MINUTES, MAX_WORD_LEN, MAX_WORDS, normalize, parseWords } from "@shelby/core";
 
 export interface FilterSettings {
   enabled: unknown;
@@ -40,36 +38,6 @@ export const ACTION_LABELS: Record<string, string> = {
 
 /** ID сообщений, которые удалил фильтр: лог удалений их пропускает, запись уже есть в логе модерации. */
 export const filteredMessageIds = new Set<string>();
-
-// Python str.split()/\s: пробельные символы Unicode.
-const PY_WS =
-  "\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-const SPLIT_WS = new RegExp(`[${PY_WS}]+`, "u");
-const WORD = "[\\p{L}\\p{N}_]"; // \w в Python: буквы, цифры (в т. ч. ²), подчёркивание
-
-export function normalize(text: string): string {
-  return casefold(text ?? "").replaceAll("ё", "е");
-}
-
-function pySplit(text: string): string[] {
-  return text.split(SPLIT_WS).filter(Boolean);
-}
-
-function stripStars(text: string): string {
-  return text.replace(/^\*+|\*+$/g, "");
-}
-
-/** Слова из текста модалки: по одному в строке или через запятую/точку с запятой. Без дублей, в исходном порядке. */
-export function parseWords(raw: string): string[] {
-  const result: string[] = [];
-  for (const part of (raw ?? "").split(/[\n,;]+/)) {
-    const word = Array.from(pySplit(normalize(part)).join(" "))
-      .slice(0, MAX_WORD_LEN)
-      .join("");
-    if (stripStars(word) && !result.includes(word)) result.push(word);
-  }
-  return result.slice(0, MAX_WORDS);
-}
 
 /** int() в Python для настройки: число, строка с целым, bool; иначе null. */
 function pyInt(value: unknown): number | null {

@@ -7,6 +7,9 @@ export { nowIso, upsertSet } from "./helpers";
 export { parseDatabaseUrl, redactDatabaseUrl } from "./url";
 export * from "./repos/settings";
 export * from "./repos/logs";
+export * from "./repos/automod";
+export * from "./repos/reminders";
+export * from "./repos/scoin";
 export * from "./repos/maintenance";
 
 export * from "./migrations";
@@ -56,3 +59,5 @@ export * from "./repos/calendar";
 export * from "./repos/ratings";
 export * from "./repos/management";
 export * from "./repos/family";
+export * from "./repos/famq";
+export * from "./repos/bot-stats";

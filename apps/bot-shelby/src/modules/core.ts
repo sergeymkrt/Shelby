@@ -32,12 +32,20 @@ import type { BotContext, Module } from "../framework/types";
 import { attachView } from "../framework/views";
 
 /** Подписи планировщиков на странице «Здоровье»: имя кога → что он делает. */
-const SCHEDULER_LABELS: Record<string, string> = {
+export const SCHEDULER_LABELS: Record<string, string> = {
   Games: "Анонсы игр",
   Birthdays: "Дни рождения",
   Backup: "Бэкап базы",
   BpHelp: "Сброс заявок помощи с БП",
+  Site: "Связь с сайтом",
+  Reminders: "Напоминания",
+  "Blackjack.blackjack_tables": "Блэкджек: столы",
+  "Blackjack.scoin_accruals": "SCoin: начисления",
 };
+
+/** Подпись планировщика: по «ког.имя», затем по когу. */
+export const schedulerLabel = (loop: { cog: string; name: string }) =>
+  SCHEDULER_LABELS[`${loop.cog}.${loop.name}`] ?? SCHEDULER_LABELS[loop.cog] ?? `${loop.cog}.${loop.name}`;
 
 const HELP_SECTIONS: Record<string, string[]> = {
   Базовые: ["/пинг", "/аптайм", "/бот", "/сервер", "/помощь"],
@@ -309,7 +317,7 @@ export async function healthEmbed(ctx: BotContext): Promise<EmbedBuilder> {
   fields.push(["❗ Ошибки", errors, true]);
 
   const loops = [...ctx.loops]
-    .map((loop) => ({ loop, label: SCHEDULER_LABELS[loop.cog] ?? `${loop.cog}.${loop.name}` }))
+    .map((loop) => ({ loop, label: schedulerLabel(loop) }))
     .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
     .map(({ loop, label }) => {
       if (loop.isRunning()) {

@@ -4,6 +4,7 @@ import {
   type EmsActor,
   emsAdminTools,
   type FamilyActor,
+  EMS_ENABLED,
   NO_FAMILY,
   resolveFamilyActor,
   GUEST,
@@ -110,9 +111,10 @@ export const getViewer = cache(async (): Promise<Viewer> => {
     getFamilyRoleSettings(),
     getDiscordAccount(getDb(), session.user.id),
   ]);
-  const needsConsent = emsServerId() !== null && !account?.scopes.includes(MEMBER_SCOPE);
+  // EMS выключен (`EMS_ENABLED`): роли сервера EMS не спрашиваем и повторного входа не просим.
+  const needsConsent = EMS_ENABLED && emsServerId() !== null && !account?.scopes.includes(MEMBER_SCOPE);
   // Роли давно не сверяли — спросить Discord после ответа: страница не ждёт, новые роли — со следующей.
-  if (!needsConsent && (!member || Date.now() - member.updatedAt.getTime() > SYNC_MS))
+  if (EMS_ENABLED && !needsConsent && (!member || Date.now() - member.updatedAt.getTime() > SYNC_MS))
     after(() =>
       syncEmsMember(session.user.id, discordId).then(
         () => undefined,
@@ -135,7 +137,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
 
   // Семья — только по ролям сервера семьи; техадминистратор видит её разделы через `admin` в canOpen.
   const family = onFamilyServer
-    ? resolveFamilyActor({ roleIds: familyMember.roleIds, ...familyRoles })
+    ? resolveFamilyActor({ roleIds: familyMember.roleIds, discordId, ...familyRoles })
     : NO_FAMILY;
 
   const nick = onServer
@@ -149,12 +151,14 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   return {
     access: {
       signedIn: true,
-      ems: actor.employee,
-      emsStaff: isEmsStaff(actor),
-      emsHad: actor.employee && actor.departments.has("HAD"),
+      // EMS выключен (`EMS_ENABLED`) — для сайта человек не сотрудник EMS.
+      ems: EMS_ENABLED && actor.employee,
+      emsStaff: EMS_ENABLED && isEmsStaff(actor),
+      emsHad: EMS_ENABLED && actor.employee && actor.departments.has("HAD"),
       family: family.member,
       familyLead: family.lead,
-      adminTools: emsAdminTools(actor, grants),
+      botAdmin: family.botAdmin,
+      adminTools: EMS_ENABLED ? emsAdminTools(actor, grants) : [],
       admin,
     },
     profile: {

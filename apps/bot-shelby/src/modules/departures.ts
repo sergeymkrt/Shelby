@@ -11,10 +11,10 @@
  */
 import {
   charLength,
-  COLORS,
   compareIds,
   discordTimestamp,
   parseIso,
+  profileNickname,
   pyStr,
   Setting,
   sliceChars,
@@ -34,7 +34,7 @@ import {
   type TaskRow,
   type UserRow,
 } from "@shelby/db";
-import { baseEmbed, discordErrorText, resolveChannel, sortedRoles } from "@shelby/discord";
+import { baseEmbed, discordErrorText, infoColor, resolveChannel, sortedRoles } from "@shelby/discord";
 import {
   AuditLogEvent,
   DiscordAPIError,
@@ -45,6 +45,8 @@ import {
 } from "discord.js";
 import { on, type BotContext, type Module } from "../framework/types";
 import { findActor } from "../shared/auditLog";
+import { setMemberNick } from "../shared/nickname";
+import { notifyEmbed } from "../shared/notify";
 import { refreshWarningsList } from "../shared/punishments";
 
 const TASK_STATUS: Record<string, string> = { OPEN: "назначена", IN_PROGRESS: "в работе" };
@@ -137,13 +139,15 @@ async function onMemberRemove(ctx: BotContext, member: GuildMember | PartialGuil
 
   // Кик и бан тоже вызывают on_member_remove: кто это сделал, видно в журнале аудита.
   let how = "ушёл сам";
+  let moderator = "—";
   for (const [type, verb] of [
     [AuditLogEvent.MemberBanAdd, "забанен"],
     [AuditLogEvent.MemberKick, "кикнут"],
   ] as const) {
     const actor = await findActor(member.guild, type, member.id);
     if (actor !== null) {
-      how = `${verb}: ${typeof actor === "string" ? `<@${actor}>` : actor.toString()}`;
+      moderator = typeof actor === "string" ? `<@${actor}>` : actor.toString();
+      how = `${verb}: ${moderator}`;
       if (type === AuditLogEvent.MemberBanAdd) await setUserStatus(ctx.db, member.id, "banned"); // бан через Discord, а не /бан
       break;
     }
@@ -166,11 +170,23 @@ async function onMemberRemove(ctx: BotContext, member: GuildMember | PartialGuil
   }
   const unfinished = await unfinishedTasksOf(ctx.db, member.id);
 
-  const embed = baseEmbed(
-    "📤 Участник покинул семью",
-    `${member.toString()} (\`${member.id}\`, ${member.user.tag})\n${how}`,
-    COLORS.warning,
-  );
+  // Шаблон «Уход участника» с панели; выключен — сводку руководству не шлём, в лог пишем.
+  const embed = await notifyEmbed(ctx, "leave", {
+    user: member.toString(),
+    username: member.user.tag,
+    id: member.id,
+    server: member.guild.name,
+    reason: how,
+    moderator,
+  });
+  if (!embed) {
+    await ctx.logger.log("members", "family_left", {
+      user: member.user,
+      target: member.user,
+      message: `Покинул семью (${how})`,
+    });
+    return;
+  }
   embed.setThumbnail(member.displayAvatarURL());
   embed.addFields(
     { name: "Ник и статик", value: who(row), inline: true },
@@ -200,11 +216,36 @@ async function onMemberRemove(ctx: BotContext, member: GuildMember | PartialGuil
 
 // ---------- Возвращение ----------
 
+/** «Восстановление ника» (панель, «Общие»): бывшему участнику — ник из личного дела. */
+export async function restoreNick(ctx: BotContext, member: GuildMember, row: UserRow): Promise<void> {
+  if (!(await ctx.settings.getSetting(Setting.RESTORE_NICK, false))) return;
+  const nick = profileNickname(row);
+  if (!nick || member.nickname === nick) return;
+  try {
+    await setMemberNick(ctx.db, member, nick, {
+      reason: "Возвращение: ник из личного дела",
+      autoRestored: true,
+    });
+    await ctx.logger.log("nicknames", "auto_restore", {
+      user: member,
+      target: member,
+      message: `Ник из личного дела: ${nick}`,
+    });
+  } catch (error) {
+    if (!(error instanceof DiscordAPIError)) throw error;
+    await ctx.logger.log("errors", "nickname_forbidden", {
+      user: member,
+      message: `Не удалось вернуть ник «${nick}»: ${discordErrorText(error)}`,
+    });
+  }
+}
+
 async function onMemberJoin(ctx: BotContext, member: GuildMember): Promise<void> {
   if (member.guild.id !== ctx.config.serverId || member.user.bot) return;
   const row = await getUser(ctx.db, member.id);
   if (row === null || ["none", "active"].includes(row.status ?? "")) return;
 
+  await restoreNick(ctx, member, row);
   const allWarnings = await listWarnings(ctx.db, member.id, false);
   const active = allWarnings.filter((w) => w.active).length;
   const notes = await getCaseNotes(ctx.db, member.id, 3);
@@ -213,7 +254,7 @@ async function onMemberJoin(ctx: BotContext, member: GuildMember): Promise<void>
   const embed = baseEmbed(
     "📥 Вернулся бывший участник",
     `${member.toString()} (\`${member.id}\`, ${member.user.tag})\nСтатус в деле: **${status}** · \`/дело\` для подробностей`,
-    COLORS.info,
+    infoColor(),
   );
   embed.setThumbnail(member.displayAvatarURL());
   embed.addFields({ name: "Ник и статик", value: who(row), inline: true });

@@ -81,6 +81,7 @@ describe("schema", () => {
       "family_channels",
       "family_member_roles",
       "family_members",
+      "family_panels",
       "family_roles",
       "site_calendar_events",
       "site_calendar_reminders",
@@ -93,10 +94,12 @@ describe("schema", () => {
     ]);
   });
 
-  it("32 таблицы бота семьи: 31 из старого бота и заявки на повышение", () => {
+  it("37 таблиц бота семьи: 31 из старого бота, заявки на повышение, предупреждения автомодерации, напоминания, SCoin и блэкджек", () => {
     expect(names.filter((name) => !isSite(name))).toEqual(
       [
         "applications",
+        "automod_strikes",
+        "blackjack_tables",
         "blacklist",
         "bp_help_tickets",
         "case_history",
@@ -119,6 +122,9 @@ describe("schema", () => {
         "promotion_requests",
         "reaction_role_items",
         "reaction_role_panels",
+        "reminders",
+        "scoin_accounts",
+        "scoin_history",
         "settings",
         "suggestion_votes",
         "suggestions",

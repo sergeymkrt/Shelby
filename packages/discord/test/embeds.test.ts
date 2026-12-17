@@ -17,3 +17,16 @@ describe("эмбеды без проверки длин", () => {
     expect(data.timestamp).toBeTruthy();
   });
 });
+
+describe("цвет системных сообщений", () => {
+  it("меняет info и baseEmbed по умолчанию, null возвращает стандартный", async () => {
+    const { baseEmbed, infoEmbed, setSystemColor, successEmbed } = await import("../src/embeds");
+    const { COLORS } = await import("@shelby/core");
+    setSystemColor(0x123456);
+    expect(infoEmbed("a").data.color).toBe(0x123456);
+    expect(baseEmbed("a").data.color).toBe(0x123456);
+    expect(successEmbed("a").data.color).toBe(COLORS.success);
+    setSystemColor(null);
+    expect(infoEmbed("a").data.color).toBe(COLORS.info);
+  });
+});

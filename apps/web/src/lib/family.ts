@@ -22,16 +22,30 @@ const FAMILY_ROLE_KEY = "family_role_id";
 const MANAGEMENT_ROLES_KEY = "management_role_ids";
 const ROSTER_KEY = "roster_roles";
 const CHIEF_KEY = "chief_recruiter_id";
+const ADMIN_ROLES_KEY = "site_admin_role_ids";
+const ADMIN_USERS_KEY = "site_admin_user_ids";
 
-/** Семейная роль и роли руководства из настроек бота — один раз на запрос. */
+/** Семейная роль, роли руководства и доверенные администраторы панели бота — один раз на запрос. */
 export const getFamilyRoleSettings = cache(
-  async (): Promise<{ familyRoleId: string | null; managementRoleIds: Set<string> }> => {
+  async (): Promise<{
+    familyRoleId: string | null;
+    managementRoleIds: Set<string>;
+    adminRoleIds: Set<string>;
+    adminUserIds: Set<string>;
+  }> => {
     const db = getDb();
-    const [family, management] = await Promise.all([
+    const [family, management, adminRoles, adminUsers] = await Promise.all([
       getSetting(db, FAMILY_ROLE_KEY),
       getSetting(db, MANAGEMENT_ROLES_KEY, []),
+      getSetting(db, ADMIN_ROLES_KEY, []),
+      getSetting(db, ADMIN_USERS_KEY, []),
     ]);
-    return { familyRoleId: familyIdOf(family), managementRoleIds: idsFromValue(management) };
+    return {
+      familyRoleId: familyIdOf(family),
+      managementRoleIds: idsFromValue(management),
+      adminRoleIds: idsFromValue(adminRoles),
+      adminUserIds: idsFromValue(adminUsers),
+    };
   },
 );
 

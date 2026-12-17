@@ -8,6 +8,9 @@
  */
 import type { Module } from "../framework/types";
 import { auditModule } from "./audit";
+import { automodModule } from "./automod";
+import { blackjackModule } from "./blackjack";
+import { remindersModule } from "./reminders";
 import { autorolesModule } from "./autoroles";
 import { backupModule } from "./backup";
 import { birthdaysModule } from "./birthdays";
@@ -67,11 +70,14 @@ export const MODULES: Module[] = [
   backupModule,
   messagelogModule,
   wordfilterModule,
+  automodModule,
   sayModule,
   rosterModule,
   casefilesModule,
   // Новые модули (после перехода со старого бота).
   panelsModule,
   promotionsModule,
+  remindersModule,
+  blackjackModule,
   siteModule,
 ];

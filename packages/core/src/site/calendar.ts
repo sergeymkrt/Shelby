@@ -69,6 +69,7 @@ export const CALENDAR_KINDS = [
   "exam",
   "work",
   "promotion",
+  "game",
 ] as const;
 export type CalendarKind = (typeof CALENDAR_KINDS)[number];
 export const CALENDAR_KIND_TITLE: Record<CalendarKind, string> = {
@@ -80,6 +81,7 @@ export const CALENDAR_KIND_TITLE: Record<CalendarKind, string> = {
   exam: "Экзамены",
   work: "Запросы о работе",
   promotion: "Повышения",
+  game: "Игры семьи",
 };
 export const isCalendarKind = (v: unknown): v is CalendarKind =>
   typeof v === "string" && (CALENDAR_KINDS as readonly string[]).includes(v);

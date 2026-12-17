@@ -9,7 +9,7 @@ import type { Viewer } from "./viewer";
  * (configure по квалификациям), «Семья Shelby» (Е1) — руководство семьи.
  */
 export async function contentEditor(viewer: Viewer, page: string): Promise<boolean> {
-  if (page === "/famq") return viewer.family.lead;
+  if (page === "/famq" || page === "/famq/home") return viewer.family.lead;
   const a = viewer.actor;
   if (!a || !viewer.discordId) return false;
   if (page === "/ems/work/therapist")

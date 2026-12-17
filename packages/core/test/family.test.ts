@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOT_TABS,
   canOpen,
   checkFamilyField,
+  contractTemplateExample,
+  familyRawValue,
+  familySettingKey,
+  mergeFamilySetting,
   FAMILY_FIELDS,
   FAMILY_SETTINGS,
   type FamilyCheckContext,
@@ -33,9 +38,21 @@ describe("resolveFamilyActor", () => {
   const settings = { familyRoleId: "100", managementRoleIds: new Set(["200"]) };
 
   it("семейная роль — участник, роль руководства — ещё и руководство", () => {
-    expect(resolveFamilyActor({ roleIds: ["100"], ...settings })).toEqual({ member: true, lead: false });
-    expect(resolveFamilyActor({ roleIds: ["200"], ...settings })).toEqual({ member: true, lead: true });
-    expect(resolveFamilyActor({ roleIds: ["300"], ...settings })).toEqual({ member: false, lead: false });
+    expect(resolveFamilyActor({ roleIds: ["100"], ...settings })).toEqual({
+      member: true,
+      lead: false,
+      botAdmin: false,
+    });
+    expect(resolveFamilyActor({ roleIds: ["200"], ...settings })).toEqual({
+      member: true,
+      lead: true,
+      botAdmin: true,
+    });
+    expect(resolveFamilyActor({ roleIds: ["300"], ...settings })).toEqual({
+      member: false,
+      lead: false,
+      botAdmin: false,
+    });
   });
 
   it("без семейной роли в настройках участник — только руководство", () => {
@@ -44,7 +61,25 @@ describe("resolveFamilyActor", () => {
     ).toEqual({
       member: false,
       lead: false,
+      botAdmin: false,
     });
+  });
+
+  it("панель бота: доверенные роли и список людей; оба пусты — руководство", () => {
+    const admins = { ...settings, adminRoleIds: new Set(["500"]), adminUserIds: new Set(["42"]) };
+    expect(resolveFamilyActor({ roleIds: ["200"], ...admins }).botAdmin).toBe(false);
+    expect(resolveFamilyActor({ roleIds: ["500"], ...admins }).botAdmin).toBe(true);
+    expect(resolveFamilyActor({ roleIds: [], discordId: "42", ...admins }).botAdmin).toBe(true);
+    expect(resolveFamilyActor({ roleIds: [], discordId: "43", ...admins }).botAdmin).toBe(false);
+    const onlyUsers = { ...settings, adminRoleIds: new Set<string>(), adminUserIds: new Set(["42"]) };
+    expect(resolveFamilyActor({ roleIds: ["200"], ...onlyUsers }).botAdmin).toBe(false);
+  });
+
+  it("панель бота открывает только её администратор (и техадминистратор)", () => {
+    const signedIn = { ...GUEST, signedIn: true };
+    expect(canOpen({ ...signedIn, familyLead: true }, "bot-admin")).toBe(false);
+    expect(canOpen({ ...signedIn, botAdmin: true }, "bot-admin")).toBe(true);
+    expect(canOpen({ ...signedIn, admin: true }, "bot-admin")).toBe(true);
   });
 
   it("настройки бота открывает только руководство семьи", () => {
@@ -56,6 +91,19 @@ describe("resolveFamilyActor", () => {
 });
 
 describe("checkFamilyField", () => {
+  it("люди: Discord ID списком чисел, не ID — ошибка", () => {
+    const f = field("site_admin_user_ids");
+    expect(checkFamilyField(f, ["123456789012345678", "123456789012345678"], ctx)).toEqual({
+      value: [123456789012345678n],
+      log: "Доверенные администраторы: <@123456789012345678>",
+    });
+    expect(checkFamilyField(f, ["abc"], ctx)).toHaveProperty("error");
+    expect(checkFamilyField(f, [], ctx)).toEqual({
+      value: null,
+      log: "Доверенные администраторы: список очищен",
+    });
+  });
+
   it("канал: ID пишется числом, как у бота; тип канала проверяется", () => {
     const result = checkFamilyField(field("news_channel_id"), "11", ctx);
     expect(result).toEqual({ value: 11n, log: "Канал новостей: <#11>" });
@@ -166,5 +214,111 @@ describe("parseFamilyBotJob", () => {
       effects: ["roster"],
     });
     expect(parseFamilyBotJob(null)).toEqual({ changes: [], effects: [] });
+  });
+
+  it("действия контрактов и файлы лога: битые отбрасываются", () => {
+    const M = "920000000000000002";
+    expect(
+      parseFamilyBotJob({
+        changes: [],
+        effects: [],
+        logs: [
+          {
+            category: "contracts",
+            action: "contract_payout",
+            message: "m",
+            files: [
+              ["a.txt", "x"],
+              ["b", 1],
+            ],
+          },
+        ],
+        contracts: [
+          { op: "reviewed", reportId: 1 },
+          { op: "dm", memberId: M, kind: "approved", reportId: 2 },
+          { op: "dm", memberId: "123", kind: "approved", reportId: 2 },
+          { op: "close", reportIds: [3, "4", 0], remove: true },
+          { op: "close", reportIds: [] },
+          { op: "drop", reportId: 1 },
+        ],
+      }),
+    ).toEqual({
+      changes: [],
+      effects: [],
+      logs: [
+        {
+          category: "contracts",
+          action: "contract_payout",
+          message: "m",
+          user: null,
+          files: [["a.txt", "x"]],
+        },
+      ],
+      contracts: [
+        { op: "reviewed", reportId: 1 },
+        { op: "dm", memberId: M, kind: "approved", reportId: 2 },
+        { op: "close", reportIds: [3], remove: true },
+      ],
+    });
+  });
+});
+
+describe("веб-панель бота: свойства JSON-настроек", () => {
+  it("каждый раздел — на своей вкладке, ключи полей не повторяются", () => {
+    const keys = FAMILY_SETTINGS.flatMap((s) => s.fields.map((f) => f.key));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const s of FAMILY_SETTINGS) expect(BOT_TABS.some((t) => t.key === s.tab)).toBe(true);
+  });
+
+  it("баллы: значение из punishments, без настройки — как у бота", () => {
+    const f = field("punishments.start_points");
+    expect(familySettingKey(f)).toBe("punishments");
+    expect(readFamilyField(f, familyRawValue(f, undefined))).toBe("100");
+    expect(readFamilyField(f, familyRawValue(f, { start_points: 50 }))).toBe("50");
+    const low = field("punishments.low_points");
+    expect(readFamilyField(low, familyRawValue(low, {}))).toBe("");
+    expect(checkFamilyField(low, "", ctx)).toEqual({ value: null, log: "Порог «мало баллов»: выключено" });
+    expect(checkFamilyField(f, "-1", ctx)).toHaveProperty("error");
+  });
+
+  it("слияние сохраняет чужие свойства, null удаляет свойство", () => {
+    expect(mergeFamilySetting("punishments", { warn_alert: 3, x: 1 }, { low_points: 5 })).toEqual({
+      warn_alert: 3,
+      x: 1,
+      low_points: 5,
+    });
+    expect(mergeFamilySetting("faction_roles", { EMS: 1n }, { EMS: null })).toBeNull();
+  });
+
+  it("контракты: проверка по SPECS, запись — все поля, как у бота", () => {
+    const title = field("contracts.panel_title");
+    expect(checkFamilyField(title, "  Сдать отчёт ", ctx)).toEqual({
+      value: "Сдать отчёт",
+      log: "Заголовок панели: Сдать отчёт",
+    });
+    expect(checkFamilyField(field("contracts.top_size"), "99", ctx)).toHaveProperty("error");
+    expect(checkFamilyField(field("contracts.color_pending"), "#ff0000", ctx)).toMatchObject({
+      value: 0xff0000,
+    });
+    expect(checkFamilyField(field("contracts.report_channel_id"), "12", ctx)).toHaveProperty("error");
+    const merged = mergeFamilySetting("contracts", { top_size: 5, junk: 1 }, { panel_title: "X" }) as Record<
+      string,
+      unknown
+    >;
+    expect(merged.top_size).toBe(5);
+    expect(merged.panel_title).toBe("X");
+    expect(merged).not.toHaveProperty("junk");
+    expect(readFamilyField(field("contracts.color_pending"), 0xe67e22)).toBe("#e67e22");
+    expect(contractTemplateExample("payout_line_template", "{staticId};{amount}")).toBe("123456;150000");
+    expect(contractTemplateExample("payout_line_template", "{nope}")).toBeNull();
+  });
+
+  it("фильтр слов: список слов как у бота", () => {
+    const words = field("word_filter.words");
+    expect(checkFamilyField(words, "Спам*\nспам*\nЁлка", ctx)).toEqual({
+      value: ["спам*", "елка"],
+      log: "Слова: 2",
+    });
+    expect(readFamilyField(words, ["a", "b"])).toBe("a\nb");
   });
 });

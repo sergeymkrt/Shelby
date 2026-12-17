@@ -119,6 +119,107 @@ export const warnings = mysqlTable(
   (t) => [index("idx_warnings_user").on(t.userId, t.active)],
 );
 
+/**
+ * Предупреждения автомодерации (веб-панель, «Модерирование»): нарушение фильтра с действием «Предупреждение».
+ * По числу действующих (reset = 0, не старше срока из automod_ladder) бот выполняет ступень наказаний.
+ * created_at — ISO МСК, как у выговоров.
+ */
+export const automodStrikes = mysqlTable(
+  "automod_strikes",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    filter: varchar("filter", { length: 24 }).notNull(),
+    reason: varchar("reason", { length: 500 }).notNull(),
+    /** Номер ступени, которую выполнил бот (с 1); NULL — без ступени. */
+    step: int("step"),
+    reset: int("reset").notNull().default(0),
+    createdAt: varchar("created_at", { length: 40 }).notNull(),
+  },
+  (t) => [index("ix_automod_strikes_user").on(t.userId, t.reset)],
+);
+
+/**
+ * Напоминания по расписанию (веб-панель → «Напоминания»). Создаёт и правит сайт, отправляет бот.
+ * schedule — JSON расписания (`ReminderSchedule` в @shelby/core), время — в поясе `server_timezone`.
+ * next_at — следующая отправка, ISO UTC (`toISOString`); NULL — больше не будет. Бот «забирает» напоминание
+ * условием next_at = прежнему значению: повторная проверка не отправит его дважды.
+ */
+export const reminders = mysqlTable(
+  "reminders",
+  {
+    id: id(),
+    title: varchar("title", { length: 256 }).notNull(),
+    text: text("text").notNull(),
+    color: int("color"),
+    /** channel | dm */
+    target: varchar("target", { length: 8 }).notNull(),
+    channelId: discordId("channel_id"),
+    userId: discordId("user_id"),
+    /** JSON-массивы ID строками */
+    mentionRoles: text("mention_roles"),
+    mentionUsers: text("mention_users"),
+    schedule: text("schedule").notNull(),
+    enabled: int("enabled").notNull().default(1),
+    nextAt: varchar("next_at", { length: 32 }),
+    lastSentAt: varchar("last_sent_at", { length: 32 }),
+    lastError: varchar("last_error", { length: 500 }),
+    sentCount: int("sent_count").notNull().default(0),
+    createdBy: discordId("created_by").notNull(),
+    createdAt: varchar("created_at", { length: 32 }).notNull(),
+    updatedAt: varchar("updated_at", { length: 32 }).notNull(),
+  },
+  (t) => [index("ix_reminders_next").on(t.enabled, t.nextAt)],
+);
+
+/** SCoin — игровая валюта блэкджека, отдельно от баллов (веб-панель → «Развлечения»). */
+export const scoinAccounts = mysqlTable("scoin_accounts", {
+  userId: discordId("user_id").primaryKey(),
+  balance: int("balance").notNull(),
+  /** Конец последней игры (ISO UTC): задержка между играми. */
+  lastGameAt: varchar("last_game_at", { length: 32 }),
+  createdAt: varchar("created_at", { length: 32 }).notNull(),
+  updatedAt: varchar("updated_at", { length: 32 }).notNull(),
+});
+
+/** Движения SCoin: ставки, выигрыши, начисления, правки администратора. */
+export const scoinHistory = mysqlTable(
+  "scoin_history",
+  {
+    id: id(),
+    userId: discordId("user_id").notNull(),
+    delta: int("delta").notNull(),
+    balanceAfter: int("balance_after").notNull(),
+    /** ScoinKind из @shelby/core */
+    kind: varchar("kind", { length: 16 }).notNull(),
+    note: varchar("note", { length: 500 }),
+    actorId: discordId("actor_id"),
+    createdAt: varchar("created_at", { length: 32 }).notNull(),
+  },
+  (t) => [index("ix_scoin_history_user").on(t.userId, t.id)],
+);
+
+/**
+ * Столы блэкджека. state — JSON `BlackjackState` (колода, дилер, места игроков со ставками).
+ * status: waiting (сбор игроков) | playing | finished | cancelled. deadline_at (ISO UTC) — когда начать
+ * игру сама или остановить тех, кто не успел; по нему стол доигрывается и после перезапуска бота.
+ */
+export const blackjackTables = mysqlTable(
+  "blackjack_tables",
+  {
+    id: id(),
+    channelId: discordId("channel_id").notNull(),
+    messageId: discordId("message_id"),
+    hostId: discordId("host_id").notNull(),
+    status: varchar("status", { length: 16 }).notNull(),
+    state: text("state").notNull(),
+    deadlineAt: varchar("deadline_at", { length: 32 }),
+    createdAt: varchar("created_at", { length: 32 }).notNull(),
+    updatedAt: varchar("updated_at", { length: 32 }).notNull(),
+  },
+  (t) => [index("ix_blackjack_tables_status").on(t.status)],
+);
+
 export const pointsHistory = mysqlTable(
   "points_history",
   {
@@ -482,6 +583,8 @@ export const games = mysqlTable(
     /** Куда публиковать по умолчанию: канал, форум или публикация форума. */
     channelId: discordId("channel_id"),
     createdAt: text("created_at").notNull(),
+    /** Выключенную игру нельзя анонсировать (веб-панель, П10). Миграция 0036. */
+    enabled: int("enabled").notNull().default(1),
   },
   // Имя от MySQL: UniqueConstraint("name") без имени.
   (t) => [unique("name").on(t.name)],
@@ -2321,8 +2424,33 @@ export const familyBotJobs = mysqlTable(
     status: varchar("status", { length: 8 }).notNull().default("pending"),
     attempts: int("attempts").notNull().default(0),
     lastError: varchar("last_error", { length: 500 }),
+    /** Отчёт бота о выполнении (строки через перевод строки): у заданий панелей — итог по каждой. */
+    result: text("result"),
     createdAt: utc("created_at").notNull(),
     doneAt: utc("done_at"),
   },
   (t) => [index("ix_family_bot_jobs_status").on(t.status, t.id)],
+);
+
+/**
+ * Реестр панелей бота семьи для сайта (вкладка «Панели Discord»): бот переписывает его целиком после
+ * проверки, публикации и пересборки. Одна строка — одно место панели (у панели может быть несколько мест
+ * или ни одного). state: ok | missing (сообщение удалено) | none (не опубликована) | noperm | error.
+ * preview — JSON сообщения панели (текст, эмбеды, кнопки) для примера на сайте. Кэш: в бэкап не попадает.
+ */
+export const familyPanels = mysqlTable(
+  "family_panels",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    kind: varchar("kind", { length: 24 }).notNull(),
+    channelId: discordId("channel_id"),
+    messageId: discordId("message_id"),
+    /** Ссылка на сообщение (сервер семьи сайт не знает). */
+    url: varchar("url", { length: 200 }),
+    state: varchar("state", { length: 8 }).notNull(),
+    detail: varchar("detail", { length: 500 }),
+    preview: text("preview"),
+    checkedAt: utc("checked_at").notNull(),
+  },
+  (t) => [index("ix_family_panels_kind").on(t.kind)],
 );

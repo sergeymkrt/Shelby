@@ -14,6 +14,7 @@ export const BUTTON_PANEL_KINDS = [
   "changerequests",
   "tasks",
   "promotions",
+  "blackjack",
 ] as const;
 export type ButtonPanelKind = (typeof BUTTON_PANEL_KINDS)[number];
 export type PanelKind = ButtonPanelKind | "rules";

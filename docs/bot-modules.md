@@ -6,10 +6,10 @@
 
 ## Сводка
 
-- Модулей: 32 (29 — по разделу на каждый ког из `COGS` в `bot.py`, и новые `panels`, `promotions`, `site`).
+- Модулей: 35 (29 — по разделу на каждый ког из `COGS` в `bot.py`, и новые `panels`, `promotions`, `site`, `automod`, `reminders`, `blackjack`).
 - Слэш-команд: 51 конечная (из них 17 подкоманд в 4 группах: `/чс`, `/контракты`, `/ник`, `/баллы`).
-- Планировщиков `tasks.loop`: 7 (+ отложенное обновление состава и паузы 1,5 с перед чтением журнала аудита).
-- Таблиц: 32, ключей настроек: 59 + лог-каналы `log_<категория>_channel_id`. Для сайта бот ещё пишет `family_*` (модуль `site`).
+- Планировщиков `tasks.loop`: 7 у старых модулей, плюс `reminders_tick`, `blackjack_tables`, `scoin_accruals` (+ отложенное обновление состава и паузы 1,5 с перед чтением журнала аудита).
+- Таблиц: 37 (с `automod_strikes`, `reminders`, `scoin_accounts`, `scoin_history`, `blackjack_tables`), ключей настроек: 59 + лог-каналы `log_<категория>_channel_id`. Для сайта бот ещё пишет `family_*` (модуль `site`).
 
 ## Общие правила
 
@@ -19,6 +19,7 @@
 - Параметры с русскими именами; общие фабрики `utils/params.py`: `участник` (пользователь), `причина` (текст, max_length=500), `количество`.
 - Глобальная проверка «Доступ к командам» (`command_access` = `{"баллы выдать": [role_id]}`): если у команды выбраны роли, её используют только они, владелец и «Администратор».
 - Права (`utils/permissions.py`): `is_management`, `can_moderate` (руководство), `can_handle_applications` (руководство, рекрутёры, Chief), `can_take_over_applications` (Chief и руководство), `can_blacklist` (+ `blacklist_role_ids`), `can_points` (= `can_moderate`), `is_recruiter`, `is_high_staff` (старший состав, `high_staff_role_ids`), `can_create_tasks` (руководство и старший состав), `is_owner`. Право Discord «Администратор» считается руководством.
+- Правила команд с веб-панели (`command_rules`, `shared/commandRules.ts`, проверка в маршрутизаторе сразу после «Доступа к командам»): команда выключена, только в выбранных каналах (ветка — по родителю), задержка между вызовами на человека (считается после всех проверок прав). Отказ — эфемерный эмбед, текст и цвет — «свой ответ» правила (`{command}`, `{reason}`, `{user}`). Владелец и «Администратор» не ограничены; `/настройки`, `/бэкап`, `/правила-загрузить` и `/бот` не ограничиваются (`LOCKED_COMMANDS`). Реестр команд для сайта (`command_registry`) пишет модуль site.
 - Команды, доступ к которым «Доступ к командам» не меняет (`OWNER_ONLY_COMMANDS`): `/правила-загрузить` — только владелец, `/настройки` и `/бэкап` — руководство (чтобы руководство не закрыло их само себе). `/бэкап` до 2026-12-03 был только у владельца.
 - Защита владельца (`OWNER_PROTECTED`): выговор, мут, кик, бан, снятие баллов, ЧС на владельца отклоняются.
 - Служебные ответы — ephemeral. Ошибки в кнопках и формах ловятся как в `BaseView` / `BaseModal` (`utils/ui.py`): лог с трейсбеком и `error_reply` пользователю.
@@ -221,7 +222,7 @@ JSON Discohook параметром, файлом или в форме; текс
 
 Код: `apps/bot-shelby/src/modules/audit.ts`. Старый бот: `cogs/audit.py`, `utils/audit_log.py`, `utils/logger.py`
 
-Логи вызовов команд, входа/выхода, смены ников и ролей, голосовых каналов (микрофон, звук). Кто переместил или отключил в войсе — по журналу аудита (`VoiceActorTracker`, счётчики `member_move` / `member_disconnect`). Пишет через логгер в таблицу `logs` и лог-каналы.
+Логи вызовов команд, входа/выхода, смены ников и ролей, голосовых каналов (микрофон, звук). Кто переместил или отключил в войсе — по журналу аудита (`VoiceActorTracker`, счётчики `member_move` / `member_disconnect`). Пишет через логгер в таблицу `logs` и лог-каналы. Категории и отдельные события, выключенные на веб-панели (`log_disabled`: `{"категория": ["*"] | ["действие", …]}`, каталог — `LOG_EVENTS` в `@shelby/core`, `audit.ts`), логгер не шлёт в канал, но пишет в `logs`. Новое действие лога — добавить в `LOG_EVENTS`.
 
 **Слушатели событий**
 
@@ -266,7 +267,7 @@ Raw-события удаления, массового удаления и пр
 
 Код: `apps/bot-shelby/src/modules/wordfilter.ts`. Старый бот: `cogs/wordfilter.py`, `utils/wordfilter.py`
 
-Новые и изменённые сообщения: удалить, ЛС, тайм-аут, сообщить руководству (`WORD_FILTER`). Не трогает ботов, руководство, владельца, «Администратор» и роли-исключения.
+Новые и изменённые сообщения: удалить, ЛС, тайм-аут, сообщить руководству (`WORD_FILTER`). Не трогает ботов, руководство, владельца, «Администратор», роли модераторов и роли-исключения. Новое (веб-панель, «Автомодерация: плохие слова»): каналы-исключения (`word_filter.exempt_channels`) и предупреждение по ступеням наказаний (`word_filter.strike`, см. automod).
 
 **Слушатели событий**
 
@@ -275,15 +276,47 @@ Raw-события удаления, массового удаления и пр
 
 Раздел `/настройки`: «Фильтр слов»
 
-**Ключи настроек**: `management_alert_channel_id`, `word_filter`, `word_filter_exempt_role_ids`
+**Ключи настроек**: `management_alert_channel_id`, `word_filter`, `word_filter_exempt_role_ids`, `moderator_role_ids`, `automod_ladder`
 
-**Таблицы**: `settings`
+**Таблицы**: `settings`, `automod_strikes`
 
 **Логи** (категория/действие): `moderation/word_filter_hit`
 
 **Особенности**
 
 - Шаблоны: «слово», «начало*», фразы (`find_match`).
+
+## 9a. automod — автомодерация
+
+Код: `apps/bot-shelby/src/modules/automod.ts`, действия и ступени — `shared/automod.ts`, проверки и настройки — `automod.ts` в `@shelby/core`. Новый модуль (веб-панель → «Модерирование»), в старом боте его не было. Команд и кнопок нет, всё настраивается на сайте.
+
+Фильтры новых и изменённых сообщений: ссылки (кроме разрешённых доменов), приглашения Discord, скам и фишинг (поддельные домены Discord/Steam, «бесплатный Nitro» со ссылкой, свой список), повторяемый текст (N одинаковых за M секунд, только новые сообщения), Caps Lock (доля заглавных от N букв), эмодзи, упоминания (больше N; @everyone/@here без права), zalgo, ловушка (любое сообщение в канале-приманке). У каждого фильтра: включение, параметры, действия (удалить, ЛС, тайм-аут, предупреждение по ступеням, руководству, запись в журнал), роли и каналы-исключения (ветка — по родительскому каналу). Не трогает ботов, руководство и роли модераторов. На одно сообщение — одно нарушение (первый сработавший фильтр).
+
+Предупреждение пишется в `automod_strikes`; по числу действующих (не сброшенных и не старше `expire_days`) бот выполняет ступень из `automod_ladder`: только предупреждение, ЛС, тайм-аут, выговор (`issueWarning` из moderation — как `/выговор`, со списанием баллов; автор — бот), кик, бан. После последней ступени — сбросить все, кроме последнего; сбросить все; повторять последнюю; копить без действия.
+
+**Слушатели событий**: `on_message`, `on_message_edit`
+
+**Ключи настроек**: `automod`, `automod_ladder`, `management_alert_channel_id`, `moderator_role_ids`
+
+**Таблицы**: `automod_strikes`, `warnings` и др. через `issueWarning`
+
+**Логи** (категория/действие): `moderation/automod_hit`; ступень «Выговор» — как у `/выговор`
+
+## 9b. reminders — напоминания
+
+Код: `apps/bot-shelby/src/modules/reminders.ts`, расписания и проверки — `reminders.ts` в `@shelby/core`, запросы — `packages/db/src/repos/reminders.ts`. Новый модуль (веб-панель → «Напоминания»), в старом боте его не было. Команд и кнопок нет: напоминания создают, меняют и отправляют вручную на сайте.
+
+Напоминание: заголовок, текст, цвет, куда (канал с упоминанием ролей и участников или ЛС участнику) и расписание в поясе сервера (`server_timezone`): разово, ежедневно, по дням недели, каждые N минут от даты начала. Время следующей отправки (`next_at`, UTC) считает сайт при сохранении и бот после отправки. Бот «забирает» напоминание, только если `next_at` никто не изменил (нет двойной отправки). Опоздание больше часа (бот был выключен) не отправляется: в напоминании пишется ошибка. Ошибка отправки (нет канала, закрыты ЛС) видна на сайте.
+
+Напоминания сдать контракт (`contract_reminders`): еженедельный дедлайн (день и время в поясе сервера), за сколько часов напомнить (например, 24 и 2), заголовок и текст (`{left}`, `{deadline}`); пишет в канал отчётов контрактов. Проверенный момент — `contract_reminders_sent`, после простоя досылает не больше часа назад.
+
+**Планировщики**: `reminders_tick` (`Reminders`), каждые 30 секунд
+
+**Ключи настроек**: `contract_reminders`, `contract_reminders_sent` (пишет бот), `server_timezone`, `contracts` (канал отчётов)
+
+**Таблицы**: `reminders`
+
+**Логи** (категория/действие): `reminders/reminder_sent`, `reminders/contract_reminder_sent`, `errors/reminder_error`; с сайта (задание) — `reminders/reminder_changed`
 
 ## 10. nicknames — ники
 
@@ -426,7 +459,11 @@ Raw-события удаления, массового удаления и пр
 
 Раздел `/настройки`: «Наказания и баллы»
 
-**Ключи настроек**: `low_points_role_ids`, `management_alert_channel_id`, `punishments`, `punish_alert_channel_id`, `warnings_list_channel_id`, `warnings_list_message_ids`
+Роли модераторов (`moderator_role_ids`, веб-панель) модерируют, как руководство (`canModerate`); баллы — только руководство (`canPoints`). Выдача выговора — `issueWarning` (её же вызывает автомодерация).
+
+ЛС о выговоре, бане, кике и муте — по шаблонам веб-панели (`notify_templates`, `shared/notify.ts`, переменные `{user}`, `{username}`, `{server}`, `{reason}`, `{moderator}`, у мута и выговора `{duration}`). По умолчанию как раньше: выговор и бан — в ЛС, кик и мут — без ЛС. ЛС о кике и бане уходит до наказания.
+
+**Ключи настроек**: `low_points_role_ids`, `management_alert_channel_id`, `notify_templates`, `punishments`, `punish_alert_channel_id`, `warnings_list_channel_id`, `warnings_list_message_ids`
 
 **Таблицы**: `case_history`, `points_history`, `settings`, `users`, `warnings`
 
@@ -624,6 +661,25 @@ Raw-события удаления, массового удаления и пр
 - Время «17:00» или «18.11 17:00» по Москве (`parse_start`).
 - Если бот был выключен дольше 3 часов (`LATE_LIMIT`), старый анонс закрывается без тега.
 - Планировщик каждые 20 секунд; удаление поста переживает перезапуск.
+- Веб-панель (П10, «Развлечения» → «Игры» и «Анонсы»): каталог игр (название, картинка, роль, канал, включение — колонка `games.enabled`; выключенной игры нет в `/игра` и автодополнении), новый анонс, перенос времени запланированной игры, отмена и завершение. Действия с анонсами сайт передаёт боту заданием (`games` в `family_bot_jobs`, модуль site): бот вызывает те же функции, что и кнопки (`publishGameEvent`, `cancelGameEvent`, `finishGameEventBy`, `rescheduleGameEvent`). Лог переноса — `games/game_rescheduled`. Запись на игру на сайте (`/famq/events`, кабинет) пишет участника в `game_participants`, как кнопка «Записаться», и шлёт `refresh` — бот перерисовывает пост (`renderGameEvent`); в отчёте вкладки такие задания не показываются.
+
+## 19a. blackjack — блэкджек и SCoin
+
+Код: `apps/bot-shelby/src/modules/blackjack.ts`, панель и сообщение стола — `shared/blackjack.ts`, правила и настройки — `blackjack.ts` в `@shelby/core`, запросы — `packages/db/src/repos/scoin.ts`. Новый модуль (веб-панель → «Развлечения»), в старом боте его не было. Команд нет: игру запускают кнопкой на панели, балансы правят только на сайте.
+
+Панель «Блэкджек» (публикуют на сайте, «Панели Discord»): «Сыграть» → форма ставки → стол в канале. Одиночная игра (`max_players` = 1) начинается сразу; иначе 30 секунд сбора (до `max_players`), «Присоединиться» со своей ставкой, «Начать» (ведущий), «Выйти» (ставка возвращается). Раздача по две карты, у дилера одна закрыта; «Взять карту», «Остановиться», 60 секунд на ходы (кто не успел — останавливается). Дилер добирает до 17. Победа 1:1, блэкджек 3:2 (вниз до целого), ничья — возврат. Ставки списываются сразу, выплаты — после хода дилера. Стол в базе: после перезапуска бот доигрывает его по `deadline_at`. «Баланс» — свой баланс и расписание начислений.
+
+SCoin — отдельно от баллов: стартовый баланс при первой игре, ежедневное и еженедельное начисление всем, у кого есть счёт, по `server_timezone` (в один день — оба). Правка балансов (выдать, списать, установить) — только на сайте, лог `games/scoin_changed`.
+
+**Компоненты (`custom_id`)**: `bj:play`, `bj:balance` (панель, не менять), `bj:join:{id}`, `bj:start:{id}`, `bj:leave:{id}`, `bj:hit:{id}`, `bj:stand:{id}`; форма `BlackjackBet`
+
+**Планировщики**: `blackjack_tables` (`Blackjack`) каждые 5 секунд — сроки столов; `scoin_accruals` (`Blackjack`) раз в минуту — начисления
+
+**Ключи настроек**: `blackjack` (настройки игры и SCoin), `scoin_accruals_sent` (пишет бот), `server_timezone`, `panel_messages` (место панели)
+
+**Таблицы**: `scoin_accounts`, `scoin_history`, `blackjack_tables`
+
+**Логи** (категория/действие): `games/blackjack_played`, `games/scoin_accrued`, `games/scoin_changed` (с сайта)
 
 ## 20. birthdays — дни рождения
 
@@ -821,18 +877,18 @@ Raw-события удаления, массового удаления и пр
 
 Код: `apps/bot-shelby/src/modules/departures.ts`. Старый бот: `cogs/departures.py`
 
-Уход: статус «Ушёл», запись в истории, убрать из исполнителей задач, сводка руководству (сколько был, баллы, выговоры, кто кикнул или забанил по журналу аудита, незавершённые задачи). Возвращение человека с делом — справка руководству.
+Уход: статус «Ушёл», запись в истории, убрать из исполнителей задач, сводка руководству (сколько был, баллы, выговоры, кто кикнул или забанил по журналу аудита, незавершённые задачи). Заголовок, текст и цвет сводки — шаблон «Уход участника» (`notify_templates.leave`, веб-панель → «Оповещения», переменные `{user}`, `{username}`, `{id}`, `{server}`, `{reason}` — как ушёл, `{moderator}`); выключен — сводки нет, только лог `members/family_left`. Возвращение человека с делом — справка руководству; при `restore_nick` бот ставит ник из личного дела (`nicknames/auto_restore`, нет прав — `errors/nickname_forbidden`).
 
 **Слушатели событий**
 
 - `on_member_remove` (`cogs/departures.py`)
 - `on_member_join` (`cogs/departures.py`)
 
-**Ключи настроек**: `family_role_id`, `management_alert_channel_id`, `task_assignee_user_ids`
+**Ключи настроек**: `family_role_id`, `management_alert_channel_id`, `task_assignee_user_ids`, `notify_templates`, `restore_nick`
 
-**Таблицы**: `case_history`, `case_notes`, `settings`, `tasks`, `users`, `warnings`
+**Таблицы**: `case_history`, `case_notes`, `nickname_history`, `settings`, `tasks`, `users`, `warnings`
 
-**Логи** (категория/действие): `errors/alert_failed`, `errors/warnings_list_error`, `moderation/warnings_hidden_departed`
+**Логи** (категория/действие): `errors/alert_failed`, `errors/warnings_list_error`, `moderation/warnings_hidden_departed`, `members/family_left`, `nicknames/auto_restore`, `errors/nickname_forbidden`
 
 ## 25. roster — состав семьи
 
@@ -893,7 +949,7 @@ Raw-события удаления, массового удаления и пр
 
 Раздел `/настройки`: «Каналы», «Семейные роли», «Руководство и рекрутёры», «Фракции»
 
-**Ключи настроек**: `autorole_ids`, `faction_roles`, `family_extra_role_ids`, `family_role_id`, `recruiter_role_ids`, `verify_channel_id`, `verify_cooldown_minutes`, `welcome_channel_id`, `welcome_dm_enabled`, `welcome_dm_text`
+**Ключи настроек**: `autorole_ids`, `faction_roles`, `family_extra_role_ids`, `family_role_id`, `recruiter_role_ids`, `verify_channel_id`, `verify_cooldown_minutes`, `welcome_channel_id`, `welcome_dm_enabled`, `welcome_dm_text`, `notify_templates` (заголовок и цвет приветствия)
 
 **Таблицы**: `applications`, `blacklist`, `case_history`, `settings`, `users`
 
@@ -1053,18 +1109,22 @@ Raw-события удаления, массового удаления и пр
 
 Код: `apps/bot-shelby/src/modules/site.ts`. Новый модуль (этап 13 сайта), в старом боте его не было. Команд и кнопок нет.
 
-1. **Кэш сервера семьи для сайта**: участники (без ботов) с ролями, роли (`assignable` — бот может выдать: не от интеграции и ниже его высшей роли) и каналы (текстовые, объявлений, форумы). События Discord пишутся сразу, полная сверка — при старте и раз в 30 минут. По кэшу сайт решает, кто в семье и в руководстве, и предлагает роли и каналы в настройках бота (`/famq/bot`).
-2. **Задания сайта** (`family_bot_jobs`), раз в 5 секунд: руководство поменяло настройки на сайте — бот пишет каждое изменение в лог `settings/setting_changed` с пометкой «(на сайте)» и делает то же, что после `/настройки`: обновляет состав (`refreshRoster`), список ЧС (`refreshBlacklist`), таймер поздравлений (`rescheduleBirthdays`), добавляет Chief рекрутёров в открытые заявки (`addChiefToOpenApplications`). Предупреждения (например, нет прав в канале) — отдельной строкой в тот же лог. Ошибка — повтор, после 3 неудач задание `failed`, ошибка — в `errors/site_job_error`; на сайте видно «не получилось».
+1. **Кэш сервера семьи для сайта**: участники (без ботов) с ролями, роли (`assignable` — бот может выдать: не от интеграции и ниже его высшей роли) и каналы (текстовые, объявлений, форумы, голосовые, категории). События Discord пишутся сразу, полная сверка — при старте и раз в 30 минут. По кэшу сайт решает, кто в семье и в руководстве, и предлагает роли и каналы в настройках бота (`/famq/bot`).
+2. **Задания сайта** (`family_bot_jobs`), раз в 5 секунд: руководство поменяло настройки на сайте — бот пишет каждое изменение в лог `settings/setting_changed` с пометкой «(на сайте)» и делает то же, что после `/настройки`: обновляет состав (`refreshRoster`), список ЧС (`refreshBlacklist`), таймер поздравлений (`rescheduleBirthdays`), добавляет Chief рекрутёров в открытые заявки (`addChiefToOpenApplications`), пересобирает панели контрактов (`contracts`: сброс кэша и `rebuildPanels`), обновляет список выговоров (`warnings`) и список машин (`transport`). Действия сайта не с настройками (контракты, машины) приходят в задании строками `logs` — бот пишет их в лог своей категории с пометкой «(на сайте)», с файлами (`files`, файл выплаты). Операции с контрактами на сайте присылают ещё `contracts`: обновить сообщение рассмотренного отчёта, ЛС автору, закрыть или удалить отчёты после выплаты — бот делает это своим notifier (`runContractActions`). Анонсы игр с сайта присылают `games` (опубликовать, перенести, отменить, завершить, перерисовать пост после записи на сайте — модуль games); такое задание не повторяется, отчёт — в `result`. Ручное изменение баллов на сайте присылает `points` — бот проверяет порог «мало баллов» (`checkLowPoints`), как после `/баллы`, и обновляет рейтинг. Эффекты `system` (перечитать цвет системных сообщений `system_color` — `setSystemColor`) и `rating` (рейтинг баллов в канале `rating_channel_id`, `shared/rating.ts`). Предупреждения (например, нет прав в канале) — отдельной строкой в тот же лог. Ошибка — повтор, после 3 неудач задание `failed`, ошибка — в `errors/site_job_error`; на сайте видно «не получилось».
+
+3. **Обслуживание** (вкладка «Обслуживание»): раз в минуту бот пишет снимок состояния в `bot_status` (`shared/botStatus.ts`: связь, модули, планировщики, версия `RAILWAY_GIT_COMMIT_SHA`, схема, память) — сайт считает бота недоступным, если снимок старше 3 минут. Задание `maintenance` (не повторяется, отчёт — в `result`, лог — `settings/setting_changed`): `reload` — сбросить кэш контрактов и пересобрать их панели, перечитать цвет, реестр команд, дни рождения, полная сверка кэша сервера; `backup` — `runBackup`, как ночной; `restart` — после отчёта бот шлёт себе `SIGUSR2`, останавливается и выходит с кодом 1, Railway запускает его заново (Restart Policy «On Failure»).
+
+4. **Панели Discord для сайта** (задания `panels`, `shared/panelRegistry.ts`): проверить все панели (место, есть ли сообщение, права бота: просматривать, писать, встраивать ссылки, читать историю), обновить одну или все (`refreshAllPanels(ctx, kind)`), опубликовать в канал (кнопочные панели запоминаются в `panel_messages`, помощь с БП — в форум из настроек, транспорт — с заменой старого сообщения, контракты — `spawnPanel`). После задания и при каждой полной сверке кэша бот переписывает реестр `family_panels` с примером сообщения, отчёт — в `family_bot_jobs.result`, итог — в лог `settings/setting_changed`. Задание панелей при ошибке не повторяется.
 
 **Слушатели событий**: `on_member_join`, `on_member_update`, `on_member_remove`, `on_user_update`, `on_guild_role_create`, `on_guild_role_update`, `on_guild_role_delete`, `on_guild_channel_create`, `on_guild_channel_update`, `on_guild_channel_delete`
 
-**Планировщики**: `site_sync` (`Site`), каждые 5 секунд; ошибки не останавливают цикл
+**Планировщики**: `site_sync` (`Site`), каждые 5 секунд; ошибки не останавливают цикл. В нём же: цвет системных сообщений — при старте и раз в 30 минут; рейтинг баллов — раз в 10 минут, если список изменился
 
-**Ключи настроек**: пишет сайт — разделы «Каналы», «Семейные роли», «Руководство и рекрутёры», «Автороли», «Новости и ЛС», «Чёрный список», «Предложения», «Смена ника и фракции», «Повышение», «Состав», «Дни рождения» (`FAMILY_SETTINGS`, `@shelby/core/site`)
+**Ключи настроек**: пишет сайт — разделы веб-панели бота (`FAMILY_SETTINGS`, `@shelby/core/site`; что где — [bot-panel-coverage.md](bot-panel-coverage.md)). Пишет бот для сайта: `command_registry` (реестр команд, при старте и раз в 30 минут, если изменился). Только для сайта, бот их не читает: `site_admin_role_ids`, `site_admin_user_ids` — кто входит в веб-панель бота (оба пусты — руководство семьи); `chief_helpers_id`, `chief_helpers_deputy_ids`, `chief_contracts_id`, `chief_contracts_deputy_ids` — должности (права — отдельным этапом). Читает бот: `server_timezone` (пояс напоминаний, модуль reminders), `system_color`, `rating_channel_id` и `rating_message_ids` (пишет бот), `log_disabled` (логгер), `notify_templates`, `restore_nick`
 
-**Таблицы**: `family_members`, `family_member_roles`, `family_roles`, `family_channels`, `family_bot_jobs` (не в снимке бэкапа: кэш бот заполнит сам, задания — транзитные)
+**Таблицы**: `family_members`, `family_member_roles`, `family_roles`, `family_channels`, `family_bot_jobs`, `family_panels` (не в снимке бэкапа: кэш бот заполнит сам, задания — транзитные)
 
-**Логи** (категория/действие): `settings/setting_changed`, `errors/site_job_error`
+**Логи** (категория/действие): `settings/setting_changed`, `errors/site_job_error`; из `logs` задания — `contracts/*` (ответственные роли), `transport/vehicle_added`, `transport/vehicle_updated`, `transport/vehicle_deleted`
 
 ## Общий код
 
@@ -1129,4 +1189,27 @@ Raw-события удаления, массового удаления и пр
 | `Setting.PANEL_MESSAGES`           | `panel_messages` (новый, модуль panels)                        |
 | `Setting.PROMOTION_CHANNEL`        | `promotion_requests_channel_id` (новый, модуль promotions)     |
 | `Setting.PROMOTION_ROLE`           | `promotion_rank1_role_id` (новый, модуль promotions)           |
+| `Setting.SITE_ADMIN_ROLES`         | `site_admin_role_ids` (новый, сайт)                            |
+| `Setting.SITE_ADMIN_USERS`         | `site_admin_user_ids` (новый, сайт)                            |
+| `Setting.SYSTEM_COLOR`             | `system_color` (новый, site)                                   |
+| `Setting.SERVER_TIMEZONE`          | `server_timezone` (новый, сайт и reminders)                    |
+| `Setting.RESTORE_NICK`             | `restore_nick` (новый, departures)                             |
+| `Setting.CHIEF_HELPERS`            | `chief_helpers_id` (новый, сайт)                               |
+| `Setting.CHIEF_HELPERS_DEPUTIES`   | `chief_helpers_deputy_ids` (новый, сайт)                       |
+| `Setting.CHIEF_CONTRACTS`          | `chief_contracts_id` (новый, сайт)                             |
+| `Setting.CHIEF_CONTRACTS_DEPUTIES` | `chief_contracts_deputy_ids` (новый, сайт)                     |
+| `Setting.NOTIFY_TEMPLATES`         | `notify_templates` (новый, оповещения)                         |
+| `Setting.LOG_DISABLED`             | `log_disabled` (новый, логгер)                                 |
+| `Setting.RATING_CHANNEL`           | `rating_channel_id` (новый, site)                              |
+| `Setting.RATING_MESSAGES`          | `rating_message_ids` (новый, site)                             |
+| `Setting.MODERATOR_ROLES`          | `moderator_role_ids` (новый, модерация)                        |
+| `Setting.AUTOMOD`                  | `automod` (новый, automod)                                     |
+| `Setting.AUTOMOD_LADDER`           | `automod_ladder` (новый, automod)                              |
+| `Setting.COMMAND_REGISTRY`         | `command_registry` (новый, site)                               |
+| `Setting.COMMAND_RULES`            | `command_rules` (новый, правила команд)                        |
+| `Setting.CONTRACT_REMINDERS`       | `contract_reminders` (новый, reminders)                        |
+| `Setting.CONTRACT_REMINDERS_SENT`  | `contract_reminders_sent` (новый, reminders)                   |
+| `Setting.BLACKJACK`                | `blackjack` (новый, blackjack)                                 |
+| `Setting.BOT_STATUS`               | `bot_status` (новый, site: состояние для сайта)                |
+| `Setting.SCOIN_ACCRUALS`           | `scoin_accruals_sent` (новый, blackjack)                       |
 | `log_channel_key(категория)`       | `log_<категория>_channel_id`, общий — `log_default_channel_id` |

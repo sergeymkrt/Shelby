@@ -6,9 +6,9 @@
  * и кнопки «Забронировать», «Освободить», «Продлить». Бронь всегда на срок, по его истечении машина
  * освобождается сама. Кнопки обрабатывает modules/transport.ts по префиксу custom_id `vehicle:`.
  */
-import { COLORS, mskIsoformat, parseIso, parseJson, Setting } from "@shelby/core";
+import { mskIsoformat, parseIso, parseJson, Setting } from "@shelby/core";
 import { activeBookings, listVehicles, toId, type Db, type SettingsStore, type VehicleRow } from "@shelby/db";
-import { baseEmbed, discordErrorText, resolveChannel } from "@shelby/discord";
+import { baseEmbed, discordErrorText, infoColor, resolveChannel } from "@shelby/discord";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -159,7 +159,7 @@ export function panelView(
     const cut = head.lastIndexOf("\n");
     text = (cut === -1 ? head : head.slice(0, cut)) + "\n…";
   }
-  const embed = baseEmbed("🚗 Транспорт семьи", text, COLORS.info);
+  const embed = baseEmbed("🚗 Транспорт семьи", text, infoColor());
   embed.addFields({
     name: "Как брать",
     value:

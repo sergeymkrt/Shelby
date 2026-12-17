@@ -1,0 +1,1 @@
+ALTER TABLE `games` ADD `enabled` int DEFAULT 1 NOT NULL;

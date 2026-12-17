@@ -17,7 +17,8 @@ import {
 } from "discord.js";
 import { resolveLeaf } from "./commands";
 import { reportComponentError, reportEventError } from "./errors";
-import { safeReply } from "./reply";
+import { safeReply, send } from "./reply";
+import { CommandBlocked, checkCommandRule } from "../shared/commandRules";
 import type { BotContext, ComponentListener, PersistentComponent, SlashCommand } from "./types";
 
 const log = createConsoleLog("shelby");
@@ -76,10 +77,12 @@ export class Router {
     const leaf = resolveLeaf(command, interaction);
     try {
       await commandAccessCheck(interaction, ctx.env);
+      const commit = await checkCommandRule(interaction, ctx.env);
       for (const check of command.subcommands ? (command.checks ?? []) : [])
         await check(interaction, ctx.env);
       for (const check of leaf?.checks ?? []) await check(interaction, ctx.env);
       if (!leaf) throw new Error(`Нет обработчика для /${qualifiedName(interaction)}`);
+      commit();
       await leaf.run(ctx, interaction);
     } catch (error) {
       if (command.onError && (await command.onError(ctx, interaction, error).catch(() => false))) return;
@@ -92,6 +95,14 @@ export class Router {
     interaction: ChatInputCommandInteraction,
     error: unknown,
   ): Promise<void> {
+    if (error instanceof CommandBlocked) {
+      try {
+        await send(interaction, { embeds: [error.embed], ephemeral: true, allowedMentions: { parse: [] } });
+      } catch {
+        // ответить уже нельзя
+      }
+      return;
+    }
     if (error instanceof NoPermission) {
       await safeReply(interaction, error.message || "Недостаточно прав.");
       return;

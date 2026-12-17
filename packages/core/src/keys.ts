@@ -83,6 +83,38 @@ export const Setting = {
   // Повышение после смены фамилии (modules/promotions.ts, раздел /настройки → «Повышение»)
   PROMOTION_CHANNEL: "promotion_requests_channel_id", // канал «Запрос на повышение»: туда приходят заявки
   PROMOTION_ROLE: "promotion_rank1_role_id", // роль 1 ранга до смены фамилии: только она подаёт заявку
+  // Веб-панель бота (сайт, /famq/bot): кто в неё входит. Оба пусты — роли руководства (management_role_ids).
+  SITE_ADMIN_ROLES: "site_admin_role_ids", // JSON-массив ID: доверенные роли администраторов
+  SITE_ADMIN_USERS: "site_admin_user_ids", // JSON-массив ID: доверенные администраторы поимённо
+  // Общие (веб-панель, вкладка «Общие»)
+  SYSTEM_COLOR: "system_color", // цвет системных (info) эмбедов, число; нет — стандартный COLORS.info
+  SERVER_TIMEZONE: "server_timezone", // часовой пояс сервера (IANA): напоминания; нет — Europe/Moscow
+  RESTORE_NICK: "restore_nick", // при возвращении на сервер вернуть ник из личного дела
+  CHIEF_HELPERS: "chief_helpers_id", // ID человека: Chief хэлперов (права — отдельным этапом)
+  CHIEF_HELPERS_DEPUTIES: "chief_helpers_deputy_ids", // JSON-массив ID: заместители Chief хэлперов
+  CHIEF_CONTRACTS: "chief_contracts_id", // ID человека: Chief контрактов
+  CHIEF_CONTRACTS_DEPUTIES: "chief_contracts_deputy_ids", // JSON-массив ID: заместители Chief контрактов
+  // Оповещения: {"welcome": {"enabled", "title", "text", "color"}, ...}, см. notify.ts
+  NOTIFY_TEMPLATES: "notify_templates",
+  // Аудит: выключенные категории и события, {"category": ["*"] | ["action", ...]}; запись в базу остаётся
+  LOG_DISABLED: "log_disabled",
+  // Рейтинг баллов в канале (как список выговоров)
+  RATING_CHANNEL: "rating_channel_id",
+  RATING_MESSAGES: "rating_message_ids", // JSON-массив ID сообщений рейтинга. Меняет только бот
+  // Модерирование (веб-панель): роли модераторов — модерация, как у руководства
+  MODERATOR_ROLES: "moderator_role_ids",
+  // Автомодерация: {"links": {...}, "caps": {...}, ...}, см. automod.ts; «Плохие слова» — word_filter
+  AUTOMOD: "automod",
+  AUTOMOD_LADDER: "automod_ladder", // {"steps": [{"action", "minutes"?, "duration"?}], "after", "expire_days"}
+  // Команды (веб-панель → «Команды», commands.ts): реестр пишет бот при старте, правила — сайт
+  COMMAND_REGISTRY: "command_registry", // [{"name", "description", "module", "options"}]. Меняет только бот
+  COMMAND_RULES: "command_rules", // {"баллы выдать": {"enabled", "channels", "cooldown_sec", "reply"}}
+  // Напоминания о контрактах (reminders.ts): {"enabled", "weekday", "time", "before", "title", "text"}
+  CONTRACT_REMINDERS: "contract_reminders",
+  CONTRACT_REMINDERS_SENT: "contract_reminders_sent", // ISO UTC: до какого момента проверено. Меняет только бот
+  BLACKJACK: "blackjack", // JSON: настройки блэкджека и SCoin (веб-панель → «Развлечения»)
+  BOT_STATUS: "bot_status", // JSON: состояние бота для сайта («Обслуживание»), раз в минуту. Меняет только бот
+  SCOIN_ACCRUALS: "scoin_accruals_sent", // JSON {daily, weekly}: дни последних начислений SCoin. Меняет только бот
 } as const;
 
 export type SettingKey = (typeof Setting)[keyof typeof Setting];

@@ -7,6 +7,9 @@ import { DEFAULT_POINTS } from "./users";
 
 export type PointsHistoryRow = typeof pointsHistory.$inferSelect;
 
+/** Баланс уже не тот, что видел человек (повтор запроса с сайта): изменение не применено. */
+export class PointsConflict extends Error {}
+
 /**
  * Меняет баланс на delta или устанавливает balance и пишет историю — в одной транзакции, строка дела
  * заблокирована до конца (SELECT … FOR UPDATE), поэтому одновременные изменения не теряются.
@@ -16,7 +19,7 @@ export async function changePoints(
   db: Db,
   userId: string,
   authorId: string,
-  change: { delta?: number | null; balance?: number | null; reason?: string | null },
+  change: { delta?: number | null; balance?: number | null; reason?: string | null; expected?: number },
 ): Promise<[number, number]> {
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -29,6 +32,7 @@ export async function changePoints(
         "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
       );
     const old = row ? Number(row.points) : DEFAULT_POINTS;
+    if (change.expected !== undefined && change.expected !== old) throw new PointsConflict(String(old));
     const next = change.balance ?? old + (change.delta || 0);
     const ts = nowIso();
     await tx.update(users).set({ points: next, updatedAt: ts }).where(eq(users.discordId, userId));

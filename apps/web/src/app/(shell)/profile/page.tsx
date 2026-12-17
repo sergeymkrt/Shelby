@@ -1,4 +1,5 @@
 import {
+  EMS_ENABLED,
   EMS_NICK_ISSUE_TEXT,
   type EmsNickIssue,
   hasDepartmentConflict,
@@ -83,7 +84,11 @@ export default async function ProfilePage() {
     <>
       <PageHead
         title="Профиль"
-        lead="Имя и Static берутся из вашего ника на сервере EMS, доступ — из ролей там же. На сайте их не изменить."
+        lead={
+          EMS_ENABLED
+            ? "Имя и Static берутся из вашего ника на сервере EMS, доступ — из ролей там же. На сайте их не изменить."
+            : "Имя и доступ берутся из Discord. На сайте их не изменить."
+        }
       />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -108,7 +113,8 @@ export default async function ProfilePage() {
           </div>
         </Card>
 
-        {member ? (
+        {/* EMS выключен (`EMS_ENABLED`) — карточки сервера EMS нет. */}
+        {EMS_ENABLED && member ? (
           <Card title="Сервер EMS">
             {!onServer ? (
               <p className="m-0 text-sm text-muted-foreground">

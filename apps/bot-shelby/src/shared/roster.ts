@@ -10,10 +10,10 @@
  * Список может не влезть в одно сообщение: тексты режутся на страницы по MAX_PAGE_CHARS, каждая
  * страница — отдельное сообщение.
  */
-import { BOT_NAME, casefold, charLength, COLORS, compareIds, comparePy, pyStr, Setting } from "@shelby/core";
+import { BOT_NAME, casefold, charLength, compareIds, comparePy, pyStr, Setting } from "@shelby/core";
 import { FAMILY_RANKS } from "@shelby/core/site";
 import { toId, type SettingsStore } from "@shelby/db";
-import { baseEmbed, discordErrorText, getChiefRecruiterId } from "@shelby/discord";
+import { baseEmbed, discordErrorText, getChiefRecruiterId, infoColor } from "@shelby/discord";
 import { DiscordAPIError, type Guild, type Message } from "discord.js";
 import type { BotContext } from "../framework/types";
 
@@ -163,7 +163,7 @@ export async function refreshRoster(ctx: BotContext): Promise<string | null> {
     for (const [index, text] of pages.entries()) {
       const title =
         `👥 Состав семьи ${BOT_NAME}` + (pages.length > 1 ? ` (${index + 1}/${pages.length})` : "");
-      const embed = baseEmbed(title, text, COLORS.info).setFooter({
+      const embed = baseEmbed(title, text, infoColor()).setFooter({
         text: `В составе: ${total} · обновлено`,
       });
       let message: Message | null = null;

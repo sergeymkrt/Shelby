@@ -1,3 +1,4 @@
+import { EMS_ENABLED } from "@shelby/core/site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type * as React from "react";
@@ -100,8 +101,11 @@ export default async function HomePage() {
         <ERich k="intro.body" className="max-w-[65ch] text-muted-foreground" />
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <SideCard href="/ems/info" title="card.ems.title" body="card.ems.body" mark={<EmsMark />} />
+      {/* EMS выключен (`EMS_ENABLED`) — только карточка семьи. */}
+      <div className={EMS_ENABLED ? "grid gap-4 md:grid-cols-2" : "grid gap-4"}>
+        {EMS_ENABLED ? (
+          <SideCard href="/ems/info" title="card.ems.title" body="card.ems.body" mark={<EmsMark />} />
+        ) : null}
         <SideCard href="/famq" title="card.famq.title" body="card.famq.body" mark={<FamqMark />} />
       </div>
 
@@ -114,7 +118,9 @@ export default async function HomePage() {
         <SectionTitle k="contacts.title" />
         <ERich k="contacts.body" className="text-muted-foreground" />
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <ELink k="contacts.discordEms" className="text-amber-300 no-underline hover:underline" />
+          {EMS_ENABLED ? (
+            <ELink k="contacts.discordEms" className="text-amber-300 no-underline hover:underline" />
+          ) : null}
           <ELink k="contacts.discordShelby" className="text-amber-300 no-underline hover:underline" />
         </div>
       </section>

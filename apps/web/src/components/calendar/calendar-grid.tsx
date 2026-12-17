@@ -17,6 +17,7 @@ export const KIND_BAR: Record<CalendarKind, string> = {
   exam: "border-l-success",
   work: "border-l-chart-4",
   promotion: "border-l-amber-300",
+  game: "border-l-chart-3",
 };
 
 /** Попадает ли запись в сутки: промежуток пересекает их, срок — внутри. */

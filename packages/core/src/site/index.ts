@@ -1,5 +1,6 @@
 // Логика сайта без React и Discord: доступ к разделам, дальше — домен EMS.
 export * from "./access";
+export * from "./ems-switch";
 export * from "./ems-nick";
 export * from "./ems-roles";
 export * from "./ems-rights";
@@ -37,3 +38,5 @@ export * from "./ratings";
 export * from "./family";
 export * from "./briefings";
 export * from "./truancy";
+export * from "./panels";
+export * from "./bot-status";

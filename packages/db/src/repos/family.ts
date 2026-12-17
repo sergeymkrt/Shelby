@@ -4,9 +4,16 @@
  * в семье и в руководстве; в Discord сам не ходит.
  */
 import { type FamilyBotJob, parseFamilyBotJob } from "@shelby/core/site";
-import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, like, notInArray, notLike, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { familyBotJobs, familyChannels, familyMemberRoles, familyMembers, familyRoles } from "../schema";
+import {
+  familyBotJobs,
+  familyChannels,
+  familyMemberRoles,
+  familyMembers,
+  familyPanels,
+  familyRoles,
+} from "../schema";
 import { deleteSetting, getSetting, setSetting, toId } from "./settings";
 
 const CHUNK = 500;
@@ -359,11 +366,35 @@ export async function saveFamilySettings(
   });
 }
 
+/** Задание боту без правки настроек: лог действий с сайта и действия после них. */
+export async function enqueueFamilyBotJob(
+  db: Db,
+  actorId: string,
+  job: FamilyBotJob,
+  now = new Date(),
+): Promise<void> {
+  if (
+    !job.changes.length &&
+    !job.effects.length &&
+    !job.logs?.length &&
+    !job.contracts?.length &&
+    !job.points?.length &&
+    !job.games?.length &&
+    !job.maintenance?.length
+  )
+    return;
+  await db
+    .insert(familyBotJobs)
+    .values({ kind: "settings", payload: JSON.stringify(job), actorId, createdAt: now });
+}
+
 export interface FamilyBotJobRow {
   id: number;
   kind: string;
   actorId: string | null;
   job: FamilyBotJob;
+  /** payload как есть: у заданий не `settings` (панели) — свой формат. */
+  raw: unknown;
   attempts: number;
 }
 
@@ -382,7 +413,14 @@ export async function pendingFamilyBotJobs(db: Db, limit = 20): Promise<FamilyBo
     } catch {
       raw = null;
     }
-    return { id: r.id, kind: r.kind, actorId: r.actorId, job: parseFamilyBotJob(raw), attempts: r.attempts };
+    return {
+      id: r.id,
+      kind: r.kind,
+      actorId: r.actorId,
+      job: parseFamilyBotJob(raw),
+      raw,
+      attempts: r.attempts,
+    };
   });
 }
 
@@ -395,6 +433,7 @@ export async function finishFamilyBotJob(
   row: Pick<FamilyBotJobRow, "id" | "attempts">,
   error: string | null = null,
   now = new Date(),
+  result: string | null = null,
 ): Promise<void> {
   const attempts = row.attempts + 1;
   const status = error === null ? "done" : attempts >= FAMILY_JOB_ATTEMPTS ? "failed" : "pending";
@@ -404,6 +443,7 @@ export async function finishFamilyBotJob(
       status,
       attempts,
       lastError: error?.slice(0, 500) ?? null,
+      ...(result === null ? {} : { result: result.slice(0, 60000) }),
       doneAt: status === "pending" ? null : now,
     })
     .where(eq(familyBotJobs.id, row.id));
@@ -416,4 +456,88 @@ export async function recentFamilyBotJobs(db: Db, limit = 10) {
     .from(familyBotJobs)
     .orderBy(sql`${familyBotJobs.id} desc`)
     .limit(limit);
+}
+
+/** Последние задания обслуживания (вкладка «Обслуживание»). */
+export async function recentMaintenanceJobs(db: Db, limit = 5) {
+  return db
+    .select()
+    .from(familyBotJobs)
+    .where(and(eq(familyBotJobs.kind, "settings"), like(familyBotJobs.payload, '%"maintenance":%')))
+    .orderBy(sql`${familyBotJobs.id} desc`)
+    .limit(limit);
+}
+
+/** Последние задания с анонсами игр (сайт показывает отчёт бота). */
+export async function recentGameJobs(db: Db, limit = 5) {
+  return (
+    db
+      .select()
+      .from(familyBotJobs)
+      // Запись на игру с сайта (`refresh`) — служебное задание, в отчёте вкладки не нужно.
+      .where(
+        and(
+          eq(familyBotJobs.kind, "settings"),
+          like(familyBotJobs.payload, '%"games":%'),
+          notLike(familyBotJobs.payload, '%"op":"refresh"%'),
+        ),
+      )
+      .orderBy(sql`${familyBotJobs.id} desc`)
+      .limit(limit)
+  );
+}
+
+// ---------- Панели Discord (вкладка «Панели Discord») ----------
+
+/** Задание боту по панелям (PanelJob из @shelby/core/site). Возвращает его ID: сайт ждёт отчёт. */
+export async function enqueuePanelJob(db: Db, actorId: string, job: object, now = new Date()) {
+  const [res] = await db
+    .insert(familyBotJobs)
+    .values({ kind: "panels", payload: JSON.stringify(job), actorId, createdAt: now });
+  return Number(res.insertId);
+}
+
+/** Последние задания по панелям: состояние и отчёт бота. */
+export async function recentPanelJobs(db: Db, limit = 5) {
+  return db
+    .select()
+    .from(familyBotJobs)
+    .where(eq(familyBotJobs.kind, "panels"))
+    .orderBy(sql`${familyBotJobs.id} desc`)
+    .limit(limit);
+}
+
+export interface FamilyPanelRow {
+  kind: string;
+  channelId: string | null;
+  messageId: string | null;
+  url: string | null;
+  state: string;
+  detail: string | null;
+  preview: string | null;
+}
+
+/** Бот переписывает реестр панелей целиком. */
+export async function replaceFamilyPanels(db: Db, rows: readonly FamilyPanelRow[], now = new Date()) {
+  await db.transaction(async (tx) => {
+    await tx.delete(familyPanels);
+    if (rows.length) {
+      await tx.insert(familyPanels).values(
+        rows.map((r) => ({
+          kind: r.kind,
+          channelId: r.channelId,
+          messageId: r.messageId,
+          url: r.url,
+          state: r.state,
+          detail: r.detail?.slice(0, 500) ?? null,
+          preview: r.preview,
+          checkedAt: now,
+        })),
+      );
+    }
+  });
+}
+
+export async function listFamilyPanels(db: Db) {
+  return db.select().from(familyPanels).orderBy(asc(familyPanels.id));
 }

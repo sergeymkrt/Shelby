@@ -38,6 +38,7 @@ import {
   type TextChannel,
   type User,
 } from "discord.js";
+import { notifyEmbed } from "./notify";
 import type { BotContext } from "../framework/types";
 import { fetchMember } from "./nickname";
 
@@ -145,7 +146,13 @@ export async function buildWelcomeDm(ctx: BotContext, guild: Guild, member: User
   if (!raw) return null;
   const channelId = pyStr(raw);
   const text = renderWelcome(await getWelcomeText(ctx), member.toString(), channelId, guild.name);
-  const embed = infoEmbed(sliceChars(`Добро пожаловать на ${guild.name}`, 256), sliceChars(text, 4000));
+  const user = "user" in member ? member.user : member;
+  const embed = (await notifyEmbed(
+    ctx,
+    "welcome",
+    { user: member.toString(), username: user.username, server: guild.name, channel: `<#${channelId}>` },
+    text,
+  ))!;
   const icon = guild.iconURL();
   if (icon) embed.setThumbnail(icon);
   const button = new ButtonBuilder()

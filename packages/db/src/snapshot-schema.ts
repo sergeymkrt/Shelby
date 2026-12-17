@@ -50,6 +50,7 @@ export const NOT_IN_SNAPSHOT: ReadonlySet<string> = new Set([
   "family_roles",
   "family_channels",
   "family_bot_jobs",
+  "family_panels",
 ]);
 
 function sqliteType(mysqlType: string): SnapshotColumn["type"] {

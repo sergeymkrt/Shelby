@@ -114,14 +114,16 @@ export const canHandleApplications: PermissionCheck = async (member, env) =>
 export const canTakeOverApplications: PermissionCheck = async (member, env) =>
   (await isChiefRecruiter(member, env)) || (await isManagement(member, env));
 
-export const canModerate: PermissionCheck = (member, env) => isManagement(member, env);
+/** Модерировать: руководство и роли модераторов (веб-панель → «Модерирование»). */
+export const canModerate: PermissionCheck = async (member, env) =>
+  (await isManagement(member, env)) || (await hasRoleFrom(member, env, Setting.MODERATOR_ROLES));
 
 /** Вносить в ЧС, менять и выносить: руководство и роли из настройки «Ведут ЧС». */
 export const canBlacklist: PermissionCheck = async (member, env) =>
   (await isManagement(member, env)) || (await hasRoleFrom(member, env, Setting.BLACKLIST_ROLES));
 
-/** Баллы сейчас доступны тем же, кто модерирует. */
-export const canPoints: PermissionCheck = canModerate;
+/** Баллы — руководство (роли модераторов баллы не меняют). */
+export const canPoints: PermissionCheck = (member, env) => isManagement(member, env);
 
 // ---------------- Доступ к командам по ролям ----------------
 

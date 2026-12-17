@@ -3,6 +3,7 @@ import { and, count, desc, eq, gte, is, sql } from "drizzle-orm";
 import { getTableConfig, MySqlTable } from "drizzle-orm/mysql-core";
 import type { Db } from "../client";
 import * as schema from "../schema";
+import { nowIso } from "../helpers";
 import { logs } from "../schema";
 
 /** Размер базы в байтах по данным MySQL или null. */
@@ -58,4 +59,27 @@ export async function errorStats(db: Db, sinceIso: string, top = 3): Promise<Err
     byAction: byAction.map((row) => [row.action, Number(row.n)]),
     last: last ?? null,
   };
+}
+
+/** Последние ошибки бота (лог категории errors) для сайта, и сколько их за последние сутки. */
+export async function recentBotErrors(
+  db: Db,
+  limit = 10,
+  now = new Date(),
+): Promise<{
+  day: number;
+  items: { id: number; action: string; message: string | null; createdAt: string }[];
+}> {
+  const since = nowIso(new Date(now.getTime() - 24 * 3_600_000));
+  const [dayRow] = await db
+    .select({ n: count() })
+    .from(logs)
+    .where(and(eq(logs.category, "errors"), gte(logs.createdAt, since)));
+  const items = await db
+    .select({ id: logs.id, action: logs.action, message: logs.message, createdAt: logs.createdAt })
+    .from(logs)
+    .where(eq(logs.category, "errors"))
+    .orderBy(desc(logs.id))
+    .limit(limit);
+  return { day: Number(dayRow?.n ?? 0), items };
 }
