@@ -115,6 +115,7 @@ export const Setting = {
   BLACKJACK: "blackjack", // JSON: настройки блэкджека и SCoin (веб-панель → «Развлечения»)
   BOT_STATUS: "bot_status", // JSON: состояние бота для сайта («Обслуживание»), раз в минуту. Меняет только бот
   SCOIN_ACCRUALS: "scoin_accruals_sent", // JSON {daily, weekly}: дни последних начислений SCoin. Меняет только бот
+  BIRTHDAY_USED: "birthday_used", // JSON {wishes, gifs}: что уже было в поздравлениях, чтобы не повторяться. Меняет только бот
 } as const;
 
 export type SettingKey = (typeof Setting)[keyof typeof Setting];

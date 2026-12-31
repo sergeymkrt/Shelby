@@ -8,17 +8,21 @@
  */
 import {
   ageOn,
+  birthdayGifUrl,
   COLORS,
   DEFAULT_BIRTHDAY_TEXT,
   DEFAULT_BIRTHDAY_TIME,
   fromIso,
   isBirthday,
   mskParts,
+  parseBirthdayUsed,
   parseTime,
+  pickGreeting,
   pyStr,
   renderBirthdayText,
   Setting,
   sliceChars,
+  type BirthdayPick,
 } from "@shelby/core";
 import { listBirthdays, toId } from "@shelby/db";
 import { baseEmbed, discordErrorText, resolveChannel } from "@shelby/discord";
@@ -40,12 +44,13 @@ export async function birthdayTime(ctx: BotContext): Promise<string> {
   return parseTime((await ctx.settings.getSetting(Setting.BIRTHDAY_TIME)) || "") ?? DEFAULT_BIRTHDAY_TIME;
 }
 
-/** [текст сообщения с упоминанием, эмбед поздравления] (build_greeting). */
+/** [текст сообщения с упоминанием, эмбед поздравления] (build_greeting): шаблон, пожелание и гифка. */
 export function buildGreeting(
   template: string,
   member: GuildMember,
   age: number | null,
   guild: Guild,
+  pick: Pick<BirthdayPick, "wish" | "gif">,
 ): [string, EmbedBuilder] {
   const text = renderBirthdayText(
     template,
@@ -53,9 +58,32 @@ export function buildGreeting(
     age,
     guild.name,
   );
-  const embed = baseEmbed("🎂 С днём рождения!", sliceChars(text, 4000), COLORS.success);
+  const embed = baseEmbed("🎂 С днём рождения!", `${sliceChars(text, 3500)}\n\n${pick.wish}`, COLORS.success);
   embed.setThumbnail(member.displayAvatarURL());
+  embed.setImage(birthdayGifUrl(pick.gif));
   return [member.toString(), embed];
+}
+
+/** Гифку удалили с Giphy. Любая другая ошибка — не повод остаться без гифки: её загружает Discord, а не бот. */
+async function gifGone(id: string): Promise<boolean> {
+  try {
+    const response = await fetch(birthdayGifUrl(id), { method: "HEAD", signal: AbortSignal.timeout(5000) });
+    return response.status === 404 || response.status === 410;
+  } catch {
+    return false;
+  }
+}
+
+/** Случайные пожелание и гифка, которых ещё не было; выбор сразу запоминается. */
+async function nextGreeting(ctx: BotContext): Promise<BirthdayPick> {
+  let used = parseBirthdayUsed(await ctx.settings.getSetting(Setting.BIRTHDAY_USED));
+  let pick = pickGreeting(used);
+  for (let i = 0; i < 3 && (await gifGone(pick.gif)); i++) {
+    used = { wishes: used.wishes, gifs: pick.used.gifs };
+    pick = pickGreeting(used);
+  }
+  await ctx.settings.setSetting(Setting.BIRTHDAY_USED, pick.used);
+  return pick;
 }
 
 export async function runOnce(ctx: BotContext, now: Date): Promise<void> {
@@ -83,7 +111,7 @@ export async function runOnce(ctx: BotContext, now: Date): Promise<void> {
     const member = guild.members.cache.get(row.discordId);
     if (!member) continue; // дело активно, но человек уже не на сервере
     const age = ageOn(birthday, today);
-    const [content, embed] = buildGreeting(template, member, age, guild);
+    const [content, embed] = buildGreeting(template, member, age, guild, await nextGreeting(ctx));
     let message: Message;
     try {
       message = await channel.send({ content, embeds: [embed], allowedMentions: { users: [member.id] } });

@@ -81,6 +81,7 @@ export const SERVICE_KEYS: readonly [key: string, label: string][] = [
   ["backup_status", "Последний бэкап"],
   ["backup_last_date", "Дата последнего планового бэкапа"],
   ["birthday_last_date", "Дата последних поздравлений"],
+  ["birthday_used", "Поздравления: какие пожелания и гифки уже были"],
   ["panel_messages", "Места кнопочных панелей и правил"],
   ["rating_message_ids", "Сообщения рейтинга баллов"],
   ["contract_reminders_sent", "Напоминания о контрактах: проверено до"],

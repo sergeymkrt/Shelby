@@ -9,6 +9,7 @@ import {
   isBirthday,
   mskToday,
   parseTime,
+  pickGreeting,
   pyStrip,
   Setting,
   sliceChars,
@@ -713,6 +714,8 @@ export async function buildBirthdays(panel: SettingsPanel): Promise<EmbedBuilder
       "`/дело-изменить`. Каждый день в заданное время (по Москве) бот поздравляет в выбранном канале " +
       "всех участников семьи, у кого день рождения. Родившихся 29 февраля в невисокосный год " +
       "поздравляет 28-го. Без канала поздравления выключены.\n\n" +
+      "К тексту бот сам добавляет случайное пожелание и гифку и не повторяет их, пока не пройдёт весь " +
+      "список. «Показать пример» каждый раз показывает новые.\n\n" +
       "Подстановки в тексте: `{user}` — упоминание, `{name}` — ник на сервере, " +
       "`{age}` — сколько исполняется («21 год»; если год рождения не указан — «ещё один год»), " +
       "`{server}` — название сервера.",
@@ -761,6 +764,7 @@ export async function buildBirthdays(panel: SettingsPanel): Promise<EmbedBuilder
         i.member as GuildMember,
         age,
         i.guild!,
+        pickGreeting({ wishes: [], gifs: [] }),
       );
       await i.reply({
         content: `Так выглядит поздравление:\n${content}`,

@@ -10,6 +10,7 @@ export * from "./message-json";
 export * from "./casefold";
 export * from "./nickname";
 export * from "./birthdays";
+export * from "./birthday-greetings";
 export * from "./factions";
 export * from "./punishments";
 export * from "./blacklist";

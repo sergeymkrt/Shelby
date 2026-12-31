@@ -693,7 +693,7 @@ SCoin — отдельно от баллов: стартовый баланс п
 
 Раздел `/настройки`: «Дни рождения»
 
-**Ключи настроек**: `birthday_channel_id`, `birthday_last_date`, `birthday_text`, `birthday_time`
+**Ключи настроек**: `birthday_channel_id`, `birthday_last_date`, `birthday_text`, `birthday_time`, `birthday_used` (пишет бот)
 
 **Таблицы**: `settings`, `users`
 
@@ -701,6 +701,7 @@ SCoin — отдельно от баллов: стартовый баланс п
 
 **Особенности**
 
+- Поздравление = текст руководства (`birthday_text`) + случайное пожелание + гифка Giphy. Списки — `packages/core/src/birthday-greetings.ts`; повторов нет, пока не пройдёт весь список (`birthday_used`). Удалённую с Giphy гифку (404) бот пропускает.
 - Дата «YYYY-MM-DD» или «--MM-DD» без года; 29 февраля в невисокосный год.
 - В новом боте вместо проверки раз в минуту — таймер на ближайшее время поздравления. Смена канала, времени или текста в /настройки сразу проверяет и ставит таймер заново (`rescheduleBirthdays`), чтобы, как в старом боте, изменения подхватывались в тот же день.
 
@@ -1212,4 +1213,5 @@ SCoin — отдельно от баллов: стартовый баланс п
 | `Setting.BLACKJACK`                | `blackjack` (новый, blackjack)                                 |
 | `Setting.BOT_STATUS`               | `bot_status` (новый, site: состояние для сайта)                |
 | `Setting.SCOIN_ACCRUALS`           | `scoin_accruals_sent` (новый, blackjack)                       |
+| `Setting.BIRTHDAY_USED`            | `birthday_used` (новый, birthdays)                             |
 | `log_channel_key(категория)`       | `log_<категория>_channel_id`, общий — `log_default_channel_id` |

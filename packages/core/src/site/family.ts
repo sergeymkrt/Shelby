@@ -767,7 +767,8 @@ export const FAMILY_SETTINGS: readonly FamilySection[] = [
     key: "birthdays",
     tab: "notifications",
     title: "Дни рождения",
-    description: "Канал, текст и время поздравлений.",
+    description:
+      "Канал, текст и время поздравлений. К тексту бот сам добавляет случайное пожелание и гифку, без повторов, пока не пройдёт весь список.",
     fields: [
       {
         key: Setting.BIRTHDAY_CHANNEL,
@@ -782,7 +783,7 @@ export const FAMILY_SETTINGS: readonly FamilySection[] = [
         key: Setting.BIRTHDAY_TEXT,
         kind: "text",
         label: "Текст поздравления",
-        hint: "Подстановки: {user} — упоминание, {name} — ник, {age} — сколько исполняется, {server} — сервер.",
+        hint: "Начало поздравления, пожелание бот допишет сам. Подстановки: {user} — упоминание, {name} — ник, {age} — сколько исполняется, {server} — сервер.",
         fallback: DEFAULT_BIRTHDAY_TEXT,
         maxLength: 2000,
         effects: ["birthdays"],
